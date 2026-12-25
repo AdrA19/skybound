@@ -201,9 +201,9 @@
     if ((mode === 'fly' || mode === 'ejected') && code && code !== 'Escape') e.preventDefault();
     if ((mode === 'fly' || mode === 'ejected') && HELD.includes(code)) keys.add(code);
     if (e.repeat) return;
-    if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(); return; }
+    if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(code === 'Escape'); return; }
     if (code === 'KeyP' || code === 'Escape') {
-      if (mode === 'fly') pause(); else if (mode === 'paused' && performance.now() - pausedAt > 400) resume(); // Esc also ends the mouse lock
+      if (mode === 'fly') pause(); else if (mode === 'paused' && performance.now() - pausedAt > 400) resume(code === 'Escape'); // Esc also ends the mouse lock
       return;
     }
     if (code === 'KeyR' && started && mode !== 'menu') { again(); return; }
@@ -266,7 +266,7 @@
   document.addEventListener('pointerlockerror', () => { noLock = true; });
   document.addEventListener('pointerlockchange', () => {
     const was = locked; locked = document.pointerLockElement === canvas;
-    if (locked) noLock = false; else if (was && mode === 'fly') pause();
+    if (locked) noLock = false; else if (was && mode === 'fly') { if (performance.now() - resumedAt > 1500) pause(); else noLock = true; }
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
@@ -559,7 +559,7 @@
     if (mode === 'fly') { passTime(dt); const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
     if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
-    const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
+    const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? zoom < 1.3 ? 0.1 : 0.3 : 1;          // wide view: walls and seat right beside the eye must not be cut away
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== zn) { camera.fov = fov; camera.near = zn; camera.updateProjectionMatrix(); }
     if (cockpit && zoomTo < 0.42) zoom = zoomTo = 1;
     const out = mode === 'menu' ? 1 : 1 / Math.min(1, zoom), far = S.spec.CAM[0] * out, high = S.spec.CAM[1] * out, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu' && view !== 2;
@@ -828,8 +828,8 @@
     if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend();
     FS.map.open(S); $('atlas').hidden = false; $('hud').hidden = true;
   }
-  function closeMap() { FS.map.close(); $('atlas').hidden = true; resume(); }
-  $('atlasX').onclick = closeMap; $('atlasMe').onclick = () => FS.map.centre(S);
+  function closeMap(byEsc) { FS.map.close(); $('atlas').hidden = true; resume(byEsc); }
+  $('atlasX').onclick = () => closeMap(); $('atlasMe').onclick = () => FS.map.centre(S);
   $('atlasLo').onclick = () => FS.map.lift(-150); $('atlasHi').onclick = () => FS.map.lift(150); $('atlasDel').onclick = () => FS.map.clearRoute();
   $('atlasGo').onclick = () => { closeMap(); FS.map.route.at = 0; autopilot(true); };
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
@@ -1002,7 +1002,10 @@
     mode = 'paused'; freeze(); const m = FS.missions.current;
     openMenu('Paused', 'Paused', m && FS.missions.on ? `Mission: ${m.name}. ${words(m.text)}` : 'Press P or Continue to go on.', 'Continue');
   }
-  function resume() { mode = 'fly'; menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); grab(); }
+  // Back with Esc: the browser gives the mouse free on that very key press and refuses it for a second afterwards. Taking it at once would pause
+  // the flight again, so it stays free until the next click; steering works meanwhile
+  let resumedAt = 0;
+  function resume(byEsc) { mode = 'fly'; resumedAt = performance.now(); menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); if (byEsc === true) noLock = true; else grab(); }
   function fly(opts) {
     FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); hourNow = m.hour; } else hourNow = cfg.hour; FS.sky.setHour(hourNow);
     resetFlight(opts); started = true; book.flights++; saveBook(); doneAt = 0;

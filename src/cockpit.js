@@ -69,7 +69,7 @@
     soft(g, x - w * 0.55, y + 0.62, z + 0.18, x + w * 0.55, y + 0.82, z + 0.28, 0.03);
     g.color(trim); for (const s of [-1, 1]) soft(g, x + s * (w + 0.03) - 0.025, y + 0.16, z - 0.2, x + s * (w + 0.03) + 0.025, y + 0.2, z + 0.2, 0.012);
   }
-  function handOn(g, hand, x, y, z, dx) { if (hand) g.color(hand[0]).ball([x, y, z], 0.044, 0.05, 0.04, 12, 8).color(hand[1]).rod([x + dx * 0.2, y - 0.015, z + 0.02], [x + dx, y - 0.075, z + 0.33], 0.036, 0.046, 10).ball([x + dx, y - 0.075, z + 0.34], 0.05, 0.05, 0.05, 10, 7).rod([x + dx, y - 0.075, z + 0.34], [x + dx * 0.9, y + 0.17, z + 0.62], 0.048, 0.062, 10).ball([x + dx * 0.9, y + 0.17, z + 0.62], 0.066, 0.066, 0.066, 10, 7); }
+  function handOn(g, hand, x, y, z, dx) { if (hand) g.color(hand[0]).ball([x, y, z], 0.044, 0.05, 0.04, 12, 8).color(hand[1]).rod([x + dx * 0.2, y - 0.015, z + 0.02], [x + dx, y - 0.075, z + 0.33], 0.036, 0.046, 10).ball([x + dx, y - 0.075, z + 0.34], 0.05, 0.05, 0.05, 10, 7); }
   // Controls that move, each made round its own pivot. hand = [glove or skin, sleeve], left out when nobody holds it
   const STICK = {
     grip: hand => g => {                                      // stick between the knees, buttons on top
@@ -100,7 +100,7 @@
       g.color('#A33A2C').rod([0, 0.12, -0.014], [0, 0.128, -0.012], 0.006, 0.006, 8); handOn(g, hand, 0.004, 0.05, 0.012, 0.1);
     },
   };
-  const pilotHand = (g, hand, x, y, z) => { if (hand) g.color(hand[0]).ball([x, y, z], 0.046, 0.03, 0.055, 12, 7).color(hand[1]).rod([x - 0.015, y - 0.01, z + 0.03], [x - 0.055, y - 0.04, z + 0.33], 0.036, 0.046, 10).ball([x - 0.055, y - 0.04, z + 0.34], 0.05, 0.05, 0.05, 10, 7).rod([x - 0.055, y - 0.04, z + 0.34], [x - 0.02, y + 0.2, z + 0.62], 0.048, 0.062, 10).ball([x - 0.02, y + 0.2, z + 0.62], 0.066, 0.066, 0.066, 10, 7); };
+  const pilotHand = (g, hand, x, y, z) => { if (hand) g.color(hand[0]).ball([x, y, z], 0.046, 0.03, 0.055, 12, 7).color(hand[1]).rod([x - 0.015, y - 0.01, z + 0.03], [x - 0.055, y - 0.04, z + 0.33], 0.036, 0.046, 10).ball([x - 0.055, y - 0.04, z + 0.34], 0.05, 0.05, 0.05, 10, 7); };
   const THROTTLE = {
     block: hand => g => { soft(g.color('#15171A'), -0.03, 0, -0.045, 0.03, 0.055, 0.05, 0.016); g.color('#3B3F42').rod([0, -0.06, 0], [0, 0.01, 0], 0.012, 0.012, 8); pilotHand(g, hand, 0.005, 0.06, 0.01); },
     twin: hand => g => { for (const s of [-1, 1]) { soft(g.color('#15171A'), s * 0.021 - 0.019, 0, -0.045, s * 0.021 + 0.019, 0.06, 0.045, 0.014); g.color('#3B3F42').box(s * 0.021 - 0.006, -0.06, -0.008, s * 0.021 + 0.006, 0.01, 0.008); } pilotHand(g, hand, 0.005, 0.066, 0.01); },

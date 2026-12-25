@@ -677,20 +677,36 @@ void main() {
     return out;
   }
   const ringZ = (z, r, n = 30, dz) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z + (dz ? dz(i) : 0)]); } return a; };
+  // What you see in the exhaust: turbine blades, the tail cone, the ring and arms that hold the afterburner flame, a ribbed heat shield
+  // loft() always faces outward, so walls seen from within are laid quad by quad, facing the axis. dz: the saw edge at the far end
+  function innerWall(g, z0, r0, z1, r1, dz, cols) {
+    const n = 30, a = ringZ(z0, r0, n), b = ringZ(z1, r1, n, dz); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.color(cols[(i >> 1) % cols.length]); for (const c of [[a[i], a[j], b[j], b[i]]]) { g.poly(c); g.poly(c.slice().reverse()); } }
+  }
+  function inside(g) {
+    const q = (r, t, z) => [Math.cos(t) * r, Math.sin(t) * r, z], both = c => g.poly(c).poly(c.slice().reverse()), n = 36;
+    g.color('#15130F').loft([ringZ(-0.03, 0.45), ringZ(-0.031, 0.02)], {});
+    for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, w = Math.PI * 2 / n; g.color(i & 1 ? '#8B7C69' : '#6E6255'); both([q(0.15, t, 0), q(0.43, t, 0), q(0.43, t + w * 0.72, 0.045), q(0.15, t + w * 0.72, 0.045)]); }
+    g.color('#9A8D7C').loft([ringZ(0.0, 0.16), ringZ(0.06, 0.155), ringZ(0.15, 0.1), ringZ(0.21, 0.035), ringZ(0.22, 0.004)], {});
+    g.color('#A2917A').loft([ringZ(0.1, 0.27), ringZ(0.135, 0.285)], {}).loft([ringZ(0.135, 0.285), ringZ(0.14, 0.265)], {}).loft([ringZ(0.14, 0.265), ringZ(0.1, 0.27)], {});
+    for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2, d = 0.028; g.color('#85786A'); both([q(0.15, t - d * 1.8, 0.11), q(0.435, t - d * 0.7, 0.11), q(0.435, t + d * 0.7, 0.135), q(0.15, t + d * 1.8, 0.135)]); }
+    for (let i = 0; i < 4; i++) { const z = -0.03 + i * 0.077; innerWall(g, z, 0.448, z + 0.05, 0.443, 0, i & 1 ? ['#5E554B'] : ['#6F6558']); innerWall(g, z + 0.05, 0.443, z + 0.077, 0.45, 0, ['#2B2723']); }          // ribbed heat shield
+    innerWall(g, 0.278, 0.445, 0.6, 0.388, i => i & 1 ? 0.09 : 0, ['#4B443D', '#5A5249']);                                                              // the petals from within
+  }
   function nozzle(p) {
-    const J = p.joints = [], tube = (g, z0, r0, z1, r1, out, inn) => g.color(out).loft([ringZ(z0, r0), ringZ(z1, r1)], {}).color(inn).loft([ringZ(z1, r1 - 0.025), ringZ(z0, r0 - 0.025)], {});
+    const J = p.joints = [], tube = (g, z0, r0, z1, r1, out, inn) => { g.color(out).loft([ringZ(z0, r0), ringZ(z1, r1)], {}); innerWall(g, z0, r0 - 0.025, z1, r1 - 0.025, 0, [inn]); };
     // With the nozzle turned down you look into the tail: the hull gets an inner side, and a plate in its own shape closes it further in
     const hull = p.group.children.find(m => m.isMesh && m.geometry.userData.inner); if (hull) add(p.group, hull.geometry.userData.inner, M.dark || (M.dark = lit({ color: 0x1a1d1f }, 0.8)), { cast: false });
-    add(p.group, build(g => { const z = 3.72, d = p.d, n = 16; g.color('#0E1011'); for (let i = 0; i < n; i++) { const a = -0.95 + 1.9 * i / n, b = a + 1.9 / n, l0 = d.low(a, z), h0 = d.high(a, z), l1 = d.low(b, z), h1 = d.high(b, z); if (Math.max(Math.abs(l0), Math.abs(l1), Math.abs(h0), Math.abs(h1)) < 5) g.poly([[a, l0, z], [b, l1, z], [b, h1, z], [a, h0, z]]); }
+    add(p.group, build(g => { innerWall(g, 3.74, 0.54, 4.2, 0.525, 0, ['#24282A', '#1C1F21']); const z = 3.72, d = p.d, n = 16; g.color('#0E1011'); for (let i = 0; i < n; i++) { const a = -0.95 + 1.9 * i / n, b = a + 1.9 / n, l0 = d.low(a, z), h0 = d.high(a, z), l1 = d.low(b, z), h1 = d.high(b, z); if (Math.max(Math.abs(l0), Math.abs(l1), Math.abs(h0), Math.abs(h1)) < 5) g.poly([[a, l0, z], [b, l1, z], [b, h1, z], [a, h0, z]]); }
       g.color('#33383A'); for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2; g.rod([Math.cos(t) * 0.52, Math.sin(t) * 0.52, 3.74], [Math.cos(t) * 0.52, Math.sin(t) * 0.52, 4.4], 0.02, 0.02, 5); } }), M.parts, { cast: false });
     let at = p.group; for (const [z, len, r0, r1, c] of [[4.12, 0.42, 0.5, 0.495, '#3C4144'], [0.4, 0.32, 0.49, 0.48, '#474C4F'], [0.3, 0, 0, 0, '']]) {
       at = node(at, [0, 0, z]); J.push(at);
       if (len) add(at, build(g => { tube(g, -0.06, r0, len, r1, c, '#17191A'); g.color('#2A2E30').loft([ringZ(len - 0.05, r1 + 0.012), ringZ(len, r1 + 0.012)], {}); }), M.parts);
       else add(at, build(g => {                                    // fifteen petals with pointed ends
         const n = 30, saw = i => i & 1 ? 0.09 : 0; g.color('#565B5E').loft([ringZ(-0.05, 0.478), ringZ(0.28, 0.462)], {}).color('#6B6863').loft([ringZ(0.28, 0.462), ringZ(0.6, 0.4, n, saw)], {});
-        g.color('#1B1A19').loft([ringZ(0.6, 0.385, n, saw), ringZ(0.28, 0.44)], {}).color('#121314').loft([ringZ(0.28, 0.44), ringZ(-0.05, 0.45)], {}).color('#0B0B0C').loft([ringZ(0.0, 0.45), ringZ(-0.001, 0.02)], {});
+        inside(g);
       }), M.parts);
     }
+    p.heat = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); p.heat.position.z = 0.05; p.heat.userData.loose = true; J[2].add(p.heat);
     for (const f of p.flames) { J[2].add(f); f.position.set(0, 0, 0.06); f.userData.r = 0.41; }
   }
   // A piece of skin that opens. at: a point on its hinge
@@ -710,6 +726,7 @@ void main() {
   }
   function moveFan(P, S, dt, cockpit) {
     const F = P.vt, h = S.hov || 0, open = ease(h / 0.45), turn = 1.62 * ease((h - 0.25) / 0.75); F.a += (turn - F.a) * (1 - Math.exp(-dt * 5));
+    if (P.heat) { const k = S.crashed ? 0 : clamp(S.eng, 0, 1); P.heat.material.color.setRGB(0.02 + 0.2 * k * k, 0.004 + 0.04 * k * k, 0.006 * k * k); }          // hot metal: hardly there at idle, dull red at full power
     for (const j of P.joints) j.rotation.x = F.a / 3;
     F.top.rotation.x = 1.15 * open; for (const q of F.side) q.m.rotation.z = -q.s * 1.35 * open; for (const m of [F.fan, F.hole, F.top, ...F.side.map(q => q.m)]) m.visible = h > 0.003;
     swing(F.belly, open); swing(F.tail, open);

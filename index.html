@@ -88875,7 +88875,7 @@ void main() {
     soft(g, x - w * 0.55, y + 0.62, z + 0.18, x + w * 0.55, y + 0.82, z + 0.28, 0.03);
     g.color(trim); for (const s of [-1, 1]) soft(g, x + s * (w + 0.03) - 0.025, y + 0.16, z - 0.2, x + s * (w + 0.03) + 0.025, y + 0.2, z + 0.2, 0.012);
   }
-  function handOn(g, hand, x, y, z, dx) { if (hand) g.color(hand[0]).ball([x, y, z], 0.044, 0.05, 0.04, 12, 8).color(hand[1]).rod([x + dx * 0.2, y - 0.015, z + 0.02], [x + dx, y - 0.075, z + 0.33], 0.036, 0.046, 10).ball([x + dx, y - 0.075, z + 0.34], 0.05, 0.05, 0.05, 10, 7).rod([x + dx, y - 0.075, z + 0.34], [x + dx * 0.9, y + 0.17, z + 0.62], 0.048, 0.062, 10).ball([x + dx * 0.9, y + 0.17, z + 0.62], 0.066, 0.066, 0.066, 10, 7); }
+  function handOn(g, hand, x, y, z, dx) { if (hand) g.color(hand[0]).ball([x, y, z], 0.044, 0.05, 0.04, 12, 8).color(hand[1]).rod([x + dx * 0.2, y - 0.015, z + 0.02], [x + dx, y - 0.075, z + 0.33], 0.036, 0.046, 10).ball([x + dx, y - 0.075, z + 0.34], 0.05, 0.05, 0.05, 10, 7); }
   // Controls that move, each made round its own pivot. hand = [glove or skin, sleeve], left out when nobody holds it
   const STICK = {
     grip: hand => g => {                                      // stick between the knees, buttons on top
@@ -88906,7 +88906,7 @@ void main() {
       g.color('#A33A2C').rod([0, 0.12, -0.014], [0, 0.128, -0.012], 0.006, 0.006, 8); handOn(g, hand, 0.004, 0.05, 0.012, 0.1);
     },
   };
-  const pilotHand = (g, hand, x, y, z) => { if (hand) g.color(hand[0]).ball([x, y, z], 0.046, 0.03, 0.055, 12, 7).color(hand[1]).rod([x - 0.015, y - 0.01, z + 0.03], [x - 0.055, y - 0.04, z + 0.33], 0.036, 0.046, 10).ball([x - 0.055, y - 0.04, z + 0.34], 0.05, 0.05, 0.05, 10, 7).rod([x - 0.055, y - 0.04, z + 0.34], [x - 0.02, y + 0.2, z + 0.62], 0.048, 0.062, 10).ball([x - 0.02, y + 0.2, z + 0.62], 0.066, 0.066, 0.066, 10, 7); };
+  const pilotHand = (g, hand, x, y, z) => { if (hand) g.color(hand[0]).ball([x, y, z], 0.046, 0.03, 0.055, 12, 7).color(hand[1]).rod([x - 0.015, y - 0.01, z + 0.03], [x - 0.055, y - 0.04, z + 0.33], 0.036, 0.046, 10).ball([x - 0.055, y - 0.04, z + 0.34], 0.05, 0.05, 0.05, 10, 7); };
   const THROTTLE = {
     block: hand => g => { soft(g.color('#15171A'), -0.03, 0, -0.045, 0.03, 0.055, 0.05, 0.016); g.color('#3B3F42').rod([0, -0.06, 0], [0, 0.01, 0], 0.012, 0.012, 8); pilotHand(g, hand, 0.005, 0.06, 0.01); },
     twin: hand => g => { for (const s of [-1, 1]) { soft(g.color('#15171A'), s * 0.021 - 0.019, 0, -0.045, s * 0.021 + 0.019, 0.06, 0.045, 0.014); g.color('#3B3F42').box(s * 0.021 - 0.006, -0.06, -0.008, s * 0.021 + 0.006, 0.01, 0.008); } pilotHand(g, hand, 0.005, 0.066, 0.01); },
@@ -90375,20 +90375,36 @@ void main() {
     return out;
   }
   const ringZ = (z, r, n = 30, dz) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z + (dz ? dz(i) : 0)]); } return a; };
+  // What you see in the exhaust: turbine blades, the tail cone, the ring and arms that hold the afterburner flame, a ribbed heat shield
+  // loft() always faces outward, so walls seen from within are laid quad by quad, facing the axis. dz: the saw edge at the far end
+  function innerWall(g, z0, r0, z1, r1, dz, cols) {
+    const n = 30, a = ringZ(z0, r0, n), b = ringZ(z1, r1, n, dz); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.color(cols[(i >> 1) % cols.length]); for (const c of [[a[i], a[j], b[j], b[i]]]) { g.poly(c); g.poly(c.slice().reverse()); } }
+  }
+  function inside(g) {
+    const q = (r, t, z) => [Math.cos(t) * r, Math.sin(t) * r, z], both = c => g.poly(c).poly(c.slice().reverse()), n = 36;
+    g.color('#15130F').loft([ringZ(-0.03, 0.45), ringZ(-0.031, 0.02)], {});
+    for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, w = Math.PI * 2 / n; g.color(i & 1 ? '#8B7C69' : '#6E6255'); both([q(0.15, t, 0), q(0.43, t, 0), q(0.43, t + w * 0.72, 0.045), q(0.15, t + w * 0.72, 0.045)]); }
+    g.color('#9A8D7C').loft([ringZ(0.0, 0.16), ringZ(0.06, 0.155), ringZ(0.15, 0.1), ringZ(0.21, 0.035), ringZ(0.22, 0.004)], {});
+    g.color('#A2917A').loft([ringZ(0.1, 0.27), ringZ(0.135, 0.285)], {}).loft([ringZ(0.135, 0.285), ringZ(0.14, 0.265)], {}).loft([ringZ(0.14, 0.265), ringZ(0.1, 0.27)], {});
+    for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2, d = 0.028; g.color('#85786A'); both([q(0.15, t - d * 1.8, 0.11), q(0.435, t - d * 0.7, 0.11), q(0.435, t + d * 0.7, 0.135), q(0.15, t + d * 1.8, 0.135)]); }
+    for (let i = 0; i < 4; i++) { const z = -0.03 + i * 0.077; innerWall(g, z, 0.448, z + 0.05, 0.443, 0, i & 1 ? ['#5E554B'] : ['#6F6558']); innerWall(g, z + 0.05, 0.443, z + 0.077, 0.45, 0, ['#2B2723']); }          // ribbed heat shield
+    innerWall(g, 0.278, 0.445, 0.6, 0.388, i => i & 1 ? 0.09 : 0, ['#4B443D', '#5A5249']);                                                              // the petals from within
+  }
   function nozzle(p) {
-    const J = p.joints = [], tube = (g, z0, r0, z1, r1, out, inn) => g.color(out).loft([ringZ(z0, r0), ringZ(z1, r1)], {}).color(inn).loft([ringZ(z1, r1 - 0.025), ringZ(z0, r0 - 0.025)], {});
+    const J = p.joints = [], tube = (g, z0, r0, z1, r1, out, inn) => { g.color(out).loft([ringZ(z0, r0), ringZ(z1, r1)], {}); innerWall(g, z0, r0 - 0.025, z1, r1 - 0.025, 0, [inn]); };
     // With the nozzle turned down you look into the tail: the hull gets an inner side, and a plate in its own shape closes it further in
     const hull = p.group.children.find(m => m.isMesh && m.geometry.userData.inner); if (hull) add(p.group, hull.geometry.userData.inner, M.dark || (M.dark = lit({ color: 0x1a1d1f }, 0.8)), { cast: false });
-    add(p.group, build(g => { const z = 3.72, d = p.d, n = 16; g.color('#0E1011'); for (let i = 0; i < n; i++) { const a = -0.95 + 1.9 * i / n, b = a + 1.9 / n, l0 = d.low(a, z), h0 = d.high(a, z), l1 = d.low(b, z), h1 = d.high(b, z); if (Math.max(Math.abs(l0), Math.abs(l1), Math.abs(h0), Math.abs(h1)) < 5) g.poly([[a, l0, z], [b, l1, z], [b, h1, z], [a, h0, z]]); }
+    add(p.group, build(g => { innerWall(g, 3.74, 0.54, 4.2, 0.525, 0, ['#24282A', '#1C1F21']); const z = 3.72, d = p.d, n = 16; g.color('#0E1011'); for (let i = 0; i < n; i++) { const a = -0.95 + 1.9 * i / n, b = a + 1.9 / n, l0 = d.low(a, z), h0 = d.high(a, z), l1 = d.low(b, z), h1 = d.high(b, z); if (Math.max(Math.abs(l0), Math.abs(l1), Math.abs(h0), Math.abs(h1)) < 5) g.poly([[a, l0, z], [b, l1, z], [b, h1, z], [a, h0, z]]); }
       g.color('#33383A'); for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2; g.rod([Math.cos(t) * 0.52, Math.sin(t) * 0.52, 3.74], [Math.cos(t) * 0.52, Math.sin(t) * 0.52, 4.4], 0.02, 0.02, 5); } }), M.parts, { cast: false });
     let at = p.group; for (const [z, len, r0, r1, c] of [[4.12, 0.42, 0.5, 0.495, '#3C4144'], [0.4, 0.32, 0.49, 0.48, '#474C4F'], [0.3, 0, 0, 0, '']]) {
       at = node(at, [0, 0, z]); J.push(at);
       if (len) add(at, build(g => { tube(g, -0.06, r0, len, r1, c, '#17191A'); g.color('#2A2E30').loft([ringZ(len - 0.05, r1 + 0.012), ringZ(len, r1 + 0.012)], {}); }), M.parts);
       else add(at, build(g => {                                    // fifteen petals with pointed ends
         const n = 30, saw = i => i & 1 ? 0.09 : 0; g.color('#565B5E').loft([ringZ(-0.05, 0.478), ringZ(0.28, 0.462)], {}).color('#6B6863').loft([ringZ(0.28, 0.462), ringZ(0.6, 0.4, n, saw)], {});
-        g.color('#1B1A19').loft([ringZ(0.6, 0.385, n, saw), ringZ(0.28, 0.44)], {}).color('#121314').loft([ringZ(0.28, 0.44), ringZ(-0.05, 0.45)], {}).color('#0B0B0C').loft([ringZ(0.0, 0.45), ringZ(-0.001, 0.02)], {});
+        inside(g);
       }), M.parts);
     }
+    p.heat = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); p.heat.position.z = 0.05; p.heat.userData.loose = true; J[2].add(p.heat);
     for (const f of p.flames) { J[2].add(f); f.position.set(0, 0, 0.06); f.userData.r = 0.41; }
   }
   // A piece of skin that opens. at: a point on its hinge
@@ -90408,6 +90424,7 @@ void main() {
   }
   function moveFan(P, S, dt, cockpit) {
     const F = P.vt, h = S.hov || 0, open = ease(h / 0.45), turn = 1.62 * ease((h - 0.25) / 0.75); F.a += (turn - F.a) * (1 - Math.exp(-dt * 5));
+    if (P.heat) { const k = S.crashed ? 0 : clamp(S.eng, 0, 1); P.heat.material.color.setRGB(0.02 + 0.2 * k * k, 0.004 + 0.04 * k * k, 0.006 * k * k); }          // hot metal: hardly there at idle, dull red at full power
     for (const j of P.joints) j.rotation.x = F.a / 3;
     F.top.rotation.x = 1.15 * open; for (const q of F.side) q.m.rotation.z = -q.s * 1.35 * open; for (const m of [F.fan, F.hole, F.top, ...F.side.map(q => q.m)]) m.visible = h > 0.003;
     swing(F.belly, open); swing(F.tail, open);
@@ -93519,9 +93536,9 @@ void main() {
     if ((mode === 'fly' || mode === 'ejected') && code && code !== 'Escape') e.preventDefault();
     if ((mode === 'fly' || mode === 'ejected') && HELD.includes(code)) keys.add(code);
     if (e.repeat) return;
-    if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(); return; }
+    if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(code === 'Escape'); return; }
     if (code === 'KeyP' || code === 'Escape') {
-      if (mode === 'fly') pause(); else if (mode === 'paused' && performance.now() - pausedAt > 400) resume(); // Esc also ends the mouse lock
+      if (mode === 'fly') pause(); else if (mode === 'paused' && performance.now() - pausedAt > 400) resume(code === 'Escape'); // Esc also ends the mouse lock
       return;
     }
     if (code === 'KeyR' && started && mode !== 'menu') { again(); return; }
@@ -93584,7 +93601,7 @@ void main() {
   document.addEventListener('pointerlockerror', () => { noLock = true; });
   document.addEventListener('pointerlockchange', () => {
     const was = locked; locked = document.pointerLockElement === canvas;
-    if (locked) noLock = false; else if (was && mode === 'fly') pause();
+    if (locked) noLock = false; else if (was && mode === 'fly') { if (performance.now() - resumedAt > 1500) pause(); else noLock = true; }
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
@@ -93877,7 +93894,7 @@ void main() {
     if (mode === 'fly') { passTime(dt); const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
     if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
-    const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
+    const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? zoom < 1.3 ? 0.1 : 0.3 : 1;          // wide view: walls and seat right beside the eye must not be cut away
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== zn) { camera.fov = fov; camera.near = zn; camera.updateProjectionMatrix(); }
     if (cockpit && zoomTo < 0.42) zoom = zoomTo = 1;
     const out = mode === 'menu' ? 1 : 1 / Math.min(1, zoom), far = S.spec.CAM[0] * out, high = S.spec.CAM[1] * out, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu' && view !== 2;
@@ -94146,8 +94163,8 @@ void main() {
     if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend();
     FS.map.open(S); $('atlas').hidden = false; $('hud').hidden = true;
   }
-  function closeMap() { FS.map.close(); $('atlas').hidden = true; resume(); }
-  $('atlasX').onclick = closeMap; $('atlasMe').onclick = () => FS.map.centre(S);
+  function closeMap(byEsc) { FS.map.close(); $('atlas').hidden = true; resume(byEsc); }
+  $('atlasX').onclick = () => closeMap(); $('atlasMe').onclick = () => FS.map.centre(S);
   $('atlasLo').onclick = () => FS.map.lift(-150); $('atlasHi').onclick = () => FS.map.lift(150); $('atlasDel').onclick = () => FS.map.clearRoute();
   $('atlasGo').onclick = () => { closeMap(); FS.map.route.at = 0; autopilot(true); };
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
@@ -94320,7 +94337,10 @@ void main() {
     mode = 'paused'; freeze(); const m = FS.missions.current;
     openMenu('Paused', 'Paused', m && FS.missions.on ? `Mission: ${m.name}. ${words(m.text)}` : 'Press P or Continue to go on.', 'Continue');
   }
-  function resume() { mode = 'fly'; menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); grab(); }
+  // Back with Esc: the browser gives the mouse free on that very key press and refuses it for a second afterwards. Taking it at once would pause
+  // the flight again, so it stays free until the next click; steering works meanwhile
+  let resumedAt = 0;
+  function resume(byEsc) { mode = 'fly'; resumedAt = performance.now(); menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); if (byEsc === true) noLock = true; else grab(); }
   function fly(opts) {
     FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); hourNow = m.hour; } else hourNow = cfg.hour; FS.sky.setHour(hourNow);
     resetFlight(opts); started = true; book.flights++; saveBook(); doneAt = 0;
