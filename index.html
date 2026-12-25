@@ -38,6 +38,7 @@ button,input,select{font:inherit;color:inherit}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
 #ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fffdf4}
 #lids{position:fixed;inset:0;pointer-events:none;background:#000}
 #dim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent var(--hole,60%),rgba(0,0,0,.99) calc(var(--hole,60%) + 28%))}
 #nav{position:absolute;top:22px;left:50%;transform:translateX(-50%);text-align:center}
@@ -142,6 +143,7 @@ button,input,select{font:inherit;color:inherit}
 </head>
 <body>
 <canvas id="view" tabindex="-1"></canvas>
+<div id="flash" hidden></div>
 <canvas id="ov" hidden></canvas>
 
 <div id="dim" hidden></div>
@@ -83998,6 +84000,8 @@ float fsShadow() {
   // cast: true or {fragPars, fragColor} makes mat.userData.depthMaterial for the shadow pass.
   // Craters near the camera: the ground, runways and roads leave these circles open (x, z from FS.origin, radius squared), rubble.js puts the bowl in
   const PIT = { n: { value: 0 }, at: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) } };
+  // Land burnt by a nuclear bomb: x, z from FS.origin, radius
+  const BURN = { n: { value: 0 }, at: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) } };
   function patchLit(mat, opts) {
     const o = opts || {};
     mat.fog = false;
@@ -84019,8 +84023,9 @@ gl_Position = projectionMatrix * mvPosition;
 
       const lit = fs.indexOf('#include <lights_fragment_begin>') >= 0;
       fs = put(fs, 'void main() {', GLSL_LIT + (L.shade ? GLSL_SHADE : '') + (lit && L.near ? GLSL_SHADOW : '') + (o.fragPars || ''), true);
-      if (o.pits) { shader.uniforms.uPitN = PIT.n; shader.uniforms.uPit = PIT.at; fs = put(fs, 'void main() {', 'uniform int uPitN;\nuniform vec3 uPit[12];\n', true); fs = put(fs, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfor (int i = 0; i < 12; i++) { if (i >= uPitN) break; vec2 pd = vW.xz - uOrigin - uPit[i].xy; if (dot(pd, pd) < uPit[i].z) discard; }'); }
-      if (o.fragColor) fs = put(fs, '#include <color_fragment>', o.fragColor);
+      const ash = o.pits ? '\nfor (int i = 0; i < 3; i++) { if (i >= uBurnN) break; float bd = length(vW.xz - uOrigin - uBurn[i].xy) / max(uBurn[i].z, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.019, 0.017) + diffuseColor.rgb * 0.1, 0.96 * (1.0 - smoothstep(0.62, 1.0, bd + 0.09 * sin(atan(vW.z - uOrigin.y - uBurn[i].y, vW.x - uOrigin.x - uBurn[i].x) * 9.0)))); }' : '';
+      if (o.pits) { shader.uniforms.uBurnN = BURN.n; shader.uniforms.uBurn = BURN.at; shader.uniforms.uPitN = PIT.n; shader.uniforms.uPit = PIT.at; fs = put(fs, 'void main() {', 'uniform int uPitN, uBurnN;\nuniform vec3 uPit[12], uBurn[3];\n', true); fs = put(fs, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfor (int i = 0; i < 12; i++) { if (i >= uPitN) break; vec2 pd = vW.xz - uOrigin - uPit[i].xy; if (dot(pd, pd) < uPit[i].z) discard; }'); }
+      if (o.fragColor || ash) fs = put(fs, '#include <color_fragment>', (o.fragColor || '') + ash);
       if (o.fragNormal) fs = put(fs, '#include <normal_fragment_maps>', o.fragNormal);
       if (lit) {
         let lights = THREE.ShaderChunk.lights_fragment_begin;
@@ -84979,7 +84984,7 @@ void main() {
   }
 
   const sky = {
-    U, PIT, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, compile, setHour, makeTerrainMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };
@@ -87748,6 +87753,28 @@ void main() {
       for (let b = clamp((Z - R) >> 5, 0, 31); b <= clamp((Z + R) >> 5, 0, 31); b++) for (let a = clamp((X - R) >> 5, 0, 31); a <= clamp((X + R) >> 5, 0, 31); a++) for (let e = F.start[b * 32 + a]; e < F.start[b * 32 + a + 1] && felled < 60; e++) { const k = F.list[e], T = tc.trees, o = k * 4, dx = T[o] - X, dz = T[o + 1] - Z; if (dx * dx + dz * dz < R * R && (T[o + 3] % 1) > 0.005 && T[o + 2] - y < R && y - T[o + 2] < R + 14) { felled++; hurt(setTree(tc, k), dmg, dx, dz); } }
     }
   }
+  // The pressure front of a nuclear bomb has come from r0 to r1. Up to sure metres nothing stays, further out less and less. Only a few buildings
+  // near the camera come down block by block; for hundreds at once it is enough that the front hides them
+  function flatten(x, z, r0, r1, sure) {
+    if (!st) return; const S = Q(), goes = d => d <= sure || Math.random() > (d - sure) / 700; let shows = 5; st.near = Math.min(st.near, 0.05);
+    for (const s of st.sites.values()) for (const u of s.units) if (u.alive) { const d = Math.hypot(u.p.x - x, u.p.z - z); if (d >= r0 && d < r1) hitUnit(u, 1e5); }
+    for (let j = Math.floor((z - r1) / S); j <= Math.floor((z + r1) / S); j++) for (let i = Math.floor((x - r1) / S); i <= Math.floor((x + r1) / S); i++) {
+      const c = st.cells.get(keyOf(i, j)); if (!c || c.wait) continue; const P = c.parts, gone = goneIn(keyOf(i, j)); let hits = 0;
+      for (let k = 0; k < P.length / 9; k++) {
+        const o = k * 9, X = P[o] + c.x0, Z = P[o + 1] + c.z0, d = Math.hypot(X - x, Z - z); if (d < r0 || d >= r1 || c.hp && c.hp[k] <= 0 || !goes(d)) continue; hits++;
+        if (shows > 0 && P[o + 6] > 6 && Math.random() < 0.2) { shows--; breakIt(setPart(c, k), X - x, Z - z); continue; }
+        const at = setPart(c, k); if (MATTER[at.matter].fall === 'crumble' && Math.random() < 0.5) heap(at, 0.35); gone.add(k); hidePart(c, k); st.broken++;
+      }
+      if (hits > 30 && c.mesh) { const p = c.mesh.geometry.attributes.position; p.clearUpdateRanges(); p.needsUpdate = true; }
+      for (let q = 0; q < 16; q++) { const h = c.houses[q], X = c.x0 + (q & 3) * 1024, Z = c.z0 + (q >> 2) * 1024; for (let k = 0; k < h.length; k += 6) { if (!(h[k + 5] > 0)) continue; const d = Math.hypot(h[k] + X - x, h[k + 1] + Z - z); if (d < r0 || d >= r1 || !goes(d)) continue; const r = record(i * 4 + (q & 3), j * 4 + (q >> 2)), tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); r.h.push(h[k], h[k + 1], h[k + 5]); h[k + 5] = 0; if (tc) { r.on = r.on || tc; sizeHouse(tc, h[k], h[k + 1], 0); } } }
+    }
+    for (let j = Math.floor((z - r1) / 1024); j <= Math.floor((z + r1) / 1024); j++) for (let i = Math.floor((x - r1) / 1024); i <= Math.floor((x + r1) / 1024); i++) {
+      const tc = treeCell(i * 1024 + 1, j * 1024 + 1); if (!tc || !tc.trees) continue; const T = tc.trees, X = x - tc.x, Z = z - tc.z; let hits = 0, r = null;
+      for (let o = 0; o < T.length; o += 4) { const dx = T[o] - X, dz = T[o + 1] - Z, d2 = dx * dx + dz * dz; if (d2 < r0 * r0 || d2 >= r1 * r1 || T[o + 3] % 1 < 0.005 || !goes(Math.sqrt(d2))) continue; r = r || record(Math.round(tc.x / 1024), Math.round(tc.z / 1024)); r.t.push(T[o], T[o + 1], T[o + 3]); r.on = tc; T[o + 3] = Math.floor(T[o + 3]); hits++; }
+      if (hits) { st.trees += hits; for (const p of tc.parts) { const A = p.mesh.geometry.attributes.aI; if (A && !p.mesh.geometry.attributes.aS) { A.clearUpdateRanges(); A.needsUpdate = true; } } }
+    }
+    if (FS.terrain.touch) FS.terrain.touch();
+  }
   function far3(x, y, z, X, Z, Y, rot, w, d, h) { const c = Math.cos(rot), s = Math.sin(rot), dx = x - X, dz = z - Z, a = Math.max(0, Math.abs(dx * c + dz * s) - w / 2), b = Math.max(0, Math.abs(dz * c - dx * s) - d / 2), e = Math.max(0, Y - y, y - Y - h); return Math.sqrt(a * a + b * b + e * e); }
 
   function hitUnit(u, dmg) {
@@ -87871,7 +87898,7 @@ void main() {
 
     reset() { if (st) { heal(); st.razed = st.trees = 0; } },
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
-    probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
+    flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
     strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) hurt(o, o.type === 3 ? 99 : 6, 0, 0); },
     // For missions. Answers later: the result gets .site when it is ready (null if there is no room)
@@ -89701,6 +89728,7 @@ void main() {
       col: { wall: '#8A6A49', rail: '#A07B54', panel: '#1E2123', frame: '#D9D7D0', seat: '#9A744C', trim: '#5A422C' }, hood: { w: 0.41, y: -0.25, h: 0.065 }, frame: { bows: [{ z: -0.62, w: 0.43, h: 0.55, lean: 0.14, r: 0.009 }], grab: false }, panel: [[-0.39, -0.58, 0.39, -0.2]],
       on: [['pfd', -0.16, -0.39, [0.22, 0.175], { s: 'g' }], ['nav', 0.12, -0.39, [0.2, 0.175]], ['ias', 0.3, -0.335, 0.034, { hi: 220, step: 40 }], ['alt3', 0.3, -0.415, 0.034], ['g', 0.3, -0.495, 0.034], ['tach', -0.335, -0.36, 0.034, { hi: 3500, red: 2700, k: 0.9 }], ['fuel', -0.335, -0.445, 0.03], ['tog', -0.3, -0.535, 0, { n: 9, s: 0.034 }], ['knob', 0.06, -0.535, 0.026, { n: 4, s: 0.05 }], ['gear', 0.36, -0.54, 0.02], lamps(-0.02, -0.255, 0.1, 0.018, 2, ['STALL', 'CAUTION']), ...compass(0, -0.135, -0.86)] },
   };
+  FS.cockpits.b52 = Object.assign({}, FS.cockpits.c130, { mate: '#4C5257', legs: '#4C5257' });
 })();
 
 // ===== craft.js =====
@@ -90091,13 +90119,13 @@ void main() {
     }
     for (const [px, y, z, len, k, tail] of d.pods || []) for (const s of [-1, 1]) {
       const x = s * px, sec = span(d.wing)(px);
-      g.color('#DDE0E0').loft([r(x, y, z + 0.5, k * 0.8), r(x, y, z + 0.08, k * 0.86), r(x, y, z, k * 0.93), r(x, y, z + 0.12, k * 0.99), r(x, y, z + len * 0.35, k), r(x, y, z + len * 0.75, k * 0.86), r(x, y, z + len * 0.78, k * 0.78)]);
+      g.color(d.airline === 9 ? d.colors[0] : '#DDE0E0').loft([r(x, y, z + 0.5, k * 0.8), r(x, y, z + 0.08, k * 0.86), r(x, y, z, k * 0.93), r(x, y, z + 0.12, k * 0.99), r(x, y, z + len * 0.35, k), r(x, y, z + len * 0.75, k * 0.86), r(x, y, z + len * 0.78, k * 0.78)]);
       g.color('#101315').loft([r(x, y, z + 0.6, k * 0.82), r(x, y, z + 0.64, k * 0.82)], { capA: true });
-      g.color('#C9CDCE').loft([r(x, y, z + 0.1, k * 0.915), r(x, y, z - 0.02, k * 0.955), r(x, y, z + 0.1, k * 1.0)]);            // bright lip
+      g.color(d.airline === 9 ? d.colors[0] : '#C9CDCE').loft([r(x, y, z + 0.1, k * 0.915), r(x, y, z - 0.02, k * 0.955), r(x, y, z + 0.1, k * 1.0)]);            // bright lip
       g.color('#8C9294').box(x + s * k * 0.55, y + k * 0.72, z + len * 0.2, x + s * k * 0.58, y + k * 0.98, z + len * 0.45);     // strake
       g.color('#6A6E70').loft([r(x, y, z + len * 0.7, k * 0.72), r(x, y, z + len, k * 0.45), r(x, y, z + len * 1.18, k * 0.12)], { capA: true, capB: true });
-      if (tail) { sheet(g.color('#DDE0E0'), [[px - k * 0.8, y, z + len * 0.3, z + len * 1.0, 0.22], [stationAt(fine(d), z + len * 0.6)[1] * 0.6, y - k * 0.15, z + len * 0.2, z + len * 0.95, 0.26]], 0, 1, (a, b, h, zz) => [s * a, b + h, zz]); continue; }
-      sheet(g.color('#DDE0E0'), [[y + k * 0.8, 0, z + len * 0.25, z + len * 1.15, 0.3], [sec[1] - 0.05, 0, sec[2] + 0.3, sec[2] + (sec[3] - sec[2]) * 0.6, 0.3]], 0, 1, (a, b, h, zz) => [x + h, a, zz]);
+      if (tail) { sheet(g.color(d.airline === 9 ? d.colors[0] : '#DDE0E0'), [[px - k * 0.8, y, z + len * 0.3, z + len * 1.0, 0.22], [stationAt(fine(d), z + len * 0.6)[1] * 0.6, y - k * 0.15, z + len * 0.2, z + len * 0.95, 0.26]], 0, 1, (a, b, h, zz) => [s * a, b + h, zz]); continue; }
+      sheet(g.color(d.airline === 9 ? d.colors[0] : '#DDE0E0'), [[y + k * 0.8, 0, z + len * 0.25, z + len * 1.15, 0.3], [sec[1] - 0.05, 0, sec[2] + 0.3, sec[2] + (sec[3] - sec[2]) * 0.6, 0.3]], 0, 1, (a, b, h, zz) => [x + h, a, zz]);
     }
   }
   // ---------- details on the outside ----------
@@ -90465,7 +90493,7 @@ void main() {
     const d = D[name], id = name + (enemy ? '!' : ''), lin = FS.surfaces.lin, mat = skin(name, enemy);
     const look = enemy ? ['#4C4640', '#7F7A70', '#33302D', '#9E2B1F'] : d.look || ['#FFFFFF', '#B5BABC', '#FFFFFF', '#FFFFFF'];
     const C = { top: lin(look[0]), low: lin(look[1]), nose: lin(look[2]), mark: lin(look[3]), dark: lin('#1E2122'), black: lin('#0A0B0C'), white: [1, 1, 1] };
-    if (d.colors) { C.wing = lin(d.skin === 'liner' ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
+    if (d.colors) { C.wing = lin(d.skin === 'liner' && d.airline !== 9 ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
     if (enemy && d.skin) C.wing = C.fin = lin('#7A2A22');
     const group = new THREE.Group(), p = { group, d, moving: [], flames: [] };
     add(group, once(id, g => shell(g, d, C)), mat);
@@ -90565,9 +90593,9 @@ void main() {
     'R-73': { l: 2.93, r: 0.085, fins: [[0.3, 0.5, 0.19, 0.12], [0.55, 0.78, 0.2, 0.14], [2.4, 2.82, 0.255, 0.22]], tip: 0.14 }, 'K-13': { l: 2.83, r: 0.064, fins: [[0.36, 0.62, 0.2, 0.2], [2.35, 2.8, 0.28, 0.3]], tip: 0.1 },
     'R-27': { l: 4.08, r: 0.115, fins: [[0.75, 1.0, 0.2, 0.12], [1.5, 1.95, 0.39, -0.12], [3.35, 3.8, 0.385, 0.3]], tip: 0.5 }, 'Magic 2': { l: 2.75, r: 0.079, fins: [[0.32, 0.5, 0.16, 0.1], [0.55, 0.8, 0.22, 0.16], [2.3, 2.7, 0.33, 0.3]], tip: 0.14 },
     'Super 530D': { l: 3.8, r: 0.131, fins: [[1.5, 3.05, 0.31, 1.0], [3.35, 3.7, 0.45, 0.2]], tip: 0.55 }, 'MICA IR': { l: 3.1, r: 0.08, fins: [[1.0, 2.4, 0.16, 0.5], [2.7, 3.02, 0.28, 0.2]], tip: 0.12 },
-    Meteor: { l: 3.65, r: 0.089, fins: [[3.2, 3.55, 0.31, 0.2]], tip: 0.4, inlets: true }, ASRAAM: { l: 2.9, r: 0.083, fins: [[2.55, 2.86, 0.225, 0.2]], tip: 0.1 }, 'IRIS-T': { l: 2.94, r: 0.064, fins: [[0.95, 2.2, 0.11, 0.4], [2.55, 2.9, 0.22, 0.2]], tip: 0.1 },
+    'B61 nuclear bomb': { l: 3.58, r: 0.17, fins: [[2.85, 3.5, 0.29, 0.4]], tip: 0.75 }, Meteor: { l: 3.65, r: 0.089, fins: [[3.2, 3.55, 0.31, 0.2]], tip: 0.4, inlets: true }, ASRAAM: { l: 2.9, r: 0.083, fins: [[2.55, 2.86, 0.225, 0.2]], tip: 0.1 }, 'IRIS-T': { l: 2.94, r: 0.064, fins: [[0.95, 2.2, 0.11, 0.4], [2.55, 2.9, 0.22, 0.2]], tip: 0.1 },
   };
-  const KIND = { heat: 'AIM-9 Sidewinder', radar: 'AIM-120 AMRAAM', long: 'AIM-54 Phoenix', ground: 'AGM-65 Maverick' }, storeOf = (kind, name) => STORES[name] || STORES[KIND[kind]];
+  const KIND = { heat: 'AIM-9 Sidewinder', radar: 'AIM-120 AMRAAM', long: 'AIM-54 Phoenix', ground: 'AGM-65 Maverick', nuke: 'B61 nuclear bomb' }, storeOf = (kind, name) => STORES[name] || STORES[KIND[kind]];
   // Half the height and width it takes, hanging as an X
   const reach = (kind, name, kg) => { if (kind === 'bomb' || kind === 'laser') return (kind === 'laser' ? 0.25 : 0.2) * Math.cbrt((kg || 227) / 227) * 1.02; const q = storeOf(kind, name); return Math.max(q.r + 0.04, Math.max(...q.fins.map(f => f[2])) * 0.72); };
   function fin(g, a, z0, z1, r, half, back, thin) {                                        // one flat fin at angle a, both sides
@@ -90651,7 +90679,7 @@ void main() {
     const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], free = [];
     for (const [kind, n, label, kg, where] of load) if (!where) for (let k = 0; k < Math.ceil(n / 2); k++) free.push({ kind, half: reach(kind, label, kg), x: 0 });
     if (free.length) {
-      const gear = K.RETRACT ? Math.abs(K.WHEELS[1].x) : -9, wide = K.WHEELS[1].r * 0.7 + 0.12, end = (load.some(l => l[4] === 'tip') ? 0.8 : 0.88) * tip, need = free.reduce((q, f) => q + 2 * f.half + 0.14, 0), from = { f16: 2.3, gripen: 2.1, f4: 4.34 }[name] || Math.max(0.27 * tip, 1.15), air = free.length > 1 ? clamp((Math.min(end, from + free.length * 1.6) - from - need) / (free.length - 1), 0, 1.1) : 0;
+      const gear = K.RETRACT ? Math.abs(K.WHEELS[1].x) : -9, wide = K.WHEELS[1].r * 0.7 + 0.12, end = (load.some(l => l[4] === 'tip') ? 0.8 : 0.88) * tip, need = free.reduce((q, f) => q + 2 * f.half + 0.14, 0), from = { b52: 3, f16: 2.3, gripen: 2.1, f4: 4.34 }[name] || Math.max(0.27 * tip, 1.15), air = free.length > 1 ? clamp((Math.min(end, from + free.length * 1.6) - from - need) / (free.length - 1), 0, 1.1) : 0;
       // F-16, Gripen and F-4: the models have fuel tanks further in
       let x = free.length > 1 ? from : Math.max(from, 0.45 * tip) - free[0].half;
       {                                                          // the inmost place starts where the wing is free of the body and the intakes
@@ -90672,7 +90700,7 @@ void main() {
       const deep = rail ? 0.02 : half + (big ? 0.12 : Array.isArray(own) && Math.abs(x) < 1.6 ? own[0] ? 0.03 : 0.2 : 0.08), at = [x + (rail ? s * 0.13 : 0), y - deep, z];
       const m = add(G, storeGeo(kind, label), M.parts, { at }); if (big) m.scale.setScalar(Math.cbrt((kg || 227) / 227));
       if (own === 'own') m.userData.own = true;
-      if ((d.jets || d.own) && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
+      if ((d.jets || d.own || name === 'b52') && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
       if (q === n - 1 && !where) pair += Math.ceil(n / 2);
       spots.push(m);
     }
@@ -90913,6 +90941,9 @@ void main() {
   liner('g650', { wl: true, name: 'Gulfstream G650', len: 30.4, span: 30.4, r: 1.3, S: 119, kg: 36000, sweep: 33, cr: 6.4, ct: 1.6, tee: true, fh: 4, fc: 5.4, stab: 10.6, sc: 2.7, tailEng: [0.82, 4.4], T: 150000, mach: 0.92, shift: 1.2, mz: 1.5, yoke: true, colors: ['#ECEBE6', '#B9BEC0', '#1F2A33', '#B98534'], airline: 0 });
   liner('c130', { name: 'C-130 Hercules', len: 34.4, span: 40.4, r: 2.15, S: 162, kg: 60000, high: true, sweep: 0, cr: 4.9, ct: 2.5, th: 0.15, fh: 7.4, fc: 6.4, stab: 16, sc: 4.2, prop: [[0.25, 0.51], 2.05, 162], blades: 4, cargo: true, gx: 2.2, colors: ['#6B7364', '#6B7364', '#5F6758', '#5F6758'], airline: 9 });
   FS.flight.SPECS.a380.forEach(k => { k.REV = 0.18; });        // reversers on the two inner engines only
+  // B-52H: two engines in each of the four pods; loaded for a mission of a few hours. The crew has ejection seats
+  liner('b52', { name: 'B-52 Stratofortress', len: 48.5, span: 56.4, r: 1.62, up: 1.12, S: 370, kg: 120000, high: true, sweep: 35, cr: 9.4, ct: 3.6, th: 0.13, fh: 8.6, fc: 8.2, stab: 16.9, sc: 5.2, eng: [[0.37, 1.02, 5.6], [0.65, 1.02, 5.6]], T: 608000, mach: 0.86, cargo: true, gx: 2.4, cd: 0.0145, yoke: true, colors: ['#5B6166', '#5B6166', '#50565B', '#50565B'], airline: 9 });
+  FS.flight.SPECS.b52[0].bomber = FS.flight.SPECS.b52[1].bomber = true; FS.flight.SPECS.b52[0].REV = FS.flight.SPECS.b52[1].REV = 0;
   // ---- fighters
   fighter('fa18', { name: 'F/A-18 Hornet', two: true, len: 17.1, span: 12.3, S: 38, kg: 15500, g: 7.5, mil: 98000, ab: 158000, mach: 1.8, sweep: 24, cr: 4.2, ct: 1.6, w: 1.25, sep: 0.5, nr: 0.44, in: 'f22', inX: 1.15, inY: -0.1, inSize: 0.85, inZ: 2.6, lerx: true, tails: 2, finX: 1.25, cant: 20, fh: 2.5, finZ: -1.7, stab: 6.8, look: ['#76808A', '#8F999F', '#6A737B', '#1F2A33'], racks: 2, tanks: [[0, -1.3, 0.4, 4.6, 0.36]] });
   fighter('f35', { name: 'F-35B Lightning II', like: 'f22', len: 15.7, span: 10.7, S: 42.7, kg: 17000, g: 7, mil: 120000, ab: 182000, mach: 1.6, sweep: 34, cr: 5.4, ct: 1.5, w: 1.75, deep: 1.25, nr: 0.62, in: 'f22', inX: 1.25, shelf: true, tails: 2, finX: 1.35, cant: 25, fh: 2.5, stab: 6.9, look: ['#5F676B', '#747D81', '#555C60', '#474E52'] });
@@ -90934,7 +90965,7 @@ void main() {
     ['Airliners', ['a320', 'b737', 'b787', 'b777', 'b747', 'a380', 'concorde', 'crj', 'atr72', 'g650']],
     ['Fighters', ['f15', 'f22', 'f14', 'su27', 'mig29', 'mirage', 'mig21']],
     ['Multirole', ['f16', 'fa18', 'f35', 'f4', 'typhoon', 'rafale', 'gripen']],
-    ['Attack and bombers', ['a10', 'f117']],
+    ['Attack and bombers', ['a10', 'f117', 'b52']],
     ['Spy and transport', ['sr71', 'c130']],
   ];
   const ABOUT = {
@@ -90943,7 +90974,7 @@ void main() {
     spitfire: 'Light on the controls and very good at turning. Guns only.', mustang: 'Fast, with range to spare. Keep your speed and it wins.', bf109: 'Small and strong in the climb. Narrow, but quick.', lightning: 'Two engines, two tails, one pilot in the middle.',
     a320: 'The everyday airliner. The computer flies with you; the weight does not.', b737: 'The most common Boeing there is.', b787: 'Long, thin wings that hardly want to come down.', b777: 'Two of the largest engines in the world.', b747: 'Four engines and 280 tonnes. Think ahead: it answers slowly.', a380: 'Two full decks and 450 tonnes. The largest of them all.', concorde: 'Twice the speed of sound with passengers on board. Lands nose high and fast.', crj: 'Slim regional jet with its engines at the tail.', atr72: 'Propellers, short runways, short hops.', g650: 'A private jet nearly as fast as sound.',
     f16: 'Small, simple and very quick to roll.', f15: 'Big, fast and high. Mach 2 when the air gets thin.', f22: 'Holds a turn where others stall. Its nozzles push the nose up into a cobra: hold {KeyU}.', f35: 'The version that lands like a helicopter: {KeyH} opens the lift fan and turns the nozzle down. Then W and S set the speed, the throttle keys climb and sink.', fa18: 'Made for carriers: good at low speed and high nose angles.', f14: 'Broad wings, two engines and a crew of two.', f4: 'Heavy, smoky and fast in a straight line.', typhoon: 'Small wings in front, a big one behind: made for turning.', rafale: 'French all-rounder, light on its feet.', gripen: 'The smallest modern fighter here. Cheap to run, hard to hit.', mirage: 'A pure delta wing: superb first turn, then it needs speed again.', su27: 'Large, graceful, and the plane that made the cobra famous. Hold {KeyU}.', mig29: 'Two engines in a short body. Climbs like a lift and can fly the cobra: hold {KeyU}.', mig21: 'Tiny wings and an engine. Fast, but do not turn slowly.',
-    a10: 'Slow, tough and built around its gun: 65 shells a second, made for tanks.', f117: 'Radar hardly sees it. Fly by night, straight and steady, drop two guided bombs and leave. Hopeless in a dogfight.', sr71: 'Three times the speed of sound, if you give it height and time. It took pictures, jammed the missiles fired at it and outran the rest.', c130: 'Transport: four propellers and a big belly. Takes off almost anywhere.',
+    a10: 'Slow, tough and built around its gun: 65 shells a second, made for tanks.', b52: 'Eight engines and two nuclear bombs. Climb above 10,000 feet, drop, and turn away at once: the pressure front chases you.', f117: 'Radar hardly sees it. Fly by night, straight and steady, drop two guided bombs and leave. Hopeless in a dogfight.', sr71: 'Three times the speed of sound, if you give it height and time. It took pictures, jammed the missiles fired at it and outran the rest.', c130: 'Transport: four propellers and a big belly. Takes off almost anywhere.',
   };
   const FOES = ['f16', 'su27', 'mig29', 'f15', 'typhoon', 'mig21'], WAR = ['spitfire', 'bf109', 'mustang'];
   // The hand-made ones of flight.js: true take-off weights and thrust. Speeds grow with the root of the weight, legs with the weight
@@ -90991,6 +91022,7 @@ void main() {
     rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 4, 'Meteor'], ['laser', 2, 'Guided bomb', 227]] },
     gripen: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 120, 28, [[-0.4, -0.52, -3.5]]]]), load: [['heat', 2, 'IRIS-T', 0, 'tip'], ['radar', 2, 'Meteor'], ['laser', 2, 'GBU-49 guided bomb', 227]] },
     a10: { role: 'Ground attack', gun: gun('30 mm Avenger', [['gau8', 1174, 65, [[0, -0.1, -7.5]]]], { cool: 9 }), load: [['heat', 2, 'AIM-9 Sidewinder'], ['ground', 4, 'AGM-65 Maverick'], ['bomb', 4, 'Mk 82 bomb', 227]] },
+    b52: { role: 'Strategic bomber, nuclear', load: [['nuke', 2, 'B61 nuclear bomb', 320, [[0, 0]]], ['bomb', 6, 'Mk 84 bomb', 907]] },
     f117: { role: 'Stealth bomber: two bombs, no gun, no missiles', load: [['laser', 2, 'GBU-27 guided bomb', 907]], bay: true, seen: 0.12, flares: 0 },
     sr71: { role: 'Spy plane: unarmed, jams missiles', load: [], jam: true, flares: 0 },
     spitfire: { role: 'Interceptor', gun: gun('2 × 20 mm, 4 × .303', [['hispano', 240, 22, both([[1.8, -0.435, -1.52]])], ['b303', 1400, 77, both([[2.46, -0.35, -1.27], [2.78, -0.31, -1.24]])]], { cool: 12 }), load: [], flares: 0 },
@@ -91644,6 +91676,71 @@ void main() {
   FS.damage = { rig, forget: R => shared.delete(R.key), update, pieces, create(s, w) { scene = s; world = w; }, clear() { while (pieces.length) drop(0); } };
 })();
 
+// ===== nuke.js =====
+// A nuclear bomb (B61, set to about ten kilotons): white flash, fireball, a pressure front that runs out at the speed of sound and takes
+// everything with it, a cloud that climbs for a minute, and land that stays burnt until the next flight. combat.js drops it, ground.js breaks what stands
+(function () {
+  'use strict';
+  const V3 = THREE.Vector3, N = 210, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
+  const KILL = 1000, HURT = 2700, FLAT = 950, WIDE = 1700;                      // metres: plane destroyed / shaken; all gone / some gone
+  const front = t => 345 * t + 190 * (1 - Math.exp(-3 * t));                     // how far the pressure front has come
+  let st = null;
+  const mt = new THREE.Matrix4(), q0 = new THREE.Quaternion(), va = new V3(), vb = new V3(), col = new THREE.Color(), gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
+
+  function material() {
+    return FS.sky.patchLit(new THREE.MeshLambertMaterial({}), { key: 'nuke', vertexPars: '\nattribute vec2 iHot;\nvarying vec2 vHot;\nvarying vec3 vOb;\n', vertexMain: '\n  vHot = iHot; vOb = position * 2.1 + instanceMatrix[3].xyz * 0.0013;\n',
+      fragPars: '\nvarying vec2 vHot;\nvarying vec3 vOb;\nfloat nkH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat nkN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(nkH(i), nkH(i + vec3(1, 0, 0)), f.x), mix(nkH(i + vec3(0, 1, 0)), nkH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(nkH(i + vec3(0, 0, 1)), nkH(i + vec3(1, 0, 1)), f.x), mix(nkH(i + vec3(0, 1, 1)), nkH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n',
+      fragColor: '\n  if (nkH(vec3(gl_FragCoord.xy, 1.0)) > vHot.y) discard;\n  float nk = 0.6 * nkN(vOb * 1.6) + 0.4 * nkN(vOb * 4.3);\n  diffuseColor.rgb *= 0.55 + 0.8 * nk;\n',
+      fragNormal: '\n normal = normalize(normal + (vec3(nkN(vOb * 3.1), nkN(vOb.zxy * 3.1 + 7.0), nkN(vOb.yzx * 3.1 + 13.0)) - 0.5) * 1.1);\n',
+      fragOut: '\n gl_FragColor.rgb += mix(vec3(1.6, 0.28, 0.03), vec3(9.0, 5.5, 2.2), clamp(vHot.x, 0.0, 1.0)) * vHot.x * (0.25 + 1.3 * nk * nk);\n' });
+  }
+  function make() {
+    const g = new THREE.IcosahedronGeometry(1, 2), mesh = new THREE.InstancedMesh(g, material(), N); st.hot = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iHot', st.hot);
+    mesh.frustumCulled = false; mesh.visible = false; mesh.setColorAt(0, col.setRGB(1, 1, 1)); st.scene.add(mesh); st.mesh = mesh;
+    // Each ball of the cloud has its own place in it. part: 0 cap (a rolling ring), 1 filling of the cap, 2 stem, 3 dust running along the ground, 4 pressure front
+    st.balls = []; for (let i = 0; i < N; i++) st.balls.push({ part: i < 78 ? 0 : i < 92 ? 1 : i < 132 ? 2 : i < 158 ? 3 : 4, a: rnd(0, TAU), b: rnd(0, TAU), u: Math.random(), s: rnd(0.75, 1.25) });
+    let k = 0; for (const b of st.balls) if (b.part === 4) b.a = k++ / 52 * TAU;
+  }
+  function start(x, y, z) {
+    if (!st) return; if (!st.mesh) make(); st.world.ground(x, z, gnd); const water = gnd.water;
+    st.now = { x, y: gnd.h, z, t: 0, done: 0, met: false, water }; st.scars.unshift({ x, z, r: 0 }); if (st.scars.length > 3) st.scars.pop();
+    if (!water && FS.ground) FS.ground.crater(x, z, 42); FS.sound.nuke(Math.hypot(x - st.me.x, y - st.me.y, z - st.me.z)); st.flash = 1;
+  }
+  function draw(n) {
+    const t = n.t, M = st.mesh, H = st.hot.array, fade = clamp((170 - t) / 45, 0, 1), top = 3300 * (1 - Math.exp(-t / 27)) + 60, R = 90 + 560 * (1 - Math.exp(-t / 21)), tube = 80 + 350 * (1 - Math.exp(-t / 17)), birth = clamp(t / 0.5, 0, 1), heat = Math.exp(-t / 7), ring = front(t), wind = 3.2 * t;
+    st.balls.forEach((b, i) => {
+      let x = 0, y = 0, z = 0, s = 0, hot = 0, c = 0.5, show = fade, sy = 1;
+      if (b.part === 0) { const roll = b.b - t * 0.5 / (1 + t * 0.03), r = R + tube * 0.72 * Math.cos(roll); x = Math.cos(b.a) * r; z = Math.sin(b.a) * r; y = top + tube * 0.62 * Math.sin(roll); s = tube * 0.62 * b.s; hot = 2.4 * heat * (0.5 + 0.5 * Math.cos(roll + 2.6)) + 1.6 * Math.exp(-t / 2.2); c = 0.42 + 0.22 * Math.sin(roll) * 0.5 + 0.1; }
+      else if (b.part === 1) { const r = R * 0.7 * Math.sqrt(b.u); x = Math.cos(b.a) * r; z = Math.sin(b.a) * r; y = top + tube * (0.2 + 0.45 * (1 - b.u)); s = tube * 0.85 * b.s; hot = 1.5 * Math.exp(-t / 2.4); c = 0.6; }
+      else if (b.part === 2) { const u = (b.u + t * 0.018) % 1, w = 62 + 55 * Math.pow(1 - u, 3) + 40 * u, a = b.a + t * 0.12 + u * 3; x = Math.cos(a) * w * 0.7; z = Math.sin(a) * w * 0.7; y = u * top; s = (70 + 45 * b.s) * clamp(t / 4, 0.1, 1) * (1 + 0.5 * u); hot = 1.1 * heat * u; c = 0.36; }
+      else if (b.part === 3) { const g = 900 * (1 - Math.exp(-t / 9)) * (0.35 + 0.65 * b.u); x = Math.cos(b.a) * g; z = Math.sin(b.a) * g; s = (45 + 85 * (1 - Math.exp(-t / 9))) * b.s; sy = 0.5; y = s * 0.2; c = n.water ? 0.75 : 0.34; show = clamp((75 - t) / 30, 0, 1); }
+      else { x = Math.cos(b.a) * ring; z = Math.sin(b.a) * ring; s = 24 + ring * 0.055; sy = 0.55; y = s * 0.15; c = n.water ? 0.8 : 0.46; show = clamp(1.15 - ring / 2300, 0, 0.8); }
+      if (b.part > 2) { st.world.ground(n.x + x, n.z + z, gnd); y += gnd.h - n.y; } else { x += wind * y / 3300; }
+      if (show <= 0) s = 0; mt.compose(va.set(n.x + x - FS.origin.x, n.y + y, n.z + z - FS.origin.z), q0, vb.set(s * birth, s * birth * sy, s * birth)); M.setMatrixAt(i, mt); H[i * 2] = hot; H[i * 2 + 1] = show >= 1 ? 2 : show; M.setColorAt(i, col.setRGB(c, c * 0.93, c * 0.84));
+    });
+    M.instanceMatrix.needsUpdate = M.instanceColor.needsUpdate = st.hot.needsUpdate = true; M.visible = true;
+  }
+  function light() {                                            // the flash fills the eyes, wherever they look
+    const e = st.el || (st.el = document.getElementById('flash')); if (!e) return; const v = st.flash > 0.01 ? clamp(st.flash, 0, 1) : 0; if (v === st.shown) return; st.shown = v; e.hidden = v <= 0; e.style.opacity = v.toFixed(2);
+  }
+  function burnt() { const B = FS.sky.BURN; if (!B) return; st.scars.forEach((s, i) => B.at.value[i].set(s.x - FS.origin.x, s.z - FS.origin.z, s.r)); B.n.value = st.scars.length; }
+
+  FS.nuke = {
+    KILL, HURT, FLAT, start, front,
+    get now() { return st && st.now; },
+    create(scene, world) { st = { scene, world, now: null, scars: [], flash: 0, shown: 0, me: { x: 0, y: 0, z: 0 }, mesh: null, balls: [], ox: 0, oz: 0 }; },
+    clear() { if (!st) return; st.now = null; st.scars.length = 0; st.flash = 0; if (st.mesh) st.mesh.visible = false; burnt(); light(); },
+    // Returns what the pressure front does to the plane in this step: 0..1, or 2 = destroyed, or 0
+    update(dt, me) {
+      if (!st) return 0; st.me = me; if (st.flash > 0) { st.flash = st.flash > 0.02 ? st.flash * Math.exp(-dt / 1.15) : 0; light(); } if (FS.origin.x !== st.ox || FS.origin.z !== st.oz) { st.ox = FS.origin.x; st.oz = FS.origin.z; burnt(); }
+      const n = st.now; if (!n) return 0; n.t += dt; const r = front(n.t); let blow = 0;
+      if (n.done < WIDE && (r > n.done + 28 || r > WIDE)) { const to = Math.min(r, WIDE); if (FS.ground) FS.ground.flatten(n.x, n.z, n.done, to, FLAT); n.done = to; const s = st.scars[0]; if (s) s.r = Math.min(to, 1250); burnt(); }
+      if (!n.met) { const d = Math.hypot(me.x - n.x, me.y - n.y, me.z - n.z); if (r >= d) { n.met = true; blow = d < KILL ? 2 : d < HURT ? 1 - (d - KILL) / (HURT - KILL) : 0; } }
+      if (n.t > 170) { st.now = null; st.mesh.visible = false; } else draw(n); return blow;
+    },
+  };
+})();
+
 // ===== combat.js =====
 // Gun, missiles, flares, enemy pilots, anti-air, smoke and fire, and the aiming overlay. World coordinates throughout;
 // only drawn positions subtract FS.origin.
@@ -91663,7 +91760,7 @@ void main() {
   };
   let world = null, scene = null, kind = 'jet', arcade = false;
   let armed = false, on = false, roam = true, roamT = 20, foes = 0, rearmed = true, wave = 0, waveT = 0, kills = 0;
-  let flares = 20, reload = 0, shotT = 0, flareT = 0, lock = 0, target = null, incoming = 1e9, hitT = 0, clock = 0;
+  let flares = 20, reload = 0, slowT = 0, shotT = 0, flareT = 0, lock = 0, target = null, incoming = 1e9, hitT = 0, clock = 0;
   // Anti-air. range, near, top (metres), low: closer to the ground than this it cannot see you, lock: seconds of sight before it
   // shoots, wait: between two missiles, g / burn / life / drag of its missile
   const AIR = {
@@ -91682,9 +91779,10 @@ void main() {
     heat: { air: true, far: 5000, cone: 0.965, lock: 1.1, burn: 3, g: 38, life: 11, drag: 0.00007, push: 330, size: [1, 1, 1] },
     radar: { air: true, far: 14000, cone: 0.94, lock: 2.2, burn: 4.5, g: 30, life: 24, drag: 0.00004, push: 330, size: [1.3, 1.3, 1.25] },
     long: { air: true, far: 26000, cone: 0.92, lock: 3, burn: 8, g: 22, life: 45, drag: 0.000032, push: 300, size: [2.4, 2.4, 1.35] },
-    ground: { ground: true, far: 9000, cone: 0.95, lock: 1.3, burn: 3.5, g: 20, life: 26, drag: 0.0001, push: 190, size: [2.2, 2.2, 0.9], blast: [20, 60] },
+    ground: { ground: true, far: 9000, cone: 0.95, lock: 1.3, burn: 3.5, g: 20, life: 26, drag: 0.0001, push: 190, size: [2.2, 2.2, 0.9], blast: [36, 150] },
     laser: { ground: true, drop: true, far: 14000, cone: 0.55, lock: 1.2 },
     bomb: { ground: true, drop: true, far: 0, cone: 1, lock: 1 },
+    nuke: { ground: true, drop: true, far: 0, cone: 1, lock: 1 },
   };
   let plan = null, stores = [], sel = 0, rounds = 0, jamT = 0, jamWait = 0, emptyT = 0, fallAt = null, fallS = 0, barrels = [];
   const store = () => stores[sel] || null, leftAll = () => stores.reduce((n, s) => n + s.left, 0);
@@ -91971,7 +92069,7 @@ void main() {
       if (!hit && FS.ground && m.t > 0.5 && m.p.y < gnd.h + 150 && (FS.ground.probe(m.p.x, m.p.y, m.p.z, 0.8, false) || FS.ground.probe(m.p.x - dx / 2, m.p.y - dy / 2, m.p.z - dz / 2, 0.8, false))) hit = true;
       if (hit || m.p.y < gnd.h || m.t > (K ? K.life : 11)) {
         m.on = false; boom(m.p, hit ? 0.9 : 0.6);
-        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [16, 42]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { FS.ground.scorch(m.p.x, m.p.z, 7.5); FS.ground.crater(m.p.x, m.p.z, m.S && m.S.blast ? 3.4 : 1.8); } }
+        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); for (let i = 0; i < (big ? 16 : 8); i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
       }
       if (m.t < motor) for (let q = 0; q < 2; q++) {           // thick and white while it burns; it spreads and fades for seconds
         const b = q * 0.5 * dt; puff(m.p.x - dir.x * 3 - m.v.x * b, m.p.y - dir.y * 3 - m.v.y * b, m.p.z - dir.z * 3 - m.v.z * b, rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(3.5, 5.5), 1.3, 7.5, 0.93, 0.93, 0.94, 0.62);
@@ -91991,7 +92089,7 @@ void main() {
   // ---------- bombs ----------
   const NB = 16, bombs = [], NOSE = new V3(0, 0, -1), hitAt = new V3(), dropP = new V3(), dropV = new V3(), aimAt = new V3();
   let bMesh = null;
-  for (let i = 0; i < NB; i++) bombs.push({ on: false, p: new V3(), v: new V3(), t: 0, kg: 227, target: null, spot: new V3(), guided: false });
+  for (let i = 0; i < NB; i++) bombs.push({ on: false, p: new V3(), v: new V3(), t: 0, kg: 227, target: null, spot: new V3(), guided: false, k: 'bomb' });
   // Where a bomb let go now would land. Returns the seconds of fall
   function fallTo(p, v, out) {
     // The exact curve, looked at every quarter of a second, then the moment of the hit narrowed down to a few centimetres
@@ -92009,7 +92107,7 @@ void main() {
   }
   function release(s) {
     const b = bombs.find(x => !x.on); if (!b) return false;
-    b.on = true; b.t = 0; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
+    b.on = true; b.t = 0; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
     rackOf(s, b.p, b.v); if (b.target) b.spot.copy(b.target.p); else fallTo(b.p, b.v, b.spot);
     FS.sound.release(); return true;
   }
@@ -92029,7 +92127,9 @@ void main() {
     }
     bMesh.instanceMatrix.needsUpdate = true;
   }
+  const reachOf = (k, kg) => k === 'nuke' ? FS.nuke.FLAT : 26 * Math.cbrt((kg || 227) / 227);
   function explode(b) {
+    if (b.k === 'nuke') { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
     const s = Math.cbrt(b.kg / 227), r = 26 * s, d = b.p.distanceTo(me.p); boom(b.p, 1.5 * s);
     for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, q = rnd(8, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 34) * s, Math.sin(a) * q, rnd(1.6, 3.8), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
     if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
@@ -92261,7 +92361,7 @@ void main() {
     if (jamT > 0) for (const m of ms) if (m.on && m.target === me && Math.random() < dt * 1.6) m.target = null;
     if (input.flare && flareT <= 0 && flares > 0) { flareT = 0.6; flares -= 2; dropFlares(me.p, me.v, 4); FS.sound.flare(); }
     if (arcade) {
-      if ((reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n); if (s) s.left++; if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
+      if ((reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
     }
   }
   // Where to point the nose so that the bullets meet the enemy
@@ -92352,7 +92452,7 @@ void main() {
     get hp() { return health(); }, me, get wave() { return wave; }, get kills() { return kills; }, get incoming() { return incoming; }, get threat() { return threat; }, get heat() { return me.heat || 0; }, get hot() { return !!me.hot; }, get razed() { return razed; }, set flak(v) { flak = v; }, AIR, get lock() { return lock; }, get target() { return target; },
 
     create(sc, w) {
-      scene = sc; world = w;
+      scene = sc; world = w; if (FS.nuke) FS.nuke.create(sc, w);
       makeParticles();
       bGeo = new THREE.InstancedBufferGeometry(); bGeo.instanceCount = BN;                         // one ribbon per shell: head, way back to its tail, half width
       bGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); bGeo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -92395,7 +92495,7 @@ void main() {
       bl.fill(0); pl.fill(0); events.length = 0;
       wave = kills = 0; fill(); reload = 2; lock = 0; target = null; incoming = 1e9; hitT = 0;
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
-      if (FS.ground) { FS.ground.reset(); }
+      if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
       again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
     },
@@ -92446,6 +92546,12 @@ void main() {
           if (me.rig && me.rig.broken && world.padW(S.p.x, S.p.z) > 0.9) { me.rig.repair(); S.dmg = me.rig.state; events.push(['Repaired', 'The ground crew fixed your plane']); }
           if (armed && !rearmed && world.padW(S.p.x, S.p.z) > 0.9) { rearmed = true; fill(); events.push(['Rearmed', 'Everything is loaded again']); }
         } else if (!S.onGround) rearmed = false;
+        if (FS.nuke) {                                           // the pressure front reaches the player, and every enemy in its way
+          const blow = FS.nuke.update(dt, me.p), n = FS.nuke.now;
+          if (blow === 2) end = 'Caught by your own nuclear bomb';
+          else if (blow > 0 && me.rig) { a4.subVectors(me.p, n).normalize(); S.v.x += a4.x * 28 * blow; S.v.y += 14 * blow; S.v.z += a4.z * 28 * blow; S.w.x += rnd(-0.6, 0.6) * blow; S.w.z += rnd(-1.6, 1.6) * blow; for (let i = 0; i < 3; i++) { b1.set(rnd(-0.4, 0.4) * me.rig.dim.x, 0, rnd(-0.4, 0.4) * me.rig.dim.z); if (me.rig.nearest(b1, b3)) me.rig.hit(b3.clone(), 0.9, 1.6 * blow, me.v, me.w, true); } FS.sound.crunch(); events.push(['Pressure front', blow > 0.5 ? 'That was far too close' : 'Hold on']); }
+          if (n && n.t < 8) for (const e of enemies) if (e.alive) { const d = e.p.distanceTo(a4.set(n.x, n.y, n.z)); if (d < FS.nuke.front(n.t) && d < 1600) down(e); }
+        }
         threat = ''; if (FS.ground && armed && me.alive && !airliner && (custom ? forced : flak && !peace)) antiAir(dt, S);
         moveMissiles(dt); moveBombs(dt); moveBullets(dt); moveFlares(dt);
         if (me.rig && me.rig.broken && health() < 80 && (tick & 3) === 0) puff(me.p.x, me.p.y, me.p.z, 0, 1, 0, 1.8, 2, 6, 0.13, 0.13, 0.13, 0.5);
@@ -92554,7 +92660,7 @@ void main() {
         g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); let pen = false;
         for (let i = 1; i <= 26; i++) { const t = fallS * i / 26; project(dropP.x + dropV.x * t, dropP.y + dropV.y * t - 0.5 * G * t * t, dropP.z + dropV.z * t, o); if (!o.front) { pen = false; continue; } if (pen) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); pen = true; }
         g.stroke(); g.setLineDash([]);
-        const words = `${near ? 'RELEASE' : onIt ? 'Fly toward the target' : 'Bomb hits here'}   ${km.toFixed(1)} km, ${fallS.toFixed(0)} s`, seen = ringAt(fallAt, 26 * Math.cbrt((W.kg || 227) / 227), col, true) && o.x > 20 && o.x < w - 20 && o.y > 40 && o.y < h - 40;
+        const words = `${near ? 'RELEASE' : onIt ? 'Fly toward the target' : 'Bomb hits here'}   ${km.toFixed(1)} km, ${fallS.toFixed(0)} s`, seen = ringAt(fallAt, reachOf(W.k, W.kg), col, true) && o.x > 20 && o.x < w - 20 && o.y > 40 && o.y < h - 40;
         if (seen) text(words, o.x, o.y - 26, col);
         else {                                                    // not in the picture: an arrow at the edge says where, and no ring pretends to be the place
           project(fallAt.x, fallAt.y, fallAt.z, o); const k = o.front ? 1 : -1, dx = (o.x - w / 2) * k, dy = o.front ? o.y - h / 2 : Math.abs(o.y - h / 2) + h, m = Math.min((w / 2 - 60) / Math.max(1, Math.abs(dx)), (h / 2 - 250) / Math.max(1, Math.abs(dy)), 1), x = w / 2 + dx * m, y = h / 2 + dy * m, an = Math.atan2(dy, dx);
@@ -92562,7 +92668,7 @@ void main() {
         }
       }
       for (const b of bombs) if (b.on) {                          // on their way: the place each one will hit, with the seconds left
-        const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, 26 * Math.cbrt(b.kg / 227), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
+        const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, reachOf(b.k, b.kg), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
       }
       combat.radar(g, S, h);
     },
@@ -93292,6 +93398,8 @@ void main() {
       if (!clip(near ? 'boom' : 'far', near ? v : Math.min(1, v * 1.6), wide(0.85, 1.1))) { burst(320, 1.9, 1.3 * v, 'lowpass', 45); if (near) burst(900, 0.5, 0.6 * v); }
       if (near) tone('sine', 90, 28, 0.7, 0.6 * v);      // the punch
     },
+    // A nuclear bomb d metres away: a crack if it is near, then rumble for ten seconds
+    nuke(d) { if (!ready()) return; const v = 1 / (1 + d / 7000); late = Math.min(d / 340, 25); burst(85, 11, 1.5 * v, 'lowpass', 28); burst(420, 1.6, 1.1 * v, 'lowpass', 55); tone('sine', 44, 20, 7, 0.9 * v); if (d < 4000) burst(1600, 0.3, 0.8 * v); late = 0; },
     thud(d) { if (d > 25) { from(d, () => this.thud()); return; } if (ready()) { burst(420, 0.14, 0.9, 'lowpass', 120); tone('triangle', wide(500, 900), 220, 0.18, 0.2); } },
     crunch() { if (!ready() || ctx.currentTime - crunched < 0.09) return; crunched = ctx.currentTime; burst(520, 0.25, 0.9, 'lowpass', 90); tone('triangle', wide(300, 900), wide(120, 260), 0.22, 0.25); burst(2600, 0.12, 0.35); },
     flak(v, d) { if (d > 25) { from(d, () => this.flak(v * 1.6)); return; } if (!ready() || !late && ctx.currentTime - thumped < 0.05) return; thumped = ctx.currentTime; burst(wide(170, 260), 0.35, 0.8 * v, 'lowpass', 60); if (v > 0.5) burst(1500, 0.08, 0.35 * v); },
@@ -93504,7 +93612,7 @@ void main() {
     plane.rig.repair(); FS.combat.use(plane.rig, plane.arms); if (!respawn) FS.damage.clear();
     for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
     if (respawn) FS.combat.heal();
-    else FS.combat.reset({ kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner });
+    else FS.combat.reset({ kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner && !cur.spec.bomber });
     aimAtNose(); trimE = 0;
     acc = 0; landingSeen = cur.landing ? cur.landing.id : 0;
     input.e = input.a = input.r = 0; input.nz = null; input.gear = 0; input.vtol = false;
@@ -94102,7 +94210,7 @@ void main() {
     add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && (C.flares > 0 || !!(C.plan && C.plan.jam))); add(k('KeyJ'), 'call enemies', can && !C.on && !startOpts.mission || C.armed && !C.on); add(k('Comma'), C.fight ? 'fighting off' : 'fighting on', C.free && can);
     add(k('KeyH'), S.hov > 0 ? 'back to normal flight' : 'hover', !!K.VTOL); if (K.VTOL && S.hov > 0.2) { add(`${k('KeyW')} / ${k('KeyS')}`, 'hover: faster / slower'); add(`${k('KeyA')} / ${k('KeyD')}`, 'hover: step aside'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('Space'), 'hover: stop'); }
     add(k('ShiftLeft'), 'reverse thrust (hold)', !!K.REV && S.onGround);
-    add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner);
+    add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner || K.bomber);
     add(k('KeyC'), 'change view'); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
@@ -94446,8 +94554,8 @@ void main() {
   // ---------- leaving the plane ----------
   let ejectT = 0; const alone = {};
   function eject() {
-    const K = cur.spec, jet = !!K.jet && !K.liner;
-    if (K.liner) { note('No ejection seat', 'Airliners have none. Find a flat place to land.', 4); return; }
+    const K = cur.spec, jet = !!K.jet && (!K.liner || K.bomber);
+    if (K.liner && !K.bomber) { note('No ejection seat', 'Airliners have none. Find a flat place to land.', 4); return; }
     if (cur.onGround && !jet) { note('On the ground', 'Stop the plane first.', 3); return; }
     const failed = FS.missions.on; if (failed) FS.missions.failed();
     FS.eject.start(cur, plane, jet); plane.empty = true; mode = 'ejected'; doneAt = 0; keys.clear(); fireGun = fireMissile = freeLook = false; look.x = look.y = 0; $('hud').className = 'out'; ov.hidden = true;

@@ -61,6 +61,7 @@
 - Weapons: `STORES` in craft.js has true sizes; stations are spaced in `create`; `tools/racks.cjs` must show no problems. Inventory is drawn in 3D by `drawShelf` in main.js (`SHELF=1`).
 - Planes rolling onto their back (user report): mouse steering rolled over to pull toward points below. Now `upright` in main.js limits the bank; `node tools/smoke.cjs . flip-f16` must show 0 %. No delays inside the steering loop.
 - Mouse wheel = keys `WheelUp` / `WheelDown` in `ACTIONS`.
+- B-52 (`liner('b52'...)` in hangar.js, `bomber` = has weapons and seats although a liner) and `src/nuke.js` (B61: flash, front, cloud, `FS.sky.BURN` burnt land; `ground.flatten` clears 950 m). `node tools/nuke.cjs .`; `NUKE=5500 T=25` with shaders.cjs draws it. The 15 downloaded bomber models still wait for the user's yes.
 - View distance: `cfg.sight` / `FS.sight` (1, 1.5, 2.2; standard 1.5) stretches terrain.js `settings()` and ground.js. Cockpit near plane 0.1 in the wide view.
 - `loft()` in the mesh builder always faces outward: walls seen from inside need `innerWall` (craft.js).
 - Combat has two different calls: `choose(kind)` (missions) and `equip(index)` (inventory). Never add a method with a name that exists.

@@ -29,6 +29,7 @@
     rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 4, 'Meteor'], ['laser', 2, 'Guided bomb', 227]] },
     gripen: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 120, 28, [[-0.4, -0.52, -3.5]]]]), load: [['heat', 2, 'IRIS-T', 0, 'tip'], ['radar', 2, 'Meteor'], ['laser', 2, 'GBU-49 guided bomb', 227]] },
     a10: { role: 'Ground attack', gun: gun('30 mm Avenger', [['gau8', 1174, 65, [[0, -0.1, -7.5]]]], { cool: 9 }), load: [['heat', 2, 'AIM-9 Sidewinder'], ['ground', 4, 'AGM-65 Maverick'], ['bomb', 4, 'Mk 82 bomb', 227]] },
+    b52: { role: 'Strategic bomber, nuclear', load: [['nuke', 2, 'B61 nuclear bomb', 320, [[0, 0]]], ['bomb', 6, 'Mk 84 bomb', 907]] },
     f117: { role: 'Stealth bomber: two bombs, no gun, no missiles', load: [['laser', 2, 'GBU-27 guided bomb', 907]], bay: true, seen: 0.12, flares: 0 },
     sr71: { role: 'Spy plane: unarmed, jams missiles', load: [], jam: true, flares: 0 },
     spitfire: { role: 'Interceptor', gun: gun('2 × 20 mm, 4 × .303', [['hispano', 240, 22, both([[1.8, -0.435, -1.52]])], ['b303', 1400, 77, both([[2.46, -0.35, -1.27], [2.78, -0.31, -1.24]])]], { cool: 12 }), load: [], flares: 0 },

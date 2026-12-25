@@ -14,7 +14,7 @@ module.exports = function (root, o = {}) {
   const G = { workers: [], waiting, pump(n = 1e9) { while (waiting.length && n-- > 0) waiting.shift()(); } };
   vm.runInContext(js + ['core', 'flight', 'surfaces', ...(o.models ? ['models'] : []), 'terrain', 'airport', 'ground', 'rubble', 'plane', 'cockpit', 'cockpits', 'craft', 'hangar', 'arms', 'damage'].map(f => rd('src/' + f + '.js')).join('\n') + `
 FS.quality=${JSON.stringify(o.quality || 'medium')};FS.fx=true;FS.origin={x:0,z:0};{const U=new Proxy({},{get:()=>({value:0})});FS.sky={patchLit:m=>m,env:null,night:0,hour:12,U,HAZE_UNIFORMS:[],GLSL_HAZE:'',makeTerrainMaterial:()=>new THREE.MeshLambertMaterial(),makeAirportLights:()=>new THREE.Group()}}FS.sound=new Proxy({},{get:()=>()=>{}});
-` + rd('src/combat.js') + '\nglobalThis.FS=FS;globalThis.THREE=THREE;', g);
+` + rd('src/nuke.js') + '\n' + rd('src/combat.js') + '\nglobalThis.FS=FS;globalThis.THREE=THREE;', g);
   if (o.models) for (const f of fs.readdirSync(root + '/vendor/models')) if (f.endsWith('.bin')) { const b = zlib.gunzipSync(rdb(f)); g.FS.models.put(f.slice(0, -4), b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }
   const { FS, THREE } = g, W = FS.C.makeWorld(FS.C.hashStr(o.seed || 'heron-maple-123')), scene = new THREE.Scene(); Object.assign(G, { FS, THREE, W, scene });
   if (!o.bare) { FS.terrain.create(scene, W, W.seed); FS.airports.create(scene, W); }

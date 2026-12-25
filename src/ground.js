@@ -688,6 +688,28 @@ void main() {
       for (let b = clamp((Z - R) >> 5, 0, 31); b <= clamp((Z + R) >> 5, 0, 31); b++) for (let a = clamp((X - R) >> 5, 0, 31); a <= clamp((X + R) >> 5, 0, 31); a++) for (let e = F.start[b * 32 + a]; e < F.start[b * 32 + a + 1] && felled < 60; e++) { const k = F.list[e], T = tc.trees, o = k * 4, dx = T[o] - X, dz = T[o + 1] - Z; if (dx * dx + dz * dz < R * R && (T[o + 3] % 1) > 0.005 && T[o + 2] - y < R && y - T[o + 2] < R + 14) { felled++; hurt(setTree(tc, k), dmg, dx, dz); } }
     }
   }
+  // The pressure front of a nuclear bomb has come from r0 to r1. Up to sure metres nothing stays, further out less and less. Only a few buildings
+  // near the camera come down block by block; for hundreds at once it is enough that the front hides them
+  function flatten(x, z, r0, r1, sure) {
+    if (!st) return; const S = Q(), goes = d => d <= sure || Math.random() > (d - sure) / 700; let shows = 5; st.near = Math.min(st.near, 0.05);
+    for (const s of st.sites.values()) for (const u of s.units) if (u.alive) { const d = Math.hypot(u.p.x - x, u.p.z - z); if (d >= r0 && d < r1) hitUnit(u, 1e5); }
+    for (let j = Math.floor((z - r1) / S); j <= Math.floor((z + r1) / S); j++) for (let i = Math.floor((x - r1) / S); i <= Math.floor((x + r1) / S); i++) {
+      const c = st.cells.get(keyOf(i, j)); if (!c || c.wait) continue; const P = c.parts, gone = goneIn(keyOf(i, j)); let hits = 0;
+      for (let k = 0; k < P.length / 9; k++) {
+        const o = k * 9, X = P[o] + c.x0, Z = P[o + 1] + c.z0, d = Math.hypot(X - x, Z - z); if (d < r0 || d >= r1 || c.hp && c.hp[k] <= 0 || !goes(d)) continue; hits++;
+        if (shows > 0 && P[o + 6] > 6 && Math.random() < 0.2) { shows--; breakIt(setPart(c, k), X - x, Z - z); continue; }
+        const at = setPart(c, k); if (MATTER[at.matter].fall === 'crumble' && Math.random() < 0.5) heap(at, 0.35); gone.add(k); hidePart(c, k); st.broken++;
+      }
+      if (hits > 30 && c.mesh) { const p = c.mesh.geometry.attributes.position; p.clearUpdateRanges(); p.needsUpdate = true; }
+      for (let q = 0; q < 16; q++) { const h = c.houses[q], X = c.x0 + (q & 3) * 1024, Z = c.z0 + (q >> 2) * 1024; for (let k = 0; k < h.length; k += 6) { if (!(h[k + 5] > 0)) continue; const d = Math.hypot(h[k] + X - x, h[k + 1] + Z - z); if (d < r0 || d >= r1 || !goes(d)) continue; const r = record(i * 4 + (q & 3), j * 4 + (q >> 2)), tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); r.h.push(h[k], h[k + 1], h[k + 5]); h[k + 5] = 0; if (tc) { r.on = r.on || tc; sizeHouse(tc, h[k], h[k + 1], 0); } } }
+    }
+    for (let j = Math.floor((z - r1) / 1024); j <= Math.floor((z + r1) / 1024); j++) for (let i = Math.floor((x - r1) / 1024); i <= Math.floor((x + r1) / 1024); i++) {
+      const tc = treeCell(i * 1024 + 1, j * 1024 + 1); if (!tc || !tc.trees) continue; const T = tc.trees, X = x - tc.x, Z = z - tc.z; let hits = 0, r = null;
+      for (let o = 0; o < T.length; o += 4) { const dx = T[o] - X, dz = T[o + 1] - Z, d2 = dx * dx + dz * dz; if (d2 < r0 * r0 || d2 >= r1 * r1 || T[o + 3] % 1 < 0.005 || !goes(Math.sqrt(d2))) continue; r = r || record(Math.round(tc.x / 1024), Math.round(tc.z / 1024)); r.t.push(T[o], T[o + 1], T[o + 3]); r.on = tc; T[o + 3] = Math.floor(T[o + 3]); hits++; }
+      if (hits) { st.trees += hits; for (const p of tc.parts) { const A = p.mesh.geometry.attributes.aI; if (A && !p.mesh.geometry.attributes.aS) { A.clearUpdateRanges(); A.needsUpdate = true; } } }
+    }
+    if (FS.terrain.touch) FS.terrain.touch();
+  }
   function far3(x, y, z, X, Z, Y, rot, w, d, h) { const c = Math.cos(rot), s = Math.sin(rot), dx = x - X, dz = z - Z, a = Math.max(0, Math.abs(dx * c + dz * s) - w / 2), b = Math.max(0, Math.abs(dz * c - dx * s) - d / 2), e = Math.max(0, Y - y, y - Y - h); return Math.sqrt(a * a + b * b + e * e); }
 
   function hitUnit(u, dmg) {
@@ -811,7 +833,7 @@ void main() {
 
     reset() { if (st) { heal(); st.razed = st.trees = 0; } },
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
-    probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
+    flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
     strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) hurt(o, o.type === 3 ? 99 : 6, 0, 0); },
     // For missions. Answers later: the result gets .site when it is ready (null if there is no room)

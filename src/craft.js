@@ -385,13 +385,13 @@ void main() {
     }
     for (const [px, y, z, len, k, tail] of d.pods || []) for (const s of [-1, 1]) {
       const x = s * px, sec = span(d.wing)(px);
-      g.color('#DDE0E0').loft([r(x, y, z + 0.5, k * 0.8), r(x, y, z + 0.08, k * 0.86), r(x, y, z, k * 0.93), r(x, y, z + 0.12, k * 0.99), r(x, y, z + len * 0.35, k), r(x, y, z + len * 0.75, k * 0.86), r(x, y, z + len * 0.78, k * 0.78)]);
+      g.color(d.airline === 9 ? d.colors[0] : '#DDE0E0').loft([r(x, y, z + 0.5, k * 0.8), r(x, y, z + 0.08, k * 0.86), r(x, y, z, k * 0.93), r(x, y, z + 0.12, k * 0.99), r(x, y, z + len * 0.35, k), r(x, y, z + len * 0.75, k * 0.86), r(x, y, z + len * 0.78, k * 0.78)]);
       g.color('#101315').loft([r(x, y, z + 0.6, k * 0.82), r(x, y, z + 0.64, k * 0.82)], { capA: true });
-      g.color('#C9CDCE').loft([r(x, y, z + 0.1, k * 0.915), r(x, y, z - 0.02, k * 0.955), r(x, y, z + 0.1, k * 1.0)]);            // bright lip
+      g.color(d.airline === 9 ? d.colors[0] : '#C9CDCE').loft([r(x, y, z + 0.1, k * 0.915), r(x, y, z - 0.02, k * 0.955), r(x, y, z + 0.1, k * 1.0)]);            // bright lip
       g.color('#8C9294').box(x + s * k * 0.55, y + k * 0.72, z + len * 0.2, x + s * k * 0.58, y + k * 0.98, z + len * 0.45);     // strake
       g.color('#6A6E70').loft([r(x, y, z + len * 0.7, k * 0.72), r(x, y, z + len, k * 0.45), r(x, y, z + len * 1.18, k * 0.12)], { capA: true, capB: true });
-      if (tail) { sheet(g.color('#DDE0E0'), [[px - k * 0.8, y, z + len * 0.3, z + len * 1.0, 0.22], [stationAt(fine(d), z + len * 0.6)[1] * 0.6, y - k * 0.15, z + len * 0.2, z + len * 0.95, 0.26]], 0, 1, (a, b, h, zz) => [s * a, b + h, zz]); continue; }
-      sheet(g.color('#DDE0E0'), [[y + k * 0.8, 0, z + len * 0.25, z + len * 1.15, 0.3], [sec[1] - 0.05, 0, sec[2] + 0.3, sec[2] + (sec[3] - sec[2]) * 0.6, 0.3]], 0, 1, (a, b, h, zz) => [x + h, a, zz]);
+      if (tail) { sheet(g.color(d.airline === 9 ? d.colors[0] : '#DDE0E0'), [[px - k * 0.8, y, z + len * 0.3, z + len * 1.0, 0.22], [stationAt(fine(d), z + len * 0.6)[1] * 0.6, y - k * 0.15, z + len * 0.2, z + len * 0.95, 0.26]], 0, 1, (a, b, h, zz) => [s * a, b + h, zz]); continue; }
+      sheet(g.color(d.airline === 9 ? d.colors[0] : '#DDE0E0'), [[y + k * 0.8, 0, z + len * 0.25, z + len * 1.15, 0.3], [sec[1] - 0.05, 0, sec[2] + 0.3, sec[2] + (sec[3] - sec[2]) * 0.6, 0.3]], 0, 1, (a, b, h, zz) => [x + h, a, zz]);
     }
   }
   // ---------- details on the outside ----------
@@ -759,7 +759,7 @@ void main() {
     const d = D[name], id = name + (enemy ? '!' : ''), lin = FS.surfaces.lin, mat = skin(name, enemy);
     const look = enemy ? ['#4C4640', '#7F7A70', '#33302D', '#9E2B1F'] : d.look || ['#FFFFFF', '#B5BABC', '#FFFFFF', '#FFFFFF'];
     const C = { top: lin(look[0]), low: lin(look[1]), nose: lin(look[2]), mark: lin(look[3]), dark: lin('#1E2122'), black: lin('#0A0B0C'), white: [1, 1, 1] };
-    if (d.colors) { C.wing = lin(d.skin === 'liner' ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
+    if (d.colors) { C.wing = lin(d.skin === 'liner' && d.airline !== 9 ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
     if (enemy && d.skin) C.wing = C.fin = lin('#7A2A22');
     const group = new THREE.Group(), p = { group, d, moving: [], flames: [] };
     add(group, once(id, g => shell(g, d, C)), mat);
@@ -859,9 +859,9 @@ void main() {
     'R-73': { l: 2.93, r: 0.085, fins: [[0.3, 0.5, 0.19, 0.12], [0.55, 0.78, 0.2, 0.14], [2.4, 2.82, 0.255, 0.22]], tip: 0.14 }, 'K-13': { l: 2.83, r: 0.064, fins: [[0.36, 0.62, 0.2, 0.2], [2.35, 2.8, 0.28, 0.3]], tip: 0.1 },
     'R-27': { l: 4.08, r: 0.115, fins: [[0.75, 1.0, 0.2, 0.12], [1.5, 1.95, 0.39, -0.12], [3.35, 3.8, 0.385, 0.3]], tip: 0.5 }, 'Magic 2': { l: 2.75, r: 0.079, fins: [[0.32, 0.5, 0.16, 0.1], [0.55, 0.8, 0.22, 0.16], [2.3, 2.7, 0.33, 0.3]], tip: 0.14 },
     'Super 530D': { l: 3.8, r: 0.131, fins: [[1.5, 3.05, 0.31, 1.0], [3.35, 3.7, 0.45, 0.2]], tip: 0.55 }, 'MICA IR': { l: 3.1, r: 0.08, fins: [[1.0, 2.4, 0.16, 0.5], [2.7, 3.02, 0.28, 0.2]], tip: 0.12 },
-    Meteor: { l: 3.65, r: 0.089, fins: [[3.2, 3.55, 0.31, 0.2]], tip: 0.4, inlets: true }, ASRAAM: { l: 2.9, r: 0.083, fins: [[2.55, 2.86, 0.225, 0.2]], tip: 0.1 }, 'IRIS-T': { l: 2.94, r: 0.064, fins: [[0.95, 2.2, 0.11, 0.4], [2.55, 2.9, 0.22, 0.2]], tip: 0.1 },
+    'B61 nuclear bomb': { l: 3.58, r: 0.17, fins: [[2.85, 3.5, 0.29, 0.4]], tip: 0.75 }, Meteor: { l: 3.65, r: 0.089, fins: [[3.2, 3.55, 0.31, 0.2]], tip: 0.4, inlets: true }, ASRAAM: { l: 2.9, r: 0.083, fins: [[2.55, 2.86, 0.225, 0.2]], tip: 0.1 }, 'IRIS-T': { l: 2.94, r: 0.064, fins: [[0.95, 2.2, 0.11, 0.4], [2.55, 2.9, 0.22, 0.2]], tip: 0.1 },
   };
-  const KIND = { heat: 'AIM-9 Sidewinder', radar: 'AIM-120 AMRAAM', long: 'AIM-54 Phoenix', ground: 'AGM-65 Maverick' }, storeOf = (kind, name) => STORES[name] || STORES[KIND[kind]];
+  const KIND = { heat: 'AIM-9 Sidewinder', radar: 'AIM-120 AMRAAM', long: 'AIM-54 Phoenix', ground: 'AGM-65 Maverick', nuke: 'B61 nuclear bomb' }, storeOf = (kind, name) => STORES[name] || STORES[KIND[kind]];
   // Half the height and width it takes, hanging as an X
   const reach = (kind, name, kg) => { if (kind === 'bomb' || kind === 'laser') return (kind === 'laser' ? 0.25 : 0.2) * Math.cbrt((kg || 227) / 227) * 1.02; const q = storeOf(kind, name); return Math.max(q.r + 0.04, Math.max(...q.fins.map(f => f[2])) * 0.72); };
   function fin(g, a, z0, z1, r, half, back, thin) {                                        // one flat fin at angle a, both sides
@@ -945,7 +945,7 @@ void main() {
     const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], free = [];
     for (const [kind, n, label, kg, where] of load) if (!where) for (let k = 0; k < Math.ceil(n / 2); k++) free.push({ kind, half: reach(kind, label, kg), x: 0 });
     if (free.length) {
-      const gear = K.RETRACT ? Math.abs(K.WHEELS[1].x) : -9, wide = K.WHEELS[1].r * 0.7 + 0.12, end = (load.some(l => l[4] === 'tip') ? 0.8 : 0.88) * tip, need = free.reduce((q, f) => q + 2 * f.half + 0.14, 0), from = { f16: 2.3, gripen: 2.1, f4: 4.34 }[name] || Math.max(0.27 * tip, 1.15), air = free.length > 1 ? clamp((Math.min(end, from + free.length * 1.6) - from - need) / (free.length - 1), 0, 1.1) : 0;
+      const gear = K.RETRACT ? Math.abs(K.WHEELS[1].x) : -9, wide = K.WHEELS[1].r * 0.7 + 0.12, end = (load.some(l => l[4] === 'tip') ? 0.8 : 0.88) * tip, need = free.reduce((q, f) => q + 2 * f.half + 0.14, 0), from = { b52: 3, f16: 2.3, gripen: 2.1, f4: 4.34 }[name] || Math.max(0.27 * tip, 1.15), air = free.length > 1 ? clamp((Math.min(end, from + free.length * 1.6) - from - need) / (free.length - 1), 0, 1.1) : 0;
       // F-16, Gripen and F-4: the models have fuel tanks further in
       let x = free.length > 1 ? from : Math.max(from, 0.45 * tip) - free[0].half;
       {                                                          // the inmost place starts where the wing is free of the body and the intakes
@@ -966,7 +966,7 @@ void main() {
       const deep = rail ? 0.02 : half + (big ? 0.12 : Array.isArray(own) && Math.abs(x) < 1.6 ? own[0] ? 0.03 : 0.2 : 0.08), at = [x + (rail ? s * 0.13 : 0), y - deep, z];
       const m = add(G, storeGeo(kind, label), M.parts, { at }); if (big) m.scale.setScalar(Math.cbrt((kg || 227) / 227));
       if (own === 'own') m.userData.own = true;
-      if ((d.jets || d.own) && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
+      if ((d.jets || d.own || name === 'b52') && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
       if (q === n - 1 && !where) pair += Math.ceil(n / 2);
       spots.push(m);
     }

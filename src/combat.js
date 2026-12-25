@@ -16,7 +16,7 @@
   };
   let world = null, scene = null, kind = 'jet', arcade = false;
   let armed = false, on = false, roam = true, roamT = 20, foes = 0, rearmed = true, wave = 0, waveT = 0, kills = 0;
-  let flares = 20, reload = 0, shotT = 0, flareT = 0, lock = 0, target = null, incoming = 1e9, hitT = 0, clock = 0;
+  let flares = 20, reload = 0, slowT = 0, shotT = 0, flareT = 0, lock = 0, target = null, incoming = 1e9, hitT = 0, clock = 0;
   // Anti-air. range, near, top (metres), low: closer to the ground than this it cannot see you, lock: seconds of sight before it
   // shoots, wait: between two missiles, g / burn / life / drag of its missile
   const AIR = {
@@ -35,9 +35,10 @@
     heat: { air: true, far: 5000, cone: 0.965, lock: 1.1, burn: 3, g: 38, life: 11, drag: 0.00007, push: 330, size: [1, 1, 1] },
     radar: { air: true, far: 14000, cone: 0.94, lock: 2.2, burn: 4.5, g: 30, life: 24, drag: 0.00004, push: 330, size: [1.3, 1.3, 1.25] },
     long: { air: true, far: 26000, cone: 0.92, lock: 3, burn: 8, g: 22, life: 45, drag: 0.000032, push: 300, size: [2.4, 2.4, 1.35] },
-    ground: { ground: true, far: 9000, cone: 0.95, lock: 1.3, burn: 3.5, g: 20, life: 26, drag: 0.0001, push: 190, size: [2.2, 2.2, 0.9], blast: [20, 60] },
+    ground: { ground: true, far: 9000, cone: 0.95, lock: 1.3, burn: 3.5, g: 20, life: 26, drag: 0.0001, push: 190, size: [2.2, 2.2, 0.9], blast: [36, 150] },
     laser: { ground: true, drop: true, far: 14000, cone: 0.55, lock: 1.2 },
     bomb: { ground: true, drop: true, far: 0, cone: 1, lock: 1 },
+    nuke: { ground: true, drop: true, far: 0, cone: 1, lock: 1 },
   };
   let plan = null, stores = [], sel = 0, rounds = 0, jamT = 0, jamWait = 0, emptyT = 0, fallAt = null, fallS = 0, barrels = [];
   const store = () => stores[sel] || null, leftAll = () => stores.reduce((n, s) => n + s.left, 0);
@@ -324,7 +325,7 @@ void main() {
       if (!hit && FS.ground && m.t > 0.5 && m.p.y < gnd.h + 150 && (FS.ground.probe(m.p.x, m.p.y, m.p.z, 0.8, false) || FS.ground.probe(m.p.x - dx / 2, m.p.y - dy / 2, m.p.z - dz / 2, 0.8, false))) hit = true;
       if (hit || m.p.y < gnd.h || m.t > (K ? K.life : 11)) {
         m.on = false; boom(m.p, hit ? 0.9 : 0.6);
-        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [16, 42]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { FS.ground.scorch(m.p.x, m.p.z, 7.5); FS.ground.crater(m.p.x, m.p.z, m.S && m.S.blast ? 3.4 : 1.8); } }
+        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); for (let i = 0; i < (big ? 16 : 8); i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
       }
       if (m.t < motor) for (let q = 0; q < 2; q++) {           // thick and white while it burns; it spreads and fades for seconds
         const b = q * 0.5 * dt; puff(m.p.x - dir.x * 3 - m.v.x * b, m.p.y - dir.y * 3 - m.v.y * b, m.p.z - dir.z * 3 - m.v.z * b, rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(3.5, 5.5), 1.3, 7.5, 0.93, 0.93, 0.94, 0.62);
@@ -344,7 +345,7 @@ void main() {
   // ---------- bombs ----------
   const NB = 16, bombs = [], NOSE = new V3(0, 0, -1), hitAt = new V3(), dropP = new V3(), dropV = new V3(), aimAt = new V3();
   let bMesh = null;
-  for (let i = 0; i < NB; i++) bombs.push({ on: false, p: new V3(), v: new V3(), t: 0, kg: 227, target: null, spot: new V3(), guided: false });
+  for (let i = 0; i < NB; i++) bombs.push({ on: false, p: new V3(), v: new V3(), t: 0, kg: 227, target: null, spot: new V3(), guided: false, k: 'bomb' });
   // Where a bomb let go now would land. Returns the seconds of fall
   function fallTo(p, v, out) {
     // The exact curve, looked at every quarter of a second, then the moment of the hit narrowed down to a few centimetres
@@ -362,7 +363,7 @@ void main() {
   }
   function release(s) {
     const b = bombs.find(x => !x.on); if (!b) return false;
-    b.on = true; b.t = 0; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
+    b.on = true; b.t = 0; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
     rackOf(s, b.p, b.v); if (b.target) b.spot.copy(b.target.p); else fallTo(b.p, b.v, b.spot);
     FS.sound.release(); return true;
   }
@@ -382,7 +383,9 @@ void main() {
     }
     bMesh.instanceMatrix.needsUpdate = true;
   }
+  const reachOf = (k, kg) => k === 'nuke' ? FS.nuke.FLAT : 26 * Math.cbrt((kg || 227) / 227);
   function explode(b) {
+    if (b.k === 'nuke') { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
     const s = Math.cbrt(b.kg / 227), r = 26 * s, d = b.p.distanceTo(me.p); boom(b.p, 1.5 * s);
     for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, q = rnd(8, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 34) * s, Math.sin(a) * q, rnd(1.6, 3.8), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
     if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
@@ -614,7 +617,7 @@ void main() {
     if (jamT > 0) for (const m of ms) if (m.on && m.target === me && Math.random() < dt * 1.6) m.target = null;
     if (input.flare && flareT <= 0 && flares > 0) { flareT = 0.6; flares -= 2; dropFlares(me.p, me.v, 4); FS.sound.flare(); }
     if (arcade) {
-      if ((reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n); if (s) s.left++; if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
+      if ((reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
     }
   }
   // Where to point the nose so that the bullets meet the enemy
@@ -705,7 +708,7 @@ void main() {
     get hp() { return health(); }, me, get wave() { return wave; }, get kills() { return kills; }, get incoming() { return incoming; }, get threat() { return threat; }, get heat() { return me.heat || 0; }, get hot() { return !!me.hot; }, get razed() { return razed; }, set flak(v) { flak = v; }, AIR, get lock() { return lock; }, get target() { return target; },
 
     create(sc, w) {
-      scene = sc; world = w;
+      scene = sc; world = w; if (FS.nuke) FS.nuke.create(sc, w);
       makeParticles();
       bGeo = new THREE.InstancedBufferGeometry(); bGeo.instanceCount = BN;                         // one ribbon per shell: head, way back to its tail, half width
       bGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); bGeo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -748,7 +751,7 @@ void main() {
       bl.fill(0); pl.fill(0); events.length = 0;
       wave = kills = 0; fill(); reload = 2; lock = 0; target = null; incoming = 1e9; hitT = 0;
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
-      if (FS.ground) { FS.ground.reset(); }
+      if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
       again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
     },
@@ -799,6 +802,12 @@ void main() {
           if (me.rig && me.rig.broken && world.padW(S.p.x, S.p.z) > 0.9) { me.rig.repair(); S.dmg = me.rig.state; events.push(['Repaired', 'The ground crew fixed your plane']); }
           if (armed && !rearmed && world.padW(S.p.x, S.p.z) > 0.9) { rearmed = true; fill(); events.push(['Rearmed', 'Everything is loaded again']); }
         } else if (!S.onGround) rearmed = false;
+        if (FS.nuke) {                                           // the pressure front reaches the player, and every enemy in its way
+          const blow = FS.nuke.update(dt, me.p), n = FS.nuke.now;
+          if (blow === 2) end = 'Caught by your own nuclear bomb';
+          else if (blow > 0 && me.rig) { a4.subVectors(me.p, n).normalize(); S.v.x += a4.x * 28 * blow; S.v.y += 14 * blow; S.v.z += a4.z * 28 * blow; S.w.x += rnd(-0.6, 0.6) * blow; S.w.z += rnd(-1.6, 1.6) * blow; for (let i = 0; i < 3; i++) { b1.set(rnd(-0.4, 0.4) * me.rig.dim.x, 0, rnd(-0.4, 0.4) * me.rig.dim.z); if (me.rig.nearest(b1, b3)) me.rig.hit(b3.clone(), 0.9, 1.6 * blow, me.v, me.w, true); } FS.sound.crunch(); events.push(['Pressure front', blow > 0.5 ? 'That was far too close' : 'Hold on']); }
+          if (n && n.t < 8) for (const e of enemies) if (e.alive) { const d = e.p.distanceTo(a4.set(n.x, n.y, n.z)); if (d < FS.nuke.front(n.t) && d < 1600) down(e); }
+        }
         threat = ''; if (FS.ground && armed && me.alive && !airliner && (custom ? forced : flak && !peace)) antiAir(dt, S);
         moveMissiles(dt); moveBombs(dt); moveBullets(dt); moveFlares(dt);
         if (me.rig && me.rig.broken && health() < 80 && (tick & 3) === 0) puff(me.p.x, me.p.y, me.p.z, 0, 1, 0, 1.8, 2, 6, 0.13, 0.13, 0.13, 0.5);
@@ -907,7 +916,7 @@ void main() {
         g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); let pen = false;
         for (let i = 1; i <= 26; i++) { const t = fallS * i / 26; project(dropP.x + dropV.x * t, dropP.y + dropV.y * t - 0.5 * G * t * t, dropP.z + dropV.z * t, o); if (!o.front) { pen = false; continue; } if (pen) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); pen = true; }
         g.stroke(); g.setLineDash([]);
-        const words = `${near ? 'RELEASE' : onIt ? 'Fly toward the target' : 'Bomb hits here'}   ${km.toFixed(1)} km, ${fallS.toFixed(0)} s`, seen = ringAt(fallAt, 26 * Math.cbrt((W.kg || 227) / 227), col, true) && o.x > 20 && o.x < w - 20 && o.y > 40 && o.y < h - 40;
+        const words = `${near ? 'RELEASE' : onIt ? 'Fly toward the target' : 'Bomb hits here'}   ${km.toFixed(1)} km, ${fallS.toFixed(0)} s`, seen = ringAt(fallAt, reachOf(W.k, W.kg), col, true) && o.x > 20 && o.x < w - 20 && o.y > 40 && o.y < h - 40;
         if (seen) text(words, o.x, o.y - 26, col);
         else {                                                    // not in the picture: an arrow at the edge says where, and no ring pretends to be the place
           project(fallAt.x, fallAt.y, fallAt.z, o); const k = o.front ? 1 : -1, dx = (o.x - w / 2) * k, dy = o.front ? o.y - h / 2 : Math.abs(o.y - h / 2) + h, m = Math.min((w / 2 - 60) / Math.max(1, Math.abs(dx)), (h / 2 - 250) / Math.max(1, Math.abs(dy)), 1), x = w / 2 + dx * m, y = h / 2 + dy * m, an = Math.atan2(dy, dx);
@@ -915,7 +924,7 @@ void main() {
         }
       }
       for (const b of bombs) if (b.on) {                          // on their way: the place each one will hit, with the seconds left
-        const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, 26 * Math.cbrt(b.kg / 227), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
+        const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, reachOf(b.k, b.kg), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
       }
       combat.radar(g, S, h);
     },

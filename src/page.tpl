@@ -37,6 +37,7 @@ button,input,select{font:inherit;color:inherit}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
 #ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fffdf4}
 #lids{position:fixed;inset:0;pointer-events:none;background:#000}
 #dim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent var(--hole,60%),rgba(0,0,0,.99) calc(var(--hole,60%) + 28%))}
 #nav{position:absolute;top:22px;left:50%;transform:translateX(-50%);text-align:center}
@@ -141,6 +142,7 @@ button,input,select{font:inherit;color:inherit}
 </head>
 <body>
 <canvas id="view" tabindex="-1"></canvas>
+<div id="flash" hidden></div>
 <canvas id="ov" hidden></canvas>
 
 <div id="dim" hidden></div>

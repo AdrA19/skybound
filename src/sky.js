@@ -131,6 +131,8 @@ float fsShadow() {
   // cast: true or {fragPars, fragColor} makes mat.userData.depthMaterial for the shadow pass.
   // Craters near the camera: the ground, runways and roads leave these circles open (x, z from FS.origin, radius squared), rubble.js puts the bowl in
   const PIT = { n: { value: 0 }, at: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) } };
+  // Land burnt by a nuclear bomb: x, z from FS.origin, radius
+  const BURN = { n: { value: 0 }, at: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) } };
   function patchLit(mat, opts) {
     const o = opts || {};
     mat.fog = false;
@@ -152,8 +154,9 @@ gl_Position = projectionMatrix * mvPosition;
 
       const lit = fs.indexOf('#include <lights_fragment_begin>') >= 0;
       fs = put(fs, 'void main() {', GLSL_LIT + (L.shade ? GLSL_SHADE : '') + (lit && L.near ? GLSL_SHADOW : '') + (o.fragPars || ''), true);
-      if (o.pits) { shader.uniforms.uPitN = PIT.n; shader.uniforms.uPit = PIT.at; fs = put(fs, 'void main() {', 'uniform int uPitN;\nuniform vec3 uPit[12];\n', true); fs = put(fs, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfor (int i = 0; i < 12; i++) { if (i >= uPitN) break; vec2 pd = vW.xz - uOrigin - uPit[i].xy; if (dot(pd, pd) < uPit[i].z) discard; }'); }
-      if (o.fragColor) fs = put(fs, '#include <color_fragment>', o.fragColor);
+      const ash = o.pits ? '\nfor (int i = 0; i < 3; i++) { if (i >= uBurnN) break; float bd = length(vW.xz - uOrigin - uBurn[i].xy) / max(uBurn[i].z, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.019, 0.017) + diffuseColor.rgb * 0.1, 0.96 * (1.0 - smoothstep(0.62, 1.0, bd + 0.09 * sin(atan(vW.z - uOrigin.y - uBurn[i].y, vW.x - uOrigin.x - uBurn[i].x) * 9.0)))); }' : '';
+      if (o.pits) { shader.uniforms.uBurnN = BURN.n; shader.uniforms.uBurn = BURN.at; shader.uniforms.uPitN = PIT.n; shader.uniforms.uPit = PIT.at; fs = put(fs, 'void main() {', 'uniform int uPitN, uBurnN;\nuniform vec3 uPit[12], uBurn[3];\n', true); fs = put(fs, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfor (int i = 0; i < 12; i++) { if (i >= uPitN) break; vec2 pd = vW.xz - uOrigin - uPit[i].xy; if (dot(pd, pd) < uPit[i].z) discard; }'); }
+      if (o.fragColor || ash) fs = put(fs, '#include <color_fragment>', (o.fragColor || '') + ash);
       if (o.fragNormal) fs = put(fs, '#include <normal_fragment_maps>', o.fragNormal);
       if (lit) {
         let lights = THREE.ShaderChunk.lights_fragment_begin;
@@ -1112,7 +1115,7 @@ void main() {
   }
 
   const sky = {
-    U, PIT, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, compile, setHour, makeTerrainMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };
