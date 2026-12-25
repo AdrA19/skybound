@@ -137,6 +137,7 @@ button,input,select{font:inherit;color:inherit}
 @media (max-width:860px){.shell{grid-template:auto auto 1fr auto / minmax(0,1fr)}.nav{flex-direction:row;padding:0;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}.nav button{white-space:nowrap;padding:12px 16px;border-left:0}.nav button.main{margin:6px}.nav hr{display:none}.page{padding:18px}.split{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}.bar{flex-wrap:wrap;gap:8px 18px;padding:10px 16px}}
 #inv em{display:block;font-style:normal;font-size:11px;opacity:.8}#inv em.best{color:var(--amber);opacity:1;font-weight:600}.swap{position:sticky;top:0;z-index:2;background:#3b2c10;border-left:4px solid var(--amber);padding:10px 14px;margin:0 0 14px}.keys .moved{border-color:var(--amber);color:var(--amber)}
 #load{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(180deg,#0d1c26 0,#1d4652 38%,#5d8580 58%,#e0a765 74%,#f0c78c 79%);transition:opacity .7s;color:var(--paper)}
+body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monospace!important}
 #load.gone{opacity:0;pointer-events:none}
 #load .sun{position:absolute;left:68%;top:66%;width:15vmin;height:15vmin;border-radius:50%;background:#ffe6b8;box-shadow:0 0 9vmin 5vmin rgba(255,214,150,.5)}
 #load .cl{position:absolute;height:3.2vmin;border-radius:9vmin;background:rgba(255,238,214,.28);animation:drift 38s linear infinite}
@@ -165,6 +166,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 </head>
 <body>
+<script>/* pixel mode: mono font before the first word is drawn */try{if(+JSON.parse(localStorage.getItem('flight-sim')||'{}').pixel>0)document.body.classList.add('pixel')}catch(e){}</script>
 <div id="load" role="status" aria-label="Loading">
   <div class="sun"></div>
   <div class="cl" style="top:24%;width:34vmin;animation-duration:52s;animation-delay:-12s"></div><div class="cl" style="top:33%;width:52vmin;animation-delay:-27s"></div><div class="cl" style="top:51%;width:44vmin;animation-duration:29s;animation-delay:-6s"></div><div class="cl" style="top:46%;width:22vmin;animation-duration:33s;animation-delay:-21s"></div>
@@ -83883,8 +83885,8 @@ function step(S, input, world) {
   // Blood leaves the head: at 9 g the view greys within 2 seconds and is gone after 5; then the pilot is out until it comes back.
   // The same in Arcade, only later: the plane may pull more there
   const pull = S.g - (K.arcade ? (K.fighter ? 8.5 : 5.5) : K.fighter ? 5.6 : 4.2);
-  const flick = pull > 0 && (S.cob > 0 || S.cobT > 1.2);        // a cobra is over before the blood has left the head: it never blacks out
-  S.dim = clamp(S.dim + (flick ? 0 : pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
+  const flick = S.cob > 0 || S.cobT > 1.2 && pull > 0;           // a cobra darkens the view to about half, never further: it is over too soon to pass out
+  S.dim = clamp(S.dim + (flick ? S.dim < 0.56 ? Math.min(0.75, (0.56 - S.dim) / dt) : 0 : pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
   S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05
