@@ -284,12 +284,34 @@
   // The mouse moves the aim point. Outside the camera stays level, so right and up are heading and height. In the cockpit the picture leans with
   // the plane: there the point goes right and up on the screen, whatever the bank, and stays in front of the pilot
   const mR = new THREE.Vector3(), mU = new THREE.Vector3(), mV = new THREE.Vector3(), mN = new THREE.Vector3();
+  // The aim point may go over the top and round: aim.p runs on past 90 degrees, so a loop is one smooth movement. A direction has two such
+  // descriptions, (h, p) and (h + 180, 180 - p); the one nearest to the last is taken
+  const PI = Math.PI, nearTo = (a, b) => b + ((a - b + 3 * PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; let pushedAt = 0, camRoll = 0;
+  function setAim(v) {
+    const e = Math.asin(clamp(v.y, -1, 1)), h = Math.atan2(v.x, -v.z), h1 = nearTo(h, aim.h), p1 = nearTo(e, aim.p), h2 = nearTo(h + PI, aim.h), p2 = nearTo(PI - e, aim.p);
+    if (Math.abs(h1 - aim.h) + Math.abs(p1 - aim.p) <= Math.abs(h2 - aim.h) + Math.abs(p2 - aim.p)) { aim.h = h1; aim.p = p1; } else { aim.h = h2; aim.p = p2; }
+  }
+  function noseAngle(v) { mN.set(0, 0, -1).applyQuaternion(mQ.set(S.q.x, S.q.y, S.q.z, S.q.w)); return Math.acos(clamp(v.dot(mN), -1, 1)); }
   function moveAim(dx, dy) {
-    const k = 0.0011 * cfg.sens / Math.sqrt(Math.max(1, zoom)) * (0.08 + 0.92 * grip);
-    if (view !== 1) { aim.h += dx * k; aim.p = clamp(aim.p - dy * k, -1.5, 1.5); return; }
+    const k = 0.0011 * cfg.sens / Math.sqrt(Math.max(1, zoom)) * (0.08 + 0.92 * grip); if (dy) pushedAt = performance.now();
+    if (view !== 1) {
+      aim.h += dx * k * (Math.cos(aim.p) < 0 ? -1 : 1); const was = aim.p; aim.p -= dy * k;
+      if (Math.abs(aim.p) > 1.45 && (cur.spec.liner && !cur.spec.arcade || noseAngle(aimDir(aim, mV)) > 1.6)) aim.p = Math.abs(was) > 1.45 ? was : clamp(aim.p, -1.45, 1.45);      // over the top only together with the plane
+      return;
+    }
     mR.set(1, 0, 0).applyQuaternion(camera.quaternion); mU.set(0, 1, 0).applyQuaternion(camera.quaternion); aimDir(aim, mV).addScaledVector(mR, dx * k).addScaledVector(mU, -dy * k).normalize();
-    mN.set(0, 0, -1).applyQuaternion(mQ.set(S.q.x, S.q.y, S.q.z, S.q.w)); const off = Math.acos(clamp(mV.dot(mN), -1, 1)), most = 0.95; if (off > most) mV.lerp(mN, 1 - most / off).normalize();
-    const h = Math.atan2(mV.x, -mV.z), turn = 2 * Math.PI; if (Math.abs(mV.y) < 0.995) aim.h += ((h - aim.h + Math.PI) % turn + turn) % turn - Math.PI; aim.p = clamp(Math.asin(clamp(mV.y, -1, 1)), -1.5, 1.5);
+    const off = noseAngle(mV), most = 1.15; if (off > most) mV.lerp(mN, 1 - most / off).normalize(); setAim(mV);
+  }
+  // S and W in mouse mode push the point up and down as the pilot sees it, also in a steep bank or upside down
+  function pushAim(pull, dt) {
+    mU.set(0, 1, 0).applyQuaternion(mQ.set(S.q.x, S.q.y, S.q.z, S.q.w)); aimDir(aim, mV); if (mV.dot(mU) * pull > 0.5) return; pushedAt = performance.now(); setAim(mV.addScaledVector(mU, pull * 1.1 * dt).normalize());
+  }
+  // After a loop or half of one the outside camera turns the right way up again, once the hand is still
+  function levelAim(dt) {
+    camRoll *= Math.exp(-dt * 3); if (Math.abs(camRoll) < 0.002) camRoll = 0;
+    const move = (add, flip) => { for (const o of [aim, camAim]) { o.p = flip ? PI - o.p : o.p + add; if (flip) o.h += PI; } for (const n of ['p', 'p1', 'lp']) calm[n] = flip ? PI - calm[n] : calm[n] + add; if (flip) { for (const n of ['h', 'h1', 'lh']) calm[n] += PI; calm.vp = -calm.vp; calm.up = -calm.up; } };
+    if (aim.p > 1.5 * PI) move(-2 * PI); else if (aim.p < -1.5 * PI) move(2 * PI);
+    if (Math.cos(aim.p) < 0 && Math.abs(Math.sin(aim.p)) < 0.85 && performance.now() - pushedAt > 450) { move(0, true); if (view !== 1) camRoll = PI; }
   }
   const mQ = new THREE.Quaternion();
   // Left button: the weapon chosen in the inventory. The gun fires as long as the button is down, a missile or bomb once per click. Right button: look around
@@ -372,7 +394,7 @@
     if (auto) rud = fly2(dt, pull, bank);
     else if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
     else if (mouse()) {                                        // the mouse keeps the plane; keys only push while they are held
-      const c = cur.pitch / DEG; if (pull && Math.abs(aim.p + pull * 0.05 - c) < 0.5) aim.p = clamp(aim.p + pull * 0.8 * dt, -1.5, 1.5);
+      if (pull) pushAim(pull, dt);
       rud = steer(dt, rud); kb.a = ramp(kb.a, bank, dt * 1.4); const w = Math.abs(kb.a); if (w > 0.01) input.a = input.a * (1 - w) + kb.a * w * 0.8;
     }
     else {
@@ -417,7 +439,7 @@
   const calm = { h: 0, p: 0, h1: 0, p1: 0, of: null, busy: 0, lh: 0, lp: 0, vh: 0, vp: 0, uh: 0, up: 0 };
   const led = { h: 0, p: 0 };
   function settleAim(c, dt) {
-    if (calm.of !== c || Math.abs(aim.h - calm.h) > 3.5) { calm.of = c; calm.h = calm.h1 = calm.lh = aim.h; calm.p = calm.p1 = calm.lp = aim.p; calm.vh = calm.vp = calm.uh = calm.up = calm.busy = 0; }
+    if (calm.of !== c || Math.abs(aim.h - calm.h) > 3.5 || Math.abs(aim.p - calm.p) > 2.6) { calm.of = c; calm.h = calm.h1 = calm.lh = aim.h; calm.p = calm.p1 = calm.lp = aim.p; calm.vh = calm.vp = calm.uh = calm.up = calm.busy = 0; }
     // vh, vp: how the point really moves (following a target). busy: only the tremble on top of that. Following stays exact, tremble is ignored.
     const mh = (aim.h - calm.lh) / Math.max(dt, 1e-3), mp = (aim.p - calm.lp) / Math.max(dt, 1e-3); calm.lh = aim.h; calm.lp = aim.p;
     const s1 = 1 - Math.exp(-dt * 4), s2 = 1 - Math.exp(-dt * 2.6);
@@ -482,10 +504,10 @@
     if (!mouse()) camAim.h = aim.h; input.e = 0; return steer(dt, 0);
   }
   // Mouse and autopilot never roll the plane onto its back by themselves: past the limit the stick goes against the roll, and an inverted plane is
-  // turned upright the short way. Only aiming steeply up or down (a loop, a dive), a fighter aiming far away from its nose, or the bank keys go further
+  // turned upright the short way. Only aiming steeply up or down (a loop, a dive), aiming far away from the nose, or the bank keys go further
   function upright(c, a, off) {
-    const free = Math.max(clamp((Math.abs(led.p) - 1) / 0.25, 0, 1), clamp((Math.abs(c.pitch) - 58) / 14, 0, 1)); if (free >= 1) return a;
-    const lim = (c.spec.fbw ? 78 : 66) + (c.spec.fighter ? 62 * clamp((off - 0.75) / 0.5, 0, 1) : 0), damp = c.w.z * 0.3, right = clamp((lim - c.bank) * 0.05 + damp, -1, 1), left = clamp((-lim - c.bank) * 0.05 + damp, -1, 1);
+    const free = Math.max(clamp((Math.abs(led.p) - 0.8) / 0.25, 0, 1), c.spec.liner ? 0 : clamp((off - 0.75) / 0.4, 0, 1), clamp((Math.abs(c.pitch) - 58) / 14, 0, 1)); if (free >= 1) return a;
+    const lim = c.spec.liner ? 72 : c.spec.fbw ? 86 : 80, damp = c.w.z * 0.3, right = clamp((lim - c.bank) * 0.05 + damp, -1, 1), left = clamp((-lim - c.bank) * 0.05 + damp, -1, 1);
     return a + (clamp(a, Math.min(left, right), Math.max(left, right)) - a) * (1 - free);
   }
   function steer(dt, rud) {
@@ -501,7 +523,7 @@
     }
     settleAim(c, dt);
     // the smoothing lags; add back what the point has moved meanwhile
-    const late = (c.spec.fbw ? 0.24 : 0.16) * (0.45 + 0.55 * calm.busy) * (1 - 0.8 * calm.busy); led.h = calm.h + calm.vh * late; led.p = clamp(calm.p + calm.vp * late, -1.5, 1.5);
+    const late = (c.spec.fbw ? 0.24 : 0.16) * (0.45 + 0.55 * calm.busy) * (1 - 0.8 * calm.busy); led.h = calm.h + calm.vh * late; led.p = calm.p + calm.vp * late;
     aimDir(led, aimV);
     aimL.copy(aimV).applyQuaternion(aimQ.invert());
     const x = aimL.x, y = aimL.y, off = Math.acos(clamp(-aimL.z, -1, 1));
@@ -542,7 +564,7 @@
       sF.addVectors(sTmp, sLag).normalize();
     }
     const off = Math.acos(clamp(aimV.dot(sF), -1, 1));
-    const still = 1 - calm.busy, quick = clamp(K.PMAX * (0.36 + 0.24 * still), 0.25, 1.35 + 0.85 * still), side = K.liner && !K.arcade ? 0.7 : K.GMAX;
+    const still = 1 - calm.busy, quick = clamp(K.PMAX * (0.36 + 0.24 * still), 0.25, 1.35 + 0.85 * still), side = K.liner && !K.arcade ? K.bomber ? 2.2 : 1.2 : K.GMAX;
     sAcc.copy(aimV).addScaledVector(sF, -aimV.dot(sF));
     if (sAcc.lengthSq() < 1e-8) { if (off > 1) sAcc.copy(sU); else sAcc.set(0, 0, 0); } else sAcc.normalize();
     sAcc.multiplyScalar(Math.min(off * quick * Math.max(c.tas, 30), side * G));
@@ -550,7 +572,7 @@
     const soft = off / (off + 0.03 + 0.3 * calm.busy);
     sAcc.x *= soft; sAcc.z *= soft;
     // The shortest way to a point far to the side leads over the top; keep the turn at the height the point asks for instead
-    sAcc.y += clamp((led.p - Math.asin(clamp(sF.y, -1, 1))) * 2.5, -1, 1) * clamp((off - 0.4) / 0.6, 0, 1) * 4.5 * G;
+    sAcc.y += clamp((led.p - Math.asin(clamp(sF.y, -1, 1))) * 2.5, -1, 1) * clamp((off - 0.4) / 0.6, 0, 1) * clamp((1.2 - Math.abs(led.p)) / 0.3, 0, 1) * 4.5 * G;
     // Turn along with a moving point instead of running after it
     const follow = 0.75 * Math.max(c.tas, 30) * (1 - 0.9 * calm.busy), ch = Math.cos(led.h), sh = Math.sin(led.h), cp = Math.cos(led.p), sp = Math.sin(led.p);
     sAcc.x += follow * (calm.vh * ch * cp - calm.vp * sh * sp); sAcc.y += follow * calm.vp * cp; sAcc.z += follow * (calm.vh * sh * cp + calm.vp * ch * sp);
@@ -593,7 +615,7 @@
     if (cockpit && zoomTo < 0.42) zoom = zoomTo = 1;
     const out = mode === 'menu' ? 1 : 1 / Math.min(1, zoom), far = S.spec.CAM[0] * out, high = S.spec.CAM[1] * out, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu' && view !== 2;
     if (steering) {
-      const k = camSnap ? 1 : 1 - Math.exp(-dt * 9);
+      levelAim(dt); const k = camSnap ? 1 : 1 - Math.exp(-dt * 9);
       camAim.h += (aim.h - camAim.h) * k; camAim.p += (aim.p - camAim.p) * k;
     }
     if (cockpit) {
@@ -613,7 +635,7 @@
       yaw = circle + 2.4 + look.x; pitch = 0.14 - look.y; dist = far * (mode === 'menu' ? 1.2 : 1.6);
     } else if (steering || loops) {
       // Looks along the aim point (mouse), or hangs behind the plane and rolls with it (keyboard, F-16 or Arcade)
-      if (steering) qCam.setFromEuler(eul.set(camAim.p + look.y, -camAim.h + look.x, 0));
+      if (steering) qCam.setFromEuler(eul.set(camAim.p + look.y, -camAim.h + look.x, camRoll));
       else if (camSnap) qCam.copy(q); else qCam.slerp(q, 1 - Math.exp(-dt * 6));
       camera.quaternion.copy(qCam);
       if (!steering) camera.quaternion.multiply(qLook.setFromEuler(eul.set(look.y, look.x, 0)));

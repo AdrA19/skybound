@@ -157,6 +157,7 @@
   // B-52H: two engines in each of the four pods; loaded for a mission of a few hours. The crew has ejection seats
   liner('b52', { name: 'B-52 Stratofortress', len: 48.5, span: 56.4, r: 1.62, up: 1.12, S: 370, kg: 120000, high: true, sweep: 35, cr: 9.4, ct: 3.6, th: 0.13, fh: 8.6, fc: 8.2, stab: 16.9, sc: 5.2, eng: [[0.37, 1.02, 5.6], [0.65, 1.02, 5.6]], T: 608000, mach: 0.86, cargo: true, gx: 2.4, cd: 0.0145, yoke: true, colors: ['#5B6166', '#5B6166', '#50565B', '#50565B'], airline: 9 });
   FS.flight.SPECS.b52[0].bomber = FS.flight.SPECS.b52[1].bomber = true; FS.flight.SPECS.b52[0].REV = FS.flight.SPECS.b52[1].REV = 0;
+  Object.assign(FS.flight.SPECS.b52[0], { GMAX: 3.2, GMIN: 1, WMAX: 0.3, PMAX: 0.7 });          // empty of most fuel it is livelier than an airliner
   // ---- fighters
   fighter('fa18', { name: 'F/A-18 Hornet', two: true, len: 17.1, span: 12.3, S: 38, kg: 15500, g: 7.5, mil: 98000, ab: 158000, mach: 1.8, sweep: 24, cr: 4.2, ct: 1.6, w: 1.25, sep: 0.5, nr: 0.44, in: 'f22', inX: 1.15, inY: -0.1, inSize: 0.85, inZ: 2.6, lerx: true, tails: 2, finX: 1.25, cant: 20, fh: 2.5, finZ: -1.7, stab: 6.8, look: ['#76808A', '#8F999F', '#6A737B', '#1F2A33'], racks: 2, tanks: [[0, -1.3, 0.4, 4.6, 0.36]] });
   fighter('f35', { name: 'F-35B Lightning II', like: 'f22', len: 15.7, span: 10.7, S: 42.7, kg: 17000, g: 7, mil: 120000, ab: 182000, mach: 1.6, sweep: 34, cr: 5.4, ct: 1.5, w: 1.75, deep: 1.25, nr: 0.62, in: 'f22', inX: 1.25, shelf: true, tails: 2, finX: 1.35, cant: 25, fh: 2.5, stab: 6.9, look: ['#5F676B', '#747D81', '#555C60', '#474E52'] });
@@ -172,13 +173,29 @@
   fighter('a10', { name: 'A-10 Thunderbolt II', len: 16.3, span: 17.5, S: 47, kg: 16000, mil: 80600, mach: 0.6, sweep: 0, cr: 3.1, ct: 2.1, th: 0.14, dih: 4, w: 0.85, in: 'none', blunt: 0.42, guns: [[0, -0.25, -9.4, 0.7, 0.09]], eyeT: 0.2, wy: -0.45, pods: [1.75, 0.95, 2.6, 3, 0.68, 'tail'], tails: 2, finX: 2.75, finY: -0.6, fh: 2.6, fc: 0.8, stab: 5.6, g: 7, fan: true, amax: 0.29, roll: 2, vne: 230, cd: 0.03, legs: 1.15, look: ['#7B8486', '#8F989A', '#7B8486', '#5E676A'], racks: 3 });
   fighter('sr71', { name: 'SR-71 Blackbird', two: true, len: 32.7, span: 16.9, S: 167, kg: 52000, mil: 200000, ab: 302000, mach: 3.2, sweep: 52, cr: 15, ct: 1.6, w: 1.25, deep: 0.62, sep: 4.6, nr: 0.78, jz: 1.2, in: 'none', x0: 1.0, nacelle: [[-1.5, 0.62, -0.62, 0.62, 2], [-0.6, 0.86, -0.86, 0.86, 2], [3, 0.95, -0.95, 0.95, 2], [12.6, 0.8, -0.8, 0.8, 2]], delta: true, tails: 2, finX: 4.6, finY: 0.75, cant: -15, fh: 2.4, fc: 0.62, eyeT: 0.2, g: 3.5, roll: 1.4, vne: 258, vbreak: 450, cd: 0.0085, ram: 0.6, look: ['#1E2123', '#1B1E20', '#1E2123', '#1E2123'] });
 
+  // B-2: one wing and nothing else. 21 m long, 52 m wide; every edge runs parallel to one of the two front edges, and the back is a double W
+  {
+    const z0 = -10.4, le = x => z0 + 0.649 * x, d = D.b2 = {
+      body: [[z0, 0.12, -0.12, 0.1, 2], [z0 + 0.7, 0.75, -0.42, 0.35, 2], [z0 + 1.8, 1.4, -0.72, 0.95, 2.1], [z0 + 3.2, 1.9, -0.92, 1.55, 2.2], [z0 + 5.5, 2.2, -1.05, 1.75, 2.3], [z0 + 9, 2.2, -1.05, 1.6, 2.3], [z0 + 13, 1.9, -0.85, 1.1, 2.3], [z0 + 17, 1.3, -0.45, 0.55, 2.2], [z0 + 20.4, 0.2, -0.06, 0.08, 2]],
+      radome: z0 - 1, mouth: 0.9, flats: [], jets: [], racks: [], cabin: 'fighter', look: ['#3A3F44', '#33383C', '#3A3F44', '#3A3F44'], glassBand: [0.98, 1.36, z0 + 4.3], eye: [-0.5, 1.0, z0 + 4.1],
+      ducts: [{ x: 3.7, st: [[-4.6, 1.2, 0.15, 1.05, 2.6], [-3.4, 1.35, 0.0, 1.4, 2.6], [-0.5, 1.3, 0.0, 1.35, 2.5], [2.2, 1.15, 0.0, 0.95, 2.6], [3.6, 0.9, 0.1, 0.5, 2.6]] }],
+      wing: { cuts: [[5.7, 9.6, 'b'], [18.5, 24.2, 'a']], hinge: 0.88, list: [[1.2, 0, le(1.2), 9.72, 1.75], [5.3, 0.02, le(5.3), 7.0, 1.45], [10, 0.05, le(10), 10.5, 0.95], [18, 0.12, le(18), 5.3, 0.5], [24.6, 0.18, le(24.6), 9.57, 0.26], [26.2, 0.2, 8.4, 10.3, 0.08]] },
+      fins: [{ x: 0, y: 0.1, cant: 0, a: [0, 6.6, 7.4, 0.02], b: [0.06, 6.9, 7.5, 0.02] }] };
+    d.wing.a = d.wing.list[0]; d.wing.b = d.wing.list[5]; for (const x of [-4.1, -3.2, 3.2, 4.1]) d.jets.push([x, 0.42, 2.9, 0.33]);
+    const kg = 95000, S = 478, CLA = 4.3, CL0 = 0.1, AMAX = 0.34, ROT = 0.2, v = c => Math.sqrt(2 * kg * G / (RHO * S * c)), Vs1 = v(CL0 + CLA * AMAX * 0.92), h = 2.7;
+    const spec = F.make(F.LINER, { name: 'B-2 Spirit', M: kg, S, B: 52.4, C: S / 52.4, IX: 2.4e6, IY: 1.1e7, IZ: 8.5e6, KI: 0.06, CD0: 0.0078, CL0, CLA, FL: [0, 0.14, 0.26], FD: [0, 0.01, 0.025], AMAX, ST: [AMAX + 0.05, AMAX + 0.2, 0.3, 0.45], ROT, KIND: 'jet', TMIL: 308000, WM: [0.88, 0.99],
+      GMAX: 3.2, GMIN: 1, PMAX: 0.9, WMAX: 0.35, Vs0: Vs1 * 0.94, Vs1, VCTL: Vs1 * 0.9, VR: 0.97 * v(CL0 + CLA * ROT), VFINAL: v(CL0 + 0.16 + CLA * 0.13), Vno: 190, Vne: 205, VBREAK: 320, VAIR: 135, VGEAR: 120, Vfe: 125, CAM: [48, 9], AB: 0.05 },
+    [h, 6.1, z0 + 3.6, 1.1, 0.42, 0.55, 0.28], { nose: [-0.4, z0 + 0.6], tip: [26.2, 0.2, 9.3], low: [0, -1.1, 0], belly: -1.08, top: [1.75, z0 + 5.5], fin: [1.1, 3], tail: [-0.1, 10] });
+    spec.bomber = true; spec.REV = 0; SPECS.b2 = [spec, F.arcade(spec)];
+  }
+
   const GROUPS = [
     ['Small planes', ['prop', 'sport', 'twin', 'sr22', 'caravan', 'pc12', 'kingair', 'extra', 'beaver']],
     ['Warbirds', ['spitfire', 'mustang', 'bf109', 'lightning']],
     ['Airliners', ['a320', 'b737', 'b787', 'b777', 'b747', 'a380', 'concorde', 'crj', 'atr72', 'g650']],
     ['Fighters', ['f15', 'f22', 'f14', 'su27', 'mig29', 'mirage', 'mig21']],
     ['Multirole', ['f16', 'fa18', 'f35', 'f4', 'typhoon', 'rafale', 'gripen']],
-    ['Attack and bombers', ['a10', 'f117', 'b52']],
+    ['Attack and bombers', ['a10', 'f117', 'b2', 'b52']],
     ['Spy and transport', ['sr71', 'c130']],
   ];
   const ABOUT = {
@@ -187,7 +204,7 @@
     spitfire: 'Light on the controls and very good at turning. Guns only.', mustang: 'Fast, with range to spare. Keep your speed and it wins.', bf109: 'Small and strong in the climb. Narrow, but quick.', lightning: 'Two engines, two tails, one pilot in the middle.',
     a320: 'The everyday airliner. The computer flies with you; the weight does not.', b737: 'The most common Boeing there is.', b787: 'Long, thin wings that hardly want to come down.', b777: 'Two of the largest engines in the world.', b747: 'Four engines and 280 tonnes. Think ahead: it answers slowly.', a380: 'Two full decks and 450 tonnes. The largest of them all.', concorde: 'Twice the speed of sound with passengers on board. Lands nose high and fast.', crj: 'Slim regional jet with its engines at the tail.', atr72: 'Propellers, short runways, short hops.', g650: 'A private jet nearly as fast as sound.',
     f16: 'Small, simple and very quick to roll.', f15: 'Big, fast and high. Mach 2 when the air gets thin.', f22: 'Holds a turn where others stall. Its nozzles push the nose up into a cobra: hold {KeyU}.', f35: 'The version that lands like a helicopter: {KeyH} opens the lift fan and turns the nozzle down. Then W and S set the speed, the throttle keys climb and sink.', fa18: 'Made for carriers: good at low speed and high nose angles.', f14: 'Broad wings, two engines and a crew of two.', f4: 'Heavy, smoky and fast in a straight line.', typhoon: 'Small wings in front, a big one behind: made for turning.', rafale: 'French all-rounder, light on its feet.', gripen: 'The smallest modern fighter here. Cheap to run, hard to hit.', mirage: 'A pure delta wing: superb first turn, then it needs speed again.', su27: 'Large, graceful, and the plane that made the cobra famous. Hold {KeyU}.', mig29: 'Two engines in a short body. Climbs like a lift and can fly the cobra: hold {KeyU}.', mig21: 'Tiny wings and an engine. Fast, but do not turn slowly.',
-    a10: 'Slow, tough and built around its gun: 65 shells a second, made for tanks.', b52: 'Eight engines and two nuclear bombs. Climb above 10,000 feet, drop, and turn away at once: the pressure front chases you.', f117: 'Radar hardly sees it. Fly by night, straight and steady, drop two guided bombs and leave. Hopeless in a dogfight.', sr71: 'Three times the speed of sound, if you give it height and time. It took pictures, jammed the missiles fired at it and outran the rest.', c130: 'Transport: four propellers and a big belly. Takes off almost anywhere.',
+    a10: 'Slow, tough and built around its gun: 65 shells a second, made for tanks.', b2: 'A flying wing that radar hardly sees, with four nuclear bombs inside. Drop from above 10,000 feet and turn away at once.', b52: 'Eight engines and two nuclear bombs. Climb above 10,000 feet, drop, and turn away at once: the pressure front chases you.', f117: 'Radar hardly sees it. Fly by night, straight and steady, drop two guided bombs and leave. Hopeless in a dogfight.', sr71: 'Three times the speed of sound, if you give it height and time. It took pictures, jammed the missiles fired at it and outran the rest.', c130: 'Transport: four propellers and a big belly. Takes off almost anywhere.',
   };
   const FOES = ['f16', 'su27', 'mig29', 'f15', 'typhoon', 'mig21'], WAR = ['spitfire', 'bf109', 'mustang'];
   // The hand-made ones of flight.js: true take-off weights and thrust. Speeds grow with the root of the weight, legs with the weight

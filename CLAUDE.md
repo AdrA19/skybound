@@ -62,6 +62,8 @@
 - Planes rolling onto their back (user report): mouse steering rolled over to pull toward points below. Now `upright` in main.js limits the bank; `node tools/smoke.cjs . flip-f16` must show 0 %. No delays inside the steering loop.
 - Mouse wheel = keys `WheelUp` / `WheelDown` in `ACTIONS`.
 - B-52 (`liner('b52'...)` in hangar.js, `bomber` = has weapons and seats although a liner) and `src/nuke.js` (B61: flash, front, cloud, `FS.sky.BURN` burnt land; `ground.flatten` clears 950 m). `node tools/nuke.cjs .`; `NUKE=5500 T=25` with shaders.cjs draws it. The 15 downloaded bomber models still wait for the user's yes.
+- Mouse aim (`setAim`, `moveAim`, `pushAim`, `levelAim` in main.js): `aim.p` runs past 90 degrees for loops; `upright` only holds the plane upright while the point is near the nose. `smoke.cjs . loop-f16` (figures), `rise-b52` (climb), `flip-f16` (0 %).
+- B-2: own block in hangar.js (shape and flight data), liner spec with `bomber`. Folder was renamed by the user from flight-sim to skybound.
 - View distance: `cfg.sight` / `FS.sight` (1, 1.5, 2.2; standard 1.5) stretches terrain.js `settings()` and ground.js. Cockpit near plane 0.1 in the wide view.
 - `loft()` in the mesh builder always faces outward: walls seen from inside need `innerWall` (craft.js).
 - Combat has two different calls: `choose(kind)` (missions) and `equip(index)` (inventory). Never add a method with a name that exists.

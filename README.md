@@ -2,10 +2,10 @@
 
 A flight simulator that is one single HTML file. No install, no internet: download `index.html` and open it in Chrome or Edge.
 
-- 42 planes, 29 of them real models: fighters, attack planes, warbirds, airliners and small planes, each with its own cockpit, weapons and flight data
+- 43 planes, 29 of them real models: fighters, attack planes, warbirds, airliners and small planes, each with its own cockpit, weapons and flight data
 - An endless world made from a word: airports, cities, roads, forests, mountains, sea, weather and night
 - 46 missions, dogfights, bombing, anti-air sites that shoot back, craters, planes and buildings that break apart
-- B-52 with nuclear bombs, F-35B with vertical landing, SR-71 with a spy camera, a plane builder, liveries, a route planner with autopilot
+- B-2 and B-52 with nuclear bombs, F-35B with vertical landing, SR-71 with a spy camera, a plane builder, liveries, a route planner with autopilot
 - Mouse, keyboard (every key can be changed) and gamepad; Normal and Arcade; four graphics levels and a pixel mode
 
 ## Building

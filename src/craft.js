@@ -426,7 +426,7 @@ void main() {
       const n = d.body[0], tip = [0, (n[2] + n[3]) / 2];
       g.color('#C5C9CA').rod([0, tip[1], n[0] - 0.75], [0, tip[1], n[0] + 0.05], 0.008, 0.022, 8);                                       // air data probe
       // canopy frame and the head-up display behind it
-      g.color('#1A1C1E').box(-0.12, d.eye[1] - 0.24, ez - 0.95, 0.12, d.eye[1] - 0.12, ez - 0.78);
+      if (d.canopy) g.color('#1A1C1E').box(-0.12, d.eye[1] - 0.24, ez - 0.95, 0.12, d.eye[1] - 0.12, ez - 0.78);
       for (const [z, u] of [[ez + 1.9, true], [1.5, false], [ez + 0.4, false]]) { const q = stationAt(st, z); g.color('#59626A'); blade(0, u ? q[3] - 0.02 : (!d.ducts[0] || d.ducts[0].x || z > 3 ? q[2] : Math.min(q[2], stationAt(d.ducts[0].st, clamp(z, d.ducts[0].st[0][0], 2))[2])) + 0.02, z, 0.2, 0.34, u); }
       // static wicks, pylons, fuel tank and coloured bands of the missiles are on the racks
       g.color('#1B1D1E'); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const q = sec(mix(W.b[0] * 0.72, W.b[0] * 0.97, i / 3)); g.rod([s * q[0], q[1], q[3] - 0.02], [s * q[0], q[1], q[3] + 0.16], 0.006, 0.003, 4); }
