@@ -55,7 +55,7 @@
 - `node tools/fight.cjs . systems` shows what each kind of damage does.
 - Cobra: hold U, `S.cob`/`K.COBRA` in flight.js; all fighter jets, at any speed.
 - Guns (2026-12-26): `SHELL` in arms.js (weight, speed, drag, tracer per real gun), `parts` = each kind of gun of a plane with its own rate, rounds and muzzles; `barrels` in combat.js fires every single round; `FS.sound.gun` loops shots at the real rate. `NEAR=gun|jet` with shaders.cjs marks muzzles or shows exhausts.
-- Keys: 1-6 weapon boxes, Tab weapon used before, Left Shift reverse thrust (`REV`, `S.rev`; `tools/stop.cjs`), H hover, `,` fighting on/off (`FS.combat.fight`), `/` autopilot, `.` time, Enter spy camera. Left click fires the chosen weapon, right click looks.
+- Keys: 1-6 weapon boxes, Tab next weapon box, Left Shift reverse thrust (`REV`, `S.rev`; `tools/stop.cjs`), H hover, `,` fighting on/off (`FS.combat.fight`), `/` autopilot, `.` time, Enter spy camera. Left click fires the chosen weapon, right click looks.
 - F-35B: `vtol`, `jets` in flight.js (`S.hov`, `S.jv`), `nozzle`, `liftFan` in craft.js; `tools/hover.cjs`.
 - `src/rubble.js`: craters (real holes through `FS.sky.PIT`, dent in `world.ground`) and collapsing buildings; `tools/rubble.cjs`. `PIT=26` with shaders.cjs draws craters.
 - Weapons: `STORES` in craft.js has true sizes; stations are spaced in `create`; `tools/racks.cjs` must show no problems. Inventory is drawn in 3D by `drawShelf` in main.js (`SHELF=1`).
