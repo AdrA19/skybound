@@ -180,9 +180,9 @@
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Comma', 'Fighting on / off']]],
-    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
-  const phys = a => cfg.binds[a] || a, NAMES = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
+  const phys = a => cfg.binds[a] || a, NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
   const words = t => t.replace(/\{(\w+)\}/g, (m, a) => ALL.includes(a) ? keyName(a) : m);         // {KeyU} in a text becomes the key in use
   FS.keyName = keyName;
@@ -221,6 +221,8 @@
       case 'Comma': if (!FS.combat.free) note('Not now', 'A mission has its own enemies', 3); else { fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back' : 'Enemies turn away, anti-air is quiet', 4); } break;
       case 'Slash': autopilot(!auto); break;
       case 'Enter': spyCamera(!spy.on); break;
+      case 'WheelUp': zoomBy(1.17); break;
+      case 'WheelDown': zoomBy(1 / 1.17); break;
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
       case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
         if (FS.combat.armed) FS.combat.begin(); else note('No weapons', 'Airliners and transports have none. Choose another plane in the menu.', 4); break;
@@ -300,7 +302,16 @@
     const first = gunIn() ? -1 : 0, n = FS.combat.stores.length - first; if (n > 1) take(first + (inHand() - first + 1) % n);
   }
   const zoomBy = k => { if (spy.on) { spy.zoom = clamp(spy.zoom * k, 1, 60); return; } zoomTo = clamp(zoomTo * k, view === 1 ? 0.42 : 0.07, 5); };
-  addEventListener('wheel', e => { if (mode !== 'fly') return; e.preventDefault(); zoomBy(Math.exp(-clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200) * 0.0016)); }, { passive: false });      // on the whole window: nothing on top can swallow it
+  // The wheel counts as two keys, 'WheelUp' and 'WheelDown', so any action can sit on it. Zooming, its own job, stays smooth; everything else gets one press per notch
+  let notch = 0; const letGo = {};
+  addEventListener('wheel', e => {
+    const d = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200), code = d < 0 ? 'WheelUp' : 'WheelDown'; if (!d) return;
+    if (asking) { e.preventDefault(); const a = asking; asking = null; setKey(a, code); drawKeys(); return; }
+    if (mode !== 'fly') return; e.preventDefault(); const what = action[code]; if (!what) return;
+    if (what === 'WheelUp' || what === 'WheelDown' || spy.on) { zoomBy(Math.exp(Math.abs(d) * 0.0016 * (what === 'WheelDown' || spy.on && d > 0 ? -1 : 1))); return; }
+    if (notch * d < 0) notch = 0; notch += d; if (Math.abs(notch) < 60) return; notch = 0;
+    dispatchEvent(new KeyboardEvent('keydown', { code })); clearTimeout(letGo[code]); letGo[code] = setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), 170);             // actions that want a held key get a short one
+  }, { passive: false });      // on the whole window: nothing on top can swallow it
   addEventListener('mousedown', e => { if (locked) press(e.button, true); });   // a second button while the first is held
   addEventListener('mouseup', e => press(e.button, false));
   const dragEnd = () => { dragging = false; };
@@ -717,7 +728,7 @@
     add(k('KeyH'), S.hov > 0 ? 'back to normal flight' : 'hover', !!K.VTOL); if (K.VTOL && S.hov > 0.2) { add(`${k('KeyW')} / ${k('KeyS')}`, 'hover: faster / slower'); add(`${k('KeyA')} / ${k('KeyD')}`, 'hover: step aside'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('Space'), 'hover: stop'); }
     add(k('ShiftLeft'), 'reverse thrust (hold)', !!K.REV && S.onGround);
     add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner);
-    add(k('KeyC'), 'change view'); add(`Wheel, ${k('Equal')} / ${k('Minus')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
+    add(k('KeyC'), 'change view'); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
   }
@@ -854,7 +865,7 @@
     const B = $('binds'); B.textContent = '';
     for (const [title, list] of ACTIONS) {
       const d = make('dl'); d.className = 'keys'; B.append(make('h2', title), d);
-      for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press a key' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : does)); }
+      for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press or scroll' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : does)); }
     }
   }
   $('keysBack').onclick = () => { cfg.binds = {}; rebind(); save(); drawKeys(); };

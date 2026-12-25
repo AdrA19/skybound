@@ -226,8 +226,8 @@ button,input,select{font:inherit;color:inherit}
     <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label></div>
     <p id="credit" hidden></p>
   </div>
-  <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one. <button id="keysBack">Back to the standard keys</button></p>
-    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd><dt>Wheel</dt><dd>zoom in and out</dd></dl>
+  <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
+    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
     <div id="binds"></div>
     <h2>Gamepad</h2><dl class="keys"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
   <footer class="foot" id="foot"></footer>

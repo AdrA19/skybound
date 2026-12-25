@@ -170,8 +170,9 @@ vec4 fsPavement() {
   base = mix(base, ${col('#C99A24')}, clamp(yellow, 0.0, 1.0) * 0.85);
 
   // Grass creeps in from the edge.
-  float edge = min(vP.z - abs(vP.y), vP.w);
-  float a = smoothstep(0.0, 1.0, clamp(edge / max(fray, px) + (grain.g - 0.5) * 1.4, 0.0, 1.0));
+  // Sides and ends each by their own pixel size: far away a pixel is many metres long but still narrow, and big pixels must not melt the runway
+  float edge = min((vP.z - abs(vP.y)) / max(fray, fw.y), vP.w / max(fray, fw.x));
+  float a = smoothstep(0.0, 1.0, clamp(edge + (grain.g - 0.5) * 1.4, 0.0, 1.0));
   if (kind == 5.0) {
     base = ${col('#C99A24')};
     a = 0.85 * fsBox(vP.y, -0.09, 0.09, fw.y);
