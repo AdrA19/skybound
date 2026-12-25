@@ -1042,9 +1042,9 @@ function core() {
     }
     W.toHedge = toHedge;
 
-    // ---------- trees, 1024 m cells, one possible tree per 12.8 m square: forests, hedgerows, copses, river banks, lone trees ----------
+    // ---------- trees, 1024 m cells, one possible tree per 11 m square: forests, hedgerows, copses, river banks, lone trees ----------
     var N1 = 34, tH = new Float64Array(N1 * N1), tF = new Float64Array(N1 * N1), tT = new Float64Array(N1 * N1), tA = new Float64Array(N1 * N1), tW = new Float64Array(N1 * N1);
-    var NT = 80, SQ = 1024 / NT, tBuf = new Float32Array(NT * NT * 4);
+    var NT = 92, SQ = 1024 / NT, tBuf = new Float32Array(NT * NT * 4);
     W.treesInCell = function (ix, iz) {
       var X0 = ix * 1024, Z0 = iz * 1024, i, j, k, mk = {}, near = [], c = 0;
       var tseed = seed ^ 0x7ee5;
@@ -1073,20 +1073,20 @@ function core() {
         var t = tT[k], pick = hash2f(gx, gz, tseed + 2);
         if (t < 0.2) continue;
         var x = X0 + lx, z = Z0 + lz, chance = 0.95 * f, low = 0.1;
-        if (chance < pick && tA[k] > 0.5) { if (toHedge(x, z) < 6) { chance = 0.92; low = 0.4; } else chance = Math.max(chance, 0.004); }
+        if (chance < pick && tA[k] > 0.5) { if (toHedge(x, z) < 6) { chance = 0.92; low = 0.4; } else chance = Math.max(chance, 0.007); }
         else if (chance < pick) {                        // open ground: copses, green river banks, lone trees
-          chance = Math.max(chance, 0.02 + tW[k] * (0.6 * ss(0.56, 0.74, soft(x, z, 128, 61) * 0.7 + soft(x, z, 512, 62) * 0.3) + 0.3 * ss(9, 3, tH[k])));
+          chance = Math.max(chance, 0.035 + tW[k] * (0.8 * ss(0.56, 0.74, soft(x, z, 128, 61) * 0.7 + soft(x, z, 512, 62) * 0.3) + 0.3 * ss(9, 3, tH[k])));
           low = 0.3;
         }
         if (pick > chance) continue;
         var y = H(x, z);
         if (y < 1.5) continue;
         var kr = hash2f(gx, gz, tseed + 3), kind = kr < low ? 2 : hash2f(gx, gz, tseed + 4) < ss(0.62, 0.36, t) * 0.9 + 0.06 ? 1 : 0;
-        var scale = kind === 2 ? 0.8 + 0.9 * hash2f(gx, gz, tseed + 5) : 1.15 + hash2f(gx, gz, tseed + 5) * (0.75 + 0.45 * Math.min(1, f * 1.5)), bad = false;      // 13 to 26 m, conifers to 35 m
+        var scale = kind === 2 ? 1.1 + 1.3 * hash2f(gx, gz, tseed + 5) : 1.65 + hash2f(gx, gz, tseed + 5) * (1.0 + 0.65 * Math.min(1, f * 1.5)), bad = false;      // 18 to 36 m, conifers to 50 m
         for (var q = 0; q < near.length && !bad; q++) bad = inTheWay(near[q], x, z, y, C.TREE_H[kind] * scale + 3);
         for (q = 0; q < houses.length && !bad; q += 6) {
           var dx = houses[q] - lx, dz = houses[q + 1] - lz;
-          bad = dx * dx + dz * dz < 330;
+          bad = dx * dx + dz * dz < 420;
         }
         if (bad || W.blocked(x, z)) continue;
         tBuf[c++] = lx; tBuf[c++] = lz;

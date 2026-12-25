@@ -180,7 +180,7 @@
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Comma', 'Fighting on / off']]],
-    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   const phys = a => cfg.binds[a] || a, NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
@@ -241,7 +241,8 @@
         break;
       case 'KeyL': light = !light; break;
       case 'Period': hourNow = (hourNow + 1.5) % 24; FS.sky.setHour(hourNow); note(hourText(hourNow), '', 2); break;
-      case 'KeyO': shotCam.on = !shotCam.on; shotCam.m = shotCam.on ? FS.combat.mine : null; shotCam.hold = 0; camSnap = true; note(shotCam.on ? 'Missile camera on' : 'Missile camera off', shotCam.on ? 'Follows every missile and bomb you fire. The plane flies straight on meanwhile' : '', 4); break;
+      case 'KeyO': shotCam.on = !shotCam.on; shotCam.auto = false; shotCam.m = null; shotCam.hold = 0; look.x = look.y = 0; if (shotCam.on) { if (FS.combat.mine) watch(FS.combat.mine); } else { shotCam.no = 1e9; const l = FS.combat.flying; shotCam.no = l.length ? l[l.length - 1].no : 0; aimAtNose(); } camSnap = true; note(shotCam.on ? 'Missile camera on' : 'Missile camera off', shotCam.on ? 'Follows every missile and bomb you fire. The plane flies straight on meanwhile' : '', 4); break;
+      case 'BracketLeft': nextShot(); break;
       case 'BracketRight': $('stats').hidden = !$('stats').hidden; break;
     }
   });
@@ -254,7 +255,7 @@
   const vs = { x: 0, y: 0 };                                 // the mouse as a stick, -1..1
   let zoom = 1, zoomTo = 1,                               // above 1: a longer lens. Below 1, outside only: the camera moves away, up to 14 times as far
     freeLook = false;
-  let locked = false, noLock = false, fireGun = false, fireMissile = false, pausedAt = 0, trimE = 0;
+  let locked = false, noLock = false, fails = 0, skip = false, focusAt = -1e9, fireGun = false, fireMissile = false, pausedAt = 0, trimE = 0;
   const aim = { h: 0, p: 0 }, aimV = new THREE.Vector3(), aimL = new THREE.Vector3(), aimQ = new THREE.Quaternion(), camAim = { h: 0, p: 0 };
   function aimAtNose() {
     vs.x = vs.y = 0;
@@ -266,18 +267,20 @@
     const plain = () => { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { noLock = true; }); } catch (x) { noLock = true; } };
     try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(e => { if (e && e.name === 'NotSupportedError') plain(); else noLock = true; }); } catch (x) { plain(); }
   }
-  document.addEventListener('pointerlockerror', () => { noLock = true; });
+  document.addEventListener('pointerlockerror', () => { noLock = true; fails++; });
+  addEventListener('focus', () => { focusAt = performance.now(); }); addEventListener('blur', () => { fireGun = fireMissile = freeLook = false; });
   document.addEventListener('pointerlockchange', () => {
     const was = locked; locked = document.pointerLockElement === canvas;
-    if (locked) noLock = false; else if (was && mode === 'fly') { if (performance.now() - resumedAt > 1500) pause(); else noLock = true; }
+    if (locked) { noLock = false; fails = 0; } else if (was && mode === 'fly') { if (performance.now() - resumedAt > 1500) pause(); else noLock = true; }
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
     if (hands()) {
       if (mode !== 'fly') return;
       e.preventDefault();
-      if (!locked) grab();
-      if (locked || noLock) press(e.button, true);
+      // A click that only catches the mouse again never shoots. Where the browser refuses to catch it (twice in a row), clicks count as usual
+      if (!locked) { const free = !canvas.requestPointerLock || noLock && fails > 1; skip = !free || performance.now() - focusAt < 400; grab(); }
+      if (!skip) press(e.button, true);
       return;
     }
     dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
@@ -346,27 +349,29 @@
     if (notch * d < 0) notch = 0; notch += d; if (Math.abs(notch) < 60) return; notch = 0;
     dispatchEvent(new KeyboardEvent('keydown', { code })); clearTimeout(letGo[code]); letGo[code] = setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), 170);             // actions that want a held key get a short one
   }, { passive: false });      // on the whole window: nothing on top can swallow it
-  addEventListener('mousedown', e => { if (locked) press(e.button, true); });   // a second button while the first is held
-  addEventListener('mouseup', e => press(e.button, false));
+  addEventListener('mousedown', e => { if (locked && !skip) press(e.button, true); });   // a second button while the first is held
+  addEventListener('mouseup', e => { skip = false; press(e.button, false); });
+  // All the way round sideways, straight up and straight down
+  const turnLook = (dx, dy, k) => { look.x = nearTo(look.x - dx * k, 0); look.y = clamp(look.y - dy * k, -1.75, 1.75); };
   const dragEnd = () => { dragging = false; };
   canvas.addEventListener('pointerup', dragEnd);
   canvas.addEventListener('pointercancel', dragEnd);
   canvas.addEventListener('pointermove', e => {
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
-    if (watching()) { look.x = clamp(look.x - e.movementX * 0.004, -3, 3); return; }
+    if (watching() && steered() && !freeLook && !keys.has('KeyB')) { FS.combat.steer(shotCam.m, e.movementX * 0.0016 * cfg.sens, e.movementY * 0.0016 * cfg.sens * (cfg.invert ? -1 : 1)); return; }
+    if (watching()) { turnLook(e.movementX, e.movementY, 0.004); return; }
     if (spy.on && mode === 'fly') { const k = spy.wide / innerHeight, h = S.hdg / DEG, a = e.movementX * k, b = -e.movementY * k; spy.x += a * Math.cos(h) + b * Math.sin(h); spy.z += a * Math.sin(h) - b * Math.cos(h); return; }
     if (hands() && mode === 'fly' && (freeLook || keys.has('KeyB'))) {      // look around while the plane keeps its course
-      look.x = clamp(look.x - e.movementX * 0.0035, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.0035, -1.2, 1.3); return;
+      turnLook(e.movementX, e.movementY, 0.0035); return;
     }
-    if (auto && hands() && mode === 'fly') { look.x = clamp(look.x - e.movementX * 0.003, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.003, -1.2, 1.3); return; }       // the plane flies itself: the mouse only looks
+    if (auto && hands() && mode === 'fly') { turnLook(e.movementX, e.movementY, 0.003); return; }       // the plane flies itself: the mouse only looks
     if (stickMode() && mode === 'fly' && view !== 2) { const k = 0.0042 * cfg.sens; vs.x = clamp(vs.x + e.movementX * k, -1, 1); vs.y = clamp(vs.y + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }
     if (mouse() && mode === 'fly' && view !== 2) {
       moveAim(e.movementX, e.movementY * (cfg.invert ? -1 : 1));
       return;
     }
     if (!dragging && !(hands() && (mode === 'fly' || mode === 'ejected'))) return;
-    look.x -= e.movementX * 0.005;
-    look.y = clamp(look.y - e.movementY * 0.005, -1.3, 1.3);
+    turnLook(e.movementX, e.movementY, 0.005);
   });
 
   const ramp = (v, to, dt) => { const s = (to === 0 || v * to < 0 ? 4 : 2.5) * dt; return v + clamp(to - v, -s, s); };
@@ -383,7 +388,7 @@
       pad.x = curve(ax(0)); pad.y = curve(ax(1)) * (cfg.invert ? -1 : 1); pad.r = (down(5) ? 1 : 0) - (down(4) ? 1 : 0); pad.used = !!(pad.x || pad.y);
       input.thr = clamp(input.thr + ((g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0)) * 0.7 * dt, 0, 1);
       pad.up = (g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0);
-      const lx = ax(2), ly = ax(3); if (lx || ly) { look.x = clamp(-lx * 2.4, -2.9, 2.9); look.y = clamp(-ly * 1.1, -1.2, 1.3); }
+      const lx = ax(2), ly = ax(3); if (lx || ly) { look.x = -lx * PI; look.y = -ly * 1.5; }
       pad.gun = down(0); pad.missile = down(1); pad.flare = down(2); pad.brake = down(13); pad.cobra = down(10);
       if (hit(3)) { view = (view + 1) % 3; camSnap = true; } if (hit(12)) input.flap = (input.flap + 1) % 3; if (hit(14)) nextTarget(); if (hit(15) && S.spec.RETRACT && !S.onGround) input.gear = cur.gearPos > 0.5 ? -1 : 1; if (hit(8)) openMap();
     }
@@ -592,27 +597,45 @@
   }
 
   // ---------- cameras ----------
-  const cam = { x: 0, y: 0, z: 0 };
+  const cam = { x: 0, y: 0, z: 0 }; FS.eye = cam;
   let camSnap = true, circle = 0;
   const q = new THREE.Quaternion(), qLook = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const f = new THREE.Vector3(), fs = new THREE.Vector3(0, 0, -1), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
   const gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
 
   // ---------- missile camera: rides behind the last missile or bomb, then stays a moment to watch the hit ----------
-  const shotCam = { on: false, m: null, hold: 0, t: 0, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
+  const shotCam = { on: false, auto: false, no: 0, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
+  const steered = () => FS.combat.steers(shotCam.m);
+  function watch(m) { const C = shotCam; C.m = m; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); look.x = look.y = 0; }
+  // The next of all your missiles and bombs in the air; also switches the camera on
+  function nextShot() {
+    const C = shotCam, L = FS.combat.flying; if (!L.length) { note('Nothing in the air', 'Fire a missile or drop a bomb first', 2.5); return; }
+    C.on = true; const i = (L.indexOf(C.m) + 1) % L.length; watch(L[i]); note(`${L[i].name || 'Missile'}, ${i + 1} of ${L.length}`, steered() ? 'The mouse steers it' : '', 2.5);
+  }
+  function shotMarks() {
+    const m = shotCam.m; if (!m) return; const L = FS.combat.flying, w = innerWidth / 2;
+    ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center';
+    world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground`, w, innerHeight - 40);
+    if (!steered()) return; const ahead = (v, k) => project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark);
+    if (ahead(t2.copy(m.v).normalize(), 1500).front) { ovX.beginPath(); ovX.moveTo(mark.x - 16, mark.y); ovX.lineTo(mark.x - 5, mark.y); ovX.moveTo(mark.x + 5, mark.y); ovX.lineTo(mark.x + 16, mark.y); ovX.moveTo(mark.x, mark.y - 16); ovX.lineTo(mark.x, mark.y - 5); ovX.moveTo(mark.x, mark.y + 5); ovX.lineTo(mark.x, mark.y + 16); ovX.stroke(); }       // where it flies
+    if (ahead(m.aim, 1500).front) { ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(mark.x, mark.y, 22, 0, 7); ovX.stroke(); }                  // where you steer it
+  }
   function shotView(dt) {
-    const C = shotCam, n = FS.combat.mine; if (n && (n !== C.m || n.t < C.t) && !(C.m && C.m.on && n.t > 0.5 && n !== C.m)) { C.m = n; C.hold = 0; C.d.copy(n.v).normalize(); }
-    if (C.m && !C.m.on) { C.m = null; C.hold = 2.2; } if (C.m) { C.t = C.m.t; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0) { camSnap = true; aimAtNose(); return false; } }
-    const back = C.m ? 11 : 11 + (2.2 - C.hold) * 45, up = C.m ? 2.4 : 2.4 + (2.2 - C.hold) * 22;
-    t1.copy(C.d).applyAxisAngle(UP, look.x); cam.x = C.p.x - t1.x * back; cam.y = C.p.y - t1.y * back + up; cam.z = C.p.z - t1.z * back; world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);
-    t2.set(C.p.x + (C.m ? t1.x * 30 : 0) - cam.x, C.p.y + (C.m ? t1.y * 30 : 0) - cam.y, C.p.z + (C.m ? t1.z * 30 : 0) - cam.z); lookM.lookAt(t1.set(0, 0, 0), t2, UP); camera.quaternion.setFromRotationMatrix(lookM);
+    const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no) { C.no = n.no; watch(n); }               // a new shot takes the camera
+    if (C.m && !freeLook && !keys.has('KeyB') && steered()) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
+    if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 16 : 2.8; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0) { if (n) { watch(n); return shotView(0); } if (C.auto) C.on = C.auto = false; camSnap = true; look.x = look.y = 0; aimAtNose(); return false; } }
+    // Circles all the way round the missile; after a hit it draws back, from a nuclear bomb by kilometres, to see the whole cloud
+    const s = C.m ? 0 : (C.big ? 16 : 2.8) - C.hold, far = 1 - Math.exp(-s / 2), back = C.big ? 11 + 4300 * far : 11 + s * 45, up = C.big ? 2.4 + 500 * far : 2.4 + s * 14, lift = C.big ? 900 * far : 0;
+    const tilt = Math.asin(clamp(C.d.y, -1, 1)); camera.quaternion.setFromEuler(eul.set(clamp((C.big ? tilt + (-0.1 - tilt) * Math.min(1, s) : tilt) + look.y, -1.55, 1.55), Math.atan2(-C.d.x, -C.d.z) + look.x, 0));
+    t1.set(0, up, back).applyQuaternion(camera.quaternion); cam.x = C.p.x + t1.x; cam.y = C.p.y + t1.y + lift; cam.z = C.p.z + t1.z; world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);
     if (Math.abs(camera.fov - 58) > 0.01 || camera.near !== 1) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); } return true;
   }
   function updateCamera(dt) {
+    if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, 'The mouse steers it. Hold the right button to look round', 4); } } }      // one you steer always gets the camera
     if (shotCam.on && mode === 'fly' && (shotCam.hold > 0 || shotCam.m || FS.combat.mine)) { if (shotView(dt)) return false; }
     if (spy.on) { if (mode === 'fly' || mode === 'paused' || mode === 'map') return spyView(); spy.on = false; canvas.classList.remove('film'); }
     if (mode === 'ejected') {                                    // behind and a little above the pilot
-      const E = FS.eject, d = 7 + 10 * E.open, y = E.h - look.x, p = clamp(0.16 - look.y, -1.2, 1.3);
+      const E = FS.eject, d = 7 + 10 * E.open, y = E.h - look.x, p = clamp(0.16 - look.y, -1.5, 1.5);
       cam.x = E.p.x - Math.sin(y) * Math.cos(p) * d; cam.z = E.p.z + Math.cos(y) * Math.cos(p) * d; cam.y = E.p.y + 1.5 + 3 * E.open + Math.sin(p) * d;
       world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 1); camera.quaternion.setFromEuler(eul.set(-p, -y, 0));
       if (Math.abs(camera.fov - 58) > 0.01) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); }
@@ -638,7 +661,7 @@
       } else head.x = head.y = 0;
       t1.copy(plane.eye).applyQuaternion(q);
       cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y; cam.z = S.p.z + t1.z;
-      camera.quaternion.copy(q).multiply(qLook.setFromEuler(eul.set(clamp(head.y + look.y, -1.25, 1.35) - 0.11, clamp(head.x + look.x, -2.9, 2.9), 0)));   // eyes a little down, so the instruments are in view
+      camera.quaternion.copy(q).multiply(qLook.setFromEuler(eul.set(clamp(head.y + look.y, -1.4, 1.65) - 0.11, head.x + look.x, 0)));   // eyes a little down, so the instruments are in view
       camSnap = false;
       return cockpit;
     }
@@ -665,7 +688,7 @@
       yaw = Math.atan2(-fs.x, -fs.z) + look.x;
       pitch = 0.2 - Math.asin(clamp(fs.y, -1, 1)) * 0.7 - look.y; dist = far * 1.04;
     }
-    pitch = clamp(pitch, -1.4, 1.4);
+    pitch = clamp(pitch, -1.55, 1.55);
     // camera sits behind: yaw 0 looks north
     t1.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
     cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y + 0.6; cam.z = S.p.z + t1.z;
@@ -731,7 +754,7 @@
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; }
+    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); return; }
     if (view !== 2) {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
@@ -781,7 +804,7 @@
     add(k('KeyH'), S.hov > 0 ? 'back to normal flight' : 'hover', !!K.VTOL); if (K.VTOL && S.hov > 0.2) { add(`${k('KeyW')} / ${k('KeyS')}`, 'hover: faster / slower'); add(`${k('KeyA')} / ${k('KeyD')}`, 'hover: step aside'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('Space'), 'hover: stop'); }
     add(k('ShiftLeft'), 'reverse thrust (hold)', !!K.REV && S.onGround);
     add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner || K.bomber);
-    add(k('KeyC'), 'change view'); add(k('KeyO'), shotCam.on ? 'missile camera off' : 'missile camera', C.armed); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
+    add(k('KeyC'), 'change view'); add(k('KeyO'), shotCam.on ? 'missile camera off' : 'missile camera', C.armed); add(k('BracketLeft'), 'next missile in the air', C.flying.length > 0); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
   }
@@ -1196,6 +1219,7 @@
     while (FS.combat.events.length) { const e = FS.combat.events.shift(); note(e[0], e[1], 3); }
     const shownDt = mode === 'paused' || mode === 'map' ? 0 : dt;
     const cockpit = updateCamera(dt);
+    if (shownDt > 0) { const j = FS.combat.jolt(dt), r = () => (Math.random() - 0.5) * j; if (j > 0.0004 && !spy.on) camera.quaternion.multiply(qLook.setFromEuler(eul.set(r(), r(), r() * 1.6))); }      // explosions shake the picture
     if (Math.abs(cam.x - FS.origin.x) > 4096 || Math.abs(cam.z - FS.origin.z) > 4096) {
       FS.origin.x = Math.round(cam.x / 4096) * 4096; FS.origin.z = Math.round(cam.z / 4096) * 4096;
     }

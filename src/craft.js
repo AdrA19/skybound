@@ -859,9 +859,10 @@ void main() {
     'R-73': { l: 2.93, r: 0.085, fins: [[0.3, 0.5, 0.19, 0.12], [0.55, 0.78, 0.2, 0.14], [2.4, 2.82, 0.255, 0.22]], tip: 0.14 }, 'K-13': { l: 2.83, r: 0.064, fins: [[0.36, 0.62, 0.2, 0.2], [2.35, 2.8, 0.28, 0.3]], tip: 0.1 },
     'R-27': { l: 4.08, r: 0.115, fins: [[0.75, 1.0, 0.2, 0.12], [1.5, 1.95, 0.39, -0.12], [3.35, 3.8, 0.385, 0.3]], tip: 0.5 }, 'Magic 2': { l: 2.75, r: 0.079, fins: [[0.32, 0.5, 0.16, 0.1], [0.55, 0.8, 0.22, 0.16], [2.3, 2.7, 0.33, 0.3]], tip: 0.14 },
     'Super 530D': { l: 3.8, r: 0.131, fins: [[1.5, 3.05, 0.31, 1.0], [3.35, 3.7, 0.45, 0.2]], tip: 0.55 }, 'MICA IR': { l: 3.1, r: 0.08, fins: [[1.0, 2.4, 0.16, 0.5], [2.7, 3.02, 0.28, 0.2]], tip: 0.12 },
+    'AGM-84E SLAM': { l: 4.5, r: 0.17, fins: [[1.7, 2.3, 0.45, 0.3], [3.7, 4.15, 0.4, 0.25]], tip: 0.2, eye: true }, 'AGM-142 Have Nap': { l: 4.8, r: 0.265, fins: [[1.0, 1.4, 0.5, 0.2], [3.7, 4.6, 0.75, 0.5]], tip: 0.35, eye: true }, 'Kh-29T': { l: 3.9, r: 0.19, fins: [[0.5, 0.8, 0.36, 0.2], [2.4, 3.6, 0.5, 0.8]], tip: 0.25, eye: true },
     'B61 nuclear bomb': { l: 3.58, r: 0.17, fins: [[2.85, 3.5, 0.29, 0.4]], tip: 0.75 }, Meteor: { l: 3.65, r: 0.089, fins: [[3.2, 3.55, 0.31, 0.2]], tip: 0.4, inlets: true }, ASRAAM: { l: 2.9, r: 0.083, fins: [[2.55, 2.86, 0.225, 0.2]], tip: 0.1 }, 'IRIS-T': { l: 2.94, r: 0.064, fins: [[0.95, 2.2, 0.11, 0.4], [2.55, 2.9, 0.22, 0.2]], tip: 0.1 },
   };
-  const KIND = { heat: 'AIM-9 Sidewinder', radar: 'AIM-120 AMRAAM', long: 'AIM-54 Phoenix', ground: 'AGM-65 Maverick', nuke: 'B61 nuclear bomb' }, storeOf = (kind, name) => STORES[name] || STORES[KIND[kind]];
+  const KIND = { heat: 'AIM-9 Sidewinder', radar: 'AIM-120 AMRAAM', long: 'AIM-54 Phoenix', ground: 'AGM-65 Maverick', nuke: 'B61 nuclear bomb', tv: 'AGM-65 Maverick' }, storeOf = (kind, name) => STORES[name] || STORES[KIND[kind]];
   // Half the height and width it takes, hanging as an X
   const reach = (kind, name, kg) => { if (kind === 'bomb' || kind === 'laser') return (kind === 'laser' ? 0.25 : 0.2) * Math.cbrt((kg || 227) / 227) * 1.02; const q = storeOf(kind, name); return Math.max(q.r + 0.04, Math.max(...q.fins.map(f => f[2])) * 0.72); };
   function fin(g, a, z0, z1, r, half, back, thin) {                                        // one flat fin at angle a, both sides
@@ -869,7 +870,7 @@ void main() {
     g.poly(p.map(q => [q[0] + u, q[1] + v, q[2]]).reverse()); g.poly(p.map(q => [q[0] - u, q[1] - v, q[2]]));
   }
   function storeShape(g, kind, name) {
-    const q = storeOf(kind, name), z = v => v - q.l / 2, land = kind === 'ground', X = [0.25, 0.75, 1.25, 1.75].map(k => k * Math.PI), n = 14, ringAt = (v, r) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z(v)]); } return a; };
+    const q = storeOf(kind, name), z = v => v - q.l / 2, land = kind === 'ground' || kind === 'tv', X = [0.25, 0.75, 1.25, 1.75].map(k => k * Math.PI), n = 14, ringAt = (v, r) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z(v)]); } return a; };
     g.color(q.eye || q.tip < 0.13 ? '#1E2427' : '#D9D5C8').loft([ringAt(0, q.eye ? q.r * 0.55 : 0.006), ringAt(q.tip * 0.4, q.r * (q.eye ? 0.86 : 0.55)), ringAt(q.tip, q.r)], {});
     g.color(land ? '#6B7257' : '#D3D7D6').loft([ringAt(q.tip, q.r), ringAt(q.l - 0.06, q.r)], {}).color('#3B4043').loft([ringAt(q.l - 0.06, q.r), ringAt(q.l, q.r * 0.8)], {}).color('#121415').loft([ringAt(q.l, q.r * 0.8), ringAt(q.l - 0.08, 0.004)], {});
     for (const [at, w, c] of [[q.tip + 0.05, 0.05, '#4A5154'], [q.l * 0.33, 0.05, '#C9A227'], [q.l * 0.62, 0.05, '#6B3F22']]) g.color(c).loft([ringAt(at, q.r + 0.0015), ringAt(at + w, q.r + 0.0015)], {});
@@ -962,11 +963,12 @@ void main() {
       const t = P.real ? null : span(d.wing)(Math.min(Math.abs(x), d.wing.b[0])), c = t ? [t[2], t[3]] : d.chord(rail ? x * 0.97 : x) || [-1, 1];
       if (Array.isArray(own)) { z = own[1]; if (!own[0]) x = 0; if (!own[0]) z = s < 0 ? -3.2 : 1.6; } else if (rail) z = (P.real ? d.model.tip[2] : c[0]) + 0.2; else z = mix(c[0], c[1], 0.3) + 0.3;
       const big = kind === 'bomb' || kind === 'laser', y0 = rail ? (P.real ? d.model.tip[1] : t[1]) : under(d, x, z);
-      let y = y0 > 8 ? -0.6 : y0; if (!rail) { const long = kind === 'bomb' || kind === 'laser' ? 1.2 : 1.9; for (let a = -1; a <= 1.01; a += 0.125) for (let b = -1; b <= 1; b += 0.2) { const u = under(d, x + a * half, z + b * long); if (u < 8 && u > y0 - (Array.isArray(own) ? own[0] ? 0.5 : 1 : 0.85)) y = Math.min(y, u); } }      // the lowest skin above it
+      let y = y0 > 8 ? -0.35 : y0; if (!rail) { const long = kind === 'bomb' || kind === 'laser' ? 1.2 : 1.9; for (let a = -1; a <= 1.01; a += 0.125) for (let b = -1; b <= 1; b += 0.2) { const u = under(d, x + a * half, z + b * long); if (u < 8 && u > y0 - (Array.isArray(own) ? own[0] ? 0.5 : 1 : 0.85)) y = Math.min(y, u); } }      // the lowest skin above it
       const deep = rail ? 0.02 : half + (big ? 0.12 : Array.isArray(own) && Math.abs(x) < 1.6 ? own[0] ? 0.03 : 0.2 : 0.08), at = [x + (rail ? s * 0.13 : 0), y - deep, z];
       const m = add(G, storeGeo(kind, label), M.parts, { at }); if (big) m.scale.setScalar(Math.cbrt((kg || 227) / 227));
       if (own === 'own') m.userData.own = true;
-      if ((d.jets || d.own || name === 'b52') && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
+      if (!rail && own !== 'own' && y0 > 8) add(G, build(g => g.color(d.look && d.look[1] || '#7D868B').box(-0.5, -0.04, -0.6, 0.5, 0.04, 0.6)), M.parts, { at: [x - s * 0.5, at[1], z] });             // no skin above it: held at the side of the body
+      if (!rail && own !== 'own' && y0 < 8) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; (P.pylons = P.pylons || []).push(add(G, build(g => { const L = big ? 0.75 : 0.95, W = d.jets || d.pods ? 0.065 : 0.045, sole = (yy, b) => [[0, yy, b - L], [W, yy, b - L * 0.55], [W, yy, b + L * 0.35], [0, yy, b + L * 0.9], [-W, yy, b + L * 0.35], [-W, yy, b - L * 0.55]]; g.color(d.look && d.look[1] || '#7D868B').loft([sole(0.02, 0), sole(h, 0.12)], { capA: true, capB: true }); }), M.parts, { at })); }             // the pylon stays when the weapon has gone
       if (q === n - 1 && !where) pair += Math.ceil(n / 2);
       spots.push(m);
     }

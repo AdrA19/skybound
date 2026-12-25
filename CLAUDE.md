@@ -65,7 +65,12 @@
 - Mouse aim (`setAim`, `moveAim`, `pushAim`, `levelAim` in main.js): `aim.p` runs past 90 degrees for loops; `upright` only holds the plane upright while the point is near the nose. `smoke.cjs . loop-f16` (figures), `rise-b52` (climb), `flip-f16` (0 %).
 - B-2: own block in hangar.js (shape and flight data), liner spec with `bomber`. Folder was renamed by the user from flight-sim to skybound.
 - Missile camera: `shotCam`, `shotView` in main.js (key O; frame rate moved to `]`). Visible gun barrels are built at every muzzle in craft.js `create`.
-- User wants only the HTML file in the folder: src, tools, vendor are hidden with git sparse-checkout, not deleted. `git sparse-checkout disable` brings them back for work; afterwards `git sparse-checkout set --no-cone /index.html /CLAUDE.md`.
+- User wants only the HTML file, in the folder and on GitHub. GitHub `main` holds only `index.html`; all source is on branch `source` (work there, local folder is on it). The folder hides the source with sparse-checkout: `git sparse-checkout disable` brings it back; afterwards `MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone /index.html /CLAUDE.md` (without the prefix Git Bash hides index.html too). To publish: commit on `source`, then put only index.html on main: `T=$(git ls-tree HEAD index.html | git mktree); C=$(git commit-tree $T -p origin/main -m "..."); git push origin source $C:main`.
+- Missiles (2026-12-26): fired without a lock the mouse steers them (`steers`, `steer`, `m.aim` in combat.js; camera comes on by itself), with a lock they home. `tv` in `STORE` = slow, long-lived ones made for it. `[` = next missile or bomb in the air (`nextShot`, `C.flying`). Looking round is 360 degrees everywhere (`turnLook`).
+- Effects: `boom`, `debris`, `smoulder`, `flash` (one lamp for all explosions), `jolt` (camera shake), `effects` (contrails, sound barrier, spray) in combat.js; `storm`, `dome` in nuke.js. `BOOM=170 T=0.4` with shaders.cjs draws a blast.
+- Pylons: every hung weapon has one; `node tools/gaps.cjs .` must say "nothing floats".
+- Trees: `NT` (density) and `scale` in `treesInCell` (core.js); 18 to 50 m high. If slow: `far` and `keep` in terrain.js.
+- A click that only catches the mouse again must not shoot (`skip`, `fails` in main.js).
 - View distance: `cfg.sight` / `FS.sight` (1, 1.5, 2.2; standard 1.5) stretches terrain.js `settings()` and ground.js. Cockpit near plane 0.1 in the wide view.
 - `loft()` in the mesh builder always faces outward: walls seen from inside need `innerWall` (craft.js).
 - Combat has two different calls: `choose(kind)` (missions) and `equip(index)` (inventory). Never add a method with a name that exists.

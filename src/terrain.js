@@ -10,10 +10,11 @@
   const COARSE = { quads: 32, leaf: 256, top: 4, split: 1.5, morph: [2.2, 2.8] };
   const QUALITY = {
     high: { ...FINE, view: 24000, tiles: 384, near: 500, far: 5000, bush: 1800, keep: 1, house: 5000, scale: [1, 0.7, 1.25] },
-    medium: { ...FINE, view: 24000, tiles: 384, near: 350, far: 4000, bush: 1400, keep: 0.9, house: 4000, scale: [0.85, 0.55, 1] },
+    medium: { ...FINE, view: 24000, tiles: 384, near: 350, far: 3600, bush: 1400, keep: 1, house: 4000, scale: [0.85, 0.55, 1] },
     low: { ...COARSE, view: 18000, tiles: 340, near: 150, far: 2000, bush: 700, keep: 0.45, house: 2000, scale: [0.7, 0.5, 0.85] },
     potato: { ...COARSE, split: 1, morph: [1.4, 1.8], view: 12000, tiles: 220, near: 0, far: 800, bush: 400, keep: 0.12, house: 1000, scale: [0.5, 0.35, 0.6] },
   };
+  const NEAR = 9000;                                          // most full tree models of one kind in one cell
   const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
   // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
   let wide = null;
@@ -497,7 +498,7 @@
     for (let s = st.q.near + 40 > CELL / 2 ? 9 : 4; s > 0; s--) {
       const slot = [];
       for (let k = 0; k < 3; k++) {
-        const g = instanced(st.tree[k].geometry, 0), a = new THREE.InstancedBufferAttribute(new Float32Array(4096 * 4), 4);
+        const g = instanced(st.tree[k].geometry, 0), a = new THREE.InstancedBufferAttribute(new Float32Array(NEAR * 4), 4);
         a.setUsage(THREE.DynamicDrawUsage);
         g.setAttribute('aI', a);
         slot.push(addMesh(g, st.tree[k].material, st.tree[k].depth));
@@ -521,7 +522,7 @@
         let n = 0;
         for (const end = o + c.tn[k] * 4; o < end; o += 4) {
           const dx = T[o] - lx, dz = T[o + 1] - lz, dy = T[o + 2] - cam.y;
-          if (dx * dx + dy * dy + dz * dz > r * r || n === 4096) continue;
+          if (dx * dx + dy * dy + dz * dz > r * r || n === NEAR) continue;
           const w = n++ * 4;
           A[w] = T[o]; A[w + 1] = T[o + 1]; A[w + 2] = T[o + 2]; A[w + 3] = T[o + 3];
         }

@@ -15,22 +15,22 @@
   const both = list => list.flatMap(([x, y, z]) => [[-x, y, z], [x, y, z]]), V = '20 mm Vulcan', vulcan = (rounds, at, more) => gun(V, [['m61', rounds, 100, [at]]], more);
   const PLANES = {
     f15: { role: 'Air superiority fighter', gun: vulcan(940, [1.4, 0.36, -2.45]), load: [['heat', 4, 'AIM-9 Sidewinder', 0, [[3.35, 1.1], [2.75, 1.1]]], ['radar', 4, 'AIM-7 Sparrow', 0, [[1.95, -2.4], [1.95, 1.4]]]] },
-    f22: { role: 'Stealth fighter', gun: vulcan(480, [1.15, 0.2, -2.3]), load: [['heat', 2, 'AIM-9 Sidewinder'], ['radar', 6, 'AIM-120 AMRAAM']], bay: true, seen: 0.3 },
+    f22: { role: 'Stealth fighter', gun: vulcan(480, [1.15, 0.2, -2.3]), load: [['heat', 2, 'AIM-9 Sidewinder'], ['radar', 6, 'AIM-120 AMRAAM'], ['tv', 2, 'TV-guided missile']], bay: true, seen: 0.3 },
     f14: { role: 'Carrier interceptor', gun: vulcan(675, [-0.6, -0.55, -8.2]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, [[2.55, -1.2]]], ['long', 4, 'AIM-54 Phoenix', 0, [[0.42, -2.2], [0.42, 2.2]]], ['radar', 2, 'AIM-7 Sparrow', 0, [[2.2, -0.2]]]] },
-    su27: { role: 'Air superiority fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[0.7, 0.6, -6.05]]]]), load: [['heat', 4, 'R-73', 0, ['tip', [6.0, 2.4]]], ['radar', 4, 'R-27', 0, [[4.3, 1.1], [0, 0]]]] },
-    mig29: { role: 'Fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[-0.65, 0.05, -4.3]]]]), load: [['heat', 4, 'R-73'], ['radar', 2, 'R-27']] },
+    su27: { role: 'Air superiority fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[0.7, 0.6, -6.05]]]]), load: [['heat', 4, 'R-73', 0, ['tip', [6.0, 2.4]]], ['radar', 2, 'R-27', 0, [[4.3, 1.1]]], ['tv', 2, 'Kh-29T', 0, [[0, 0]]]] },
+    mig29: { role: 'Fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[-0.65, 0.05, -4.3]]]]), load: [['heat', 2, 'R-73'], ['tv', 2, 'Kh-29T'], ['radar', 2, 'R-27']] },
     mig21: { role: 'Interceptor, missiles only', load: [['heat', 2, 'K-13']], flares: 0 },          // the PF had no gun
     mirage: { role: 'Interceptor', gun: gun('2 × 30 mm DEFA', [['defa', 250, 60, [[-0.62, 0.02, -3.05], [0.62, 0.02, -3.05]]]]), load: [['heat', 2, 'Magic 2'], ['radar', 2, 'Super 530D']] },
-    f16: { role: 'Multirole fighter', gun: vulcan(511, [-0.8, 0.2, -3]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-120 AMRAAM'], ['ground', 2, 'AGM-65 Maverick']] },
-    fa18: { role: 'Carrier strike fighter', gun: vulcan(578, [0, 0.86, -7.6]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-7 Sparrow'], ['bomb', 4, 'Mk 83 bomb', 454]] },
-    f35: { role: 'Stealth strike fighter, no gun inside', load: [['radar', 2, 'AIM-120 AMRAAM'], ['laser', 2, 'GBU-32 guided bomb', 454]], bay: true, seen: 0.3 },     // B version
+    f16: { role: 'Multirole fighter', gun: vulcan(511, [-0.8, 0.2, -3]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-120 AMRAAM'], ['tv', 2, 'AGM-65 TV Maverick']] },
+    fa18: { role: 'Carrier strike fighter', gun: vulcan(578, [0, 0.86, -7.6]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-7 Sparrow'], ['tv', 2, 'AGM-84E SLAM'], ['bomb', 2, 'Mk 83 bomb', 454]] },
+    f35: { role: 'Stealth strike fighter, no gun inside', load: [['radar', 2, 'AIM-120 AMRAAM'], ['laser', 2, 'GBU-32 guided bomb', 454], ['tv', 2, 'TV-guided missile']], bay: true, seen: 0.3 },     // B version
     f4: { role: 'Fighter-bomber, gun in a pod', gun: gun('20 mm gun pod', [['m61', 1200, 100, [[0, -1.75, -2.4]]]], { pod: true }), load: [['heat', 4, 'AIM-9 Sidewinder'], ['radar', 4, 'Skyflash', 0, 'own']] },
     typhoon: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 150, 28, [[1.02, -0.66, -2.8]]]]), load: [['heat', 2, 'ASRAAM'], ['radar', 4, 'Meteor', 0, [[0.95, -0.9], [0.95, 2.9]]], ['laser', 2, 'Paveway guided bomb', 454]] },
-    rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 4, 'Meteor'], ['laser', 2, 'Guided bomb', 227]] },
+    rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 2, 'Meteor'], ['tv', 2, 'TV-guided missile'], ['laser', 2, 'Guided bomb', 227]] },
     gripen: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 120, 28, [[-0.4, -0.52, -3.5]]]]), load: [['heat', 2, 'IRIS-T', 0, 'tip'], ['radar', 2, 'Meteor'], ['laser', 2, 'GBU-49 guided bomb', 227]] },
-    a10: { role: 'Ground attack', gun: gun('30 mm Avenger', [['gau8', 1174, 65, [[0, -0.1, -7.5]]]], { cool: 9 }), load: [['heat', 2, 'AIM-9 Sidewinder'], ['ground', 4, 'AGM-65 Maverick'], ['bomb', 4, 'Mk 82 bomb', 227]] },
-    b2: { role: 'Stealth bomber, nuclear', load: [['nuke', 4, 'B61 nuclear bomb', 320], ['laser', 6, 'GBU-31 guided bomb', 907]], bay: true, seen: 0.1, flares: 0 },
-    b52: { role: 'Strategic bomber, nuclear', load: [['nuke', 2, 'B61 nuclear bomb', 320, [[0, 0]]], ['bomb', 6, 'Mk 84 bomb', 907]] },
+    a10: { role: 'Ground attack', gun: gun('30 mm Avenger', [['gau8', 1174, 65, [[0, -0.1, -7.5]]]], { cool: 9 }), load: [['heat', 2, 'AIM-9 Sidewinder'], ['ground', 2, 'AGM-65 Maverick'], ['tv', 2, 'AGM-65 TV Maverick'], ['bomb', 4, 'Mk 82 bomb', 227]] },
+    b2: { role: 'Stealth bomber, nuclear', load: [['nuke', 4, 'B61 nuclear bomb', 320], ['laser', 6, 'GBU-31 guided bomb', 907], ['tv', 2, 'TV-guided missile']], bay: true, seen: 0.1, flares: 0 },
+    b52: { role: 'Strategic bomber, nuclear', load: [['nuke', 2, 'B61 nuclear bomb', 320, [[0, 0]]], ['tv', 2, 'AGM-142 Have Nap'], ['bomb', 4, 'Mk 84 bomb', 907]] },
     f117: { role: 'Stealth bomber: two bombs, no gun, no missiles', load: [['laser', 2, 'GBU-27 guided bomb', 907]], bay: true, seen: 0.12, flares: 0 },
     sr71: { role: 'Spy plane: unarmed, jams missiles', load: [], jam: true, flares: 0 },
     spitfire: { role: 'Interceptor', gun: gun('2 × 20 mm, 4 × .303', [['hispano', 240, 22, both([[1.8, -0.435, -1.52]])], ['b303', 1400, 77, both([[2.46, -0.35, -1.27], [2.78, -0.31, -1.24]])]], { cool: 12 }), load: [], flares: 0 },
