@@ -153,6 +153,11 @@ button,input,select{font:inherit;color:inherit}
 @keyframes drift{from{transform:translateX(110vw)}to{transform:translateX(-60vw)}}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-2.2vmin) rotate(-5deg)}}
 #fail{z-index:60}
+#load.px{background:#0d1c26}#load.px canvas{display:block;image-rendering:pixelated}#load.px>canvas{position:absolute;left:0;top:0;width:100%!important;height:100%!important}
+#load.px .sun,#load.px .land{display:none}#load.px .cl{background:none;border-radius:0;opacity:.3}
+#load.px .fly{transition-timing-function:steps(14)}#load.px .fly canvas{margin-left:4%;animation:bobpx 4.5s steps(6) infinite alternate}
+#load.px .bar2{height:var(--u2)}#load.px .bar2 i{transition-timing-function:steps(8)}
+@keyframes bobpx{from{transform:translateY(0)}to{transform:translateY(calc(var(--u) * -6))}}
 @media (prefers-reduced-motion:reduce){#load *{animation:none!important}.shell{transition:none}}
 #fail{position:fixed;inset:auto 0 0 0;max-height:60%;overflow:auto;background:#3a1410;padding:18px 24px;font-size:14px;z-index:9}
 #fail pre{white-space:pre-wrap;margin-top:8px;font:12px/1.4 Consolas,monospace;user-select:text}
@@ -172,7 +177,37 @@ button,input,select{font:inherit;color:inherit}
 // Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
 (function () {
   var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Space} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 3,000 metres, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
-  var own = {}; try { own = JSON.parse(localStorage.getItem('flight-sim') || '{}').binds || {}; } catch (e) { /* no storage */ }
+  var own = {}, big = 0; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; big = [2, 3, 4, 5, 6, 8].indexOf(o.pixel) < 0 ? 0 : o.pixel; } catch (e) { /* no storage */ }
+  // Pixel mode: the same picture painted small and enlarged without smoothing. u = one big pixel in page pixels, as large as in the game but at least 3
+  function pixels(u) {
+    var L = el('load'), W = Math.ceil(innerWidth / u), H = Math.ceil(innerHeight / u), vm = Math.min(innerWidth, innerHeight) / 100 / u, all = function (q) { return [].slice.call(L.querySelectorAll(q)); };
+    document.body.classList.add('pixel'); L.classList.add('px'); L.style.setProperty('--u', u + 'px'); L.style.setProperty('--u2', 2 * u + 'px');
+    function pic(w, h, draw) {
+      var c = document.createElement('canvas'), g, d, i; c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); c.style.width = c.width * u + 'px'; c.style.height = c.height * u + 'px'; g = c.getContext('2d'); draw(g, c.width, c.height);
+      d = g.getImageData(0, 0, c.width, c.height); for (i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 127 ? 255 : 0; g.putImageData(d, 0, 0); return c;          // hard edges
+    }
+    var stops = [[0, 13, 28, 38], [0.38, 29, 70, 82], [0.58, 93, 133, 128], [0.74, 224, 167, 101], [0.79, 240, 199, 140], [1.01, 240, 199, 140]], grid = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    L.insertBefore(pic(W, H, function (g) {
+      var d = g.createImageData(W, H), sx = W * 0.68 + 7.5 * vm, sy = H * 0.66 + 7.5 * vm;
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var n = (grid[(y & 3) * 4 + (x & 3)] + 0.5) / 16, t = Math.min(1, Math.floor(y / H * 26 + n) / 26), k = 1, i = (y * W + x) * 4, r = Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy)) / vm, sun = r < 7.5;
+        while (t > stops[k][0]) k++; var a = stops[k - 1], b = stops[k], m = (t - a[0]) / (b[0] - a[0]), glow = 0.6 * Math.floor(Math.max(0, 1 - (r - 7.5) / 15) * 5 + n) / 5, to = [255, 214, 150], sc = [255, 230, 184];
+        for (var j = 0; j < 3; j++) { var v = a[j + 1] + (b[j + 1] - a[j + 1]) * m; d.data[i + j] = sun ? sc[j] : v + (to[j] - v) * glow; } d.data[i + 3] = 255;
+      }
+      g.putImageData(d, 0, 0);
+      all('.land path').forEach(function (p) { g.drawImage(pic(W, H, function (q) { q.translate(0, H * 0.64); q.scale(W / 1000, H * 0.36 / 200); q.fillStyle = p.getAttribute('fill'); q.fill(new Path2D(p.getAttribute('d'))); }), 0, 0); });
+    }), L.firstChild);
+    all('.cl').forEach(function (c) {
+      c.style.animationTimingFunction = 'steps(' + Math.round(1.7 * W) + ')';
+      c.appendChild(pic(c.offsetWidth / u, 3.6 * vm, function (g, w, h) { g.fillStyle = '#ffeed6'; g.fillRect(w * 0.08, h * 0.5, w * 0.84, h); g.fillRect(0, h * 0.75, w, h); g.fillRect(w * 0.25, 0, w * 0.4, h); }));
+    });
+    var fly = el('loadF'), svg = fly.firstElementChild; svg.style.display = 'none';
+    fly.appendChild(pic(23 * vm, 10 * vm, function (g) { var k = 21 * vm / 200; g.translate(vm, 2 * vm); g.rotate(-0.06); g.scale(k, k); all('#loadF path').forEach(function (p) { g.fillStyle = p.getAttribute('fill'); g.fill(new Path2D(p.getAttribute('d'))); }); }));
+    var h = L.querySelector('h1'), size = parseFloat(getComputedStyle(h).fontSize) / u, name = h.textContent, font = '600 ' + size + 'px "JetBrains Mono",Consolas,monospace';
+    function title() { h.textContent = ''; h.setAttribute('aria-label', name); h.appendChild(pic(size * 5.4, size * 1.25, function (g) { g.font = font; g.fillStyle = '#f2efe6'; g.textBaseline = 'top'; g.fillText(name, 0, size * 0.1); })); }
+    title(); if (document.fonts && document.fonts.load) document.fonts.load(font, name).then(title, function () { /* the first one stays */ });
+  }
+  if (big) try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { el('load').classList.remove('px'); }
   function key(m, a) { var c = String(own[a] || a); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys
   function tip() { var h = el('loadH'); if (h) h.textContent = tips[n++ % tips.length].replace(/\{(\w+)\}/g, key); else clearInterval(clock); } var clock = setInterval(tip, 5000); tip();
   window.LOAD = function (p, text) {
@@ -216,7 +251,7 @@ button,input,select{font:inherit;color:inherit}
 <canvas id="mini" width="330" height="330" hidden></canvas>
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
-  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p id="atlasR"></p></header>
+  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p>Marker: right click any other place. You see it from everywhere, through hills too. Right click it again to remove it.</p><p id="atlasR"></p></header>
   <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
 </section>
 
@@ -243,6 +278,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="page" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
     <div class="row">
       <label>Start <select id="from"><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
+      <label>Region <select id="region"><option value="">Home, green land</option><option value="desert">Desert</option><option value="snow">Snow land</option><option value="ocean">Ocean and islands</option></select></label>
       <label>Airport <select id="port"></select></label>
       <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour a minute; in missions four times slower)</label>
       <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
@@ -260,7 +296,8 @@ button,input,select{font:inherit;color:inherit}
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
-      <label class="check"><input type="checkbox" id="fx"> Shaders</label></div>
+      <label class="check"><input type="checkbox" id="fx"> Shaders</label>
+      <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
     <p id="reloadNote" hidden>Quality, Render distance and Shaders reload the world and end this flight.</p>
     <h2>Steering</h2><div class="row">
       <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>
@@ -82161,7 +82198,7 @@ function core() {
   C.makeWorld = function (seed) {
     seed = seed >>> 0;
     var W = { seed: seed };
-    var LAYERS = 24, sd = new Int32Array(LAYERS), ox = new Float64Array(LAYERS), oz = new Float64Array(LAYERS);
+    var LAYERS = 32, sd = new Int32Array(LAYERS), ox = new Float64Array(LAYERS), oz = new Float64Array(LAYERS);
     for (var li = 0; li < LAYERS; li++) {
       sd[li] = hash2i(li, 777, seed) | 0;
       // offsets, or every layer would be 0 at the world centre
@@ -82170,8 +82207,44 @@ function core() {
     }
     function n(i, x, z, f) { return noise(x * f + ox[i], z * f + oz[i], sd[i]); }
 
+    // ---------- regions: the world is a grid of 56 km squares. Home lies in the usual green land; the four squares next to it hold a desert, a snow
+    // land, an ocean with islands and more green land, in an order of their own for each world; further out it is by chance ----------
+    var RS = 56000, regs = new Map(), regK = NaN, regV = null, turnR = floor(hash2f(5, 9, seed ^ 0x2c1b) * 4), REG = ['green', 'desert', 'snow', 'ocean'];
+    function regionCell(cx, cz) {
+      var k = cx * 4096 + cz; if (k === regK) return regV;
+      var v = regs.get(k);
+      if (!v) {
+        var kind = 0, side = cz === 0 && cx === 1 ? 0 : cx === 0 && cz === 1 ? 1 : cz === 0 && cx === -1 ? 2 : cx === 0 && cz === -1 ? 3 : -1;
+        if (side >= 0) kind = (side + turnR) % 4; else if (cx || cz) { var u = hash2f(cx, cz, seed ^ 0x6e61); kind = u < 0.34 ? 0 : u < 0.56 ? 1 : u < 0.78 ? 2 : 3; }
+        v = { kind: REG[kind], n: kind, x: cx * RS + (hash2f(cx, cz, seed ^ 0x11) - 0.5) * 3000, z: cz * RS + (hash2f(cx, cz, seed ^ 0x12) - 0.5) * 3000, r: 24000 };
+        regs.set(k, v);
+      }
+      regK = k; regV = v; return v;
+    }
+    // How much x, z belongs to the region of its square, 0..1 (always 0 in green land), with a ragged edge
+    function regionW(x, z) {
+      var v = regionCell(Math.round(x / RS), Math.round(z / RS)); if (!v.n) return 0;
+      var dx = x - v.x, dz = z - v.z, d = Math.sqrt(dx * dx + dz * dz); if (d > 26400) return 0; if (d < 14500) return 1;
+      return 1 - ss(17000, 24000, d + 2400 * n(24, x, z, 1 / 5200));
+    }
+    W.regionAt = function (x, z) { var v = regionCell(Math.round(x / RS), Math.round(z / RS)); return regionW(x, z) > 0.5 ? v.kind : 'green'; };
+    W.regions = function (x, z, span) { var out = [], a = Math.round(x / RS), b = Math.round(z / RS), m = span || 1; for (var i = -m; i <= m; i++) for (var j = -m; j <= m; j++) out.push(regionCell(a + i, b + j)); return out; };
+
     // ---------- raw height: plains, rivers, lakes, sea, mountain regions ----------
     function H0(x, z) {
+      var h = green(x, z), w = regionW(x, z); if (w <= 0) return h;
+      var kind = regionCell(Math.round(x / RS), Math.round(z / RS)).n, t = h;
+      if (kind === 1) {                                  // desert: no water, and long dunes where the land is low
+        if (h < 22) t = 22 + (h - 22) * 0.06;
+        var low = 1 - ss(110, 260, h), xr = x * 0.86 + z * 0.5, zr = z * 0.86 - x * 0.5, s = 1 - Math.abs(n(25, xr * 1.0, zr * 0.42, 1 / 820)), big = 1 - Math.abs(n(26, xr, zr * 0.5, 1 / 3100));
+        t += low * (15 * s * s * s + 34 * big * big * big * ss(-0.1, 0.4, n(27, x, z, 1 / 7000)));
+      } else if (kind === 3) {                           // ocean with islands
+        var i = n(28, x, z, 1 / 6800) + 0.35 * n(29, x, z, 1 / 1900), up = ss(0.24, 0.62, i);
+        t = -75 + 100 * ss(0.12, 0.34, i) + up * (30 + 0.45 * Math.max(0, h) + 150 * Math.max(0, n(30, x, z, 1 / 2400)));
+      } else t = h + 10;
+      return h + (t - h) * w;
+    }
+    function green(x, z) {
       var xr = x * 0.8 - z * 0.6, zr = x * 0.6 + z * 0.8;
       var c = n(0, x, z, 1 / 41000) + 0.5 * n(1, xr, zr, 1 / 17000);
       var hilly = 0.35 + 1.5 * ss(-0.2, 0.6, n(2, x, z, 1 / 9500));
@@ -82363,11 +82436,16 @@ function core() {
       var pad = padW(x, z);
       var temp = clamp(0.64 + 0.2 * n(18, x, z, 1 / 30000) - Math.max(h, 0) * 0.00042, 0, 1);
       var moist = clamp(0.5 + 0.55 * n(19, x, z, 1 / 12000) + 0.15 * (1 - ss(0, 40, h)), 0, 1);
+      var rw = regionW(x, z), rk = rw > 0 ? regionCell(Math.round(x / RS), Math.round(z / RS)).n : 0, grow = temp;        // grow: the warmth that trees feel
+      if (rk === 1) { moist += (0.02 - moist) * rw; temp += (0.96 - temp) * rw; grow = temp; }
       var forest = 0;
       if (h > 1.5 && slope < 1.1 && temp > 0.16 && pad < 1) {
         var f = n(20, x, z, 1 / 1500) + 0.45 * n(21, x, z, 1 / 380) + (moist - 0.5) * 1.1 + 0.25 * ss(0.12, 0.3, slope);
         forest = ss(0.12, 0.42, f) * (1 - ss(0.7, 1.1, slope)) * ss(0.16, 0.3, temp) * ss(1.5, 5, h) * (1 - pad) * (1 - pad);
       }
+      if (rk === 1) forest *= 1 - rw;
+      if (rk === 2) { temp += (0.05 - temp) * ss(0.2, 0.75, rw); grow += (Math.min(grow, 0.36) - grow) * rw; }              // snow lies down to the shore; firs stand in it
+      out.grow = grow;
       out.temp = temp; out.moist = moist; out.forest = forest; out.pad = pad;
       return out;
     };
@@ -83110,7 +83188,7 @@ function core() {
     W.toHedge = toHedge;
 
     // ---------- trees, 1024 m cells, one possible tree per 11 m square: forests, hedgerows, copses, river banks, lone trees ----------
-    var N1 = 34, tH = new Float64Array(N1 * N1), tF = new Float64Array(N1 * N1), tT = new Float64Array(N1 * N1), tA = new Float64Array(N1 * N1), tW = new Float64Array(N1 * N1);
+    var N1 = 34, tH = new Float64Array(N1 * N1), tF = new Float64Array(N1 * N1), tT = new Float64Array(N1 * N1), tM = new Float64Array(N1 * N1), tA = new Float64Array(N1 * N1), tW = new Float64Array(N1 * N1);
     var NT = 92, SQ = 1024 / NT, tBuf = new Float32Array(NT * NT * 4);
     W.treesInCell = function (ix, iz) {
       var X0 = ix * 1024, Z0 = iz * 1024, i, j, k, mk = {}, near = [], c = 0;
@@ -83124,8 +83202,9 @@ function core() {
         tA[k] = farmland(X0 + i * 32, Z0 + j * 32, tH[k], sl, mk);
         tW[k] = ss(0.2, 0.55, mk.moist) * (1 - ss(0.5, 0.9, sl));      // how well trees grow in the open
         W.built(X0 + i * 32, Z0 + j * 32, bt); mk.forest *= 1 - 0.93 * bt.own; tA[k] *= 1 - bt.own;
+        tM[k] = mk.moist;
         tF[k] = mk.pad > 0.5 ? -1 : mk.forest;           // -1: no lone trees either
-        tT[k] = mk.temp;
+        tT[k] = mk.grow;
       }
       W.airportsNear(X0 + 512, Z0 + 512, 7200, near);
       var houses = W.housesInCell(ix, iz);
@@ -83143,6 +83222,7 @@ function core() {
         if (chance < pick && tA[k] > 0.5) { if (toHedge(x, z) < 6) { chance = 0.92; low = 0.4; } else chance = Math.max(chance, 0.007); }
         else if (chance < pick) {                        // open ground: copses, green river banks, lone trees
           chance = Math.max(chance, 0.035 + tW[k] * (0.8 * ss(0.56, 0.74, soft(x, z, 128, 61) * 0.7 + soft(x, z, 512, 62) * 0.3) + 0.3 * ss(9, 3, tH[k])));
+          if (tM[k] < 0.12) chance = 0.0008;            // desert
           low = 0.3;
         }
         if (pick > chance) continue;
@@ -83238,7 +83318,7 @@ const JET = Object.assign({}, PROP, {
 });
 // WM: Mach numbers where the sound barrier's drag starts and peaks, WD: how much; KH: extra drag when the nose is far above the path;
 // SPOOL: how fast the engine answers near idle and above (share per second); DISC: propeller area
-Object.assign(JET, { fighter: true, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
+Object.assign(JET, { fighter: true, GPUSH: 5, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
 Object.assign(PROP, { SPOOL: [1.2, 1.2], DISC: 2.84, VE: 42, VR: 28, CAM: [12.5, 2.6], KIND: 'prop' });
 
 // Legs from the static weight: h = tyre bottom below the centre of gravity with free legs, xs = how far they sink in when parked
@@ -83289,7 +83369,7 @@ const TYPHOON = make(JET, {
 
 const LINER = Object.assign({}, JET, {
   REV: 0.36,                                               // reverse thrust as a share of full power
-  fighter: false, liner: true, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
+  fighter: false, liner: true, GPUSH: 0, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
   GMAX: 2.5, GMIN: 0.5, PMAX: 0.35, WMAX: 0.15, VCTL: 62, AB: 0.065, WM: [0.79, 0.9], WD: 0.05, KH: 0, SPOOL: [0.09, 0.28], MU_BRAKE: 0.3, VGEAR: 110, Vfe: 120, Vno: 175, Vne: 188, VBREAK: 300, VAIR: 140, FLAP_START: 1
 });
 const A320 = make(LINER, {
@@ -83432,8 +83512,8 @@ function fbw(S, V, QS, alpha, sb, ias, CL, onWheels, load) {
   const cp = Math.sqrt(m10 * m10 + m11 * m11), cb = cp > 0.01 ? m11 / cp : 1, t = ss(0, 0.5, cb);
   const hold = cp * (t / Math.max(cb, 0.4) + (1 - t) * cb);     // load that keeps the path level across the bank
   const gMax = K.GMAX * (1 - 0.45 * ss(0.85, 1, S.dim));        // a pilot about to pass out lets go
-  const nz = load != null ? clamp(load, -K.GMIN, gMax) : S.e > 0 ? hold + S.e * Math.max(0, gMax - hold) : hold + S.e * (hold + K.GMIN);
-  const want = clamp((nz * W / Math.max(QS, 1) - K.CL0 - flapAt(K.FL, S.flapPos)) / K.CLA, -K.AMIN, K.AMAX);
+  const nz = load != null ? clamp(load, -(K.GPUSH || K.GMIN), gMax) : S.e > 0 ? hold + S.e * Math.max(0, gMax - hold) : hold + S.e * (hold + K.GMIN);
+  const want = clamp((nz * W / Math.max(QS, 1) - K.CL0 - flapAt(K.FL, S.flapPos)) / K.CLA, load < -K.GMIN * 0.5 && K.GPUSH ? -0.3 : -K.AMIN, K.AMAX);
   let wx = clamp(4 * (want - alpha) + (QS * CL / W - m11) * K.G / Vs, -K.WMAX, K.WMAX);
   const up = S.agl - K.GEAR_H;                                  // just off the runway: keep the tail out of the ground
   if (up < 8) wx = Math.min(wx, 3 * (K.ROT + up * 0.045 - Math.asin(clamp(-m12, -1, 1))));
@@ -83670,7 +83750,7 @@ function step(S, input, world) {
 
   if (K.fbw) {
     S.e = num(input.e, -1, 1, 0); S.a = num(input.a, -1, 1, 0); S.r = num(input.r, -1, 1, 0);
-    fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -K.GMIN, K.GMAX, 1));
+    fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -(K.GPUSH || K.GMIN), K.GMAX, 1));
     if (hover > 0) jets(S, input, hover, sigma);
   } else {
   // controls lose travel with speed, so a held key cannot overload the plane
@@ -83801,7 +83881,8 @@ function step(S, input, world) {
   // Blood leaves the head: at 9 g the view greys within 2 seconds and is gone after 5; then the pilot is out until it comes back.
   // The same in Arcade, only later: the plane may pull more there
   const pull = S.g - (K.arcade ? (K.fighter ? 8.5 : 5.5) : K.fighter ? 5.6 : 4.2);
-  S.dim = clamp(S.dim + (pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
+  const flick = pull > 0 && (S.cob > 0 || S.cobT > 1.2);        // a cobra is over before the blood has left the head: it never blacks out
+  S.dim = clamp(S.dim + (flick ? 0 : pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
   S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05
@@ -84780,16 +84861,33 @@ void main() {
   vec2 side = vec2(0.62 * smoothstep(0.15, 1.0, open), 0.75 * (1.0 - open)) * exp(-e * 0.95);
   gl_FragColor = vec4(mix(vec2(open * open * open * (0.42 * exp(-d * 1.7) + 0.4 * exp(-d * d * 16.0)), (1.0 - open) * exp(-d * 1.2)), side, uOut), 0.0, 1.0);       // r: light, g: shade in the streaks
 }`),
-      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 } }, `
+      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 }, uHeatN: { value: 0 }, uHeatT: { value: 0 }, uHeatA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uHeatB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } }, `
 uniform sampler2D tSrc, tGlow, tRays;
 uniform vec2 uTexel;
 uniform vec3 uRayCol;
-uniform float uShade;
+uniform float uShade, uHeatT;
+uniform int uHeatN;
+uniform vec4 uHeatA[6], uHeatB[6];      // A: from, to (height of the picture = 1); B: radius there and there, strength
+float hH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hH(i), hH(i + vec2(1, 0)), f.x), mix(hH(i + vec2(0, 1)), hH(i + vec2(1, 1)), f.x), f.y); }
+// Hot air bends the light: behind every exhaust the picture shimmers, streaming away with the gas
+vec2 shimmer(vec2 uv) {
+  vec2 sum = vec2(0.0); float asp = uTexel.y / uTexel.x; vec2 p = vec2(uv.x * asp, uv.y);
+  for (int i = 0; i < 6; i++) {
+    if (i >= uHeatN) break;
+    vec2 a = uHeatA[i].xy, d = uHeatA[i].zw - a; float l = max(length(d), 0.0001); vec2 e = d / l, q = p - a; float along = dot(q, e), t = clamp(along / l, 0.0, 1.0), r = mix(uHeatB[i].x, uHeatB[i].y, t), side = dot(q, vec2(-e.y, e.x)), out1 = max(0.0, max(-along, along - l));
+    float k = exp(-(side * side + out1 * out1 * 2.0) / (r * r) * 1.1) * (1.0 - 0.75 * t) * uHeatB[i].z; if (k < 0.01) continue;
+    vec2 g = vec2(along / r * 1.5 - uHeatT * 6.0, side / r * 2.0);
+    sum += (vec2(hN(g), hN(g + 17.3)) - 0.5 + 0.5 * (vec2(hN(g * 2.3 + 5.1), hN(g * 2.3 + 41.7)) - 0.5)) * k * min(r * 0.42, 0.016);
+  }
+  return vec2(sum.x / asp, sum.y);
+}
 void main() {
-  vec3 c = max(textureLod(tSrc, vUv, 0.0).rgb, vec3(0.0));
+  vec2 hu = uHeatN > 0 ? vUv + shimmer(vUv) : vUv;
+  vec3 c = max(textureLod(tSrc, hu, 0.0).rgb, vec3(0.0));
   // Crisper edges: a little of the difference to the neighbours, never more than a quarter of their brightness.
-  vec3 near = 0.25 * (max(textureLod(tSrc, vUv + vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, vUv - vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0))
-    + max(textureLod(tSrc, vUv + vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, vUv - vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)));
+  vec3 near = 0.25 * (max(textureLod(tSrc, hu + vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, hu - vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0))
+    + max(textureLod(tSrc, hu + vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, hu - vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)));
   c = max(c + 0.45 * clamp(c - near, -0.25 * near, 0.25 * near), vec3(0.0));
   c += textureLod(tGlow, vUv, 0.0).rgb * 0.07;
   vec2 ray = 0.25 * (textureLod(tRays, vUv + vec2(-1.5, -1.5) * uTexel, 0.0).rg + textureLod(tRays, vUv + vec2(1.5, -1.5) * uTexel, 0.0).rg
@@ -84846,16 +84944,28 @@ void main() {
     tv.copy(U.uGlowDir.value).transformDirection(camera.matrixWorldInverse);
     // With the sun beside or above you the light comes in from that edge of the picture; only with the sun right behind you it fades away
     let ray = 0;
-    if (tv.z < 0.93) {
+    const kind = FS.rays === undefined ? 2 : FS.rays;                 // 2 from the side too, 1 only with the sun in or near the picture, 0 none
+    if (kind && tv.z < (kind > 1 ? 0.93 : -0.05)) {
       const side = tv.z < -0.3 ? 1 : 0.954 / Math.max(0.001, Math.hypot(tv.x, tv.y)), z = Math.max(0.3, -tv.z), x = 0.5 + 0.5 * tv.x * side * e[0] / z, y = 0.5 + 0.5 * tv.y * side * e[5] / z;
       const out = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
       p.shaft.uniforms.uSunUv.value.set(x, y);
       p.shaft.uniforms.uAspect.value = p.w / p.h;
-      const off = Math.min(1, out / 0.5); p.shaft.uniforms.uOut.value = off;
-      ray = (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
+      const off = kind > 1 ? Math.min(1, out / 0.5) : 0; p.shaft.uniforms.uOut.value = off;
+      ray = (kind > 1 ? (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) : Math.max(0, 1 - out / 0.55)) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
     }
     p.last.uniforms.uShade.value = 0.62 * ray; p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(ray * (0.24 + 0.22 * Math.max(0, Math.min(1, (28 - sky.elevation) / 24))));          // strongest while the sun is low
 
+    // Hot air behind the exhausts, as strips on the screen. From in front the plane itself hides it
+    const L = p.last.uniforms, once = new Set(), hot = heat.filter(h => !once.has(h.m) && once.add(h.m) && h.m.parent && h.m.parent.visible !== false); let hn = 0; L.uHeatT.value = performance.now() / 1000 % 600;
+    for (const h of hot) { tv.setFromMatrixPosition(h.m.matrixWorld); h.d = tv.distanceTo(camera.position); } hot.sort((a, b) => a.d - b.d);
+    for (const h of hot) {
+      if (hn > 5 || h.d > 1500) break; const M = h.m.matrixWorld.elements, x = M[12], y = M[13], z = M[14], s = Math.hypot(M[8], M[9], M[10]) || 1, dx = M[8] / s, dy = M[9] / s, dz = M[10] / s;
+      const front = ((x - camera.position.x) * dx + (y - camera.position.y) * dy + (z - camera.position.z) * dz) / Math.max(h.d, 1), k = h.k * Math.max(0, Math.min(1, (0.75 - front) / 0.4)); if (k < 0.02) continue;
+      const spot = (q, v) => { tv.set(x + dx * q, y + dy * q, z + dz * q).applyMatrix4(camera.matrixWorldInverse); if (tv.z > -0.6) return 0; v[0] = (0.5 - 0.5 * tv.x * e[0] / tv.z) * e[5] / e[0]; v[1] = 0.5 - 0.5 * tv.y * e[5] / tv.z; return 0.5 * e[5] / -tv.z; }, A = [0, 0], B = [0, 0], ka = spot(h.r * 0.8, A);
+      let far = h.len, kb = spot(far, B); while (!kb && far > h.r * 1.5) { far *= 0.6; kb = spot(far, B); } if (!ka || !kb || ka * h.r < 0.0015) continue;
+      L.uHeatA.value[hn].set(A[0], A[1], B[0], B[1]); L.uHeatB.value[hn].set(Math.min(0.5, h.r * 1.5 * ka), Math.min(0.5, h.r * 3 * kb), k, 0); hn++;
+    }
+    L.uHeatN.value = hn;
     let bad = false;
     try {
       if (!p.checked) renderer.debug.onShaderError = () => { bad = true; };
@@ -84885,7 +84995,11 @@ void main() {
     for (const t of [p.main, p.rays, ...p.glow]) t.dispose();
   }
 
+  const heat = [];                                             // filled anew for every picture by craft.js
   function render(rn, sc, camera) {
+    try { renderAll(rn, sc, camera); } finally { heat.length = 0; }
+  }
+  function renderAll(rn, sc, camera) {
     if (post) {
       try { drawPost(sc, camera); return; } catch (err) { stopPost(err); }
     }
@@ -85057,7 +85171,7 @@ void main() {
   }
 
   const sky = {
-    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, small, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small, compile, setHour, makeTerrainMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };
@@ -85324,8 +85438,10 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   float rock = max(smoothstep(0.58, 0.88, slope + v * 0.35), cold * 0.55);
   float snow = (1.0 - smoothstep(0.09, 0.17, mask.x + v * 0.1)) * (1.0 - smoothstep(0.75, 1.15, slope + v * 0.3));
 
+  float des = smoothstep(0.85, 0.91, mask.x) * (1.0 - smoothstep(0.08, 0.2, mask.y));                        // desert
+
   float w[6];
-  w[0] = 1.0; w[1] = farm; w[2] = wood; w[3] = rock; w[4] = max(sand, paved); w[5] = snow;
+  w[0] = 1.0; w[1] = farm; w[2] = wood; w[3] = rock; w[4] = max(max(sand, paved), des); w[5] = snow;
   float left = 1.0;
   for (int i = 5; i > 0; i--) { float k = w[i] * left; left -= k; w[i] = k; }
   w[0] = left;
@@ -85341,6 +85457,8 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   c[2] = mix(${glCol('#2B382B')}, ${glCol('#3A472C')}, smoothstep(0.36, 0.62, mask.x + (n1 - 0.5) * 0.25));
   c[3] = mix(${glCol('#706C66')}, ${glCol('#867F74')}, n1);
   c[4] = mix(${glCol('#76694F')}, ${glCol('#A99B78')}, smoothstep(0.15, 1.1, wp.y));
+  c[3] = mix(c[3], mix(${glCol('#8A5A3C')}, ${glCol('#A87850')}, n1), des);
+  c[4] = mix(c[4], mix(${glCol('#B98A55')}, ${glCol('#D2AC74')}, smoothstep(0.25, 0.75, n0 * 0.5 + n1 * 0.5)), des);
   c[4] = mix(c[4], mix(${glCol('#7D7A73')}, ${glCol('#8F8B80')}, n1), paved);
   c[5] = ${glCol('#E2E6EA')};
 
@@ -88850,8 +88968,8 @@ void main() {
     parts.throttle.position.z = PANEL_Z + 0.03 + 0.06 * (1 - (S.thr || 0));
 
     M.dial.emissiveIntensity = M.horizon.emissiveIntensity = M.white.emissiveIntensity = M.orange.emissiveIntensity = 0.16 + 0.3 * (FS.sky.night || 0);
-    lights.beacon.visible = t % 1.2 < 0.12;
-    lights.left.visible = lights.right.visible = t % 1.4 < 0.05;
+    lights.beacon.visible = !FS.unlit && t % 1.2 < 0.12;
+    lights.left.visible = lights.right.visible = !FS.unlit && t % 1.4 < 0.05;
     instruments(S, dt, rpm);
   }
 
@@ -89520,9 +89638,15 @@ void main() {
     };
     return M;
   }
+  // Painted parts of the cabin take on the colour of the livery; black stays black, screens and dials are other materials
+  let hue = null;
+  function tint(c) {
+    if (c !== undefined) hue = c; if (!M) return; for (const m of [M.cabin, M.deco]) m.color.set(0xffffff);
+    if (!hue) return; const k = new THREE.Color(hue), most = Math.max(k.r, k.g, k.b, 0.001), dim = most < 0.05 ? 0.6 : 1.35; k.multiplyScalar(dim / most); for (const [m, a] of [[M.cabin, 0.75], [M.deco, 0.4]]) m.color.lerp(k, a);
+  }
   const make = f => { const g = new FS.surfaces.Mesher(); f(g); return g.build(); };
   function create(name, parent) {
-    materials();
+    materials(); tint();
     const s = shapes(name), P = s.P, me = {}, moving = [], hud = P.hud || P.sight;
     const add = (geo, mat, at, order) => { const m = new THREE.Mesh(geo, mat); if (at) m.position.set(at[0], at[1], at[2]); m.receiveShadow = true; m.frustumCulled = false; if (order) m.renderOrder = order; parent.add(m); return m; };
     add(s.cabin, M.cabin); for (const k of ['screen', 'deco', 'dial']) if (s[k].attributes.position.count) add(s[k], M[k]);
@@ -89559,7 +89683,7 @@ void main() {
     } };
   }
 
-  FS.cockpit = { create, shapes, soft, pipe, thighs, shade };
+  FS.cockpit = { create, tint, shapes, soft, pipe, thighs, shade };
 })();
 
 // ===== cockpits.js =====
@@ -90061,10 +90185,12 @@ void main() {
   // cut: { lo, hi } a box in the plane's own axes where the skin is left out, so that it does not stand in the cabin
   function lit(o, rough, cut) {
     const env = FS.sky.env, m = env ? new THREE.MeshStandardMaterial(Object.assign({ envMap: env, roughness: rough, metalness: 0 }, o)) : new THREE.MeshLambertMaterial(o);
-    const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 }, uLivD: { value: new THREE.Color() }, uLivP: { value: new THREE.Vector4() }, uLivQ: { value: new THREE.Vector4() }, uLivE: { value: new THREE.Vector4() }, uLivN: { value: new THREE.Vector4() } }, vert = '\n  vLp = position + aOff; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
+    const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 }, uLivD: { value: new THREE.Color() }, uLivP: { value: new THREE.Vector4() }, uLivQ: { value: new THREE.Vector4() }, uLivE: { value: new THREE.Vector4() }, uLivN: { value: new THREE.Vector4() }, uLivJ: { value: new THREE.Vector4(0, 0, 0, 0) }, uLivG: { value: new THREE.Vector4(0, 0, 0, 0) } }, vert = '\n  vLp = position + aOff; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
     return FS.sky.patchLit(m, { key: cut ? 'jetcut' : 'jet', uniforms: Object.assign({}, L, cut ? { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } } : {}), vertexPars: pars + 'attribute vec3 aOff;\n', vertexMain: vert,
-      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC, uLivD;\nuniform float uLivM;\nuniform vec4 uLivP, uLivQ, uLivE, uLivN;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
-  if (uLivM > 0.5) {                              // new colours, but panel lines, rivets, dirt and everything black stay
+      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC, uLivD;\nuniform float uLivM;\nuniform vec4 uLivP, uLivQ, uLivE, uLivN, uLivJ, uLivG;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
+  // Bare metal stays bare: the exhausts (uLivJ: place and radius), and the glass where it belongs to the skin (uLivG: eye, 1)
+  bool bareL = uLivJ.w > 0.0 && vLp.z > uLivJ.z - 1.35 * uLivJ.w && length(vec2(abs(vLp.x) - uLivJ.x, vLp.y - uLivJ.y)) < 1.3 * uLivJ.w || uLivG.w > 0.5 && abs(vLp.x) < 0.52 && vLp.y > uLivG.y - 0.12 && vLp.z > uLivG.z - 1.5 && vLp.z < uLivG.z + 1.0;
+  if (uLivM > 0.5 && !bareL) {                    // new colours, but panel lines, rivets, dirt and everything black stay
     vec3 lw = vec3(0.2126, 0.7152, 0.0722); float lum = dot(diffuseColor.rgb, lw), mean = lum;
     #ifdef USE_MAP
       mean = dot(texture2D(map, vMapUv, 5.0).rgb, lw);
@@ -90117,36 +90243,48 @@ void livSpecial(vec3 p, float up, inout vec3 paint, inout float bite, inout vec3
       const band = sp.band || (sp.liner ? [mix(low, top, 0.42), half * 0.09, 9] : sp.small ? [mix(low, top, 0.45), half * 0.13, 1.4] : [-far, 0, 0]), tail = sp.tail || (sp.liner || sp.small ? top + (high - top) * 0.12 : far);
       v = { P: [sp.tip || (sp.small ? d.wing.b[0] * 0.86 : far), tail, band[0], band[1]], N: [band[2], sp.nose || -far, sp.back || far, sp.kind ? 1 + ['camo', 'tiger', 'check', 'flag', 'dday', 'tail3'].indexOf(sp.kind) : 0], Q: sp.mouth || (sp.dday || [0, 1, 0]).concat(0), E: (sp.eye || [0, 0, 1]).concat(sp.mouth ? 1 : 0) };
     }
-    P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } if (v) { u.uLivD.value.set(sp.D); for (const k of 'PNQE') u['uLiv' + k].value.fromArray(v[k]); } });
+    // The canopy gets a hint of the livery's own colour
+    const panes = []; P.group.traverse(o => { if (o.isMesh && o.material.userData.pane) panes.push(o); });
+    if (panes.length) { if (!P.glass) P.glass = clearGlass(0x5a6468); P.glass.color.set(sp ? sp.D && sp.D !== sp.A ? sp.D : sp.A : l[1] ? l[3] || l[1] : 0x5a6468); const h = { h: 0, s: 0, l: 0 }; P.glass.color.getHSL(h); P.glass.color.setHSL(h.h, Math.min(0.75, h.s * 1.1), clamp(h.l, 0.16, 0.34)); for (const o of panes) o.material = P.glass; }
+    if (FS.cockpit.tint && P.dash) FS.cockpit.tint(l[1] || null);
+    const J = P.d && P.d.jets && P.d.skin !== 'liner' ? P.d.jets[0] : null, seen = P.real && P.d.model && !P.d.model.parts.some(q => q.k === 'glass') && P.d.skin !== 'liner';
+    P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (J) u.uLivJ.value.set(Math.abs(J[0]), J[1], J[2], J[3]); if (seen) u.uLivG.value.set(...P.d.eye, 1); if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } if (v) { u.uLivD.value.set(sp.D); for (const k of 'PNQE') u['uLiv' + k].value.fromArray(v[k]); } });
   }
   // Afterburner: three thin shells of glowing gas, one in the other. Blue and bright at the exhaust, orange further out, with the bright
   // knots of a supersonic jet in the middle. It has no end faces: it starts inside the exhaust and fades to nothing
   const uFlame = { uT: { value: 0 }, uDay: { value: 1 } };
-  const FLAME = [`
+  const FNOISE = 'float fsH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }\nfloat fsN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(fsH(i), fsH(i + vec3(1, 0, 0)), f.x), mix(fsH(i + vec3(0, 1, 0)), fsH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(fsH(i + vec3(0, 0, 1)), fsH(i + vec3(1, 0, 1)), f.x), mix(fsH(i + vec3(0, 1, 1)), fsH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n';
+  const FLAME = [FNOISE + `
 attribute vec2 aU;
+varying vec2 vA;
 varying vec2 vU;
 varying vec3 vN, vP;
 uniform float uT;
 void main() {
   float u = aU.x, s = aU.y, a = position.x;
   float swell = 0.9 + 0.22 * sin(min(u * 5.0, 1.0) * 3.1416) * s;
-  float r = s * swell * pow(max(1.0 - u, 0.0), 0.75) * (1.0 + 0.05 * sin(uT * 47.0 + u * 19.0) * u * 3.0);
+  float lash = fsN(vec3(cos(a) * 1.3, sin(a) * 1.3, u * 5.0 - uT * 7.0)) - 0.5;             // tongues that run down the flame
+  float r = s * swell * pow(max(1.0 - u, 0.0), 0.62) * (1.0 + lash * (0.25 + 1.5 * u));
   vec4 p = modelViewMatrix * vec4(cos(a) * r, sin(a) * r, u, 1.0);
-  vN = normalize(normalMatrix * vec3(cos(a), sin(a), 0.0)); vP = p.xyz; vU = aU;
+  vN = normalize(normalMatrix * vec3(cos(a), sin(a), 0.0)); vP = p.xyz; vU = aU; vA = vec2(cos(a), sin(a));
   gl_Position = projectionMatrix * p;
-}`, `
-varying vec2 vU;
+}`, FNOISE + `
+varying vec2 vU, vA;
 varying vec3 vN, vP;
 uniform float uT, uDay;
 void main() {
-  float u = vU.x, core = 1.0 - smoothstep(0.35, 0.95, vU.y);
-  float soft = pow(abs(dot(normalize(vN), normalize(vP))), 2.2);
-  float knot = pow(0.5 + 0.5 * cos(u * 26.0 - 1.2), 5.0) * (1.0 - smoothstep(0.1, 0.62, u));
-  float fade = pow(1.0 - u, 2.0) * smoothstep(0.0, 0.03, u);
-  float lick = 0.86 + 0.14 * sin(uT * 61.0 - u * 33.0) * sin(uT * 37.0 + u * 11.0);
-  vec3 c = mix(vec3(0.34, 0.5, 1.25), vec3(1.25, 0.46, 0.13), smoothstep(0.02, 0.42, u));
-  c = mix(c, vec3(0.75, 0.16, 0.05), smoothstep(0.5, 1.0, u)) + vec3(1.5, 1.15, 0.85) * knot * core * 1.6;
-  gl_FragColor = vec4(c * soft * fade * lick * mix(0.75, 1.5, core) * uDay, 1.0);
+  float u = clamp(vU.x, 0.0, 1.0), core = 1.0 - smoothstep(0.35, 0.95, vU.y);
+  float soft = pow(abs(dot(normalize(vN), normalize(vP))) + 0.0001, 1.8);
+  // gas that streams backwards: broad billows and fine threads
+  float big = fsN(vec3(vA * 1.6, u * 7.0 - uT * 9.0)), fine = fsN(vec3(vA * 4.0, u * 20.0 - uT * 21.0)), gas = 0.5 + 0.7 * big + 0.35 * (fine - 0.5);
+  // shock diamonds: they stand still, get closer together and weaker further out
+  float w = pow(u, 0.86) * 27.0 - 1.1, knot = pow(0.5 + 0.5 * cos(w), 7.0) * (1.0 - smoothstep(0.08, 0.6, u)) * smoothstep(0.02, 0.06, u);
+  float fade = pow(1.0 - u, 1.7) * smoothstep(0.0, 0.025, u);
+  vec3 c = mix(vec3(0.42, 0.5, 1.35), vec3(0.95, 0.42, 0.62), smoothstep(0.03, 0.2, u));      // blue at the nozzle, violet, orange, dull red
+  c = mix(c, vec3(1.35, 0.5, 0.13), smoothstep(0.14, 0.42, u)); c = mix(c, vec3(0.7, 0.13, 0.03), smoothstep(0.5, 1.0, u + (big - 0.5) * 0.3));
+  c = c * gas * mix(0.55, 1.25, core) + vec3(1.7, 1.2, 1.0) * knot * core * 1.7;
+  c *= mix(1.0, smoothstep(0.12, 0.55, big + 0.35 * (1.0 - u)), smoothstep(0.3, 0.9, u));     // breaks up toward the end
+  gl_FragColor = vec4(c * soft * fade * uDay, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`], GLOW = [`
@@ -90156,11 +90294,13 @@ varying vec2 vU;
 uniform float uT, uDay;
 void main() {
   float r = length(vU) / 0.86;
-  gl_FragColor = vec4(mix(vec3(2.4, 1.5, 0.75), vec3(1.1, 0.24, 0.05), smoothstep(0.1, 0.9, r)) * (1.0 - smoothstep(0.75, 1.0, r)) * (0.9 + 0.1 * sin(uT * 53.0)) * uDay, 1.0);
+  gl_FragColor = vec4(mix(vec3(2.4, 1.5, 0.75), vec3(1.1, 0.24, 0.05), smoothstep(0.1, 0.9, r)) * (1.0 - smoothstep(0.75, 1.0, r)) * (0.95 + 0.05 * sin(uT * 8.0)) * uDay, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`];
   const flameMaterial = ([v, f]) => new THREE.ShaderMaterial({ uniforms: uFlame, vertexShader: v, fragmentShader: f, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, side: THREE.DoubleSide });
+  // Canopy: nearly invisible, with a breath of colour and the sky mirrored in it
+  const clearGlass = color => { const m = lit({ color, transparent: true, opacity: 0.17, depthWrite: false }, 0.04); m.userData.pane = true; return m; };
   let flameGeo = null, glowGeo = null;
   function flameShape() {
     if (flameGeo) return flameGeo; const A = 20, U = 22, pos = [], u = [], ix = [];
@@ -90174,7 +90314,7 @@ void main() {
     M = {
       panel: lit({ vertexColors: true, map: panelSheet(small() ? 512 : 1024) }, 0.5),
       parts: lit({ vertexColors: true }, 0.55),
-      glass: lit({ color: 0x2a2a1e, transparent: true, opacity: 0.38, depthWrite: false }, 0.05),
+      glass: clearGlass(0x5a6468),
       cabin: FS.sky.patchLit(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'jet' }),
       flame: flameMaterial(FLAME), glow: flameMaterial(GLOW),
     };
@@ -90516,6 +90656,7 @@ void main() {
   function shine(p, t) {
     if (!p.lamps) return;
     const night = FS.sky.night || 0, q = p.lamps;
+    if (p.unlit) { for (const k in q) for (const n of q[k]) n.visible = false; return; } for (const n of q.nav) n.visible = true;
     for (const n of q.nav) n.userData.glow.material.opacity = 0.3 + 0.7 * night;
     for (const n of q.strobe) n.visible = t % 1.3 < 0.05 || (t % 1.3 > 0.12 && t % 1.3 < 0.17);
     for (const n of q.beacon) n.visible = t % 1.1 < 0.14;
@@ -90523,6 +90664,51 @@ void main() {
 
   // A plane from a real model. Its parts come sorted: body, glass, cabin, moving surfaces, legs, wheels
   const real = {};
+  // Second seat, metres behind and above the first
+  const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
+  // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
+  function headShape(g, modern) {
+    const S = FS.cockpit;
+    if (modern) {
+      g.color('#C9CBC6').ball([0, 0.035, 0.005], 0.128, 0.132, 0.15, 20, 14); g.color('#B4B7B2').ball([0, 0.075, -0.03], 0.118, 0.085, 0.128, 18, 10);                  // shell and visor cover
+      g.color('#0B0D0F').ball([0, 0.012, -0.045], 0.112, 0.066, 0.122, 18, 10); g.color('#8E938F'); for (const s of [-1, 1]) g.ball([s * 0.118, 0.0, 0.015], 0.024, 0.05, 0.05, 10, 8);
+      g.color('#23282A').ball([0, -0.075, -0.105], 0.055, 0.058, 0.058, 12, 9).rod([0, -0.08, -0.14], [0, -0.085, -0.172], 0.03, 0.026, 10); g.color('#3B4246'); for (const s of [-1, 1]) g.rod([s * 0.045, -0.06, -0.12], [s * 0.118, -0.03, -0.01], 0.009, 0.009, 6);
+      S.pipe(g.color('#4A5052'), [[0, -0.1, -0.165], [0.03, -0.17, -0.2], [0.08, -0.26, -0.17], [0.11, -0.34, -0.09]], 0.019); g.color('#C4483A').box(-0.02, 0.158, -0.07, 0.02, 0.164, 0.08);
+    } else {
+      g.color('#C08E6E').ball([0, -0.015, -0.035], 0.083, 0.11, 0.095, 16, 12).ball([0, -0.02, -0.13], 0.014, 0.02, 0.018, 8, 6); g.color('#5A3B24').ball([0, 0.03, 0.01], 0.103, 0.112, 0.118, 18, 12);
+      for (const s of [-1, 1]) { g.color('#4A2F1C').ball([s * 0.095, -0.02, 0.01], 0.022, 0.042, 0.04, 10, 8); g.color('#2B2B2B').ball([s * 0.036, 0.0, -0.118], 0.034, 0.028, 0.018, 12, 8); g.color('#8FA6A8').ball([s * 0.036, 0.0, -0.127], 0.026, 0.021, 0.013, 12, 8); }
+      g.color('#2B2B2B').box(-0.105, -0.012, -0.075, 0.105, 0.012, -0.03);
+    }
+    g.color(modern ? '#4B5542' : '#C08E6E').rod([0, -0.17, 0.03], [0, -0.07, 0.015], 0.056, 0.052, 10);
+  }
+  function crewShape(g, modern) {
+    const S = FS.cockpit, suit = modern ? '#4E5A44' : '#6B5134', dark = modern ? '#343C2F' : '#4A3622', strap = modern ? '#8C8A72' : '#B9A77C', both = f => { for (const s of [-1, 1]) f(s); };
+    if (modern) {                                              // ejection seat: rails, padded back, headrest box with the parachute, pan, pull handle
+      S.soft(g.color('#2C3134'), -0.21, -0.82, 0.24, 0.21, 0.02, 0.36, 0.03); S.soft(g.color('#4B5145'), -0.18, -0.66, 0.17, 0.18, -0.1, 0.25, 0.035); S.soft(g.color('#3A4043'), -0.15, 0.0, 0.17, 0.15, 0.2, 0.37, 0.035); S.soft(g.color('#15181A'), -0.1, 0.02, 0.145, 0.1, 0.13, 0.18, 0.02);
+      g.color('#6E7679'); both(s => g.box(s * 0.225 - 0.018, -0.86, 0.28, s * 0.225 + 0.018, 0.14, 0.33)); g.color('#C9A227'); both(s => g.box(s * 0.155 - 0.006, 0.05, 0.2, s * 0.155 + 0.006, 0.09, 0.33));
+      S.soft(g.color('#2C3134'), -0.23, -0.86, -0.34, 0.23, -0.72, 0.26, 0.03); S.soft(g.color('#4B5145'), -0.19, -0.735, -0.32, 0.19, -0.69, 0.2, 0.02); both(s => S.soft(g.color('#2C3134'), s * 0.235 - 0.02, -0.8, -0.3, s * 0.235 + 0.02, -0.55, 0.22, 0.015));
+      S.pipe(g.color('#D8B21F'), [[-0.05, -0.68, -0.31], [-0.045, -0.6, -0.335], [0.045, -0.6, -0.335], [0.05, -0.68, -0.31]], 0.012);
+    } else {
+      S.soft(g.color('#5C6358'), -0.21, -0.78, 0.2, 0.21, -0.1, 0.25, 0.03); S.soft(g, -0.21, -0.82, -0.26, 0.21, -0.72, 0.24, 0.03); S.soft(g.color('#5A3B24'), -0.18, -0.7, 0.15, 0.18, -0.16, 0.21, 0.03); S.soft(g.color('#3F4540'), -0.13, -0.06, 0.2, 0.13, 0.16, 0.24, 0.025);
+    }
+    g.color(suit).ball([0, -0.36, 0.05], 0.185, 0.2, 0.125, 16, 12).ball([0, -0.56, 0.05], 0.165, 0.16, 0.135, 14, 10);                                              // chest, hips
+    both(s => {
+      g.color(suit).ball([s * 0.185, -0.24, 0.06], 0.072, 0.07, 0.074, 12, 9).rod([s * 0.19, -0.25, 0.06], [s * 0.245, -0.48, -0.05], 0.058, 0.048, 10).ball([s * 0.245, -0.48, -0.05], 0.049, 0.049, 0.049, 10, 8).rod([s * 0.245, -0.48, -0.05], [s * 0.2, -0.52, -0.29], 0.046, 0.035, 10);
+      g.color(modern ? '#5E6A52' : '#3B2616').ball([s * 0.195, -0.52, -0.335], 0.036, 0.036, 0.055, 10, 8);                                                          // gloves
+      g.color(suit).rod([s * 0.09, -0.63, 0.0], [s * 0.13, -0.57, -0.42], 0.088, 0.066, 12).ball([s * 0.13, -0.57, -0.42], 0.067, 0.067, 0.067, 12, 9).rod([s * 0.13, -0.57, -0.42], [s * 0.12, -0.86, -0.62], 0.06, 0.045, 10);
+      if (modern) S.soft(g.color(dark), s * 0.11 - 0.05, -0.56, -0.32, s * 0.11 + 0.05, -0.525, -0.16, 0.012);                                                       // map pocket of the g-suit
+      S.pipe(g.color(strap), [[s * 0.07, -0.16, 0.1], [s * 0.085, -0.2, -0.04], [s * 0.075, -0.36, -0.085], [s * 0.04, -0.52, -0.085]], 0.016);
+      g.rod([s * 0.19, -0.64, 0.02], [s * 0.03, -0.55, -0.1], 0.016, 0.016, 6);
+    });
+    if (modern) { S.soft(g.color(dark), -0.15, -0.47, -0.095, -0.03, -0.29, -0.03, 0.02); S.soft(g, 0.03, -0.47, -0.095, 0.15, -0.29, -0.03, 0.02); both(s => S.soft(g, s * 0.1 - 0.075, -0.21, -0.075, s * 0.1 + 0.075, -0.15, 0.12, 0.028)); }
+    else { g.color('#D9C48F').ball([0, -0.17, 0.03], 0.1, 0.045, 0.09, 14, 8); both(s => S.soft(g.color('#D9C23A'), s * 0.09 - 0.045, -0.45, -0.1, s * 0.09 + 0.045, -0.2, -0.02, 0.03)); }       // fur collar and life vest
+    g.color('#A8ADAE').box(-0.028, -0.555, -0.115, 0.028, -0.51, -0.095);
+  }
+  function crewOf(group, d, rear) {
+    const w = d.jets ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
+    for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, !!d.jets)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, !!d.jets)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
+    for (const m of out) m.userData.loose = true; return out;
+  }
   function realShape(name) {                                   // the table of this plane with the places taken from the model
     if (real[name]) return real[name];
     const m = FS.models.get(name), D0 = D[name], d = real[name] = Object.assign({}, D0, { model: m });
@@ -90537,6 +90723,8 @@ void main() {
   }
   // Where the usual box around the pilot cuts something in half
   const CUTS = { mig29: b => { b[0][2] += 0.43; return b; }, mirage: b => { b[0][2] -= 3.4; b[1][0] = 1.3; b[1][1] += 1.2; return b; } };
+  // The same picture without a livery: wheels, legs and the inside of the cabin keep their own colours
+  function plainOf(id, m, enemy) { const k = 'plain' + id; if (!M[k]) { M[k] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), 0.6); M[k].userData.livery = null; } return M[k]; }
   function realBody(name, enemy) {
     const d = realShape(name), m = d.model, group = new THREE.Group(), p = { group, d, moving: [], flames: [], fans: [], real: true, name, hide: [] }, id = 'real' + name + (enemy ? '!' : '');
     const mat = M[id] || (M[id] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), d.skin === 'liner' ? 0.34 : 0.5));
@@ -90549,7 +90737,7 @@ void main() {
       if (q.k === 'leg' || q.k === 'wheel') continue;
       if (q.at && !q.geo.attributes.aOff) { const n = q.geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) a[i] = q.at[i % 3]; q.geo.setAttribute('aOff', new THREE.BufferAttribute(a, 3)); }       // moving parts take part in the pattern of the whole plane
       if (name === 'f35' && q.k === 'body' && !q.cut) { q.cut = true; q.geo = bare(q.geo); }
-      const glass = q.k === 'glass', o = add(group, q.geo, glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
+      const glass = q.k === 'glass', o = add(group, q.geo, q.k === 'cabin' ? plainOf(id, m, enemy) : glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
       if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
@@ -90562,6 +90750,7 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
+    if (d.skin !== 'liner' && m.parts.some(q => q.k === 'glass')) p.crew = crewOf(group, d, REAR[name]);
     engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
   }
@@ -90672,13 +90861,7 @@ void main() {
       p.deck = add(group, once(id + 'deck', g => skinOf(g, d, C, true)), mat);
       p.canopy = add(group, once(name + 'can', g => g.loft(d.canopy.map(s => ring(s, 24)))), M.glass, { cast: false, order: 7 });
       p.frame = add(group, once(name + 'frame', g => canopyFrame(g, d)), M.parts, { cast: false });
-      p.head = add(group, once(name + 'head', g => {
-        g.color('#D8D9D4').ball([0, 0.02, -0.03], 0.13, 0.14, 0.15, 14, 9); g.color('#15181A').ball([0, 0.01, -0.08], 0.11, 0.08, 0.13, 12, 7); g.color('#2A2D2F').rod([0, -0.07, -0.12], [0, -0.16, -0.16], 0.035, 0.03, 8);
-      }), M.cabin, { cast: false, at: e });
-      p.pilot = add(group, once(name + 'pil', g => {
-        g.color('#23272A').box(-0.22, e[1] - 0.5, e[2] + 0.22, 0.22, e[1] + 0.05, e[2] + 0.42);
-        g.color('#4B5542').ball([0, e[1] - 0.33, e[2]], 0.21, 0.2, 0.16, 10, 6);
-      }), M.cabin, { cast: false });
+      [p.pilot, p.head] = crewOf(group, d);
     }
     // moving surfaces: kind, side, hinge axis
     const uv = d.skin ? uvPlain : null, top = d.skin ? C.wing : C.top, W = d.wing, sec = span(W);
@@ -90711,6 +90894,11 @@ void main() {
       const m = add(group, flameShape(), M.flame, { at: [x, y, z - 0.25 * r], cast: false, order: 6 }); p.flames.push(m); m.userData.flat = p.real && p.name === 'f22' ? 0.55 : 1;
       m.add(new THREE.Mesh(glowShape(), M.glow));                 // hot metal deep inside the exhaust
     }
+    // Round exhausts get the inside of the F-35's: turbine, tail cone, flame ring, ribbed shield, petals. The F-22's are flat
+    if (d.jets && d.skin !== 'liner' && p.name !== 'f35' && !(p.real && p.name === 'f22')) for (const [x, y, z, r] of d.jets) {
+      const k = r / 0.45, deep = p.real && { f16: 0.2, f15: 0.16, mig21: 0.2, typhoon: 0.18 }[p.name] || 0.72;      // some models have a plate close behind the opening: there it is flatter
+      add(group, once('burner', g => inside(g)), M.parts, { at: [x, y, z - 0.6 * k * deep - (deep < 0.5 ? 0 : 0.02)], cast: false }).scale.set(k, k, k * deep); if (deep < 0.5) for (const f of p.flames) f.position.z = z + 0.03;      // the glow lies in front of it
+    }
     p.flames.forEach((m, i) => { m.userData.r = d.jets[i][3]; m.userData.loose = true; });
     for (const f of p.fans) f.userData.loose = true;
     p.eye = new THREE.Vector3().fromArray(d.eye);
@@ -90738,7 +90926,8 @@ void main() {
     uFlame.uT.value = t % 1000; uFlame.uDay.value = 0.5 + 0.7 * (FS.sky.night || 0);          // pale in sunlight, bright at night
     for (const m of p.flames) {
       const r = m.userData.r; m.visible = burn > 0.02;
-      m.scale.set(r, r * m.userData.flat, r * (3.5 + 9.5 * burn) * (1 + 0.03 * Math.sin(t * 71)));
+      m.scale.set(r, r * m.userData.flat, r * (4 + 9.5 * burn) * (1 + 0.025 * Math.sin(t * 7.3) + 0.02 * Math.sin(t * 11.9)));
+      if (FS.sky.heat && p.group.visible && !(p.cold > 0)) FS.sky.heat.push({ m, r, k: 0.45 + 0.55 * burn, len: r * (9 + 9 * burn) });       // the hot air behind it shimmers
     }
   }
 
@@ -90812,7 +91001,7 @@ void main() {
     const P = body(name), K = FS.flight.SPECS[name][0], d = P.d, G = P.group; P.name = name;
     P.legs = P.real ? K.WHEELS.map((w, i) => {                     // legs and wheels of the model; every axle turns by itself
       const m = d.model, l = m.parts.find(q => q.k === 'leg' && q.leg === i), W = m.parts.filter(q => q.k === 'wheel' && q.leg === i), at = l ? l.at : W.length ? [W[0].at[0], W[0].at[1] + 1, W[0].at[2]] : [w.x, w.y + 1, w.z], n = node(G, at);
-      if (l) add(n, l.geo, M['real' + name]); const wheels = W.map(q => add(n, q.geo, M['real' + name], { at: q.at.map((v, c) => v - at[c]) }));
+      const bare = plainOf('real' + name, m); if (l) add(n, l.geo, bare); const wheels = W.map(q => add(n, q.geo, bare, { at: q.at.map((v, c) => v - at[c]) }));
       return { n, wheels, wheel: wheels[0] || n, y: at[1], fold: i ? (d.skin ? 0 : -80) : 85, side: i && d.skin ? Math.sign(w.x) * -85 : 0 };
     }) : K.WHEELS.map((w, i) => {
       const len = (-w.y - w.r) * (d.skin === 'light' && !K.RETRACT ? 0.62 : 0.55), at = [w.x * (d.skin === 'liner' ? 0.92 : d.skin ? 0.75 : 0.55), w.y + w.r + len, w.z - (i ? 0.1 : 0)];
@@ -90941,9 +91130,12 @@ void main() {
     }
     if (P.props) for (const q of P.props) q.update(S.crashed ? 0 : S.rpm, dt, cockpit);
     P.dash.visible = !!cockpit;
+    P.unlit = !!FS.unlit;
+    P.cold = S.eng > 0.12 && !S.crashed ? 0 : 1;
     if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
     if (P.back) P.back.visible = !!cockpit;
     if (P.real) for (const m of P.hide) m.visible = !cockpit && !(P.empty && m === P.lid);
+    if (P.crew) { const k = 1 - Math.exp(-dt * 5), hy = clamp(-S.a * 0.5 - S.r * 0.4, -0.8, 0.8), hp = clamp(S.e * 0.35 + (S.g - 1) * -0.02, -0.4, 0.4); for (const m of P.crew) { m.visible = !cockpit && !P.empty; if (m.userData.head) { m.rotation.y += (hy - m.rotation.y) * k; m.rotation.x += (hp - m.rotation.x) * k; } } }
     if (P.pilot) P.pilot.visible = P.head.visible = P.frame.visible = P.canopy.visible = P.deck.visible = !cockpit;  // a clean view out, and room for the cockpit
     if (P.pilot && P.empty) P.pilot.visible = P.head.visible = P.canopy.visible = P.frame.visible = false;     // ejected
     if (cockpit) P.inside.update(S, dt);
@@ -92898,7 +93090,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     use(rig, racks) { arms = racks || null; me.rig = rig; me.reach = rig ? rig.dim.length() * 0.52 : 6; },
     // for missions: n fighters, how = 'hunt' | 'pass'
     send(n, how) { for (let i = 0; i < n; i++) spawn(i, n, how || 'hunt'); roamT = 1e9; },
-    lead(e, out) { return leadPoint(e, out); }, boom, clear, debris, flash,
+    lead(e, out) { return leadPoint(e, out); }, boom, clear,
+    // top speed of a missile fired at 900 km/h, to the nearest 50 km/h
+    topSpeed(K) { let v = 275; for (let t = 0; t < K.burn; t += 0.02) v += (K.push - K.drag * v * v) * 0.02; return Math.round(v * 3.6 / 50) * 50; }, debris, flash,
     // how far the picture shakes now (radians); add: a new push
     jolt(dt, add) { if (add) shake = Math.max(shake, add); shake *= Math.exp(-dt * 3.2); return shake; },
     // ground.js: one of the targets on the ground is destroyed
@@ -93191,6 +93385,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           r += (62 - r) * wood; gg += (96 - gg) * wood; b += (66 - b) * wood;
           r += (134 - r) * rock; gg += (126 - gg) * rock; b += (114 - b) * rock;
           r += (238 - r) * snow; gg += (242 - gg) * snow; b += (245 - b) * snow;
+          const des = clamp((mask.temp - 0.85) * 16, 0, 1) * clamp((0.2 - mask.moist) * 9, 0, 1) * (1 - rock * 0.6); r += (208 - r) * des; gg += (172 - gg) * des; b += (116 - b) * des;
           const l = clamp(1 - (dx * 0.9 + dz * 0.9) * 1.5, 0.45, 1.5); r *= l; gg *= l; b *= l;    // light from the north-west
         }
         D[k] = r; D[k + 1] = gg; D[k + 2] = b; D[k + 3] = 255;
@@ -93251,7 +93446,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       g.drawImage(t.cut, x * s, z * s, T * s + 0.6, T * s + 0.6);
     }
   }
+  const LAND = { desert: 'Desert', snow: 'Snow land', ocean: 'Ocean' };
   function things(g, S, cx, cz, s, R, turn, big, font) {
+    if (big) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font.replace(/^\d+ \d+px/, '600 24px'); for (const q of world.regions(cx, cz, 2)) if (LAND[q.kind]) { const x = (q.x - cx) * s, y = (q.z - cz) * s; g.lineWidth = 4; g.strokeStyle = 'rgba(19,28,27,.7)'; g.strokeText(LAND[q.kind], x, y); g.fillStyle = '#F2EFE6'; g.fillText(LAND[q.kind], x, y); } }
     if (trail.length > 1) {
       g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = big ? 2 : 1.5; g.setLineDash([4, 4]); g.beginPath();
       trail.forEach((p, i) => i ? g.lineTo((p[0] - cx) * s, (p[1] - cz) * s) : g.moveTo((p[0] - cx) * s, (p[1] - cz) * s)); g.lineTo((S.p.x - cx) * s, (S.p.z - cz) * s); g.stroke(); g.setLineDash([]);
@@ -93284,6 +93481,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // ---------- route: points the player set on the big map. h = metres above the sea. at = the one to fly to next ----------
   const route = { list: [], at: 0, pick: -1 }, rough = { h: 0 };
   const saveRoute = () => { try { localStorage.setItem(store + ':route', JSON.stringify(route.list.map(p => [Math.round(p.x), Math.round(p.z), Math.round(p.h)]))); } catch (e) { /* private mode */ } };
+  let mark = null;
+  function setMark(p) { mark = p && { x: p.x, z: p.z, y: Math.max(0, world.H(p.x, p.z)) + 15 }; try { if (p) localStorage.setItem(store + ':mark', JSON.stringify([Math.round(p.x), Math.round(p.z)])); else localStorage.removeItem(store + ':mark'); } catch (e) { /* private mode */ } }
+  function loadMark() { try { const a = JSON.parse(localStorage.getItem(store + ':mark') || 'null'); if (Array.isArray(a) && a.length === 2 && a.every(v => Number.isFinite(v) && Math.abs(v) < 1e7)) setMark({ x: a[0], z: a[1] }); } catch (e) { /* none */ } }
+  function flag(g, x, y, k) { g.fillStyle = '#FF5FA8'; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7 * k, y - 12 * k); g.arc(x, y - 15 * k, 7.6 * k, Math.PI - 0.4, 0.4); g.closePath(); g.fill(); g.stroke(); g.fillStyle = DARK; g.beginPath(); g.arc(x, y - 15 * k, 2.6 * k, 0, 7); g.fill(); }
   function loadRoute() { route.list = []; route.at = 0; try { const a = JSON.parse(localStorage.getItem(store + ':route') || '[]'); if (Array.isArray(a)) for (const p of a.slice(0, 40)) if (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && Math.abs(p[0]) < 1e7 && Math.abs(p[1]) < 1e7) route.list.push({ x: p[0], z: p[1], h: clamp(p[2], 100, 24000) }); } catch (e) { /* broken: no route */ } }
   const lowest = (x, z) => { world.ground(x, z, rough); return Math.max(0, rough.h) + 300; };
   function addPoint(x, z) { if (route.list.length >= 40) return; const l = route.list, h = l.length ? l[l.length - 1].h : last ? last.y : 1500; if (route.at >= l.length) route.at = l.length; l.push({ x, z, h: Math.max(Math.round(h / 100) * 100, Math.ceil(lowest(x, z) / 100) * 100) }); route.pick = l.length - 1; saveRoute(); }
@@ -93314,6 +93515,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // north, and the way to the chosen airport when it lies outside
     const rim = (deg, draw) => { g.save(); g.translate(C, C); g.rotate(h + deg * Math.PI / 180); g.translate(0, -R); draw(); g.restore(); };
     rim(0, () => { g.fillStyle = DARK; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.rotate(-h); g.fillStyle = INK; g.font = `700 14px ${o.font()}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, 1); });
+    if (mark) { const x = mark.x - S.p.x, z = mark.z - S.p.z, k = Math.min(s, (R - 8) / (Math.hypot(x, z) || 1)); g.save(); g.translate(C, C); g.rotate(h); g.translate(x * k, z * k); g.rotate(-h); flag(g, 0, 0, 0.9); g.restore(); }
     const way = FS.missions.mark;                          // where the mission wants you: a diamond, at the rim when it lies outside
     if (way) { const x = way.x - S.p.x, z = way.z - S.p.z, d = Math.hypot(x, z) || 1, k = Math.min(s, (R - 10) / d); g.save(); g.translate(C, C); g.rotate(h); g.translate(x * k, z * k); g.rotate(-h + Math.PI / 4); g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); }
     const t = o.target(), dx = t.x - S.p.x, dz = t.z - S.p.z;
@@ -93330,6 +93532,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const lines = a => { g.strokeStyle = a; g.lineWidth = 1; g.beginPath(); for (let x = Math.ceil((view.x - R) / step) * step; x < view.x + R; x += step) { g.moveTo((x - view.x) * s, -h / 2); g.lineTo((x - view.x) * s, h / 2); } for (let z = Math.ceil((view.z - R) / step) * step; z < view.z + R; z += step) { g.moveTo(-w / 2, (z - view.z) * s); g.lineTo(w / 2, (z - view.z) * s); } g.stroke(); };
     lines('rgba(242,239,230,.07)'); ground(g, view.x, view.z, s, R); lines('rgba(19,28,27,.12)');
     things(g, S, view.x, view.z, s, R, 0, true, `600 15px ${o.font()}`); drawRoute(g, S, view.x, view.z, s, true, 0, `600 14px ${o.font()}`);
+    if (mark) flag(g, (mark.x - view.x) * s, (mark.z - view.z) * s, 1.3);
     g.setTransform(1, 0, 0, 1, 0, 0);                    // scale bar
     const px = step * s; g.fillStyle = INK; g.fillRect(w - 32 - px, h - 34, px, 3); g.fillRect(w - 32 - px, h - 40, 2, 9); g.fillRect(w - 34, h - 40, 2, 9); g.font = `600 14px ${o.font()}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(`${step / 1000} km`, w - 32 - px / 2, h - 46);
   }
@@ -93355,7 +93558,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   function hands() {                                      // moving, zooming and choosing on the big map
     const c = o.big; let down = null, moved = 0, hold = -1; const place = e => [view.x + (e.clientX - innerWidth / 2) * view.m, view.z + (e.clientY - innerHeight / 2) * view.m];
-    c.addEventListener('contextmenu', e => { e.preventDefault(); const [x, z] = place(e), i = nearPoint(x, z, 20 * view.m); if (i >= 0) dropPoint(i); });
+    c.addEventListener('contextmenu', e => { e.preventDefault(); const [x, z] = place(e), i = nearPoint(x, z, 20 * view.m); if (i >= 0) { dropPoint(i); return; }
+      // elsewhere: sets the marker, on the marker itself takes it away
+      setMark(mark && Math.hypot(mark.x - x, mark.z - z) < 20 * view.m ? null : { x, z }); });
     c.addEventListener('pointerdown', e => { if (e.button) return; { const [x, z] = place(e); hold = nearPoint(x, z, 16 * view.m); if (hold >= 0) route.pick = hold; } down = { x: e.clientX, y: e.clientY }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
     c.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); if (hold >= 0) { const p = route.list[hold]; if (p && moved > 5) { [p.x, p.z] = place(e); } down = { x: e.clientX, y: e.clientY }; return; } view.x -= dx * view.m; view.z -= dy * view.m; down = { x: e.clientX, y: e.clientY }; });
     c.addEventListener('pointercancel', () => { down = null; });
@@ -93377,9 +93582,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   FS.map = {
     // opts: {world, seed (text), mini, big (canvases), info (element), font(), target(), setTarget(airport)}
-    create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); loadRoute(); hands(); addEventListener('pagehide', save); },
+    create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); loadRoute(); loadMark(); hands(); addEventListener('pagehide', save); },
     get isOpen() { return view.open; },
     newFlight() { trail.length = 0; route.at = 0; },
+    get marker() { return mark; },                             // set with a right click
     route, lift, clearRoute() { route.list.length = 0; route.at = 0; route.pick = -1; saveRoute(); },
     // close to the point, or already past it: on to the next one. Returns true when that happens
     follow(S) { const p = route.list[route.at]; if (!p) return false; const dx = p.x - S.p.x, dz = p.z - S.p.z, d = Math.hypot(dx, dz), v = Math.hypot(S.v.x, S.v.z), near = clamp(v * 5, 350, 3000); if (d > near && !(d < near * 2 && dx * S.v.x + dz * S.v.z < 0)) return false; route.at++; return true; },
@@ -93855,7 +94061,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -93863,7 +94069,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -93885,7 +94091,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function loadSeed(s) { location.hash = encodeURIComponent(s); location.reload(); }
 
   // ---------- renderer ----------
-  FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight;
+  FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays;
   FS.origin = { x: 0, z: 0 };
   const canvas = $('view'), LOAD = window.LOAD || (() => {});
   let renderer;
@@ -93960,7 +94166,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   let settle = 0, waited = 0;                  // seconds left to wait for ground after a jump
   let acc = 0, last = 0, landingSeen = 0;
   const input = { e: 0, a: 0, r: 0, thr: 0, brake: 1, flap: 0, trim: 0 };
-  let holdBrake = true, light = false, target = home, targetPinned = false;
+  FS.unlit = false; let holdBrake = true, light = false, target = home, targetPinned = false;
   const near = [];
   // A tree, a building or the ground touched the plane at body point b. Outer parts break off and the flight goes on.
   F.onStrike = (s, b) => {
@@ -93996,7 +94202,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (!respawn) { target = startOpts.airport; targetPinned = false; }
     camSnap = true; noteUntil = 0; settle = 6;
     FS.sound.reset(cur);
-    if (!respawn) FS.map.newFlight();
+    if (!respawn) { FS.map.newFlight(); FS.unlit = light = false; }
     wasDown = cur.onGround; upFor = 0; maxG = 1;
   }
 
@@ -94018,7 +94224,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold). Missile camera: self-destruct'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Comma', 'Fighting on / off']]],
-    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   const phys = a => cfg.binds[a] || a, NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
@@ -94079,7 +94285,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       case 'KeyU':
         if (!S.spec.COBRA) note('No cobra', 'Only fighter jets can do it.', 4);
         break;
-      case 'KeyL': light = !light; break;
+      case 'KeyL': FS.unlit = !FS.unlit; light = !FS.unlit; note(FS.unlit ? 'Lights off' : 'All lights on', '', 2); break;
       case 'Period': hourNow = (hourNow + 1.5) % 24; FS.sky.setHour(hourNow); note(hourText(hourNow), '', 2); break;
       case 'KeyO': shotCam.on = !shotCam.on; shotCam.auto = false; shotCam.m = null; shotCam.hold = 0; look.x = look.y = 0; if (shotCam.on) { if (FS.combat.mine) watch(FS.combat.mine); } else { shotCam.no = 1e9; const l = FS.combat.flying; shotCam.no = l.length ? l[l.length - 1].no : 0; aimAtNose(); } camSnap = true; note(shotCam.on ? 'Missile camera on' : 'Missile camera off', shotCam.on ? 'Follows every missile and bomb you fire. The plane flies straight on meanwhile' : '', 4); break;
       case 'BracketLeft': nextShot(); break;
@@ -94422,6 +94628,16 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     sAcc.copy(aimV).addScaledVector(sF, -aimV.dot(sF));
     if (sAcc.lengthSq() < 1e-8) { if (off > 1) sAcc.copy(sU); else sAcc.set(0, 0, 0); } else sAcc.normalize();
     sAcc.multiplyScalar(Math.min(off * quick * Math.max(c.tas, 30), side * G));
+    // From the seat a point below the nose is reached by pushing, all the way round if the hand keeps on: past 60 degrees down the rules for the
+    // outside view (which way is up, which way round is shorter) would throw the wings from side to side
+    let bunt = 0, buntN = 0, buntA = 0;
+    if (view === 1 && !K.liner) {
+      const x = aimV.dot(sR), y = aimV.dot(sU), beside = Math.atan2(Math.abs(x), -y), ahead = -aimV.dot(sTmp.set(0, 0, 1).applyQuaternion(aimQ)), low = Math.atan2(-y, ahead), steepOr = Math.max(clamp((Math.max(Math.abs(led.p), Math.abs(c.pitch) / DEG) - 0.75) / 0.2, 0, 1), clamp((off - 0.25) / 0.15, 0, 1));
+      bunt = clamp((1.15 - beside) / 0.4, 0, 1) * steepOr * clamp((low - 0.004) / 0.02, 0, 1);
+      // Steers the nose itself, not the path: the wings push at a steep angle, and the nose would spring back by that angle once it lets go
+      const fall = (c.g - sU.y) * G / Math.max(c.tas, 40), bend = K.fbw && c.ias > 40 ? 0.6125 * c.ias * c.ias * K.S * K.CLA / (K.M * G) : 0, rate = -Math.min(2.2 * low, 0.7);
+      buntN = clamp(bend ? c.g + bend * (rate - fall) / 4 : sAcc.dot(sU) / G + sU.y, -(K.GPUSH || K.GMIN || 1), 2); buntA = clamp(-Math.atan2(x, -y) * 1.6 / K.PMAX, -0.45, 0.45);
+    }
     // Small sideways corrections get a gentle bank and some rudder, or every twitch of the hand would throw the wings over.
     const soft = off / (off + 0.03 + 0.3 * calm.busy);
     sAcc.x *= soft; sAcc.z *= soft;
@@ -94448,6 +94664,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     input.a += (clamp(turn / K.PMAX, -0.7 - 0.3 * still, 0.7 + 0.3 * still) - input.a) * (1 - Math.exp(-dt * (10 + 8 * still)));      // eases into and out of a roll
     input.a = upright(c, input.a, off);
     input.nz = push / G;
+    if (bunt > 0) { input.nz += (buntN - input.nz) * bunt; input.a += (buntA - input.a) * bunt; }
     input.e = clamp((input.nz - 1) / (K.GMAX - 1), -1, 1);
   }
 
@@ -94627,11 +94844,19 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const R = plane.rig, k = 84 / Math.max(R.dim.x, R.dim.z), x0 = innerWidth - 90, y0 = innerHeight - 210;
     R.plan((x, z, size, left) => { ovX.fillStyle = left > 0.95 ? 'rgba(242,239,230,.75)' : left > 0.05 ? 'rgba(255,193,99,.9)' : 'rgba(229,83,61,.9)'; ovX.fillRect(x0 + x * k, y0 + z * k, size * k + 0.5, size * k + 0.5); });
   }
+  // The marker from the map (right click): seen from everywhere, through hills too; at the edge of the picture when it lies outside
+  function pin() {
+    const p = FS.map.marker; if (!p) return; const from = watching() && shotCam.m ? shotCam.m.p : S.p, d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z), o = project(p.x, p.y, p.z, mark), w = innerWidth, h = innerHeight; let x = o.x, y = o.y, out = false;
+    if (!o.front || x < 40 || x > w - 40 || y < 70 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 70), Math.abs(ay) / (h / 2 - 120)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; out = true; }
+    ovX.lineWidth = 2; ovX.strokeStyle = 'rgba(19,28,27,.8)'; ovX.fillStyle = '#FF5FA8'; ovX.beginPath(); ovX.moveTo(x, y); ovX.lineTo(x - 8, y - 14); ovX.arc(x, y - 18, 9, Math.PI - 0.4, 0.4); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.fillStyle = '#131C1B'; ovX.beginPath(); ovX.arc(x, y - 18, 3, 0, 7); ovX.fill();
+    if (!out) { ovX.strokeStyle = 'rgba(255,95,168,.45)'; ovX.beginPath(); ovX.moveTo(x, y - 28); ovX.lineTo(x, Math.max(0, y - 150)); ovX.stroke(); }
+    ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.lineWidth = 3; ovX.strokeStyle = 'rgba(10,16,16,.65)'; ovX.fillStyle = '#FF9CCB'; const t = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; ovX.strokeText(t, x, y + 17); ovX.fillText(t, x, y + 17);
+  }
   function overlay(dt) {
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
+    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
@@ -94670,18 +94895,22 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     el.hidden = !cfg.help; el.className = cfg.mini ? 'low' : '';
     if (!cfg.help) return;
     const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
-    // Short: only what counts at this moment. Everything else stands on the Controls page
-    const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys';
+    // In the plane: what this plane can do now. In the missile camera: what the missile can do
+    const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys', pair = (a, b) => `${k(a)} / ${k(b)}`;
     if (watching()) {
-      if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m); add('Right click', 'look around (hold)', mice && steered());
-      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyO'), 'back to the plane');
-    } else if (spy.on) { add('Left click', 'take a picture'); add(k('Enter'), 'close the camera'); }
+      if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m);
+      add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(pair('Equal', 'Minus'), 'zoom (hold)');
+      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(mice ? 'Left click' : k('KeyE'), 'fire another', C.armed && C.missiles > 0); add(k('Tab'), 'next weapon', C.stores.length > 1); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
+      add(pair('ArrowUp', 'ArrowDown'), 'plane: throttle'); add(k('KeyO'), 'back to the plane');
+    } else if (spy.on) { add('Mouse', 'aim the camera'); add('Left click', 'take a picture'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'close the camera'); }
     else {
-      if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
-      else { add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
-      add(mice ? 'Left click' : `${k('KeyQ')} / ${k('KeyE')}`, 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
-      add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(`${k('KeyF')} / ${k('KeyV')}`, 'flaps', low); add(k('Space'), 'brakes', low);
-      add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
+      if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(pair('ArrowUp', 'ArrowDown'), 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
+      else { add('Mouse', 'steer', mice); add(pair('KeyW', 'KeyS'), 'nose down / up'); add(pair('KeyA', 'KeyD'), 'bank'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(pair('ArrowLeft', 'ArrowRight'), 'rudder'); add(k('KeyH'), 'hover', !!K.VTOL); }
+      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
+      add(k('KeyJ'), 'call enemies', C.armed && C.fight && !C.on && !startOpts.mission); add(k('Comma'), C.fight ? 'fighting off' : 'fighting on', C.armed); add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyO'), 'missile camera', C.armed);
+      add(k('Space'), S.onGround ? 'brakes' : 'air brake'); add(k('ShiftLeft'), 'reverse thrust', !!K.REV && low); add(k('KeyG'), 'landing gear', !!K.RETRACT && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('KeyU'), 'cobra (hold)', !!K.COBRA && !S.onGround);
+      add(k('KeyL'), 'all lights'); add(k('KeyC'), 'change view'); add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'spy camera', startOpts.type === 'sr71');
+      add(k('Slash'), 'autopilot', !S.onGround); add(k('KeyM'), 'map, route, marker'); add(k('KeyN'), 'next airport'); add(k('Period'), 'later in the day'); add(k('KeyR'), 'restart'); add(k('Backspace'), 'eject (hold)', !S.onGround);
     }
     add(k('KeyP'), 'pause, all controls'); add(k('KeyI'), 'hide this');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
@@ -94718,7 +94947,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (invFor !== C.stores || invBox.plan !== p) {
       invFor = C.stores; invBox = []; invBox.plan = p; el.replaceChildren();
       const box = (geo, name, long) => { const d = document.createElement('div'), v = document.createElement('i'), n = document.createElement('b'), t = document.createElement('span'); t.textContent = name; const aid = name === 'Flares' || name === 'Jammer'; if (aid || invBox.length < 6) { const u = document.createElement('u'); u.textContent = keyName(aid ? 'KeyX' : 'Digit' + (invBox.length + 1)); if (aid) u.className = 'key'; d.append(u); } d.append(v, n, t); el.append(d); const e = { d, v, n, t, key: '', geo, long, sel: false, none: false }; invBox.push(e); return e; }, I = FS.craft.icon; shelf.at = 0;
-      invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); const turn = C.stores.map(s => s.K.drop ? 0 : s.K.g), best = Math.max(0, ...turn); C.stores.forEach((s, i) => { if (!turn[i]) return; const e = make('em', `turns ${turn[i]} g`); if (turn[i] === best && turn.some(g => g && g < best)) { e.className = 'best'; e.textContent = `most agile, ${turn[i]} g`; } invBox.stores[i].d.append(e); }); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
+      invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); const turn = C.stores.map(s => s.K.drop ? 0 : s.K.g), best = Math.max(0, ...turn); C.stores.forEach((s, i) => { if (!turn[i]) return; invBox.stores[i].d.append(make('em', `${C.topSpeed(s.K).toLocaleString('en')} km/h`)); const e = make('em', `turns ${turn[i]} g`); if (turn[i] === best && turn.some(g => g && g < best)) { e.className = 'best'; e.textContent = `most agile, ${turn[i]} g`; } invBox.stores[i].d.append(e); }); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
     }
     if (gunUp && !gunIn()) gunUp = false;
     const show = (e, n, sel, none) => { e.sel = sel; e.none = none; const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
@@ -94767,7 +94996,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
     ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
     const C = FS.combat;
-    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) { inventory(C); const up = 106 + (ui.inv.offsetHeight || 84) + 16; if (up !== armsUp) { armsUp = up; ui.arms.style.bottom = `${up}px`; } } const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
+    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) { inventory(C); const up = 106 + (ui.inv.offsetHeight || 84) + 34; if (up !== armsUp) { armsUp = up; ui.arms.style.bottom = `${up}px`; } } const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
     if (C.armed) put(ui.arms, statusLine(C) + (C.razed ? `${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}, ${C.kills} shot down` : !C.fight ? `  fighting off (${keyName('Comma')})` : `  press ${keyName('KeyJ')} for enemies`));
@@ -94875,15 +95104,17 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   // Free flight
-  const ports = [];
+  const ports = [], landAt = () => $('region').value ? world.regions(0, 0).find(q => q.kind === $('region').value) : null;
+  $('region').onchange = () => drawFree();
   function drawFree() {
     const K = F.SPECS[cfg.plane][0]; $('freeP').textContent = `You fly the ${K.name}. Choose another plane in the hangar. Lift off at ${kts(K.VR)} knots.`;
-    const sel = $('port'), was = sel.value; sel.textContent = ''; world.airportsNear(home.x, home.z, 40000, ports);
-    const list = ports.filter(a => !K.liner || a.paved && a.L >= 1000).slice(0, 14); if (!list.length) list.push(field());
+    const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
+    const list = ports.filter(a => (!K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
+    if (!list.length) { if (land) { const e = make('option', 'None here, starts in the air'); e.value = ''; sel.append(e); return; } list.push(field()); }
     for (const a of list) { const e = make('option', `${a.name}, ${a.L} m${a.paved ? '' : ' grass'}`); e.value = a.id; sel.append(e); }
     const f0 = field(); sel.value = list.some(a => a.id === was) ? was : f0.id; if (sel.selectedIndex < 0) sel.selectedIndex = 0;
   }
-  $('bFree').onclick = () => { const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); };
+  $('bFree').onclick = () => { const land = landAt(); if (land && !$('port').value) { fly(withPlane({ airport: null, mode: 'air', x: land.x, z: land.z, hdg: 0 })); return; } const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); };
 
   // Hangar: choosing a plane shows it behind the menu at once
   function setPlane(k) {
@@ -94961,6 +95192,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
   $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
+  $('rays').value = String(cfg.rays); $('rays').onchange = e => { cfg.rays = FS.rays = +e.target.value; save(); };
   $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
 
   // ---------- flights, missions, pause ----------
@@ -95079,6 +95311,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (acc >= H) acc = 0;
       F.lerp(prev, cur, acc / H, S);
       FS.map.explore(dt, cur);
+      if ((landT -= dt) <= 0) { landT = 2; const k = world.regionAt(cur.p.x, cur.p.z); if (k !== landWas) { landWas = k; note({ desert: 'Desert', snow: 'Snow land', ocean: 'Ocean' }[k] || 'Green land', { desert: 'Dunes and dry mountains', snow: 'Firs, ice and snow', ocean: 'Open water and islands' }[k] || 'Fields, forests and towns', 4); } }
       FS.missions.update(dt, cur);
       if (doneAt && clock > doneAt) missionOver();
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
@@ -95135,7 +95368,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
-  let wakeT = 0, wasCold = false, seenWas = '1.00';
+  let landT = 3, landWas = 'green', wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
   let compiling = false, shaders = false, finishing = false, loadTick = 0;
   function loading() {
