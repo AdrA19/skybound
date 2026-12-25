@@ -31,9 +31,9 @@ button,input,select{font:inherit;color:inherit}
 #thr{width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
 #thr div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}
 #view.film{filter:grayscale(1) contrast(1.25) brightness(1.05)}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.shots figure{margin:0;font-size:14px}.shots canvas{width:100%;border:1px solid var(--line)}
-#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:block;overflow:hidden;text-overflow:ellipsis}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
+#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:flex;align-items:center;justify-content:center;white-space:normal;min-height:2.5em;padding:0 4px;overflow-wrap:anywhere}#p-home{align-content:center}.big{font-size:clamp(38px,5vw,68px);line-height:1.05;margin:0 0 8px}#homeT{font-size:19px;color:var(--amber);font-weight:600;margin:0 0 6px}#homeP{max-width:52ch}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
 @media (max-width:900px){#inv div{width:80px}#inv i{height:36px}#inv span{font-size:11px}}
-#arms{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
+#arms{position:absolute;left:50%;bottom:204px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
 #ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
@@ -82,6 +82,11 @@ button,input,select{font:inherit;color:inherit}
 .page h1{font-size:34px;line-height:1.1;font-weight:600;margin-bottom:6px;text-wrap:balance}
 .page>p{max-width:62ch;opacity:.85;margin-bottom:18px}
 .page h2{font-size:18px;font-weight:600;margin:24px 0 10px}
+#p-build{max-width:720px;background:rgba(12,17,19,.8);color-scheme:dark;accent-color:var(--amber)}@media (min-width:861px) and (min-height:700px){.sum{position:sticky;top:-26px;z-index:1;background:#0d1315;padding:8px 0;border-bottom:1px solid var(--line)}}#p-build .stats{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;margin:6px 0 12px}#p-build .stats b{font-size:21px}
+.tell p{font-size:15px;margin:3px 0;max-width:62ch}.tell .bad{color:var(--amber);font-weight:600}
+.build{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px 24px;align-items:end}.build .top{display:flex;justify-content:space-between;gap:10px}.build b{font-weight:600}
+.build select{width:100%}.build input[type=range]{width:100%;min-width:0}.build input[type=color]{width:100%;height:42px;padding:4px;background:#1b2426;border:1px solid var(--line);cursor:pointer}
+.page .alt{background:rgba(12,17,19,.85);color:var(--paper)}.page .alt:hover{background:#2a3836}
 .foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 30px;padding:12px 28px;background:rgba(8,12,13,.92);border-top:1px solid var(--line);font-size:14px}
 .foot b{font-size:17px;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
@@ -177,23 +182,26 @@ button,input,select{font:inherit;color:inherit}
   <nav class="nav" aria-label="Menu">
     <button class="main" id="bGo" disabled>Loading</button>
     <button id="bAgain" hidden>Restart flight</button>
-    <button data-page="home">Instant action</button>
+    <button data-page="home">Home</button>
+    <button data-page="quick">Quick start</button>
     <button data-page="missions">Missions</button>
     <button data-page="free">Free flight</button>
     <button data-page="hangar">Hangar</button>
+    <button data-page="build">Plane builder</button>
     <hr>
     <button data-page="log">Logbook</button>
     <button data-page="options">Options</button>
     <button data-page="keys">Controls</button>
     <button id="bQuit" hidden>Main menu</button>
   </nav>
-  <div class="page" id="p-home"><h1 id="homeT">Instant action</h1><p id="homeP">Pick one and you are flying a moment later.</p><div class="tiles" id="quick"></div></div>
+  <div class="page" id="p-home"><p id="homeT">Your plane</p><h1 class="big" id="homeN"></h1><p id="homeP"></p><div class="row" id="homeB"></div></div>
+  <div class="page" id="p-quick" hidden><h1>Quick start</h1><p>Pick one and you are flying a moment later.</p><div class="tiles" id="quick"></div></div>
   <div class="page" id="p-missions" hidden><h1>Missions</h1><div class="tabs" id="cats" role="tablist"></div><div class="split"><div class="list" id="mList"></div><div class="brief" id="mBrief"></div></div></div>
   <div class="page" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
     <div class="row">
       <label>Start <select id="from"><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
       <label>Airport <select id="port"></select></label>
-      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label>
+      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour in four minutes)</label>
       <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     </div>
     <div class="row"><label class="check"><input type="checkbox" id="roam"> Fighter jets turn up now and then</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label><label class="check"><input type="checkbox" id="fight"> Fighting (also a key while you fly)</label></div>
@@ -202,6 +210,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button></div>
   </div>
   <div class="page" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page" id="p-build" hidden></div>
   <div class="page" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">
@@ -83843,9 +83852,14 @@ function create(world, opts) {
   goodIn = 0;
   return S;
 }
+// Full thrust and the drag of steady level flight at height y and speed V, for the plane builder. No drag number helps when the wing cannot carry the weight
+function level(spec, y, V) {
+  const was = K; K = spec; const sigma = sigmaAt(y), mach = V / soundAt(y), QS = 0.5 * K.RHO * sigma * V * V * K.S, CL = K.M * K.G / QS, T = thrust(1, V, sigma, mach);
+  const X = CL > K.CL0 + K.CLA * (K.AMAX || 0.24) ? Infinity : QS * (K.CD0 + K.KI * CL * CL + waveDrag(mach)); K = was; return [T, X];
+}
 function reset(S, world, opts) { return copy(create(world, opts), S); }
 
-FS.flight = { K: PROP, SPECS, create, reset, step, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
+FS.flight = { K: PROP, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
 })();
 
 // ===== sky.js =====
@@ -88861,7 +88875,7 @@ void main() {
     soft(g, x - w * 0.55, y + 0.62, z + 0.18, x + w * 0.55, y + 0.82, z + 0.28, 0.03);
     g.color(trim); for (const s of [-1, 1]) soft(g, x + s * (w + 0.03) - 0.025, y + 0.16, z - 0.2, x + s * (w + 0.03) + 0.025, y + 0.2, z + 0.2, 0.012);
   }
-  function handOn(g, hand, x, y, z, dx) { if (hand) g.color(hand[0]).ball([x, y, z], 0.044, 0.05, 0.04, 12, 8).color(hand[1]).rod([x + dx * 0.2, y - 0.015, z + 0.02], [x + dx, y - 0.075, z + 0.33], 0.036, 0.046, 10); }
+  function handOn(g, hand, x, y, z, dx) { if (hand) g.color(hand[0]).ball([x, y, z], 0.044, 0.05, 0.04, 12, 8).color(hand[1]).rod([x + dx * 0.2, y - 0.015, z + 0.02], [x + dx, y - 0.075, z + 0.33], 0.036, 0.046, 10).ball([x + dx, y - 0.075, z + 0.34], 0.05, 0.05, 0.05, 10, 7).rod([x + dx, y - 0.075, z + 0.34], [x + dx * 0.9, y + 0.17, z + 0.62], 0.048, 0.062, 10).ball([x + dx * 0.9, y + 0.17, z + 0.62], 0.066, 0.066, 0.066, 10, 7); }
   // Controls that move, each made round its own pivot. hand = [glove or skin, sleeve], left out when nobody holds it
   const STICK = {
     grip: hand => g => {                                      // stick between the knees, buttons on top
@@ -88892,7 +88906,7 @@ void main() {
       g.color('#A33A2C').rod([0, 0.12, -0.014], [0, 0.128, -0.012], 0.006, 0.006, 8); handOn(g, hand, 0.004, 0.05, 0.012, 0.1);
     },
   };
-  const pilotHand = (g, hand, x, y, z) => { if (hand) g.color(hand[0]).ball([x, y, z], 0.046, 0.03, 0.055, 12, 7).color(hand[1]).rod([x - 0.015, y - 0.01, z + 0.03], [x - 0.055, y - 0.04, z + 0.33], 0.036, 0.046, 10); };
+  const pilotHand = (g, hand, x, y, z) => { if (hand) g.color(hand[0]).ball([x, y, z], 0.046, 0.03, 0.055, 12, 7).color(hand[1]).rod([x - 0.015, y - 0.01, z + 0.03], [x - 0.055, y - 0.04, z + 0.33], 0.036, 0.046, 10).ball([x - 0.055, y - 0.04, z + 0.34], 0.05, 0.05, 0.05, 10, 7).rod([x - 0.055, y - 0.04, z + 0.34], [x - 0.02, y + 0.2, z + 0.62], 0.048, 0.062, 10).ball([x - 0.02, y + 0.2, z + 0.62], 0.066, 0.066, 0.066, 10, 7); };
   const THROTTLE = {
     block: hand => g => { soft(g.color('#15171A'), -0.03, 0, -0.045, 0.03, 0.055, 0.05, 0.016); g.color('#3B3F42').rod([0, -0.06, 0], [0, 0.01, 0], 0.012, 0.012, 8); pilotHand(g, hand, 0.005, 0.06, 0.01); },
     twin: hand => g => { for (const s of [-1, 1]) { soft(g.color('#15171A'), s * 0.021 - 0.019, 0, -0.045, s * 0.021 + 0.019, 0.06, 0.045, 0.014); g.color('#3B3F42').box(s * 0.021 - 0.006, -0.06, -0.008, s * 0.021 + 0.006, 0.01, 0.008); } pilotHand(g, hand, 0.005, 0.066, 0.01); },
@@ -89967,7 +89981,9 @@ void main() {
     return M;
   }
   const CAMO = { f16: [[0.3, -5.2, 1.6], [-2.6, 1.2, 1.9], [2.8, 2.0, 1.6], [0.4, 3.6, 1.5]], f15: [[-0.3, -6, 1.8], [3.6, 2.6, 2.2], [-3.2, 1.6, 2.0], [-0.6, 0.2, 1.7], [1, 6.2, 1.8]] };
-  const skin = (name, enemy) => D[name].skin ? M[name] || (M[name] = lit({ vertexColors: true, map: sideSheet(D[name]) }, 0.32))
+  // The paint of an own plane is drawn again when it was changed; the material stays, so nothing has to be compiled anew
+  function ownSkin(name) { const d = D[name], m = M[name]; if (m && m.userData.d !== d) { m.map.dispose(); m.map = sideSheet(d); } const n = m || (M[name] = lit({ vertexColors: true, map: sideSheet(d) }, 0.32)); n.userData.d = d; return n; }
+  const skin = (name, enemy) => D[name].skin && D[name].own ? ownSkin(name) : D[name].skin ? M[name] || (M[name] = lit({ vertexColors: true, map: sideSheet(D[name]) }, 0.32))
     : CAMO[name] && !enemy ? M['camo' + name] || (M['camo' + name] = lit({ vertexColors: true, map: panelSheet(small() ? 512 : 1024, CAMO[name]) }, 0.5)) : M.panel;
   const build = (...fns) => { const g = new FS.surfaces.Mesher(); for (const f of fns) f(g); return g.build(); };
   const shared = {};
@@ -90222,7 +90238,9 @@ void main() {
   }
 
   // ---------- markings: one picture, cut into fields, laid on the skin. Text reads the right way round on both sides ----------
-  const REG = i => 'N' + (100 + FS.C.hash2i(i, 5, 77) % 900) + 'FS', names = () => markNames || (markNames = Object.keys(D).concat('prop')), MH = 1024;
+  const REG = i => 'N' + (100 + FS.C.hash2i(i, 5, 77) % 900) + 'FS', names = () => markNames || (markNames = Object.keys(D).filter(k => !D[k].own).concat('prop', OWN)), MH = 1024;
+  // Planes from the builder come and go, the picture is drawn once: they share three marks, a registration and a tail code in dark or light
+  const OWN = ['own', 'ownwar', 'owndark'];
   let markNames = null;
   function markSheet() {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = MH; const g = cv.getContext('2d');
@@ -90236,12 +90254,12 @@ void main() {
     // rows of text: airline names, registrations, tail codes
     const line = (s, x, y, w, h, col) => { g.fillStyle = col; g.font = font(h); g.fillText(s, x + w / 2, y + h * 0.56, w - 8); };
     line('JUNIPER AIR', 0, 128, 512, 84, '#24525B'); line('SAFFRON WORLD', 512, 128, 512, 84, '#8B2F2A');
-    names().forEach((n, i) => { const x = (i % 4) * 256, y = 224 + Math.floor(i / 4) * 64, war = D[n] && !D[n].skin, L = 'ABCDEFGHJKLMNPRSTUVW', q = FS.C.hash2i(i, 9, 78), dark = D[n] && D[n].look && parseInt(D[n].look[0].slice(1, 3), 16) < 70; line(war ? `${L[q % 20]}${L[(q >> 6) % 20]} ${String(q % 997).padStart(3, '0')}` : REG(i), x, y, 256, 60, dark ? '#8E979B' : war ? '#33393D' : '#1F2A33'); });
+    names().forEach((n, i) => { const x = (i % 4) * 256, y = 224 + Math.floor(i / 4) * 64, war = D[n] ? !D[n].skin : n === 'ownwar' || n === 'owndark', L = 'ABCDEFGHJKLMNPRSTUVW', q = FS.C.hash2i(i, 9, 78) >>> 0, dark = n === 'owndark' || D[n] && D[n].look && parseInt(D[n].look[0].slice(1, 3), 16) < 70; line(war ? `${L[q % 20]}${L[(q >>> 6) % 20]} ${String(q % 997).padStart(3, '0')}` : REG(i), x, y, 256, 60, dark ? '#8E979B' : war ? '#33393D' : '#1F2A33'); });
     g.fillStyle = 'rgba(40,44,47,.9)'; g.font = font(26); g.fillText('NO STEP', 600, 64); g.fillText('NO STEP', 760, 64);
     return tex(cv, true);
   }
   const FIELD = { badge: [0, 0, 128, 128], dim: [128, 0, 128, 128], danger: [256, 0, 128, 128], rescue: [384, 0, 128, 128], step: [540, 44, 120, 40], line0: [0, 128, 512, 92], line1: [512, 128, 512, 92] };
-  const codeOf = name => { const i = names().indexOf(name); return [(i % 4) * 256, 224 + Math.floor(i / 4) * 64, 256, 62]; };
+  const codeOf = name => { const d = D[name], i = names().indexOf(d && d.own ? OWN[!d.skin ? parseInt(d.look[0].slice(1, 3), 16) < 70 ? 2 : 1 : 0] : name); return [(i % 4) * 256, 224 + Math.floor(i / 4) * 64, 256, 62]; };
   function stick(g, f, nu, at, flip) {                                          // at(u, v): u 0..1 left to right for the reader, v 0..1 up
     const U = u => (f[0] + f[2] * u) / 1024, V = v => 1 - (f[1] + f[3] * (1 - v)) / MH;
     for (let i = 0; i < nu; i++) for (let j = 0; j < 2; j++) {
@@ -90569,7 +90587,8 @@ void main() {
   }
   let t = 0;
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), AX = new THREE.Vector3(1, 0, 0);
-  function create(scene, name) {
+  // bare = for a look from outside only: without the cockpit, which takes most of the time
+  function create(scene, name, bare) {
     const P = body(name), K = FS.flight.SPECS[name][0], d = P.d, G = P.group;
     P.legs = P.real ? K.WHEELS.map((w, i) => {                     // legs and wheels of the model; every axle turns by itself
       const m = d.model, l = m.parts.find(q => q.k === 'leg' && q.leg === i), W = m.parts.filter(q => q.k === 'wheel' && q.leg === i), at = l ? l.at : W.length ? [W[0].at[0], W[0].at[1] + 1, W[0].at[2]] : [w.x, w.y + 1, w.z], n = node(G, at);
@@ -90607,8 +90626,13 @@ void main() {
     const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], free = [];
     for (const [kind, n, label, kg, where] of load) if (!where) for (let k = 0; k < Math.ceil(n / 2); k++) free.push({ kind, half: reach(kind, label, kg), x: 0 });
     if (free.length) {
-      const gear = K.RETRACT ? Math.abs(K.WHEELS[1].x) : -9, wide = K.WHEELS[1].r * 0.7 + 0.12, end = (load.some(l => l[4] === 'tip') ? 0.8 : 0.88) * tip, need = free.reduce((q, f) => q + 2 * f.half + 0.14, 0), from = Math.max(0.27 * tip, 1.15), air = free.length > 1 ? clamp((Math.min(end, from + free.length * 1.6) - from - need) / (free.length - 1), 0, 1.1) : 0;
+      const gear = K.RETRACT ? Math.abs(K.WHEELS[1].x) : -9, wide = K.WHEELS[1].r * 0.7 + 0.12, end = (load.some(l => l[4] === 'tip') ? 0.8 : 0.88) * tip, need = free.reduce((q, f) => q + 2 * f.half + 0.14, 0), from = { f16: 2.3, gripen: 2.1, f4: 4.34 }[name] || Math.max(0.27 * tip, 1.15), air = free.length > 1 ? clamp((Math.min(end, from + free.length * 1.6) - from - need) / (free.length - 1), 0, 1.1) : 0;
+      // F-16, Gripen and F-4: the models have fuel tanks further in
       let x = free.length > 1 ? from : Math.max(from, 0.45 * tip) - free[0].half;
+      {                                                          // the inmost place starts where the wing is free of the body and the intakes
+        const h = free[free.length - 1].half, c = P.real ? d.chord(from + h) || [-1, 1] : [d.wing.a[2], d.wing.a[3]], mid = mix(c[0], c[1], 0.3) + 0.3;
+        for (let q = 0; q < 14; q++) { let jump = 0; for (const b of [-1.1, -0.6, 0, 0.6, 1.1]) { const u = under(d, x, mid + b), v = under(d, x + 2 * h, mid + b); if (u < 8) jump = Math.max(jump, (v < 8 ? v : under(d, x + 2 * h, mid)) - u); } if (jump < 0.3) break; x += 0.1; }
+      }
       for (let i = free.length - 1; i >= 0; i--) { const f = free[i]; let c = x + f.half; if (Math.abs(c - gear) < wide + f.half) c = gear + wide + f.half; f.x = c; x = c + f.half + 0.14 + air; }
       const over = free[0].x + free[0].half - end; if (over > 0) for (const f of free) if (f.x > gear + wide) f.x -= over * (f.x - gear) / Math.max(free[0].x - gear, 0.1);
     }
@@ -90618,12 +90642,12 @@ void main() {
       let x = s * (rail ? tip : Array.isArray(own) ? own[0] : where ? 0.45 * tip : free[pair + k].x), z = 0;
       const t = P.real ? null : span(d.wing)(Math.min(Math.abs(x), d.wing.b[0])), c = t ? [t[2], t[3]] : d.chord(rail ? x * 0.97 : x) || [-1, 1];
       if (Array.isArray(own)) { z = own[1]; if (!own[0]) x = 0; if (!own[0]) z = s < 0 ? -3.2 : 1.6; } else if (rail) z = (P.real ? d.model.tip[2] : c[0]) + 0.2; else z = mix(c[0], c[1], 0.3) + 0.3;
-      const big = kind === 'bomb' || kind === 'laser', y0 = rail ? (P.real ? d.model.tip[1] : 0) : under(d, x, z);
-      let y = y0 > 8 ? -0.6 : y0; if (!rail) for (const a of [-half, 0, half]) for (const b of [-0.9, -0.3, 0.3, 0.9]) { const u = under(d, x + a, z + b); if (u < 8 && u > y - 0.6) y = Math.min(y, u); }      // the lowest skin above it
-      const deep = rail ? 0.02 : half + (big ? 0.12 : Array.isArray(own) && Math.abs(x) < 1.6 ? 0.03 : 0.08), at = [x + (rail ? s * 0.13 : 0), y - deep, z];
+      const big = kind === 'bomb' || kind === 'laser', y0 = rail ? (P.real ? d.model.tip[1] : t[1]) : under(d, x, z);
+      let y = y0 > 8 ? -0.6 : y0; if (!rail) { const long = kind === 'bomb' || kind === 'laser' ? 1.2 : 1.9; for (let a = -1; a <= 1.01; a += 0.125) for (let b = -1; b <= 1; b += 0.2) { const u = under(d, x + a * half, z + b * long); if (u < 8 && u > y0 - (Array.isArray(own) ? own[0] ? 0.5 : 1 : 0.85)) y = Math.min(y, u); } }      // the lowest skin above it
+      const deep = rail ? 0.02 : half + (big ? 0.12 : Array.isArray(own) && Math.abs(x) < 1.6 ? own[0] ? 0.03 : 0.2 : 0.08), at = [x + (rail ? s * 0.13 : 0), y - deep, z];
       const m = add(G, storeGeo(kind, label), M.parts, { at }); if (big) m.scale.setScalar(Math.cbrt((kg || 227) / 227));
       if (own === 'own') m.userData.own = true;
-      if (d.jets && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
+      if ((d.jets || d.own) && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
       if (q === n - 1 && !where) pair += Math.ceil(n / 2);
       spots.push(m);
     }
@@ -90635,7 +90659,7 @@ void main() {
     P.brakes = brakePanels(P, d, (d.look ? d.look[0] : '#6B757B').slice(1));
     P.now = { e: 0, a: 0, r: 0, f: 0, b: 0, open: 1, hy: 0, hp: 0 };                  // what the moving parts show; they chase the controls
     P.dash = node(G, d.eye); P.dash.name = 'cockpit';
-    P.inside = FS.cockpit.create(name, P.dash);
+    P.inside = bare ? { update() {} } : FS.cockpit.create(name, P.dash);
     G.visible = false;
     scene.add(G);
     P.update = (S, dt, cockpit) => update(P, S, dt, cockpit);
@@ -90655,7 +90679,7 @@ void main() {
     to('e', S.e, 13); to('a', S.a, 13); to('r', S.r, 11); to('f', S.flapPos, 6);
     const landed = S.onGround && S.thr < 0.05 && S.tas > 8, lift = landed && K.liner ? 1 : !S.onGround && S.brake > 0 && K.AB ? 0.75 : 0;
     to('b', lift, lift > N.b ? 7 : 4);
-    for (const q of P.brakes) q.m.quaternion.setFromAxisAngle(q.axis, -q.most * RAD * clamp(N.b + (q.s && !S.onGround ? Math.max(0, q.s * N.a) * 0.45 : 0), 0, 1));
+    for (const q of P.brakes) { const k = clamp(N.b + (q.s && !S.onGround ? Math.max(0, q.s * N.a) * 0.45 : 0), 0, 1); q.m.quaternion.setFromAxisAngle(q.axis, -q.most * RAD * k); if (P.real) q.m.visible = k > 0.015; }          // shut, the skin of the model itself is there: no patch in another shade
     // canopy: open while parked with the engine off
     if (P.canopy) {
       const parked = S.onGround && S.tas < 0.5 && S.eng < 0.04 && !S.crashed; N.open += clamp((parked ? 1 : 0) - N.open, -dt * 0.55, dt * 0.35);
@@ -90697,7 +90721,14 @@ void main() {
     if (cockpit) P.inside.update(S, dt);
   }
 
-  FS.craft = { D, LIVERIES, livery, icon, reach, under, create, body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  // Throws a plane from the builder away, with everything kept for the next one of that name. (own1 is not own10)
+  function drop(P, name) {
+    const mine = new RegExp('^' + name + '(?!\\d)'), keep = new Set([flameGeo, glowGeo, bulbs]);
+    for (const k in shared) if (mine.test(k)) delete shared[k]; else keep.add(shared[k]);
+    P.group.removeFromParent(); P.group.traverse(o => { if (o.isMesh && !keep.has(o.geometry)) o.geometry.dispose(); });
+  }
+
+  FS.craft = { D, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();
 
 // ===== hangar.js =====
@@ -90826,7 +90857,7 @@ void main() {
     d.blades = o.blades || 3; if (o.strut) d.struts = [[W * 0.9, at(body, 0.1, 2) * 0.75, 0.1], o.strut * s]; if (o.boom) d.stab.a[0] = 0.02;
     // flight data
     const W0 = o.kg * G, ar = o.span * o.span / o.S, CD0 = o.cd || 0.026, KI = 1 / (Math.PI * 0.78 * ar), CL1 = 1.5, Vs1 = Math.sqrt(2 * W0 / (RHO * o.S * CL1)), CLv = 2 * W0 / (RHO * o.v * o.v * o.S), Dg = 0.5 * RHO * o.v * o.v * o.S * (CD0 + KI * CLv * CLv);
-    const py = d.props[0][1], h = -py + pr + (o.clear || 0.3), tw = o.tw, gx = o.gx || (o.high ? W * 0.9 + 0.75 : Math.max(1.2, o.span * 0.14)), mz = tw ? -0.085 * o.len : 0.045 * o.len, nz = tw ? ze - 0.75 : (o.boom ? zn + 0.1 : two ? zn + 0.24 * o.len : zn + 0.17 * o.len), ht = tw ? -at(body, nz, 2) + 0.42 : h, belly = Math.min(...body.map(r => r[2]));
+    const py = d.props[0][1], h = -py + pr + (o.clear || 0.3), tw = o.tw, gx = o.gx || (o.high ? W * 0.9 + 0.75 : Math.max(1.2, o.span * 0.14)), mz = tw ? -0.085 * o.len : 0.045 * o.len, nz = tw ? ze - 0.75 : (o.boom ? zn + 0.1 : two ? zn + 0.24 * o.len : zn + 0.17 * o.len), ht = tw ? -at(body, nz, 2) + 0.42 + (o.tailUp || 0) : h, belly = Math.min(...body.map(r => r[2]));
     const spec = F.make(F.PROP, {
       name: o.name, M: o.kg, S: o.S, B: o.span, C: o.S / o.span, IX: o.kg * (0.171 * o.len) ** 2, IY: o.kg * (0.207 * o.len) ** 2, IZ: o.kg * ((two ? 0.128 : 0.103) * o.span) ** 2, TS: Dg / 0.49, VZ: 1.3 * o.v, DISC: d.props.length * 2.2 * pr * pr, CD0, KI, CLB: o.high ? 0.085 : 0.055, CLDA: clamp(0.47 * (o.rr || 1.2) * o.span / (2 * o.v * 0.7), 0.03, 0.2), HWING: wy,
       SPOOL: o.turbo ? [0.5, 0.9] : [1.2, 1.2], RETRACT: !!o.up, Vs0: Vs1 * 0.86, Vs1, Vfe: Vs1 * 1.75, Vno: o.v * 1.05, Vne: o.v * 1.35, VBREAK: o.v * 1.7, VFINAL: Vs1 * 1.38, FLAP_FINAL: 1, VAIR: o.v * 0.82, VGEAR: Vs1 * 2.1, VR: Vs1 * 1.14, VE: Vs1 * 1.67, HAIR: o.war ? 1500 : 600, CAM: [4.5 + o.len * 0.95, 1 + o.len * 0.18], MU_BRAKE: tw ? 0.2 : 0.45, fighter: !!o.war, KIND: o.war ? 'war' : 'prop',
@@ -90900,7 +90931,7 @@ void main() {
   // The cobra: easy for the ones built for it, a fight with the controls for the other fighters
   for (const k in FS.flight.SPECS) { const K = FS.flight.SPECS[k][0]; if (K.fighter && K.jet && !K.COBRA && !['f117', 'sr71', 'a10'].includes(k)) K.COBRA = 1.55; }
   for (const k in FS.flight.SPECS) FS.flight.SPECS[k][1] = FS.flight.arcade(FS.flight.SPECS[k][0]);          // Arcade follows from all of this
-  FS.hangar = { GROUPS, ABOUT, FOES, WAR };
+  FS.hangar = { GROUPS, ABOUT, FOES, WAR, fighter, small, liner };          // the three generators are also used by builder.js
 })();
 
 // ===== arms.js =====
@@ -90920,17 +90951,17 @@ void main() {
   const gun = (name, parts, more) => Object.assign({ name, parts: parts.map(([k, rounds, rate, at]) => Object.assign({}, SHELL[k], { rounds, rate, at })), rounds: parts.reduce((n, q) => n + q[1], 0), at: parts.flatMap(q => q[3]) }, more);
   const both = list => list.flatMap(([x, y, z]) => [[-x, y, z], [x, y, z]]), V = '20 mm Vulcan', vulcan = (rounds, at, more) => gun(V, [['m61', rounds, 100, [at]]], more);
   const PLANES = {
-    f15: { role: 'Air superiority fighter', gun: vulcan(940, [1.4, 0.36, -2.45]), load: [['heat', 4, 'AIM-9 Sidewinder', 0, [[3.35, 1.1], [2.75, 1.1]]], ['radar', 4, 'AIM-7 Sparrow', 0, [[1.45, -1.6], [1.45, 2.4]]]] },
+    f15: { role: 'Air superiority fighter', gun: vulcan(940, [1.4, 0.36, -2.45]), load: [['heat', 4, 'AIM-9 Sidewinder', 0, [[3.35, 1.1], [2.75, 1.1]]], ['radar', 4, 'AIM-7 Sparrow', 0, [[1.95, -2.4], [1.95, 1.4]]]] },
     f22: { role: 'Stealth fighter', gun: vulcan(480, [1.15, 0.2, -2.3]), load: [['heat', 2, 'AIM-9 Sidewinder'], ['radar', 6, 'AIM-120 AMRAAM']], bay: true, seen: 0.3 },
-    f14: { role: 'Carrier interceptor', gun: vulcan(675, [-0.6, -0.55, -8.2]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, [[2.55, -1.2]]], ['long', 4, 'AIM-54 Phoenix', 0, [[0.42, -2.2], [0.42, 2.2]]], ['radar', 2, 'AIM-7 Sparrow', 0, [[2.2, -1.8]]]] },
+    f14: { role: 'Carrier interceptor', gun: vulcan(675, [-0.6, -0.55, -8.2]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, [[2.55, -1.2]]], ['long', 4, 'AIM-54 Phoenix', 0, [[0.42, -2.2], [0.42, 2.2]]], ['radar', 2, 'AIM-7 Sparrow', 0, [[2.2, -0.2]]]] },
     su27: { role: 'Air superiority fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[0.7, 0.6, -6.05]]]]), load: [['heat', 4, 'R-73', 0, ['tip', [6.0, 2.4]]], ['radar', 4, 'R-27', 0, [[4.3, 1.1], [0, 0]]]] },
     mig29: { role: 'Fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[-0.65, 0.05, -4.3]]]]), load: [['heat', 4, 'R-73'], ['radar', 2, 'R-27']] },
     mig21: { role: 'Interceptor, missiles only', load: [['heat', 2, 'K-13']], flares: 0 },          // the PF had no gun
     mirage: { role: 'Interceptor', gun: gun('2 × 30 mm DEFA', [['defa', 250, 60, [[-0.62, 0.02, -3.05], [0.62, 0.02, -3.05]]]]), load: [['heat', 2, 'Magic 2'], ['radar', 2, 'Super 530D']] },
     f16: { role: 'Multirole fighter', gun: vulcan(511, [-0.8, 0.2, -3]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-120 AMRAAM'], ['ground', 2, 'AGM-65 Maverick']] },
-    fa18: { role: 'Carrier strike fighter', gun: vulcan(578, [0, 0.86, -7.6]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-7 Sparrow', 0, [[1.3, 1.2]]], ['bomb', 4, 'Mk 83 bomb', 454]] },
+    fa18: { role: 'Carrier strike fighter', gun: vulcan(578, [0, 0.86, -7.6]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-7 Sparrow'], ['bomb', 4, 'Mk 83 bomb', 454]] },
     f35: { role: 'Stealth strike fighter, no gun inside', load: [['radar', 2, 'AIM-120 AMRAAM'], ['laser', 2, 'GBU-32 guided bomb', 454]], bay: true, seen: 0.3 },     // B version
-    f4: { role: 'Fighter-bomber, gun in a pod', gun: gun('20 mm gun pod', [['m61', 1200, 100, [[0, -1.75, -2.4]]]], { pod: true }), load: [['heat', 4, 'AIM-9 Sidewinder', 0, [[2.35, -0.2], [1.95, -0.2]]], ['radar', 4, 'Skyflash', 0, 'own']] },
+    f4: { role: 'Fighter-bomber, gun in a pod', gun: gun('20 mm gun pod', [['m61', 1200, 100, [[0, -1.75, -2.4]]]], { pod: true }), load: [['heat', 4, 'AIM-9 Sidewinder'], ['radar', 4, 'Skyflash', 0, 'own']] },
     typhoon: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 150, 28, [[1.02, -0.66, -2.8]]]]), load: [['heat', 2, 'ASRAAM'], ['radar', 4, 'Meteor', 0, [[0.95, -0.9], [0.95, 2.9]]], ['laser', 2, 'Paveway guided bomb', 454]] },
     rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 4, 'Meteor'], ['laser', 2, 'Guided bomb', 227]] },
     gripen: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 120, 28, [[-0.4, -0.52, -3.5]]]]), load: [['heat', 2, 'IRIS-T', 0, 'tip'], ['radar', 2, 'Meteor'], ['laser', 2, 'GBU-49 guided bomb', 227]] },
@@ -90949,7 +90980,340 @@ void main() {
   const line = key => { const a = PLANES[key]; if (!a) return ''; const l = a.load.map(([, n, name]) => `${n} × ${name}`); if (a.gun) l.unshift(`${a.gun.name} (${a.gun.rounds.toLocaleString('en')} rounds)`); if (a.jam) l.push('cameras, electronic jammer'); return l.join(', '); };
   // The guns of a plan, each kind apart. A plan without parts (test tools) counts as one Vulcan-like gun
   const parts = g => !g ? [] : g.parts || [Object.assign({}, SHELL.m61, { rounds: g.rounds, rate: g.rate, at: g.at, spin: 0 })];
-  FS.arms = { PLANES, of, line, parts };
+  FS.arms = { PLANES, SHELL, gun, of, line, parts };
+})();
+
+// ===== builder.js =====
+// The plane builder: a page in the menu where you choose parts and sizes. One plan (a flat list of numbers and choices) becomes one line of
+// measurements for the generators in hangar.js, so an own plane has the same shapes and the same flight model as all the others.
+// Speeds are never typed in: drag, power and weight come from the plan, and the flight model says how fast that is.
+// Plans are kept in localStorage (flight-sim-own), at most 12, as planes with the keys own1..own12. own0 is the one on the drawing board.
+(function () {
+  'use strict';
+  const D = FS.craft.D, F = FS.flight, SPECS = F.SPECS, A = FS.arms, H = FS.hangar, STORE = 'flight-sim-own', MOST = 12, GROUP = 'My planes';
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), RAD = Math.PI / 180, G = 9.81, RHO = 1.225, KT = 1.943844, tan = d => Math.tan(d * RAD), round = (x, s) => Math.round(x / s) * s;
+  const say = (v, u) => `${(+v.toFixed(2)).toLocaleString('en')}${u ? (u === '°' ? '' : ' ') + u : ''}`;
+
+  // ---------- what can be chosen ----------
+  // Slider: [key, label, from, to, step, unit]. Choice: [key, label, [[value, text], ...]]. Yes or no: [key, label]
+  const PAINT = ['Paint', [['c1', 'Main colour', '#'], ['c2', 'Second colour', '#'], ['c3', 'Marks', '#']]];
+  const load = (guns, most) => ['Weapons', [['gun', 'Gun', guns], ['guns', 'Number of guns', 1, most, 1, ''], ['heat', 'Heat-seeking missiles', 0, 6, 2, ''], ['radar', 'Radar missiles', 0, 6, 2, ''], ['ground', 'Ground missiles', 0, 6, 2, ''], ['bombs', 'Bombs', 0, 6, 2, ''], ['bomb', 'Size of a bomb', [['227', '227 kg'], ['454', '454 kg']]]]];
+  const KINDS = {
+    fighter: ['Jet fighter', [
+      ['Body', [['len', 'Length', 11, 23, 0.1, 'm'], ['wide', 'Body width', 1.3, 4, 0.05, 'm'], ['nose', 'Nose', [['sharp', 'Pointed'], ['slim', 'Long and slim'], ['flat', 'Flat, with an edge'], ['round', 'Round'], ['open', 'Intake in the nose']]], ['legs', 'Leg length', 0.5, 2, 0.05, 'm']]],
+      ['Wing', [['plan', 'Layout', [['tail', 'Wing and tailplane'], ['delta', 'Delta wing'], ['canard', 'Delta with small front wings']]], ['span', 'Span', 6, 18, 0.1, 'm'], ['sweep', 'Sweep', 0, 65, 1, '°'], ['cr', 'Chord at the root', 1.8, 11, 0.1, 'm'], ['ct', 'Chord at the tip', 0.4, 4, 0.1, 'm'], ['wy', 'Wing height', -0.6, 0.6, 0.05, 'm']]],
+      ['Tail', [['fins', 'Fins', [['1', 'One'], ['2', 'Two']]], ['fh', 'Fin height', 1.2, 4.2, 0.1, 'm']]],
+      ['Engines', [['n', 'Engines', [['1', 'One'], ['2', 'Two']]], ['kn', 'Thrust, all engines', 25, 330, 1, 'kN'], ['ab', 'Afterburner'], ['intake', 'Air intakes', [['sides', 'Boxes at the sides'], ['cheeks', 'Slanted at the sides'], ['chin', 'Under the chin'], ['belly', 'Under the belly']]]]],
+      ['Weight and limits', [['kg', 'Take-off weight', 3000, 45000, 100, 'kg'], ['g', 'Load limit', 4, 12, 0.5, 'g'], ['cobra', 'Can do the cobra']]],
+      load([['none', 'None'], ['m61', '20 mm Vulcan'], ['mauser', '27 mm Mauser'], ['nexter', '30 mm Nexter'], ['defa', '30 mm DEFA'], ['gsh', '30 mm GSh-30-1'], ['gau8', '30 mm Avenger']], 2), PAINT]],
+    small: ['Propeller plane', [
+      ['Body', [['len', 'Length', 5.5, 16, 0.1, 'm'], ['wide', 'Body width', 0.85, 2, 0.05, 'm'], ['cab', 'Cockpit', [['bubble', 'Bubble canopy'], ['cabin', 'Closed cabin'], ['booms', 'Bubble between two tail booms']]], ['war', 'Warplane']]],
+      ['Wing', [['shape', 'Shape', [['straight', 'Straight edges'], ['ellipse', 'Ellipse']]], ['span', 'Span', 6.5, 24, 0.1, 'm'], ['sweep', 'Sweep', 0, 20, 1, '°'], ['cr', 'Chord at the root', 0.9, 4, 0.05, 'm'], ['ct', 'Chord at the tip', 0.4, 3, 0.05, 'm'], ['high', 'Height', [['low', 'Under the body'], ['high', 'On top, with struts']]]]],
+      ['Tail', [['stab', 'Tailplane span', 1.6, 8, 0.1, 'm'], ['fh', 'Fin height', 0.7, 3.2, 0.05, 'm'], ['tee', 'Tailplane on top of the fin']]],
+      ['Engines', [['n', 'Engines', [['1', 'One'], ['2', 'Two']]], ['kw', 'Power, all engines', 45, 3500, 5, 'kW'], ['pr', 'Propeller diameter', 1.4, 4.2, 0.05, 'm'], ['blades', 'Blades', 2, 5, 1, '']]],
+      ['Weight and wheels', [['kg', 'Take-off weight', 450, 12000, 10, 'kg'], ['wheels', 'Wheels', [['nose', 'Nose wheel'], ['tail', 'Tail wheel']]], ['up', 'Wheels fold away'], ['legs', 'Propeller to ground', 0.15, 0.9, 0.05, 'm']]],
+      load([['none', 'None'], ['m2', '.50 cal Browning'], ['hispano', '20 mm Hispano'], ['mgff', '20 mm MG FF'], ['b303', '.303 Browning'], ['mg17', '7.9 mm MG 17'], ['defa', '30 mm DEFA']], 8), PAINT]],
+    liner: ['Airliner or transport', [
+      ['Body', [['len', 'Length', 14, 76, 0.5, 'm'], ['wide', 'Body width', 1.8, 7.2, 0.1, 'm'], ['use', 'Carries', [['people', 'Passengers'], ['cargo', 'Cargo, no windows']]], ['legs', 'Leg length', 0.7, 4, 0.1, 'm']]],
+      ['Wing', [['span', 'Span', 14, 80, 0.5, 'm'], ['sweep', 'Sweep', 0, 40, 1, '°'], ['cr', 'Chord at the root', 1.8, 18, 0.1, 'm'], ['ct', 'Chord at the tip', 0.7, 5, 0.1, 'm'], ['high', 'Height', [['low', 'Under the body'], ['high', 'On top of the body']]], ['wl', 'Winglets']]],
+      ['Tail', [['tail', 'Tailplane', [['low', 'On the body'], ['tee', 'On top of the fin']]], ['fh', 'Fin height', 2.5, 14, 0.1, 'm']]],
+      ['Engines', [['n', 'Engines', [['jet2', 'Two jets under the wing'], ['jet4', 'Four jets under the wing'], ['tail2', 'Two jets at the tail'], ['prop2', 'Two propellers'], ['prop4', 'Four propellers']]], ['kn', 'Thrust of jets, all engines', 30, 1400, 5, 'kN'], ['kw', 'Power of propellers, all engines', 1000, 30000, 100, 'kW']]],
+      ['Weight', [['kg', 'Take-off weight', 5000, 500000, 500, 'kg']]], PAINT]],
+  };
+  const fieldsOf = kind => KINDS[kind][1].flatMap(g => g[1]);
+
+  // Ready-made starting points. The first of each kind also fills in whatever a saved plan does not say
+  const START = {
+    fighter: [
+      ['Light fighter', { len: 14.6, wide: 1.9, nose: 'sharp', legs: 0.9, plan: 'tail', span: 9.4, sweep: 38, cr: 4.4, ct: 1.1, wy: 0, fins: '1', fh: 2.6, n: '1', kn: 110, ab: true, intake: 'chin', kg: 10500, g: 9, cobra: false, gun: 'm61', guns: 1, heat: 2, radar: 2, ground: 0, bombs: 0, bomb: '227', c1: '#6B757B', c2: '#929B9F', c3: '#24525B' }],
+      ['Delta interceptor', { len: 14.8, wide: 1.9, nose: 'round', plan: 'delta', span: 8.8, sweep: 59, cr: 7.4, ct: 0.6, wy: -0.25, kn: 100, intake: 'cheeks', kg: 10200, gun: 'defa', guns: 2, c1: '#5D7285', c2: '#A9B4BA', c3: '#C2402F' }],
+      ['Heavy twin', { len: 20.5, wide: 3.4, nose: 'slim', legs: 1.2, span: 13.8, sweep: 42, cr: 6.4, ct: 1.9, fins: '2', fh: 3, n: '2', kn: 240, intake: 'sides', kg: 22500, cobra: true, gun: 'gsh', heat: 4, radar: 4, c1: '#6E8CA0', c2: '#9DB2BC', c3: '#C2402F' }],
+      ['Front-wing fighter', { len: 15.2, wide: 2.2, nose: 'round', plan: 'canard', span: 10.6, sweep: 48, cr: 6.4, ct: 0.9, fh: 2.8, n: '2', kn: 170, intake: 'belly', kg: 14500, cobra: true, gun: 'mauser', heat: 2, radar: 4, c1: '#7E878B', c2: '#959EA1', c3: '#8B2F2A' }],
+      ['Early jet', { len: 11.4, wide: 1.6, nose: 'open', legs: 0.8, span: 10.4, sweep: 36, cr: 2.8, ct: 1.5, wy: 0, fh: 2.3, kn: 27, ab: false, kg: 5300, g: 7, gun: 'defa', guns: 2, heat: 0, radar: 0, c1: '#B4B9BB', c2: '#B4B9BB', c3: '#C2402F' }],
+      ['Ground attacker', { len: 15.4, wide: 1.9, nose: 'round', legs: 1.3, span: 14.4, sweep: 18, cr: 4, ct: 2, wy: -0.2, fins: '2', fh: 2.6, n: '2', kn: 95, ab: false, intake: 'cheeks', kg: 16000, g: 7, gun: 'gau8', heat: 2, radar: 0, ground: 4, bombs: 2, c1: '#5B6347', c2: '#8E9A8C', c3: '#D9A63C' }],
+    ],
+    small: [
+      ['Light plane', { len: 7.8, wide: 1.2, cab: 'cabin', war: false, shape: 'straight', span: 10.8, sweep: 0, cr: 1.6, ct: 1.1, high: 'low', stab: 3.6, fh: 1.35, tee: false, n: '1', kw: 150, pr: 1.95, blades: 2, kg: 1200, wheels: 'nose', up: false, legs: 0.3, gun: 'none', guns: 2, heat: 0, radar: 0, ground: 0, bombs: 0, bomb: '227', c1: '#ECEBE6', c2: '#2C4A6B', c3: '#E39A35' }],
+      ['Racer', { len: 7.4, wide: 0.95, cab: 'bubble', span: 7.6, cr: 1.5, ct: 0.8, stab: 2.8, kw: 700, pr: 2.3, blades: 4, kg: 1450, wheels: 'tail', up: true, c1: '#C2402F', c2: '#ECEBE6', c3: '#D9B02E' }],
+      ['Bush plane', { len: 8.6, wide: 1.3, span: 14, cr: 1.8, ct: 1.6, high: 'high', stab: 4.6, fh: 1.8, kw: 320, pr: 2.6, blades: 3, kg: 1700, wheels: 'tail', c1: '#D9A63C', c2: '#1F2A33', c3: '#1F2A33' }],
+      ['War plane of 1943', { len: 9.6, wide: 1, cab: 'bubble', war: true, shape: 'ellipse', span: 11.4, cr: 2.7, ct: 1.1, stab: 3.8, fh: 1.4, kw: 1200, pr: 3.3, blades: 4, kg: 3600, wheels: 'tail', up: true, gun: 'hispano', guns: 4, c1: '#5B6347', c2: '#8E9A9C', c3: '#B8C24A' }],
+      ['Two-boom fighter', { len: 11.4, wide: 1.05, cab: 'booms', war: true, span: 15.6, sweep: 4, cr: 3, ct: 1.1, stab: 5, fh: 1.5, n: '2', kw: 2200, pr: 3.3, blades: 3, kg: 7600, up: true, legs: 0.5, gun: 'm2', guns: 4, bombs: 2, c1: '#B4B9BB', c2: '#8E9498', c3: '#2C4A6B' }],
+      ['Business twin', { len: 13, wide: 1.5, span: 16.6, cr: 2.1, ct: 1, stab: 5.4, fh: 2.3, tee: true, n: '2', kw: 1400, pr: 2.5, blades: 4, kg: 5600, up: true, c1: '#ECEBE6', c2: '#5A3F29', c3: '#B98534' }],
+    ],
+    liner: [
+      ['Twin-jet airliner', { len: 38, wide: 3.9, use: 'people', legs: 1.2, span: 35, sweep: 25, cr: 7, ct: 1.6, high: 'low', wl: true, tail: 'low', fh: 6.4, n: 'jet2', kn: 240, kw: 8000, kg: 64000, c1: '#E9EAE8', c2: '#24525B', c3: '#E39A35' }],
+      ['Business jet', { len: 24, wide: 2.3, span: 22, sweep: 30, cr: 4.6, ct: 1.3, tail: 'tee', fh: 3.4, n: 'tail2', kn: 90, kg: 20000, c1: '#ECEBE6', c2: '#1F2A33', c3: '#B98534' }],
+      ['Four-engined jumbo', { len: 68, wide: 6.4, span: 63, sweep: 35, cr: 15.5, ct: 3.4, fh: 11, n: 'jet4', kn: 1040, kg: 290000, wl: false, c1: '#ECECE9', c2: '#8B2F2A', c3: '#B98534' }],
+      ['Propeller transport', { len: 32, wide: 4.2, use: 'cargo', span: 39, sweep: 0, cr: 4.8, ct: 2.5, high: 'high', wl: false, fh: 7, n: 'prop4', kw: 13500, kg: 58000, c1: '#6B7364', c2: '#5F6758', c3: '#5F6758' }],
+      ['Commuter', { len: 24, wide: 2.8, span: 25, sweep: 0, cr: 2.5, ct: 1.5, high: 'high', wl: false, tail: 'tee', fh: 4, n: 'prop2', kw: 3600, kg: 18000, c1: '#E9EAE8', c2: '#2C4A6B', c3: '#E39A35' }],
+    ],
+  };
+  const fresh = (kind, i) => Object.assign({ kind, name: START[kind][i || 0][0] }, START[kind][0][1], START[kind][i || 0][1]);
+
+  // Text from the storage or from the name field: printable, short, never empty
+  const nameOk = t => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 24).trim() || 'My plane';
+  // A plan from anywhere made safe: every number finite and inside its range, every choice one of the list. null = not a plan
+  function clean(o) {
+    if (!o || typeof o !== 'object' || typeof o.kind !== 'string' || !Object.hasOwn(KINDS, o.kind) || typeof o.name !== 'string') return null;
+    const p = fresh(o.kind); p.name = nameOk(o.name);
+    for (const [k, , a, b, step] of fieldsOf(o.kind)) {
+      if (!Object.hasOwn(o, k)) continue; const v = o[k];                        // older plans may lack something newer
+      if (a === undefined) { if (typeof v !== 'boolean') return null; p[k] = v; }
+      else if (a === '#') { if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) return null; p[k] = v; }
+      else if (Array.isArray(a)) { if (!a.some(q => q[0] === v)) return null; p[k] = v; }
+      else { if (typeof v !== 'number' || !Number.isFinite(v)) return null; p[k] = clamp(+(Math.round((v - a) / step) * step + a).toFixed(3), a, b); }
+    }
+    return p;
+  }
+
+  // ---------- from a plan to a line of measurements ----------
+  const at = (rows, z, q) => { let i = 0; while (i < rows.length - 2 && rows[i + 1][0] < z) i++; const a = rows[i], b = rows[i + 1], k = clamp((z - a[0]) / (b[0] - a[0]), 0, 1); return a[q] + (b[q] - a[q]) * k; };
+  const wideOf = rows => Math.max(...rows.map(r => r[1]));
+  // Wing area with the part inside the body, as it is counted for real planes
+  const area = (span, x0, cr, ct) => { const s = span / 2, m = (cr - ct) / (s - x0); return (cr + ct) * (s - x0) + (2 * cr + m * x0) * x0; };
+  const dark = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  // A wish that cannot be built is moved to the nearest thing that can, and the page says so
+  const fix = (N, p, k, v, why) => { if (Math.abs(v - p[k]) > 0.02 * Math.abs(p[k]) + 1e-6) N.push(why(v)); return v; };
+  const least = (N, p, kg) => { kg = Math.ceil(kg / 10) * 10; if (p.kg < kg) N.push(`These parts alone weigh ${say(kg)} kg with some fuel, so that is its weight.`); return Math.max(p.kg, kg); };
+  // How fast a propeller of this size pushes with this power. Drag and the push of the propeller must meet; [speed, pull there, pull standing still]
+  function pull(kw, disc, M, S, CD0, KI) {
+    const P = kw * 1000, W = M * G, drag = v => { const q = 0.5 * RHO * v * v * S, c = W / q; return q * (CD0 + KI * c * c); };
+    const push = v => { let T = 0.8 * P / v; for (let i = 0; i < 6; i++) T = 0.87 * P / v * 2 / (1 + Math.sqrt(1 + T / (0.5 * RHO * v * v * disc))); return T; };
+    let v = 210; while (v > 22 && push(v) < drag(v)) v -= 0.5;
+    if (v <= 22) { let best = 1e9; for (let u = 22; u < 120; u++) if (drag(u) * u < best) { best = drag(u) * u; v = u; } }          // too weak to stay up at any speed: the pull at the best one
+    return [v, push(v), 0.75 * Math.cbrt(2 * RHO * disc * P * P)];
+  }
+
+  // Shells carried by one gun, shots a second of one gun, kilograms of gun and of one shell (from memory, rounded)
+  const GUNS = { m61: [500, 100, 115, 0.26], mauser: [150, 28, 100, 0.5], nexter: [125, 42, 120, 0.53], defa: [125, 30, 85, 0.44], gsh: [150, 25, 50, 0.83], gau8: [1100, 65, 290, 0.7], m2: [320, 13.3, 30, 0.12], hispano: [120, 11, 50, 0.26], mgff: [60, 9, 27, 0.2], b303: [350, 19, 11, 0.025], mg17: [500, 16.5, 12, 0.027] };
+  const HANG = { heat: ['AIM-9 Sidewinder', 85], radar: ['AIM-120 AMRAAM', 152], ground: ['AGM-65 Maverick', 210], bomb: ['bomb', 0] };
+  // What it takes along: the guns, and as many pairs under the wing as there is room for
+  function weapons(p, N, tip) {
+    const armed = p.kind === 'fighter' || p.war, out = { gun: null, n: 0, load: [], kg: 0 }; if (!armed) return out;
+    const two = p.n === '2', most = p.kind === 'fighter' ? (p.gun === 'gau8' ? 1 : 2) : two ? 6 : 8;
+    if (p.gun !== 'none') { out.gun = p.gun; out.n = Math.min(p.guns, most); if (p.kind === 'small' && !two || out.n > 2) out.n = Math.max(2, out.n - out.n % 2); if (out.n !== p.guns) N.push(`${out.n === 1 ? 'One gun' : out.n + ' guns'} of this kind fit${out.n === 1 ? 's' : ''} here.`); const q = GUNS[p.gun]; out.kg = out.n * (q[2] + q[0] * q[3]); }
+    const root = Math.max(0.27 * tip, 1.15), room = clamp(Math.floor((0.84 * tip - root) / 0.62) + 1, 1, 5); let left = room, off = 0;
+    for (const [k, kind] of [['heat', 'heat'], ['radar', 'radar'], ['ground', 'ground'], ['bombs', 'bomb']]) {
+      const pairs = Math.min(p[k] >> 1, left), kg = kind === 'bomb' ? +p.bomb : HANG[kind][1]; left -= pairs; off += p[k] - pairs * 2; if (!pairs) continue;
+      out.kg += pairs * 2 * (kg + 25); out.load.push([kind, pairs * 2, kind === 'bomb' ? `${kg} kg bomb` : HANG[kind][0], kind === 'bomb' ? kg : 0]);
+    }
+    if (off) N.push(`This wing has room for ${room * 2} missiles or bombs, so ${off} stay${off === 1 ? 's' : ''} at home.`);
+    return out;
+  }
+
+  const LIKE = { sharp: 'f16', slim: 'f15', flat: 'f22', round: 'typhoon', open: 'f16' }, INTAKE = { sides: ['f15', 107, 0.9], cheeks: ['f22', 156, 0.92], chin: ['f16', 131, 0], belly: ['typhoon', 180, 0] };
+  function jet(p, N) {
+    const two = p.n === '2', base = D[LIKE[p.nose]], len = p.len, k = len / (base.body[base.body.length - 1][0] - base.body[0][0] + 0.9), nr = clamp(0.055 * Math.sqrt(p.kn / (two ? 2 : 1)), 0.3, 0.68), delta = p.plan !== 'tail';
+    const W = fix(N, p, 'wide', Math.max(p.wide, 2 * Math.max(0.4 * wideOf(base.body) / at(base.body, base.eye[2], 1), nr * (two ? 2.05 : 1.3))), v => `The body is ${v.toFixed(2)} m wide, to hold the pilot and the engine${two ? 's' : ''}.`) / 2, x0 = W * (two ? 0.92 : 0.7);
+    const span = fix(N, p, 'span', Math.max(p.span, 2 * x0 + 2.4), v => `A span of ${v.toFixed(1)} m is the least with this body.`), s = span / 2, cr = fix(N, p, 'cr', Math.min(p.cr, len * (delta ? 0.55 : 0.38)), v => `The root chord is ${v.toFixed(1)} m, more does not fit on this body${delta ? '' : ' before the tailplane'}.`), ct = fix(N, p, 'ct', Math.min(p.ct, cr), () => 'The tip chord is as long as the root chord.');
+    const sweep = fix(N, p, 'sweep', Math.min(p.sweep, Math.floor(Math.atan(Math.max(0.05, 0.6 * len - ct) / (s - x0)) / RAD)), v => `The wing is swept ${v} degrees, more would put its tips behind the tail.`), S = area(span, x0, cr, ct), arm = weapons(p, N, s);
+    // The tailplane sits at the end of the body: a wing that reaches it moves forward a little, and the tailplane goes under it
+    let shift = 0, stabY; if (!delta) {
+      const t = ct / cr, sw = tan(sweep), mac = 2 / 3 * cr * (1 + t + t * t) / (1 + t), le = 0.9 * k - 0.35 * mac - (s - x0) * (1 + 2 * t) / (3 * (1 + t)) * sw, ze = 0.355 * len, ks = 0.3 * span; let gap = -9;
+      for (const x of [x0, ks]) if (x < s) gap = Math.max(gap, le + (x - x0) * sw + cr + (ct - cr) * (x - x0) / (s - x0) - (ze - 1.75 * k + (x / ks) * 1.4 * k) + 0.12);
+      if (gap > 0) { shift = -Math.min(gap, 0.05 * len); if (gap > 0.05 * len) stabY = p.wy - 0.28; }
+    }
+    const x = len * W / S, WD = Math.cos(sweep * RAD) ** 2 * (0.02 + 0.06 * x), CD0 = clamp(0.0145 + 0.011 * x, 0.015, 0.032) + arm.load.reduce((n, l) => n + l[1], 0) * 0.0002, T = p.kn * 1000;
+    const kg = least(N, p, (0.9 * (Math.sqrt(p.g / 9) * (45 * S + 330 * len * W) + (p.ab ? 12 : 16) * p.kn) + arm.kg) * 1.08 + 100);
+    // Its top Mach number at 11 km, from thrust against drag; generator and flight model then use the same drag
+    const sig = Math.exp(-11 / 9.6), ok = m => Math.pow(sig, 0.7) * T * (p.ab ? 1 + 0.5 * m * (1 - sig) : 1 - 0.2 * Math.sqrt(Math.min(m, 1))) > 0.5 * RHO * sig * (295 * m) ** 2 * S * (CD0 + WD * (1 - 0.35 * clamp((m - 1.2) / 0.8, 0, 1)));
+    let m = 1.12; while (m < 2.5 && ok(m)) m += 0.01; const fast = m > 1.14, mach = fast ? m : clamp(0.84 + 0.0016 * sweep, 0.84, 0.94);
+    const [from, ref, out] = INTAKE[p.intake], o = {
+      name: p.name, two, like: LIKE[p.nose], len, w: W, span, S, kg: round(kg, 10), g: p.g, mil: p.ab ? T * 0.62 : T, ab: p.ab ? T : 0, mach, vne: fast ? 430 : 330, sweep, cr, ct, wy: p.wy, legs: p.legs, nr, sep: Math.max(nr * 1.04, W * 0.55), cd: CD0, shift, stabY, delta,
+      in: p.nose === 'open' ? 'none' : from, inX: out ? W * out : 0, inSize: clamp(Math.sqrt(p.kn / (out ? 2 : 1) / ref) / k, 0.6, 1.2), open: p.nose === 'open' ? clamp(W * 0.6, 0.36, 0.6) : 0,
+      canard: p.plan === 'canard' ? Math.min(Math.max(span * 0.48, W * 1.5 + 1.6), span * 0.7) : 0, tails: +p.fins, shelf: p.fins === '2', cant: p.nose === 'flat' ? 25 : 6, fh: p.fh, lerx: !delta && sweep < 50 && 0.9 * k - 0.35 * cr > -0.3 * len + 1.5, cobra: 1.65, look: [p.c1, p.c2, dark(p.c1, 0.88), p.c3],
+    };
+    return { gen: 'fighter', o, arm, legs: 'legs', after(K, d) {
+      if (o.open) for (const r of d.body.slice(3)) { r[1] = Math.max(r[1], o.open * 1.16); if (r[0] < d.eye[2] - 1.5) r[3] = Math.max(r[3], o.open * 1.14); if (r[0] < 0) r[2] = Math.min(r[2], -o.open * 1.18); }       // no neck behind the intake
+      if (fast) K.WD = WD; d.racks = [[0, 0, 0]];                              // no bay: what it carries hangs outside, on pylons that craft.js adds
+      if (!p.cobra) K.COBRA = 0;
+    }, pit: p.nose === 'open' ? 'mig21' : two ? 'f15' : 'f16' };
+  }
+
+  function light(p, N) {
+    const two = p.n === '2', boom = p.cab === 'booms' && two, bubble = p.cab !== 'cabin', W = p.wide / 2, len = p.len, s = p.span / 2, high = p.high === 'high' && !boom, war = p.war;
+    if (p.cab === 'booms' && !two) N.push('Two tail booms need two engines, so this one has a normal tail.');
+    const cr = p.cr, ct = fix(N, p, 'ct', Math.min(p.ct, cr), () => 'The tip chord is as long as the root chord.'), x0 = high ? 0.12 : Math.max(0.35, W * 0.72);
+    const pr = fix(N, p, 'pr', Math.min(p.pr, two ? 2 * (s * 0.62 - W - 0.15) : 9), v => `Propellers of ${v.toFixed(2)} m are the largest that fit between the body and the wing tips.`) / 2, px = two ? Math.max(W + pr + 0.15, s * 0.32) : 0;
+    const S = area(p.span, x0, cr, ct) * (p.shape === 'ellipse' ? 0.9 : 1), arm = weapons(p, N, s), tw = p.wheels === 'tail' && !boom, x = len * W / S; if (p.wheels === 'tail' && boom) N.push('Between two tail booms there is no place for a tail wheel: it gets a nose wheel.');
+    const CD0 = 0.0185 + 0.012 * Math.min(x, 1.2) + (p.up ? 0 : 0.005) + (high ? 0.003 : 0) + (two ? 0.002 : 0) + arm.load.reduce((n, l) => n + l[1], 0) * 0.0005, KI = 1 / (Math.PI * 0.78 * p.span * p.span / S);
+    const kg = round(least(N, p, (0.9 * (22 * S + 0.75 * p.kw + (war ? 200 : 110) * len * W) + arm.kg) * 1.06 + 90), 10), [v, T, still] = pull(p.kw, (two ? 2 : 1) * Math.PI * pr * pr, kg, S, CD0, KI);
+    const tall = bubble ? 1.12 * (0.7 + 0.6 * W) : W / 0.66 * 1.02, stab = p.stab, sc = 0.125 * len, C = S / p.span;
+    // Tail: how much it steadies the nose. Vh, Vv: area of the tail times its distance, against the wing
+    const Vh = stab * sc * 0.83 * 0.54 * len / (S * C), Vv = p.fh * 0.17 * len * 0.75 * 0.54 * len * (boom ? 2 : 1) / (S * p.span), firm = (0.6 * Vh - 0.08) / 0.28;
+    const o = {
+      name: p.name, cab: bubble ? 'sport' : 'twin', war: war && bubble, dials: war, len, span: p.span, S, kg, v, cr, ct, sweep: p.sweep, stab, fh: p.fh, tee: p.tee && !boom, pr, w: W, tall, blades: p.blades, tw, up: p.up, high, strut: high && s > 3 ? 0.5 : 0, cd: CD0, clear: p.legs,
+      px: two ? px : 0, boom: boom ? px : 0, nose: boom ? 0.28 : two ? 0.4 : 0.37, eyeT: boom ? 0.28 : bubble ? (two ? 0.4 : 0.48) : 0, ellipse: p.shape === 'ellipse', rr: clamp(14 / p.span, 0.7, 2.4), turbo: p.kw > 450 && !war, colors: [p.c1, p.c2, p.c2, p.c3], cabEnd: 0.58,
+    };
+    return { gen: 'small', o, arm, legs: 'clear', firm, after(K, d) {
+      K.TS = Math.min(T / 0.49, still); K.CMA = clamp(firm, 0.15, 1.25); K.CMQ *= clamp(Vh / 0.6, 0.4, 1.4); K.CNB *= clamp(Vv / 0.04, 0.3, 1.5);
+      if (war && !bubble) { K.fighter = true; K.KIND = 'war'; }
+      d.guns = undefined;
+    }, pit: !bubble ? (two ? (W > 0.68 ? 'kingair' : 'twin') : high ? 'caravan' : W > 0.72 ? 'pc12' : 'sr22') : war ? (two ? 'lightning' : 'mustang') : 'sport' };
+  }
+
+  function big(p, N) {
+    const len = p.len, r = fix(N, p, 'wide', Math.min(p.wide, len / 5.4), v => `The body is ${v.toFixed(1)} m wide, a wider one would be all nose and tail.`) / 2, prop = p.n.startsWith('prop'), four = p.n.endsWith('4'), rear = p.n === 'tail2', high = p.high === 'high', tee = p.tail === 'tee' || rear, x0 = high ? r * 0.3 : r * 0.78;
+    const er = clamp(0.098 * Math.sqrt(p.kn / (four ? 4 : 2)), 0.45, 2.3), need = 2 * (r + (rear ? 1 : prop ? 1.6 : 2 * er + 0.3)) / (four ? 0.42 : 0.62), span = fix(N, p, 'span', Math.max(p.span, need), v => `A span of ${v.toFixed(1)} m is the least that keeps the engines clear of the body.`), s = span / 2;
+    const cr = fix(N, p, 'cr', Math.min(p.cr, 0.27 * len), v => `The root chord is ${v.toFixed(1)} m, more does not fit on this body.`), ct = fix(N, p, 'ct', Math.min(p.ct, cr), () => 'The tip chord is as long as the root chord.'), sweep = fix(N, p, 'sweep', Math.min(p.sweep, Math.floor(Math.atan(Math.max(0.05, 0.42 * len - ct) / (s - x0)) / RAD)), v => `The wing is swept ${v} degrees, more would put its tips at the tail.`);
+    if (rear && p.tail !== 'tee') N.push('With engines at the tail the tailplane goes on top of the fin.');
+    const S = area(span, x0, cr, ct) * 0.92, x = 2 * len * r / S, CD0 = 0.0085 + 0.0052 * x + (prop ? 0.012 : 0), KI = 1 / (Math.PI * 0.8 * span * span / S), kn = prop ? p.kw * 0.02 : p.kn;
+    const kg = round(least(N, p, 0.9 * (50 * S * (1 + S / 300) + 25 * kn + 260 * len * r) * 1.08 + 500), 100), q = clamp((r + er + 0.4) / s, 0.31, 0.5), q2 = Math.min(q + 0.28, 0.76), qp = [Math.max(four ? 0.27 : 0.3, (r + 1.3) / s)]; if (four) qp.push(Math.min(qp[0] + 0.25, 0.78));
+    const pr = clamp(1.6 * Math.pow(p.kw / 1000 / (four ? 4 : 2), 0.25), 0.9, Math.min(qp[0] * s - r - 0.15, four ? (qp[1] - qp[0]) * s / 2 - 0.1 : 9)), air = prop ? pull(p.kw, (four ? 4 : 2) * Math.PI * pr * pr, kg, S, CD0, KI) : null, k = len / 37.5;
+    const o = {
+      name: p.name, len, r, span, S, kg, high, sweep, cr, ct, tee, wl: p.wl && !prop, fh: p.fh, stab: Math.max(0.36 * span, 2 * r), fc: Math.min(6.2 * k, p.fh * 1.25 + 1), sc: clamp(0.036 * len + 0.02 * span, 1.2, 0.15 * len), T: p.kn * 1000, mach: clamp(0.7 + 0.0055 * sweep, 0.7, 0.9), cd: CD0, legs: p.legs, cargo: p.use === 'cargo', yoke: true,
+      prop: prop ? [qp, pr, air[0]] : 0, blades: four ? 4 : 6, eng: prop || rear ? 0 : four ? [[q, er, 3.4 * er], [q2, er, 3.4 * er]] : [[q, er, 3.4 * er]], tailEng: rear ? [er, 4.8 * er] : 0, colors: [p.c1, dark(p.c1, 0.8), p.c2, p.c3], airline: 9,
+    };
+    if (rear) { o.shift = 0.04 * len; o.mz = 0.055 * len; }
+    return { gen: 'liner', o, arm: { load: [] }, legs: 'legs', after(K) { if (prop) K.TS = Math.min(air[1] / 0.49, air[2]); }, pit: prop ? (four ? 'c130' : 'atr72') : rear ? 'crj' : four ? 'b747' : 'a320' };
+  }
+
+  // ---------- guns: the muzzles lie on the skin, at the nose or in the front edge of the wing ----------
+  function muzzles(p, d, arm) {
+    const n = arm.n, out = [], bars = [], z0 = d.body[0][0], skin = (z, up, s) => { const b = at(d.body, z, 2), t = at(d.body, z, 3); return FS.craft.onSkin(d, z, b + (t - b) * up, s, 0.02); };
+    const pair = (q, l, w) => { bars.push([q[0], q[1], q[2] + l, l, w]); out.push([-q[0], q[1], q[2]], q); }, w = clamp(A.SHELL[arm.gun].mm / 900, 0.012, 0.035);
+    if (p.kind === 'small' && p.n === '1') {                                     // in the wings, outside the propeller
+      const s = d.wing.b[0], a = Math.min(Math.max(d.props[0][3] * 0.86 + 0.15, d.wing.a[0] + 0.3), 0.7 * s), gap = Math.min(0.2, (0.88 * s - a) / 4);
+      for (let i = 0; i < n / 2; i++) { const q = FS.craft.wingAt(d, a + i * gap); pair([a + i * gap, q[1], q[2] - 0.12], 0.12, w); }
+    } else if (n === 1) { const z = d.eye[2] - (p.kind === 'fighter' ? 1.5 : 0.8), zz = Math.max(z, z0 + 0.6), y = at(d.body, zz, 2) - 0.02; out.push([0, y, zz - 0.12]); bars.push([0, y, zz, 0.12, arm.gun === 'gau8' ? 0.09 : w * 1.6]); }
+    else { const z = p.kind === 'fighter' ? d.eye[2] - 1.1 : z0 + 0.75; for (let i = 0; i < n / 2; i++) { const q = skin(z + i * 0.22, [0.45, 0.25, 0.65][i], 1); pair([q[0], q[1], q[2] - 0.1], 0.1, w * 1.2); } }
+    d.guns = bars; return out;
+  }
+
+  // ---------- one plane under one key ----------
+  // Where the lowest hard part is above the ground when it stands on its wheels
+  function clear(K) { const s = Math.sin(K.PITCH0 || 0), c = Math.cos(K.PITCH0 || 0); return K.GEAR_H + Math.min(...K.HULL.map(h => h.y * c - h.z * s)); }
+  const PLAN = { fighter: jet, small: light, liner: big };
+  function make(key, plan) {
+    const p = clean(plan); if (!p) return null;
+    const notes = [], b = PLAN[p.kind](p, notes); let K, d, longer = false;
+    for (let i = 0; i < 12; i++) {                                              // longer legs until nothing but the wheels touches the ground
+      H[b.gen](key, b.o); K = SPECS[key][0]; d = D[key];
+      // Full power presses the nose wheel down, on a short plane with high engines by a lot: the propellers need that much more room
+      const room = p.kind !== 'small' ? 0.3 : 0.12 + (K.TAILW ? 0 : Math.min(0.5, 0.6 * K.LEG_X * K.TS / (K.M * G) * K.GEAR_H / K.WHEELS[1].z)), c = clear(K), t = K.GEAR_H + (K.TAILW ? 1 : K.TAIL.y), wide = 0.62 * K.GEAR_H;
+      // Quietly: wheels far enough apart not to tip over, and a tail wheel tall enough that the wing is not stalled while the plane stands
+      let more = false; if (K.WHEELS[2].x < wide - 0.01) { b.o.gx = wide; more = true; }
+      if (K.PITCH0 > 0.215) { b.o.tailUp = (b.o.tailUp || 0) + (tan(K.PITCH0 / RAD) - 0.21) * (K.WHEELS[0].z - K.WHEELS[1].z); more = true; }
+      if (c >= room && t > 0.3) { if (more) continue; break; }
+      b.o[b.legs] += Math.max(room - c, 0.35 - t, 0.02) + 0.02; if (!longer) notes.push('It got longer legs, or it would lie on the ground.'); longer = true;
+    }
+    b.after(K, d); d.own = true; K.S = +K.S.toFixed(2); K.B = +K.B.toFixed(1);
+    SPECS[key][1] = F.arcade(K); if (K.fighter && K.jet && !p.cobra) SPECS[key][1].COBRA = 0;
+    delete A.PLANES[key];
+    if (b.arm.gun || b.arm.load.length) {
+      const g = GUNS[b.arm.gun], m = g && muzzles(p, d, b.arm), label = g && fieldsOf(p.kind).find(f => f[0] === 'gun')[2].find(q => q[0] === b.arm.gun)[1];
+      A.PLANES[key] = { role: 'Own design', load: b.arm.load }; if (g) A.PLANES[key].gun = A.gun(`${b.arm.n > 1 ? b.arm.n + ' × ' : ''}${label}`, [[b.arm.gun, g[0] * b.arm.n, g[1] * b.arm.n, m]], p.kind === 'small' ? { cool: 13 } : {});
+    }
+    FS.cockpits[key] = FS.cockpits[b.pit]; H.ABOUT[key] = `Your own ${KINDS[p.kind][0].toLowerCase()}, drawn in the plane builder.`;
+    return { plan: p, notes, K, sum: judge(K, p, b) };
+  }
+
+  // What the flight model makes of it, and what will go wrong
+  function judge(K, p, b) {
+    const W = K.M * G, warn = [], jetK = K.jet, start = K.FLAP_START || 0, best = { top: 0, low: 0, up: 0 };
+    for (const y of [0, jetK ? 11000 : 3000]) {                                  // speeds up until thrust and drag meet, or the airframe says stop
+      const sig = Math.exp(-y / 9600); let v = K.Vs1 * 1.05 / Math.sqrt(sig), ok = false;
+      for (; v < 900; v += 1) { const [T, X] = F.level(K, y, v); if (T < X) { if (ok) break; if (v * Math.sqrt(sig) > K.Vs1 * 2.5) break; continue; } ok = true; if (!y) best.up = Math.max(best.up, (T - X) * v / W); if (v * Math.sqrt(sig) >= K.Vne) break; }
+      if (ok) { if (!y) best.low = v; if (v > best.top) { best.top = v; best.y = y; } }
+    }
+    // Take-off run on a paved runway, the same forces as in flight.js
+    const go = K.VR * 1.06, CL = K.CL0 + K.FL[start]; let v = 0, x = 0, t = 0, roll = Infinity;
+    for (; t < 150; t += 0.1) { const Q = 0.5 * RHO * v * v * K.S, X = Q * (K.CD0 + K.FD[start] + K.KI * 0.5 * CL * CL + (K.RETRACT ? 0.02 : 0)), a = (F.level(K, 0, Math.max(v, 1))[0] - X - 0.022 * Math.max(0, W - Q * CL)) / K.M; if (a < 0.12) break; v += a * 0.1; x += v * 0.1; if (v >= go) { roll = x * 1.25 + v * 2.5; break; } }
+    const mz = K.WHEELS[1].z, tail = Math.atan2(K.GEAR_H + K.TAIL.y, K.TAIL.z - mz), low = clear(K);
+    const flies = best.up > 0.8 && roll < Infinity;
+    if (roll === Infinity) warn.push('Too heavy or too weak: it does not get fast enough to take off.');
+    else if (roll > 2600) warn.push('It needs more runway than most airports have.');
+    else if (roll > 1000 && !K.liner) warn.push('It needs a long runway.');
+    if (roll < Infinity && best.up < 0.8) warn.push('Too heavy or too weak: it lifts off but cannot climb.'); else if (flies && best.up < 2.5) warn.push('It climbs very slowly.');
+    if (b.firm < 0.25) warn.push('Unstable: the tailplane is too small for this wing, the nose will wander.'); else if (b.firm < 0.45) warn.push('Nervous: a larger tailplane would keep the nose steadier.');
+    if (K.TAILW && K.VR > 56) warn.push('Fast for a tail wheel: it can swing round and tip over on take-off. A nose wheel is safer.');
+    if (!K.TAILW && tail < (K.jet ? 0.1 : 0.13)) warn.push('Tail strike: it stands so low that the tail hits the ground when the nose comes up. Longer legs help.');
+    if (low < 0.4 && K.jet || low < 0.2) warn.push(`Only ${Math.round(low * 100)} cm between the lowest part and the ground: land softly.`);
+    if (K.Vs1 > (K.liner ? 95 : K.fighter && jetK ? 85 : 55)) warn.push('It stalls early: much weight on a small wing.');
+    if (K.fighter && jetK && K.M / K.S > 700 && !warn.length) warn.push('Much weight on a small wing: it turns wide.');
+    return { top: best.top, y: best.y, mach: best.top / Math.sqrt(401.87 * Math.max(216.65, 288.15 - 0.0065 * (best.y || 0))), stall: K.Vs1, push: F.level(K, 0, 1)[0] / W, load: K.M / K.S, g: K.fbw ? K.GMAX : 4, climb: best.up, roll, low, tail, flies, warn };
+  }
+
+  // ---------- the planes you keep ----------
+  const kept = new Map(), LIST = []; H.GROUPS.push([GROUP, LIST]);
+  const sort = () => { LIST.length = 0; for (let i = 1; i <= MOST; i++) if (kept.has('own' + i)) LIST.push('own' + i); };
+  function add(id, plan) { let r = null; try { r = make(id, plan); } catch (e) { r = null; } if (r) kept.set(id, r.plan); return r; }
+  // Takes over a list as it was stored: [{id, kind, name, ...}]. What does not check out is left out
+  function use(list) {
+    if (Array.isArray(list)) for (const o of list.slice(0, 50)) { const id = o && typeof o === 'object' && typeof o.id === 'string' && /^own([1-9]|1[0-2])$/.test(o.id) ? o.id : ''; if (id && !kept.has(id)) add(id, o); }
+    sort(); return LIST;
+  }
+  function store() { try { localStorage.setItem(STORE, JSON.stringify(LIST.map(id => Object.assign({ id }, kept.get(id))))); return true; } catch (e) { return false; } }
+  try { use(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch (e) { sort(); }
+  const free = () => { for (let i = 1; i <= MOST; i++) if (!kept.has('own' + i)) return 'own' + i; return ''; };
+  // Returns the key, or nothing when all places are taken
+  function keep(plan, id) { id = id || free(); if (!id || !add(id, plan)) return ''; sort(); store(); return id; }
+  // The shape and flight data stay until the place is used again: a flight that waits behind the menu may still need them
+  function remove(id) { kept.delete(id); sort(); store(); }
+
+  // ---------- the page ----------
+  // hooks from main.js: look(key) shows a plane behind the menu, waiting() = a flight is paused, ready(), fly(key), changed(key) after saving
+  let hook = null, box = null, plan = fresh('fighter'), id = '', dirty = false, lastT = 0, cost = 0, res = null, told = '';
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const clock = () => performance.now();
+  // Numbers at once, the plane itself as often as this computer can: always when the slider is let go
+  function touch(done) {
+    res = make('own0', plan); dirty = true; sums();
+    if (hook.waiting() || !done && clock() - lastT < Math.max(120, cost * 3)) return;
+    const t = clock(); hook.look('own0'); dirty = false; lastT = clock(); cost = lastT - t;
+  }
+  function edit(from, asCopy) { const p = kept.get(from); if (!p) return; plan = Object.assign({}, p); id = asCopy ? '' : from; if (asCopy) plan.name = nameOk(p.name.slice(0, 19) + ' copy'); told = ''; }
+  function start(kind, i, same) { plan = fresh(kind, i); if (!same) id = ''; told = ''; draw(); }
+  function open() { draw(); }
+  let sumBox = null, tellBox = null, go = null, put = null;
+  function sums() {
+    const s = res.sum, K = res.K; sumBox.textContent = ''; tellBox.textContent = '';
+    const kt = v => `${Math.round(v * KT).toLocaleString('en')} kt`;
+    for (const [n, v] of [['top speed' + (s.y ? ` at ${Math.round(s.y / 0.3048 / 1000)},000 ft` : ''), s.top ? (s.mach > 0.75 ? `Mach ${s.mach.toFixed(2)}` : kt(s.top)) : 'none'], ['stall speed', kt(s.stall)], ['thrust to weight', s.push.toFixed(2)], ['wing loading', `${Math.round(s.load)} kg/m²`], ['load limit', `${s.g} g`], ['climb', s.climb > 0 ? `${(Math.round(s.climb * 196.85 / 100) * 100).toLocaleString('en')} ft/min` : 'none'], ['runway needed', s.roll < Infinity ? `${Math.ceil(s.roll / 50) * 50} m` : 'never lifts off'], ['weight', `${K.M.toLocaleString('en')} kg`]]) { const e = el('div'); e.append(el('b', v), el('span', n)); sumBox.append(e); }
+    for (const w of s.warn) tellBox.append(el('p', w, 'bad')); for (const w of res.notes) tellBox.append(el('p', w)); if (!s.warn.length) tellBox.append(el('p', 'It flies well.'));
+    if (told) tellBox.append(el('p', told));
+  }
+  function save(fly) {
+    const full = !id && !free(); if (full) { told = `All ${MOST} places are taken. Delete a plane in the hangar first.`; sums(); return; }
+    const k = keep(plan, id); if (!k) return; const stored = store(); id = k; plan = Object.assign({}, kept.get(k)); told = stored ? `Saved. It stands in the hangar under ${GROUP}.` : 'This browser keeps nothing: the plane is gone when the page closes.'; hook.changed(k);
+    if (fly) hook.fly(k); else draw();
+  }
+  function draw() {
+    box.textContent = ''; box.append(el('h1', 'Plane builder'));
+    const T = el('div', undefined, 'tabs'); T.setAttribute('role', 'tablist'); for (const k in KINDS) { const b = el('button', KINDS[k][0]); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === plan.kind)); b.onclick = () => { if (k !== plan.kind) start(k); }; T.append(b); } box.append(T);
+    const row = el('div', undefined, 'row'), name = el('input'), nl = el('label', 'Name '), from = el('select'), fl = el('label', 'Start from ');
+    name.type = 'text'; name.maxLength = 24; name.value = plan.name; name.autocomplete = 'off'; name.spellcheck = false; name.oninput = e => { plan.name = e.target.value.slice(0, 24); }; name.onchange = e => { plan.name = e.target.value = nameOk(e.target.value); };
+    from.append(el('option', 'Choose a plane')); START[plan.kind].forEach(([n], i) => { const e = el('option', n); e.value = String(i); from.append(e); }); from.onchange = e => { const i = +e.target.value; if (START[plan.kind][i] && e.target.value !== '') start(plan.kind, i, true); };
+    nl.append(name); fl.append(from); row.append(nl, fl); box.append(row);
+    sumBox = el('div', undefined, 'stats'); tellBox = el('div', undefined, 'tell'); tellBox.setAttribute('role', 'status'); const both = el('div', undefined, 'sum'); both.append(sumBox, tellBox); box.append(both);
+    const act = el('div', undefined, 'row'); go = el('button', 'Save and fly', 'go'); go.disabled = !hook.ready(); go.onclick = () => save(true); put = el('button', id ? 'Save changes' : 'Save', 'alt'); put.onclick = () => save(false); act.append(go, put);
+    if (id) { const c = el('button', 'New plane', 'alt'); c.onclick = () => start(plan.kind); act.append(c); } box.append(act);
+    if (hook.waiting()) box.append(el('p', 'Your flight is waiting, so the drawing is not shown behind this page. Save it and look at it in the hangar, or end the flight first.'));
+    for (const [title, fields] of KINDS[plan.kind][1]) {
+      if (title === 'Weapons' && plan.kind === 'small' && !plan.war) continue;    // only warplanes carry them
+      box.append(el('h2', title)); const g = el('div', undefined, 'build');
+      for (const f of fields) g.append(control(f)); box.append(g);
+    }
+    touch(true);
+  }
+  function control([k, label, a, b, step, unit]) {
+    const l = el('label'), head = el('span', label), set = (v, done) => { plan[k] = v; told = ''; touch(done); };
+    if (a === undefined) { l.className = 'check'; const i = el('input'); i.type = 'checkbox'; i.checked = plan[k]; i.onchange = e => { set(e.target.checked, true); if (k === 'war') draw(); }; l.textContent = ''; l.append(i, head); return l; }
+    if (a === '#') { const i = el('input'); i.type = 'color'; i.value = plan[k]; i.oninput = e => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) set(e.target.value, false); }; i.onchange = () => touch(true); l.append(head, i); return l; }
+    if (Array.isArray(a)) { const i = el('select'); for (const [v, t] of a) { const e = el('option', t); e.value = v; i.append(e); } i.value = plan[k]; i.onchange = e => { if (a.some(q => q[0] === e.target.value)) set(e.target.value, true); }; l.append(head, i); return l; }
+    const i = el('input'), out = el('b', say(plan[k], unit)), top = el('span'); i.type = 'range'; i.min = a; i.max = b; i.step = step; i.value = plan[k]; i.setAttribute('aria-label', label);
+    const take = (e, done) => { const v = +e.target.value; if (!Number.isFinite(v)) return; if (v !== plan[k] || done && dirty) { out.textContent = say(v, unit); set(v, done); } };
+    i.oninput = e => take(e, false); i.onchange = e => take(e, true); top.className = 'top'; top.append(head, out); l.append(top, i); return l;
+  }
+  // The buttons for one of your planes in the hangar
+  function buttons(key, redo) {
+    const r = el('div', undefined, 'row'), b = (t, f) => { const e = el('button', t, 'alt'); e.onclick = f; r.append(e); return e; }; let sure = false;
+    if (kept.has(key)) { b('Change it', () => { edit(key); redo('build'); }); b('Make a copy', () => { edit(key, true); redo('build'); }); const x = b('Delete', () => { if (!sure) { sure = true; x.textContent = 'Really delete it?'; return; } remove(key); if (id === key) id = ''; redo('gone'); }); }
+    else b('Build a plane', () => redo('build'));
+    return r;
+  }
+
+  FS.builder = { GROUP, KINDS, START, MOST, STORE, LIST, fresh, clean, make, use, keep, remove, edit, open, buttons, fieldsOf, has: k => kept.has(k), plan: k => kept.get(k), get drawing() { return res && res.K; }, page(root, h) { box = root; hook = h; } };
 })();
 
 // ===== damage.js =====
@@ -91068,7 +91432,7 @@ void main() {
       controls: ['Controls hit', 'The plane pulls and answers slowly', 'Controls nearly gone', 'Gentle moves only'], instruments: ['Instruments hit', 'The displays flicker', 'Instruments out', 'Fly by looking outside'] };
     group.position.copy(keep.p); group.quaternion.copy(keep.q);
     const R = {
-      inside: parts2(), tank: 1, side: 1, news: [], throttle: 1, clock: 0, burnT: 0, limp: 0,
+      key, inside: parts2(), tank: 1, side: 1, news: [], throttle: 1, clock: 0, burnT: 0, limp: 0,
       group, vs, dim, list, broken: false, state: FS.flight.WHOLE, whole: 1, weak: 9, hangers,
       // Where does the path from a to b (body axes) first touch the plane?
       touch(a, b, out) {
@@ -91252,7 +91616,7 @@ void main() {
     }
   }
   // prepare: does the slow part ahead of time, while a loading screen is up
-  FS.damage = { rig, update, pieces, create(s, w) { scene = s; world = w; }, clear() { while (pieces.length) drop(0); } };
+  FS.damage = { rig, forget: R => shared.delete(R.key), update, pieces, create(s, w) { scene = s; world = w; }, clear() { while (pieces.length) drop(0); } };
 })();
 
 // ===== combat.js =====
@@ -91860,12 +92224,12 @@ void main() {
     if (fires) count();
     if (K && K.drop) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallAt = fallTo(dropP, dropV, hitAt) ? hitAt : null; } else fallAt = null; } else fallAt = null;
     if (input.missile && shotT <= 0 && !K) { shotT = 1.5; events.push(stores.length ? ['Nothing left', arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up'] : ['No missiles', plan && plan.jam ? 'It was a spy plane: speed, height and the jammer (X)' : 'This plane has guns only']); }
-    else if (input.missile && shotT <= 0 && K.drop) { shotT = 0.45; if (release(W)) { W.left--; if (!W.left) pick(1); } }
+    else if (input.missile && shotT <= 0 && K.drop) { shotT = 0.45; if (release(W)) { W.left--; } }
     else if (input.missile && shotT <= 0) {
       shotT = arcade ? 0.35 : 0.7;
       a4.set(0, -1, 0).applyQuaternion(me.q);
       if (arms) a3.copy(arms.at(W.from + W.left - 1)).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
-      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, a4, null, null, K)) { W.left--; if (!W.left) pick(1); }
+      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, a4, null, null, K)) { W.left--; }
     }
     jamT -= dt; jamWait -= dt;
     if (input.flare && plan && plan.jam && jamWait <= 0) { jamT = 7; jamWait = 13; FS.sound.beep(1900, 0.35); events.push(['Jamming', 'Their radars see noise for seven seconds']); }
@@ -91959,7 +92323,7 @@ void main() {
 
   const combat = {
     enemies, events,
-    get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, choose(i) { if (stores[i] && stores[i].left && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get stores() { return stores; }, get plan() { return plan; }, get rounds() { return Math.ceil(rounds); }, get ammo() { return barrels.length < 2 ? `gun ${Math.ceil(rounds)}` : barrels.map(b => `${b.q.mm} mm ${Math.ceil(b.left)}`).join(', '); }, get jamming() { return jamT > 0 ? jamT : 0; }, get jamReady() { return jamWait <= 0; }, get fallAt() { return fallAt; }, hangs, next() { if (leftAll()) { pick(1); FS.sound.beep(760, 0.04); } }, choose(k) { const i = stores.findIndex(s => s.k === k); if (i >= 0) { sel = i; lock = 0; } return i >= 0; }, get flares() { return flares; },
+    get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, equip(i) { if (stores[i] && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get stores() { return stores; }, get plan() { return plan; }, get rounds() { return Math.ceil(rounds); }, get ammo() { return barrels.length < 2 ? `gun ${Math.ceil(rounds)}` : barrels.map(b => `${b.q.mm} mm ${Math.ceil(b.left)}`).join(', '); }, get jamming() { return jamT > 0 ? jamT : 0; }, get jamReady() { return jamWait <= 0; }, get fallAt() { return fallAt; }, hangs, next() { if (leftAll()) { pick(1); FS.sound.beep(760, 0.04); } }, choose(k) { const i = stores.findIndex(s => s.k === k); if (i >= 0) { sel = i; lock = 0; } return i >= 0; }, get flares() { return flares; },
     get hp() { return health(); }, me, get wave() { return wave; }, get kills() { return kills; }, get incoming() { return incoming; }, get threat() { return threat; }, get heat() { return me.heat || 0; }, get hot() { return !!me.hot; }, get razed() { return razed; }, set flak(v) { flak = v; }, AIR, get lock() { return lock; }, get target() { return target; },
 
     create(sc, w) {
@@ -92971,7 +93335,7 @@ void main() {
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, sens: 1, binds: {}, paint: {} };
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -92979,7 +93343,7 @@ void main() {
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && FS.craft.LIVERIES[o.paint[k]]) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && FS.craft.LIVERIES[o.paint[k]]) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -93041,7 +93405,10 @@ void main() {
   FS.ground.create(scene, world);
   // One plane at a time is built and kept; a second visit is free
   const crafts = { prop: FS.plane.create(scene) };
-  const craft = type => crafts[type] || (crafts[type] = FS.craft.create(scene, type)); // built when first chosen
+  const craft = type => {                                   // built when first chosen
+    const P = crafts[type], d = FS.craft.D[type]; if (P && d && d.own && P.d !== d) { if (P.rig) { P.rig.repair(); FS.damage.forget(P.rig); } FS.craft.drop(P, type); delete crafts[type]; }       // an own plane that was changed
+    return crafts[type] || (crafts[type] = FS.craft.create(scene, type, type === 'own0'));
+  };
   FS.damage.create(scene, world);
   FS.combat.create(scene, world);
   FS.eject.create(scene, world);
@@ -93113,6 +93480,14 @@ void main() {
     wasDown = cur.onGround; upFor = 0; maxG = 1;
   }
 
+  // The plane on the drawing board, standing behind the menu: nothing to fly, so without what takes long
+  function onBoard(type) {
+    const o = { arcade: false, type, mode: 'runway', airport: fieldFor(F.SPECS[type][0].liner ? 'b747' : 'prop') };
+    cur = F.create(world, o); prev = F.create(world, o); S = F.create(world, o); plane = craft(type); FS.combat.use(null, null);
+    for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
+    camSnap = true;
+  }
+
   // ---------- input ----------
   const keys = new Set();
   const look = { x: 0, y: 0 }, head = { x: 0, y: 0 };      // look: turned by hand; head: turned by itself toward the aim point, cockpit only
@@ -93181,7 +93556,7 @@ void main() {
         if (!S.spec.COBRA) note('No cobra', 'Only fighter jets can do it.', 4);
         break;
       case 'KeyL': light = !light; break;
-      case 'Period': cfg.hour = (cfg.hour + 1.5) % 24; FS.sky.setHour(cfg.hour); break;
+      case 'Period': hourNow = (hourNow + 1.5) % 24; FS.sky.setHour(hourNow); note(hourText(hourNow), '', 2); break;
       case 'KeyO': $('stats').hidden = !$('stats').hidden; break;
     }
   });
@@ -93226,18 +93601,17 @@ void main() {
   let gunUp = true, before = 0; const gunIn = () => { const p = FS.combat.plan; return !!(p && p.gun); };
   const press = (b, down) => {
     if (spy.on) { if (b === 0 && down) spy.snap = true; return; }
-    if (b === 0) { if (gunUp && gunIn() || !FS.combat.missiles && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
+    if (b === 0) { if (gunUp && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
     if (b === 2 || b === 1) freeLook = down;
   };
   // Number keys take box i of the inventory (the gun is the first box when the plane has one). Tab: back to the weapon used before, for a quick change
-  const inHand = () => gunUp && gunIn() ? -1 : FS.combat.chosen, usable = n => n < 0 ? gunIn() : !!(FS.combat.stores[n] && FS.combat.stores[n].left); let earlier = null;
+  const inHand = () => gunUp && gunIn() ? -1 : FS.combat.chosen, usable = n => n < 0 ? gunIn() : !!FS.combat.stores[n]; let earlier = null;
   function take(n) {
-    const was = inHand(); if (n === was) return; earlier = was; gunUp = n < 0; if (n >= 0) FS.combat.choose(n); fireGun = fireMissile = false; FS.sound.beep(760, 0.04);
+    const was = inHand(); if (n === was) return; earlier = was; gunUp = n < 0; if (n >= 0) FS.combat.equip(n); fireGun = fireMissile = false; FS.sound.beep(760, 0.04);
   }
   function takeWeapon(i) {
     const n = gunIn() ? i - 1 : i, s = FS.combat.stores[n]; if (n >= 0 && !s) return;
-    if (n >= 0 && !s.left) { note(`${s.name}: none left`, S.spec.arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up', 3); return; }
-    take(n);
+    take(n); if (n >= 0 && !s.left) note(`${s.name}: none left`, S.spec.arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up', 3);
   }
   function quickWeapon() {
     const now = inHand(); if (earlier !== null && earlier !== now && usable(earlier)) { take(earlier); return; }
@@ -93500,7 +93874,7 @@ void main() {
     }
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     const cockpit = view === 1 && mode !== 'menu';
-    if (mode === 'fly') { const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
+    if (mode === 'fly') { passTime(dt); const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
     if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
     const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
@@ -93678,7 +94052,7 @@ void main() {
     shelf.body = new THREE.Mesh(new THREE.BufferGeometry(), shelf.full); shelf.body.frustumCulled = false; shelf.hold = new THREE.Group(); shelf.spin = new THREE.Group(); shelf.spin.add(shelf.body); shelf.hold.add(shelf.spin); s.add(shelf.hold); return true;
   }
   function drawShelf(dt) {
-    if (ui.inv.hidden || $('hud').hidden || mode !== 'fly' || !invBox.length || !shelfReady()) return;
+    if (+seenWas < 0.6 || ui.inv.hidden || $('hud').hidden || mode !== 'fly' || !invBox.length || !shelfReady()) return;
     if ((shelf.at -= dt) <= 0) { shelf.at = 0.5; shelf.rects = invBox.map(e => e.v.getBoundingClientRect()); }                           // boxes hardly ever move
     shelf.turn += dt; const auto = renderer.autoClear, h = innerHeight; renderer.setRenderTarget(null); renderer.autoClear = false; renderer.setScissorTest(true);
     invBox.forEach((e, i) => {
@@ -93698,7 +94072,7 @@ void main() {
       const box = (geo, name, long) => { const d = document.createElement('div'), v = document.createElement('i'), n = document.createElement('b'), t = document.createElement('span'); t.textContent = name; const aid = name === 'Flares' || name === 'Jammer'; if (aid || invBox.length < 6) { const u = document.createElement('u'); u.textContent = keyName(aid ? 'KeyX' : 'Digit' + (invBox.length + 1)); if (aid) u.className = 'key'; d.append(u); } d.append(v, n, t); el.append(d); const e = { d, v, n, t, key: '', geo, long, sel: false, none: false }; invBox.push(e); return e; }, I = FS.craft.icon; shelf.at = 0;
       invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
     }
-    if (gunUp && !gunIn() || !gunUp && !C.missiles && gunIn()) gunUp = !gunUp;                                 // nothing left there: the other one
+    if (gunUp && !gunIn()) gunUp = false;
     const show = (e, n, sel, none) => { e.sel = sel; e.none = none; const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
     if (invBox.gun) show(invBox.gun, S.spec.arcade ? '∞' : C.barrels.map(b => Math.ceil(b.left)).join('+'), gunUp, !S.spec.arcade && !C.rounds);
     C.stores.forEach((s, i) => { const e = invBox.stores[i]; if (e) show(e, String(s.left), !gunUp && i === C.chosen, !s.left); });
@@ -93789,9 +94163,9 @@ void main() {
   const { GROUPS, ABOUT } = FS.hangar, nameOf = k => F.SPECS[k][0].name;
   let group = '', page = 'home', mission = FS.missions.LIST[0], cat = mission.cat;
   function show(p) {
-    page = p; for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
+    const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    if (p === 'home') drawHome(mode === 'paused'); if (p === 'quick') drawQuick(); if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
   function drawKeys() {
@@ -93804,7 +94178,7 @@ void main() {
   $('keysBack').onclick = () => { cfg.binds = {}; rebind(); save(); drawKeys(); };
   const kts = v => Math.round(v * KT / 5) * 5;
   function foot() {
-    const k = cur ? startOpts.type : cfg.plane, K = F.SPECS[k][0], e = $('foot'); e.textContent = '';
+    const k = cur ? startOpts.type : cfg.plane, K = page === 'build' && FS.builder.drawing || F.SPECS[k][0], e = $('foot'); e.textContent = '';
     e.append(make('b', K.name)); for (const t of [`${K.M.toLocaleString('en')} kg`, `span ${K.B} m`, `lifts off at ${kts(K.VR)} kt`, `stalls at ${kts(K.Vs1)} kt`, `up to ${K.fbw ? K.GMAX : 4} g`]) e.append(make('span', t));
   }
   const canFly = () => compiled;
@@ -93823,6 +94197,16 @@ void main() {
     ['Under the radar', () => 'F-16, twelve kilometres just above the ground.', () => flyMission(FS.missions.byId('f-low'))],
     ['Surprise me', () => 'Any mission from the library.', () => flyMission(FS.missions.LIST[Math.floor(Math.random() * FS.missions.LIST.length)])],
   ];
+  // Time of day in this flight. It runs on by itself: an hour in four minutes, so dusk and night come while you fly
+  let hourNow = cfg.hour, hourT = 0; const dark = h => h < 6 || h >= 19.5, hourText = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
+  function passTime(dt) { if (!cfg.flow || (hourT += dt) < 4) return; hourNow = (hourNow + hourT / 240) % 24; hourT = 0; FS.sky.setHour(hourNow); }
+  // Start page: the plane you fly next, one big button, and the ways to another plane. Over a flight: what happened, and the way back
+  function drawHome(paused) {
+    const own = FS.builder && group === FS.builder.GROUP, k = cfg.plane, B = $('homeB'); if (!paused) { $('homeT').textContent = 'Your plane'; $('homeN').textContent = nameOf(k); $('homeP').textContent = ABOUT[k] ? words(ABOUT[k]) : own ? 'Your own design.' : ''; }
+    B.textContent = ''; const add = (t, cls, go) => { const b = make('button', t, cls); b.onclick = go; if (cls === 'go') b.disabled = !canFly(); B.append(b); };
+    if (paused) { add('Choose a plane', 'alt', () => show('hangar')); add('Quick start', 'alt', () => show('quick')); }
+    else { add('Fly', 'go', () => fly(withPlane(runwayStart()))); add('Choose a plane', 'alt', () => show('hangar')); add('Build a plane', 'alt', () => show('build')); add(dark(cfg.hour) ? 'Night: switch to day' : 'Day: switch to night', 'alt', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(false); }); }
+  }
   function drawQuick() { const q = $('quick'); q.textContent = ''; for (const [t, d, go] of QUICK) { const b = make('button', undefined, 'tile'); b.append(make('b', t), make('span', d())); b.onclick = go; b.disabled = !canFly(); q.append(b); } }
 
   // Missions
@@ -93860,6 +94244,7 @@ void main() {
     const T = $('hTabs'); T.textContent = ''; if (!GROUPS.some(x => x[0] === group)) group = GROUPS.find(x => x[1].includes(cfg.plane))[0];
     for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; drawHangar(); }; T.append(b); }
     for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
+    if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
     const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane]))); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));
     const push = K.jet ? (K.TAB || K.TMIL) / (K.M * 9.81) : K.TS / (K.M * 9.81), rows = [['Power for its weight', push / 1.5, push.toFixed(2)], ['Speed limit', K.Vne / 470, `${kts(K.Vne)} kt`], ['Slowest speed', K.Vs0 / 80, `${kts(K.Vs0)} kt`], ['Load limit', (K.fbw ? K.GMAX : 4) / 9, `${K.fbw ? K.GMAX : 4} g`], ['Wingspan', K.B / 80, `${K.B} m`], ['Weight', Math.cbrt(K.M) / Math.cbrt(450000), `${K.M.toLocaleString('en')} kg`]];
     const g = make('div', undefined, 'spec'); for (const [n, v, t] of rows) { const bar = make('div'), i = make('i'); i.style.width = `${clamp(v, 0.02, 1) * 100}%`; bar.append(i); g.append(make('span', n), bar, make('span', t)); } B.append(g);
@@ -93867,9 +94252,14 @@ void main() {
       const row = make('div', undefined, 'tabs'); B.append(make('h3', 'Livery'), row);
       for (const id in FS.craft.LIVERIES) { const b = make('button', FS.craft.LIVERIES[id][0]); b.setAttribute('aria-selected', String((cfg.paint[cfg.plane] || 'own') === id)); b.onclick = () => { if (id === 'own') delete cfg.paint[cfg.plane]; else cfg.paint[cfg.plane] = id; save(); if (startOpts.type === cfg.plane) FS.craft.livery(plane, id); drawHangar(); }; row.append(b); }
     }
+    if (group === FS.builder.GROUP) B.append(FS.builder.buttons(cfg.plane, ownPlane));
     if (started) B.append(make('p', 'Your current flight keeps its plane. The next one uses this.'));
     const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => fly(withPlane(runwayStart())); B.append(b);
   }
+
+  // Plane builder (builder.js)
+  function ownPlane(what) { if (what === 'gone') { group = FS.builder.LIST.length ? FS.builder.GROUP : ''; setPlane(FS.builder.LIST[0] || 'prop'); } else show('build'); }
+  FS.builder.page($('p-build'), { look: k => { onBoard(k); foot(); }, waiting: () => started, ready: canFly, changed(k) { cfg.plane = k; save(); group = FS.builder.GROUP; drawQuick(); }, fly: () => fly(withPlane(runwayStart())) });
 
   // Logbook
   function drawLog() {
@@ -93912,6 +94302,7 @@ void main() {
   $('bSeed').onclick = seedGo;
   $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') seedGo(); });
   $('bRand').onclick = () => loadSeed(randomSeed());
+  $('flow').checked = cfg.flow; $('flow').onchange = e => { cfg.flow = e.target.checked; save(); };
   $('hour').onchange = e => { cfg.hour = +e.target.value; FS.sky.setHour(cfg.hour); save(); };
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
@@ -93920,7 +94311,7 @@ void main() {
 
   // ---------- flights, missions, pause ----------
   function openMenu(state, title, text, go) {                 // over a flight: pause, or the result of a mission
-    menu.hidden = false; $('state').textContent = state; $('homeT').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
+    menu.hidden = false; $('state').textContent = state; $('homeT').textContent = state; $('homeN').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
     $('bAgain').hidden = $('bQuit').hidden = false; $('reloadNote').hidden = false; drawQuick(); show('home'); $('bGo').focus();
   }
   function freeze() { pausedAt = performance.now(); keys.clear(); dragging = fireGun = fireMissile = freeLook = false; if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend(); }
@@ -93931,7 +94322,7 @@ void main() {
   }
   function resume() { mode = 'fly'; menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); grab(); }
   function fly(opts) {
-    FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); FS.sky.setHour(m.hour); } else FS.sky.setHour(cfg.hour);
+    FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); hourNow = m.hour; } else hourNow = cfg.hour; FS.sky.setHour(hourNow);
     resetFlight(opts); started = true; book.flights++; saveBook(); doneAt = 0;
     if (opts.mission) { const m = FS.missions.byId(opts.mission); FS.missions.begin(m, cur, opts.airport); prev.dmg = S.dmg = cur.dmg; note(m.name, words(m.text), 7); }
     resume();
@@ -93952,7 +94343,7 @@ void main() {
   function again() { const m = startOpts.mission; if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
   $('bQuit').onclick = () => {
     FS.missions.end(); started = false; mode = 'menu'; $('hud').hidden = $('mini').hidden = $('ov').hidden = true; FS.sky.setHour(cfg.hour); resetFlight(withPlane(runwayStart()));
-    $('state').textContent = 'Ready'; $('bGo').textContent = 'Take off'; $('bAgain').hidden = $('bQuit').hidden = $('reloadNote').hidden = true; $('homeT').textContent = 'Instant action'; $('homeP').textContent = 'Pick one and you are flying a moment later.'; drawQuick(); show('home');
+    $('state').textContent = 'Ready'; $('bGo').textContent = 'Take off'; $('bAgain').hidden = $('bQuit').hidden = $('reloadNote').hidden = true; drawQuick(); show('home');
   };
   drawQuick();
 
@@ -94074,6 +94465,8 @@ void main() {
     const cold = mode === 'fly' && cur.out > 0; if (cold) wakeT = 2.6; else if (wasCold && mode === 'fly') FS.sound.ringing(); wasCold = cold; if (!cold && mode === 'fly') wakeT = Math.max(0, wakeT - dt); else if (mode !== 'fly' && mode !== 'paused') wakeT = 0;
     const w = 2.6 - wakeT, shut = cold ? 1 : wakeT <= 0 ? 0 : clamp(w < 0.35 ? 1 - w * 2.2 : w < 0.6 ? 0.23 + (w - 0.35) * 3.1 : w < 1.05 ? 1 - (w - 0.6) * 1.9 : w < 1.25 ? 0.15 + (w - 1.05) * 4 : 0.95 - (w - 1.25) * 1.2, 0, 1), L = $('lids'); if (L.hidden !== shut <= 0) L.hidden = shut <= 0; if (shut > 0) L.style.opacity = shut.toFixed(2);
     const dark = S.crashed || mode === 'menu' || mode === 'ejected' ? 0 : clamp((S.dim - 0.12) / 0.88, 0, 1);
+    // The display goes with the sight: gone before all is black, back when the eyes are open again
+    const seen = (1 - Math.max(shut, clamp((dark - 0.3) / 0.4, 0, 1))).toFixed(2); if (seen !== seenWas) { seenWas = seen; for (const id of ['hud', 'ov', 'mini']) $(id).style.opacity = seen; }
     if (dark !== dimWas) { dimWas = dark; canvas.style.filter = dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '';  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
     if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed'); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
     FS.sky.render(renderer, scene, camera); if (spy.snap) spyShot(); drawShelf(dt);
@@ -94082,7 +94475,7 @@ void main() {
     if (!compiled) loading(); else if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
-  let wakeT = 0, wasCold = false;
+  let wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
   let compiling = false;
   function loading() {

@@ -1,7 +1,7 @@
 // Performance of every plane, flown by a simple autopilot in the real flight code: node tools/figures.cjs . f16,prop [arcade]
 const fs=require('fs'),vm=require('vm');const root=process.argv[2],rd=f=>fs.readFileSync(root+'/'+f,'utf8');
 const h=rd('index.html'),a0=h.lastIndexOf('<script>\nconst THREE'),js=h.slice(a0+9,h.indexOf('// ===== core.js ====='));const g={console,performance,addEventListener(){},document:{createElement:()=>({style:{}}),createElementNS:()=>({style:{}})}};g.self=g.window=g;vm.createContext(g);
-vm.runInContext(js+'\n'+rd('src/core.js')+rd('src/flight.js')+rd('src/craft.js')+rd('src/hangar.js')+'\nFS.terrain={treesIn:()=>null};globalThis.FS=FS;',g);
+vm.runInContext(js+'\n'+rd('src/core.js')+rd('src/flight.js')+rd('src/craft.js')+rd('src/hangar.js')+rd('src/arms.js')+'\nFS.cockpits={};'+rd('src/builder.js')+(process.env.OWN?'\nFS.builder.use('+process.env.OWN+');':'')+'\nFS.terrain={treesIn:()=>null};globalThis.FS=FS;',g);
 const FS=g.FS,F=FS.flight,KT=1.943844,ar=process.argv[4]==='arcade';
 // a flat, calm world without anything to hit
 const W0=FS.C.makeWorld(FS.C.hashStr('heron-maple-123')),home=W0.firstAirport(),big=Object.assign({},home,{y:0});

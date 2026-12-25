@@ -14,17 +14,17 @@
   const gun = (name, parts, more) => Object.assign({ name, parts: parts.map(([k, rounds, rate, at]) => Object.assign({}, SHELL[k], { rounds, rate, at })), rounds: parts.reduce((n, q) => n + q[1], 0), at: parts.flatMap(q => q[3]) }, more);
   const both = list => list.flatMap(([x, y, z]) => [[-x, y, z], [x, y, z]]), V = '20 mm Vulcan', vulcan = (rounds, at, more) => gun(V, [['m61', rounds, 100, [at]]], more);
   const PLANES = {
-    f15: { role: 'Air superiority fighter', gun: vulcan(940, [1.4, 0.36, -2.45]), load: [['heat', 4, 'AIM-9 Sidewinder', 0, [[3.35, 1.1], [2.75, 1.1]]], ['radar', 4, 'AIM-7 Sparrow', 0, [[1.45, -1.6], [1.45, 2.4]]]] },
+    f15: { role: 'Air superiority fighter', gun: vulcan(940, [1.4, 0.36, -2.45]), load: [['heat', 4, 'AIM-9 Sidewinder', 0, [[3.35, 1.1], [2.75, 1.1]]], ['radar', 4, 'AIM-7 Sparrow', 0, [[1.95, -2.4], [1.95, 1.4]]]] },
     f22: { role: 'Stealth fighter', gun: vulcan(480, [1.15, 0.2, -2.3]), load: [['heat', 2, 'AIM-9 Sidewinder'], ['radar', 6, 'AIM-120 AMRAAM']], bay: true, seen: 0.3 },
-    f14: { role: 'Carrier interceptor', gun: vulcan(675, [-0.6, -0.55, -8.2]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, [[2.55, -1.2]]], ['long', 4, 'AIM-54 Phoenix', 0, [[0.42, -2.2], [0.42, 2.2]]], ['radar', 2, 'AIM-7 Sparrow', 0, [[2.2, -1.8]]]] },
+    f14: { role: 'Carrier interceptor', gun: vulcan(675, [-0.6, -0.55, -8.2]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, [[2.55, -1.2]]], ['long', 4, 'AIM-54 Phoenix', 0, [[0.42, -2.2], [0.42, 2.2]]], ['radar', 2, 'AIM-7 Sparrow', 0, [[2.2, -0.2]]]] },
     su27: { role: 'Air superiority fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[0.7, 0.6, -6.05]]]]), load: [['heat', 4, 'R-73', 0, ['tip', [6.0, 2.4]]], ['radar', 4, 'R-27', 0, [[4.3, 1.1], [0, 0]]]] },
     mig29: { role: 'Fighter', gun: gun('30 mm GSh-30-1', [['gsh', 150, 25, [[-0.65, 0.05, -4.3]]]]), load: [['heat', 4, 'R-73'], ['radar', 2, 'R-27']] },
     mig21: { role: 'Interceptor, missiles only', load: [['heat', 2, 'K-13']], flares: 0 },          // the PF had no gun
     mirage: { role: 'Interceptor', gun: gun('2 × 30 mm DEFA', [['defa', 250, 60, [[-0.62, 0.02, -3.05], [0.62, 0.02, -3.05]]]]), load: [['heat', 2, 'Magic 2'], ['radar', 2, 'Super 530D']] },
     f16: { role: 'Multirole fighter', gun: vulcan(511, [-0.8, 0.2, -3]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-120 AMRAAM'], ['ground', 2, 'AGM-65 Maverick']] },
-    fa18: { role: 'Carrier strike fighter', gun: vulcan(578, [0, 0.86, -7.6]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-7 Sparrow', 0, [[1.3, 1.2]]], ['bomb', 4, 'Mk 83 bomb', 454]] },
+    fa18: { role: 'Carrier strike fighter', gun: vulcan(578, [0, 0.86, -7.6]), load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], ['radar', 2, 'AIM-7 Sparrow'], ['bomb', 4, 'Mk 83 bomb', 454]] },
     f35: { role: 'Stealth strike fighter, no gun inside', load: [['radar', 2, 'AIM-120 AMRAAM'], ['laser', 2, 'GBU-32 guided bomb', 454]], bay: true, seen: 0.3 },     // B version
-    f4: { role: 'Fighter-bomber, gun in a pod', gun: gun('20 mm gun pod', [['m61', 1200, 100, [[0, -1.75, -2.4]]]], { pod: true }), load: [['heat', 4, 'AIM-9 Sidewinder', 0, [[2.35, -0.2], [1.95, -0.2]]], ['radar', 4, 'Skyflash', 0, 'own']] },
+    f4: { role: 'Fighter-bomber, gun in a pod', gun: gun('20 mm gun pod', [['m61', 1200, 100, [[0, -1.75, -2.4]]]], { pod: true }), load: [['heat', 4, 'AIM-9 Sidewinder'], ['radar', 4, 'Skyflash', 0, 'own']] },
     typhoon: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 150, 28, [[1.02, -0.66, -2.8]]]]), load: [['heat', 2, 'ASRAAM'], ['radar', 4, 'Meteor', 0, [[0.95, -0.9], [0.95, 2.9]]], ['laser', 2, 'Paveway guided bomb', 454]] },
     rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 4, 'Meteor'], ['laser', 2, 'Guided bomb', 227]] },
     gripen: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 120, 28, [[-0.4, -0.52, -3.5]]]]), load: [['heat', 2, 'IRIS-T', 0, 'tip'], ['radar', 2, 'Meteor'], ['laser', 2, 'GBU-49 guided bomb', 227]] },
@@ -43,5 +43,5 @@
   const line = key => { const a = PLANES[key]; if (!a) return ''; const l = a.load.map(([, n, name]) => `${n} × ${name}`); if (a.gun) l.unshift(`${a.gun.name} (${a.gun.rounds.toLocaleString('en')} rounds)`); if (a.jam) l.push('cameras, electronic jammer'); return l.join(', '); };
   // The guns of a plan, each kind apart. A plan without parts (test tools) counts as one Vulcan-like gun
   const parts = g => !g ? [] : g.parts || [Object.assign({}, SHELL.m61, { rounds: g.rounds, rate: g.rate, at: g.at, spin: 0 })];
-  FS.arms = { PLANES, of, line, parts };
+  FS.arms = { PLANES, SHELL, gun, of, line, parts };
 })();

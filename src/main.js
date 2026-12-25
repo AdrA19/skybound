@@ -17,7 +17,7 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, sens: 1, binds: {}, paint: {} };
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -25,7 +25,7 @@
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && FS.craft.LIVERIES[o.paint[k]]) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && FS.craft.LIVERIES[o.paint[k]]) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -87,7 +87,10 @@
   FS.ground.create(scene, world);
   // One plane at a time is built and kept; a second visit is free
   const crafts = { prop: FS.plane.create(scene) };
-  const craft = type => crafts[type] || (crafts[type] = FS.craft.create(scene, type)); // built when first chosen
+  const craft = type => {                                   // built when first chosen
+    const P = crafts[type], d = FS.craft.D[type]; if (P && d && d.own && P.d !== d) { if (P.rig) { P.rig.repair(); FS.damage.forget(P.rig); } FS.craft.drop(P, type); delete crafts[type]; }       // an own plane that was changed
+    return crafts[type] || (crafts[type] = FS.craft.create(scene, type, type === 'own0'));
+  };
   FS.damage.create(scene, world);
   FS.combat.create(scene, world);
   FS.eject.create(scene, world);
@@ -159,6 +162,14 @@
     wasDown = cur.onGround; upFor = 0; maxG = 1;
   }
 
+  // The plane on the drawing board, standing behind the menu: nothing to fly, so without what takes long
+  function onBoard(type) {
+    const o = { arcade: false, type, mode: 'runway', airport: fieldFor(F.SPECS[type][0].liner ? 'b747' : 'prop') };
+    cur = F.create(world, o); prev = F.create(world, o); S = F.create(world, o); plane = craft(type); FS.combat.use(null, null);
+    for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
+    camSnap = true;
+  }
+
   // ---------- input ----------
   const keys = new Set();
   const look = { x: 0, y: 0 }, head = { x: 0, y: 0 };      // look: turned by hand; head: turned by itself toward the aim point, cockpit only
@@ -227,7 +238,7 @@
         if (!S.spec.COBRA) note('No cobra', 'Only fighter jets can do it.', 4);
         break;
       case 'KeyL': light = !light; break;
-      case 'Period': cfg.hour = (cfg.hour + 1.5) % 24; FS.sky.setHour(cfg.hour); break;
+      case 'Period': hourNow = (hourNow + 1.5) % 24; FS.sky.setHour(hourNow); note(hourText(hourNow), '', 2); break;
       case 'KeyO': $('stats').hidden = !$('stats').hidden; break;
     }
   });
@@ -272,18 +283,17 @@
   let gunUp = true, before = 0; const gunIn = () => { const p = FS.combat.plan; return !!(p && p.gun); };
   const press = (b, down) => {
     if (spy.on) { if (b === 0 && down) spy.snap = true; return; }
-    if (b === 0) { if (gunUp && gunIn() || !FS.combat.missiles && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
+    if (b === 0) { if (gunUp && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
     if (b === 2 || b === 1) freeLook = down;
   };
   // Number keys take box i of the inventory (the gun is the first box when the plane has one). Tab: back to the weapon used before, for a quick change
-  const inHand = () => gunUp && gunIn() ? -1 : FS.combat.chosen, usable = n => n < 0 ? gunIn() : !!(FS.combat.stores[n] && FS.combat.stores[n].left); let earlier = null;
+  const inHand = () => gunUp && gunIn() ? -1 : FS.combat.chosen, usable = n => n < 0 ? gunIn() : !!FS.combat.stores[n]; let earlier = null;
   function take(n) {
-    const was = inHand(); if (n === was) return; earlier = was; gunUp = n < 0; if (n >= 0) FS.combat.choose(n); fireGun = fireMissile = false; FS.sound.beep(760, 0.04);
+    const was = inHand(); if (n === was) return; earlier = was; gunUp = n < 0; if (n >= 0) FS.combat.equip(n); fireGun = fireMissile = false; FS.sound.beep(760, 0.04);
   }
   function takeWeapon(i) {
     const n = gunIn() ? i - 1 : i, s = FS.combat.stores[n]; if (n >= 0 && !s) return;
-    if (n >= 0 && !s.left) { note(`${s.name}: none left`, S.spec.arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up', 3); return; }
-    take(n);
+    take(n); if (n >= 0 && !s.left) note(`${s.name}: none left`, S.spec.arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up', 3);
   }
   function quickWeapon() {
     const now = inHand(); if (earlier !== null && earlier !== now && usable(earlier)) { take(earlier); return; }
@@ -546,7 +556,7 @@
     }
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     const cockpit = view === 1 && mode !== 'menu';
-    if (mode === 'fly') { const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
+    if (mode === 'fly') { passTime(dt); const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
     if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
     const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
@@ -724,7 +734,7 @@
     shelf.body = new THREE.Mesh(new THREE.BufferGeometry(), shelf.full); shelf.body.frustumCulled = false; shelf.hold = new THREE.Group(); shelf.spin = new THREE.Group(); shelf.spin.add(shelf.body); shelf.hold.add(shelf.spin); s.add(shelf.hold); return true;
   }
   function drawShelf(dt) {
-    if (ui.inv.hidden || $('hud').hidden || mode !== 'fly' || !invBox.length || !shelfReady()) return;
+    if (+seenWas < 0.6 || ui.inv.hidden || $('hud').hidden || mode !== 'fly' || !invBox.length || !shelfReady()) return;
     if ((shelf.at -= dt) <= 0) { shelf.at = 0.5; shelf.rects = invBox.map(e => e.v.getBoundingClientRect()); }                           // boxes hardly ever move
     shelf.turn += dt; const auto = renderer.autoClear, h = innerHeight; renderer.setRenderTarget(null); renderer.autoClear = false; renderer.setScissorTest(true);
     invBox.forEach((e, i) => {
@@ -744,7 +754,7 @@
       const box = (geo, name, long) => { const d = document.createElement('div'), v = document.createElement('i'), n = document.createElement('b'), t = document.createElement('span'); t.textContent = name; const aid = name === 'Flares' || name === 'Jammer'; if (aid || invBox.length < 6) { const u = document.createElement('u'); u.textContent = keyName(aid ? 'KeyX' : 'Digit' + (invBox.length + 1)); if (aid) u.className = 'key'; d.append(u); } d.append(v, n, t); el.append(d); const e = { d, v, n, t, key: '', geo, long, sel: false, none: false }; invBox.push(e); return e; }, I = FS.craft.icon; shelf.at = 0;
       invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
     }
-    if (gunUp && !gunIn() || !gunUp && !C.missiles && gunIn()) gunUp = !gunUp;                                 // nothing left there: the other one
+    if (gunUp && !gunIn()) gunUp = false;
     const show = (e, n, sel, none) => { e.sel = sel; e.none = none; const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
     if (invBox.gun) show(invBox.gun, S.spec.arcade ? '∞' : C.barrels.map(b => Math.ceil(b.left)).join('+'), gunUp, !S.spec.arcade && !C.rounds);
     C.stores.forEach((s, i) => { const e = invBox.stores[i]; if (e) show(e, String(s.left), !gunUp && i === C.chosen, !s.left); });
@@ -835,9 +845,9 @@
   const { GROUPS, ABOUT } = FS.hangar, nameOf = k => F.SPECS[k][0].name;
   let group = '', page = 'home', mission = FS.missions.LIST[0], cat = mission.cat;
   function show(p) {
-    page = p; for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
+    const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    if (p === 'home') drawHome(mode === 'paused'); if (p === 'quick') drawQuick(); if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
   function drawKeys() {
@@ -850,7 +860,7 @@
   $('keysBack').onclick = () => { cfg.binds = {}; rebind(); save(); drawKeys(); };
   const kts = v => Math.round(v * KT / 5) * 5;
   function foot() {
-    const k = cur ? startOpts.type : cfg.plane, K = F.SPECS[k][0], e = $('foot'); e.textContent = '';
+    const k = cur ? startOpts.type : cfg.plane, K = page === 'build' && FS.builder.drawing || F.SPECS[k][0], e = $('foot'); e.textContent = '';
     e.append(make('b', K.name)); for (const t of [`${K.M.toLocaleString('en')} kg`, `span ${K.B} m`, `lifts off at ${kts(K.VR)} kt`, `stalls at ${kts(K.Vs1)} kt`, `up to ${K.fbw ? K.GMAX : 4} g`]) e.append(make('span', t));
   }
   const canFly = () => compiled;
@@ -869,6 +879,16 @@
     ['Under the radar', () => 'F-16, twelve kilometres just above the ground.', () => flyMission(FS.missions.byId('f-low'))],
     ['Surprise me', () => 'Any mission from the library.', () => flyMission(FS.missions.LIST[Math.floor(Math.random() * FS.missions.LIST.length)])],
   ];
+  // Time of day in this flight. It runs on by itself: an hour in four minutes, so dusk and night come while you fly
+  let hourNow = cfg.hour, hourT = 0; const dark = h => h < 6 || h >= 19.5, hourText = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
+  function passTime(dt) { if (!cfg.flow || (hourT += dt) < 4) return; hourNow = (hourNow + hourT / 240) % 24; hourT = 0; FS.sky.setHour(hourNow); }
+  // Start page: the plane you fly next, one big button, and the ways to another plane. Over a flight: what happened, and the way back
+  function drawHome(paused) {
+    const own = FS.builder && group === FS.builder.GROUP, k = cfg.plane, B = $('homeB'); if (!paused) { $('homeT').textContent = 'Your plane'; $('homeN').textContent = nameOf(k); $('homeP').textContent = ABOUT[k] ? words(ABOUT[k]) : own ? 'Your own design.' : ''; }
+    B.textContent = ''; const add = (t, cls, go) => { const b = make('button', t, cls); b.onclick = go; if (cls === 'go') b.disabled = !canFly(); B.append(b); };
+    if (paused) { add('Choose a plane', 'alt', () => show('hangar')); add('Quick start', 'alt', () => show('quick')); }
+    else { add('Fly', 'go', () => fly(withPlane(runwayStart()))); add('Choose a plane', 'alt', () => show('hangar')); add('Build a plane', 'alt', () => show('build')); add(dark(cfg.hour) ? 'Night: switch to day' : 'Day: switch to night', 'alt', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(false); }); }
+  }
   function drawQuick() { const q = $('quick'); q.textContent = ''; for (const [t, d, go] of QUICK) { const b = make('button', undefined, 'tile'); b.append(make('b', t), make('span', d())); b.onclick = go; b.disabled = !canFly(); q.append(b); } }
 
   // Missions
@@ -906,6 +926,7 @@
     const T = $('hTabs'); T.textContent = ''; if (!GROUPS.some(x => x[0] === group)) group = GROUPS.find(x => x[1].includes(cfg.plane))[0];
     for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; drawHangar(); }; T.append(b); }
     for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
+    if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
     const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane]))); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));
     const push = K.jet ? (K.TAB || K.TMIL) / (K.M * 9.81) : K.TS / (K.M * 9.81), rows = [['Power for its weight', push / 1.5, push.toFixed(2)], ['Speed limit', K.Vne / 470, `${kts(K.Vne)} kt`], ['Slowest speed', K.Vs0 / 80, `${kts(K.Vs0)} kt`], ['Load limit', (K.fbw ? K.GMAX : 4) / 9, `${K.fbw ? K.GMAX : 4} g`], ['Wingspan', K.B / 80, `${K.B} m`], ['Weight', Math.cbrt(K.M) / Math.cbrt(450000), `${K.M.toLocaleString('en')} kg`]];
     const g = make('div', undefined, 'spec'); for (const [n, v, t] of rows) { const bar = make('div'), i = make('i'); i.style.width = `${clamp(v, 0.02, 1) * 100}%`; bar.append(i); g.append(make('span', n), bar, make('span', t)); } B.append(g);
@@ -913,9 +934,14 @@
       const row = make('div', undefined, 'tabs'); B.append(make('h3', 'Livery'), row);
       for (const id in FS.craft.LIVERIES) { const b = make('button', FS.craft.LIVERIES[id][0]); b.setAttribute('aria-selected', String((cfg.paint[cfg.plane] || 'own') === id)); b.onclick = () => { if (id === 'own') delete cfg.paint[cfg.plane]; else cfg.paint[cfg.plane] = id; save(); if (startOpts.type === cfg.plane) FS.craft.livery(plane, id); drawHangar(); }; row.append(b); }
     }
+    if (group === FS.builder.GROUP) B.append(FS.builder.buttons(cfg.plane, ownPlane));
     if (started) B.append(make('p', 'Your current flight keeps its plane. The next one uses this.'));
     const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => fly(withPlane(runwayStart())); B.append(b);
   }
+
+  // Plane builder (builder.js)
+  function ownPlane(what) { if (what === 'gone') { group = FS.builder.LIST.length ? FS.builder.GROUP : ''; setPlane(FS.builder.LIST[0] || 'prop'); } else show('build'); }
+  FS.builder.page($('p-build'), { look: k => { onBoard(k); foot(); }, waiting: () => started, ready: canFly, changed(k) { cfg.plane = k; save(); group = FS.builder.GROUP; drawQuick(); }, fly: () => fly(withPlane(runwayStart())) });
 
   // Logbook
   function drawLog() {
@@ -958,6 +984,7 @@
   $('bSeed').onclick = seedGo;
   $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') seedGo(); });
   $('bRand').onclick = () => loadSeed(randomSeed());
+  $('flow').checked = cfg.flow; $('flow').onchange = e => { cfg.flow = e.target.checked; save(); };
   $('hour').onchange = e => { cfg.hour = +e.target.value; FS.sky.setHour(cfg.hour); save(); };
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
@@ -966,7 +993,7 @@
 
   // ---------- flights, missions, pause ----------
   function openMenu(state, title, text, go) {                 // over a flight: pause, or the result of a mission
-    menu.hidden = false; $('state').textContent = state; $('homeT').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
+    menu.hidden = false; $('state').textContent = state; $('homeT').textContent = state; $('homeN').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
     $('bAgain').hidden = $('bQuit').hidden = false; $('reloadNote').hidden = false; drawQuick(); show('home'); $('bGo').focus();
   }
   function freeze() { pausedAt = performance.now(); keys.clear(); dragging = fireGun = fireMissile = freeLook = false; if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend(); }
@@ -977,7 +1004,7 @@
   }
   function resume() { mode = 'fly'; menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); grab(); }
   function fly(opts) {
-    FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); FS.sky.setHour(m.hour); } else FS.sky.setHour(cfg.hour);
+    FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); hourNow = m.hour; } else hourNow = cfg.hour; FS.sky.setHour(hourNow);
     resetFlight(opts); started = true; book.flights++; saveBook(); doneAt = 0;
     if (opts.mission) { const m = FS.missions.byId(opts.mission); FS.missions.begin(m, cur, opts.airport); prev.dmg = S.dmg = cur.dmg; note(m.name, words(m.text), 7); }
     resume();
@@ -998,7 +1025,7 @@
   function again() { const m = startOpts.mission; if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
   $('bQuit').onclick = () => {
     FS.missions.end(); started = false; mode = 'menu'; $('hud').hidden = $('mini').hidden = $('ov').hidden = true; FS.sky.setHour(cfg.hour); resetFlight(withPlane(runwayStart()));
-    $('state').textContent = 'Ready'; $('bGo').textContent = 'Take off'; $('bAgain').hidden = $('bQuit').hidden = $('reloadNote').hidden = true; $('homeT').textContent = 'Instant action'; $('homeP').textContent = 'Pick one and you are flying a moment later.'; drawQuick(); show('home');
+    $('state').textContent = 'Ready'; $('bGo').textContent = 'Take off'; $('bAgain').hidden = $('bQuit').hidden = $('reloadNote').hidden = true; drawQuick(); show('home');
   };
   drawQuick();
 
@@ -1120,6 +1147,8 @@
     const cold = mode === 'fly' && cur.out > 0; if (cold) wakeT = 2.6; else if (wasCold && mode === 'fly') FS.sound.ringing(); wasCold = cold; if (!cold && mode === 'fly') wakeT = Math.max(0, wakeT - dt); else if (mode !== 'fly' && mode !== 'paused') wakeT = 0;
     const w = 2.6 - wakeT, shut = cold ? 1 : wakeT <= 0 ? 0 : clamp(w < 0.35 ? 1 - w * 2.2 : w < 0.6 ? 0.23 + (w - 0.35) * 3.1 : w < 1.05 ? 1 - (w - 0.6) * 1.9 : w < 1.25 ? 0.15 + (w - 1.05) * 4 : 0.95 - (w - 1.25) * 1.2, 0, 1), L = $('lids'); if (L.hidden !== shut <= 0) L.hidden = shut <= 0; if (shut > 0) L.style.opacity = shut.toFixed(2);
     const dark = S.crashed || mode === 'menu' || mode === 'ejected' ? 0 : clamp((S.dim - 0.12) / 0.88, 0, 1);
+    // The display goes with the sight: gone before all is black, back when the eyes are open again
+    const seen = (1 - Math.max(shut, clamp((dark - 0.3) / 0.4, 0, 1))).toFixed(2); if (seen !== seenWas) { seenWas = seen; for (const id of ['hud', 'ov', 'mini']) $(id).style.opacity = seen; }
     if (dark !== dimWas) { dimWas = dark; canvas.style.filter = dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '';  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
     if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed'); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
     FS.sky.render(renderer, scene, camera); if (spy.snap) spyShot(); drawShelf(dt);
@@ -1128,7 +1157,7 @@
     if (!compiled) loading(); else if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
-  let wakeT = 0, wasCold = false;
+  let wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
   let compiling = false;
   function loading() {

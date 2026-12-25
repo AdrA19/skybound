@@ -714,7 +714,12 @@ function create(world, opts) {
   goodIn = 0;
   return S;
 }
+// Full thrust and the drag of steady level flight at height y and speed V, for the plane builder. No drag number helps when the wing cannot carry the weight
+function level(spec, y, V) {
+  const was = K; K = spec; const sigma = sigmaAt(y), mach = V / soundAt(y), QS = 0.5 * K.RHO * sigma * V * V * K.S, CL = K.M * K.G / QS, T = thrust(1, V, sigma, mach);
+  const X = CL > K.CL0 + K.CLA * (K.AMAX || 0.24) ? Infinity : QS * (K.CD0 + K.KI * CL * CL + waveDrag(mach)); K = was; return [T, X];
+}
 function reset(S, world, opts) { return copy(create(world, opts), S); }
 
-FS.flight = { K: PROP, SPECS, create, reset, step, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
+FS.flight = { K: PROP, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
 })();

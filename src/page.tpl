@@ -30,9 +30,9 @@ button,input,select{font:inherit;color:inherit}
 #thr{width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
 #thr div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}
 #view.film{filter:grayscale(1) contrast(1.25) brightness(1.05)}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.shots figure{margin:0;font-size:14px}.shots canvas{width:100%;border:1px solid var(--line)}
-#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:block;overflow:hidden;text-overflow:ellipsis}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
+#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:flex;align-items:center;justify-content:center;white-space:normal;min-height:2.5em;padding:0 4px;overflow-wrap:anywhere}#p-home{align-content:center}.big{font-size:clamp(38px,5vw,68px);line-height:1.05;margin:0 0 8px}#homeT{font-size:19px;color:var(--amber);font-weight:600;margin:0 0 6px}#homeP{max-width:52ch}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
 @media (max-width:900px){#inv div{width:80px}#inv i{height:36px}#inv span{font-size:11px}}
-#arms{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
+#arms{position:absolute;left:50%;bottom:204px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
 #ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
@@ -81,6 +81,11 @@ button,input,select{font:inherit;color:inherit}
 .page h1{font-size:34px;line-height:1.1;font-weight:600;margin-bottom:6px;text-wrap:balance}
 .page>p{max-width:62ch;opacity:.85;margin-bottom:18px}
 .page h2{font-size:18px;font-weight:600;margin:24px 0 10px}
+#p-build{max-width:720px;background:rgba(12,17,19,.8);color-scheme:dark;accent-color:var(--amber)}@media (min-width:861px) and (min-height:700px){.sum{position:sticky;top:-26px;z-index:1;background:#0d1315;padding:8px 0;border-bottom:1px solid var(--line)}}#p-build .stats{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;margin:6px 0 12px}#p-build .stats b{font-size:21px}
+.tell p{font-size:15px;margin:3px 0;max-width:62ch}.tell .bad{color:var(--amber);font-weight:600}
+.build{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px 24px;align-items:end}.build .top{display:flex;justify-content:space-between;gap:10px}.build b{font-weight:600}
+.build select{width:100%}.build input[type=range]{width:100%;min-width:0}.build input[type=color]{width:100%;height:42px;padding:4px;background:#1b2426;border:1px solid var(--line);cursor:pointer}
+.page .alt{background:rgba(12,17,19,.85);color:var(--paper)}.page .alt:hover{background:#2a3836}
 .foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 30px;padding:12px 28px;background:rgba(8,12,13,.92);border-top:1px solid var(--line);font-size:14px}
 .foot b{font-size:17px;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
@@ -176,23 +181,26 @@ button,input,select{font:inherit;color:inherit}
   <nav class="nav" aria-label="Menu">
     <button class="main" id="bGo" disabled>Loading</button>
     <button id="bAgain" hidden>Restart flight</button>
-    <button data-page="home">Instant action</button>
+    <button data-page="home">Home</button>
+    <button data-page="quick">Quick start</button>
     <button data-page="missions">Missions</button>
     <button data-page="free">Free flight</button>
     <button data-page="hangar">Hangar</button>
+    <button data-page="build">Plane builder</button>
     <hr>
     <button data-page="log">Logbook</button>
     <button data-page="options">Options</button>
     <button data-page="keys">Controls</button>
     <button id="bQuit" hidden>Main menu</button>
   </nav>
-  <div class="page" id="p-home"><h1 id="homeT">Instant action</h1><p id="homeP">Pick one and you are flying a moment later.</p><div class="tiles" id="quick"></div></div>
+  <div class="page" id="p-home"><p id="homeT">Your plane</p><h1 class="big" id="homeN"></h1><p id="homeP"></p><div class="row" id="homeB"></div></div>
+  <div class="page" id="p-quick" hidden><h1>Quick start</h1><p>Pick one and you are flying a moment later.</p><div class="tiles" id="quick"></div></div>
   <div class="page" id="p-missions" hidden><h1>Missions</h1><div class="tabs" id="cats" role="tablist"></div><div class="split"><div class="list" id="mList"></div><div class="brief" id="mBrief"></div></div></div>
   <div class="page" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
     <div class="row">
       <label>Start <select id="from"><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
       <label>Airport <select id="port"></select></label>
-      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label>
+      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour in four minutes)</label>
       <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     </div>
     <div class="row"><label class="check"><input type="checkbox" id="roam"> Fighter jets turn up now and then</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label><label class="check"><input type="checkbox" id="fight"> Fighting (also a key while you fly)</label></div>
@@ -201,6 +209,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button></div>
   </div>
   <div class="page" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page" id="p-build" hidden></div>
   <div class="page" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">

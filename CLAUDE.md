@@ -8,7 +8,7 @@
 
 ## Rules
 - Metres, +Y up, north = -Z, east = +X, sea level 0. World positions are JS doubles; drawn position = world - `FS.origin`, set every frame.
-- Each `src` file is a classic script that fills `FS.<name>`. Order: core, flight, sky, surfaces, models, terrain, airport, ground, plane, cockpit, cockpits, craft, hangar, arms, damage, combat, eject, map, missions, sound, main.
+- Each `src` file is a classic script that fills `FS.<name>`. Order: core, flight, sky, surfaces, models, terrain, airport, ground, plane, cockpit, cockpits, craft, hangar, arms, builder, damage, combat, eject, map, missions, sound, main.
 - `core()` must stay self-contained: its text is sent to the workers.
 - `FS.quality` (high/medium/low/potato) and `FS.fx` (Shaders switch) are read once at create; a change reloads the page. A new seed reloads too (seed is in the URL hash).
 - Physics uses `W.ground`, the same 8 m triangles that are drawn.
@@ -27,6 +27,7 @@
 - `tools/models/`: `node tools/models/convert.cjs <folder of glb> <key> [triangles]` makes these files (sort.cjs finds wheels, legs, flaps, rudder, canopy; pack.py the paint; thin.cjs fewer triangles). Needs Python with Pillow and a built index.html.
 - `PLANES=f16,a320 node tools/shaders.cjs . medium out.png [turn] [height] [gear] [1 = flying]` draws planes as the game shows them, `IN=1` from the seat.
 - `src/hangar.js`: the plane library. 32 of the 41 planes are one line of real measurements each (`fighter`, `liner`, `small`); shape (`FS.craft.D`), flight data (`SPECS`), legs and hit points are worked out from it. New plane = one line there plus its key in `GROUPS` and `ABOUT`. Check with preview.cjs, figures.cjs and `smoke.cjs . planes0-7`.
+- `src/builder.js`: the plane builder (menu page, `FS.builder`). A plan (`KINDS` = sliders, `START` = ready-made planes) is turned into one line for `fighter` / `small` / `liner` in hangar.js; drag, least weight, propeller pull and top Mach are worked out here, impossible wishes are moved to the nearest possible one and said. Own planes have the keys own1..own12 (localStorage `flight-sim-own`, checked by `clean`), own0 is the one being drawn; `D[key].own` marks them and a changed one is thrown away by `craft()` in main.js. Check: `node tools/builder.cjs . [random planes] [seed]`, `node tools/smoke.cjs . builder`; `OWN='[{"id":"own1","kind":"small","name":"X"}]'` shows own planes in preview, shaders, figures and smoke.
 - `src/ground.js`: everything built between the airports (worker makes one mesh per 4 km cell), cars, rotors, ships, anti-air units, and how things break (`MATTER`, `probe`, `hurt`, `blast`). What stands where is decided in core.js (`W.plan`, order: airport, town, road, power line, site, landmark, old farms, trees; `W.blocked` keeps trees off, `W.built` colours the ground under towns and sites). New landmark = one recipe in `MARK` (core.js), new part = one line in `C.PART` plus one shape in `MAKE` (ground.js), new target = `C.UNIT` + `LOOK`.
 - `src/eject.js`: the pilot after ejecting (hold Backspace); mode `ejected` in main.js.
 - `vendor/textures/`: photo textures (Poly Haven, CC0) made into 16 colour and 16 normal layers by `python tools/textures.py <folder with the 1k JPGs>`; `TILE` in surfaces.js is the order. Colours are deviations around 0.5, the palette in surfaces.js sets the mean.
@@ -54,7 +55,13 @@
 - `node tools/fight.cjs . systems` shows what each kind of damage does.
 - Cobra: hold U, `S.cob`/`K.COBRA` in flight.js; all fighter jets, at any speed.
 - Guns (2026-12-26): `SHELL` in arms.js (weight, speed, drag, tracer per real gun), `parts` = each kind of gun of a plane with its own rate, rounds and muzzles; `barrels` in combat.js fires every single round; `FS.sound.gun` loops shots at the real rate. `NEAR=gun|jet` with shaders.cjs marks muzzles or shows exhausts.
-- Keys 1 = reverse thrust (airliners, `REV`, `S.rev`; `tools/stop.cjs` measures landing rolls), 0 = fighting on/off (`FS.combat.fight`, `cfg.fight`).
+- Keys: 1-6 weapon boxes, Tab weapon used before, Left Shift reverse thrust (`REV`, `S.rev`; `tools/stop.cjs`), H hover, `,` fighting on/off (`FS.combat.fight`), `/` autopilot, `.` time, Enter spy camera. Left click fires the chosen weapon, right click looks.
+- F-35B: `vtol`, `jets` in flight.js (`S.hov`, `S.jv`), `nozzle`, `liftFan` in craft.js; `tools/hover.cjs`.
+- `src/rubble.js`: craters (real holes through `FS.sky.PIT`, dent in `world.ground`) and collapsing buildings; `tools/rubble.cjs`. `PIT=26` with shaders.cjs draws craters.
+- Weapons: `STORES` in craft.js has true sizes; stations are spaced in `create`; `tools/racks.cjs` must show no problems. Inventory is drawn in 3D by `drawShelf` in main.js (`SHELF=1`).
+- Combat has two different calls: `choose(kind)` (missions) and `equip(index)` (inventory). Never add a method with a name that exists.
+- Route on the map (`FS.map.route`), autopilot `fly2`, spy camera `spyView`, liveries `LIVERIES` in craft.js (`cfg.paint`), time passes by itself (`cfg.flow`), hands weaken with the sight (`grip`), display fades in a blackout (`seenWas`), sounds get later, quieter and duller with distance (`from` in sound.js).
+- Not checked with the last version (2026-12-26, user said no more tests): planes 23-41 in smoke.cjs; nothing was flown.
 - Bombs and circle use the same exact fall (`fallTo`, `rackOf`); `tools/bombs.cjs` must show 0 m.
 - Controls list at the right side while flying: `helpList` in main.js (I hides it); shows only keys that work in the current plane.
 - Gamepad: `readPad` in main.js. Tail wheel planes: `TAILW`, `PITCH0`.

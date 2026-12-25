@@ -123,7 +123,7 @@
     d.blades = o.blades || 3; if (o.strut) d.struts = [[W * 0.9, at(body, 0.1, 2) * 0.75, 0.1], o.strut * s]; if (o.boom) d.stab.a[0] = 0.02;
     // flight data
     const W0 = o.kg * G, ar = o.span * o.span / o.S, CD0 = o.cd || 0.026, KI = 1 / (Math.PI * 0.78 * ar), CL1 = 1.5, Vs1 = Math.sqrt(2 * W0 / (RHO * o.S * CL1)), CLv = 2 * W0 / (RHO * o.v * o.v * o.S), Dg = 0.5 * RHO * o.v * o.v * o.S * (CD0 + KI * CLv * CLv);
-    const py = d.props[0][1], h = -py + pr + (o.clear || 0.3), tw = o.tw, gx = o.gx || (o.high ? W * 0.9 + 0.75 : Math.max(1.2, o.span * 0.14)), mz = tw ? -0.085 * o.len : 0.045 * o.len, nz = tw ? ze - 0.75 : (o.boom ? zn + 0.1 : two ? zn + 0.24 * o.len : zn + 0.17 * o.len), ht = tw ? -at(body, nz, 2) + 0.42 : h, belly = Math.min(...body.map(r => r[2]));
+    const py = d.props[0][1], h = -py + pr + (o.clear || 0.3), tw = o.tw, gx = o.gx || (o.high ? W * 0.9 + 0.75 : Math.max(1.2, o.span * 0.14)), mz = tw ? -0.085 * o.len : 0.045 * o.len, nz = tw ? ze - 0.75 : (o.boom ? zn + 0.1 : two ? zn + 0.24 * o.len : zn + 0.17 * o.len), ht = tw ? -at(body, nz, 2) + 0.42 + (o.tailUp || 0) : h, belly = Math.min(...body.map(r => r[2]));
     const spec = F.make(F.PROP, {
       name: o.name, M: o.kg, S: o.S, B: o.span, C: o.S / o.span, IX: o.kg * (0.171 * o.len) ** 2, IY: o.kg * (0.207 * o.len) ** 2, IZ: o.kg * ((two ? 0.128 : 0.103) * o.span) ** 2, TS: Dg / 0.49, VZ: 1.3 * o.v, DISC: d.props.length * 2.2 * pr * pr, CD0, KI, CLB: o.high ? 0.085 : 0.055, CLDA: clamp(0.47 * (o.rr || 1.2) * o.span / (2 * o.v * 0.7), 0.03, 0.2), HWING: wy,
       SPOOL: o.turbo ? [0.5, 0.9] : [1.2, 1.2], RETRACT: !!o.up, Vs0: Vs1 * 0.86, Vs1, Vfe: Vs1 * 1.75, Vno: o.v * 1.05, Vne: o.v * 1.35, VBREAK: o.v * 1.7, VFINAL: Vs1 * 1.38, FLAP_FINAL: 1, VAIR: o.v * 0.82, VGEAR: Vs1 * 2.1, VR: Vs1 * 1.14, VE: Vs1 * 1.67, HAIR: o.war ? 1500 : 600, CAM: [4.5 + o.len * 0.95, 1 + o.len * 0.18], MU_BRAKE: tw ? 0.2 : 0.45, fighter: !!o.war, KIND: o.war ? 'war' : 'prop',
@@ -197,5 +197,5 @@
   // The cobra: easy for the ones built for it, a fight with the controls for the other fighters
   for (const k in FS.flight.SPECS) { const K = FS.flight.SPECS[k][0]; if (K.fighter && K.jet && !K.COBRA && !['f117', 'sr71', 'a10'].includes(k)) K.COBRA = 1.55; }
   for (const k in FS.flight.SPECS) FS.flight.SPECS[k][1] = FS.flight.arcade(FS.flight.SPECS[k][0]);          // Arcade follows from all of this
-  FS.hangar = { GROUPS, ABOUT, FOES, WAR };
+  FS.hangar = { GROUPS, ABOUT, FOES, WAR, fighter, small, liner };          // the three generators are also used by builder.js
 })();

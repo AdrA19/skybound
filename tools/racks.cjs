@@ -10,7 +10,7 @@ for (const name in FS.arms.PLANES) {
     const h = FS.craft.reach(list[i][0], list[i][2], list[i][3]); P.racks.forEach((q, j) => { if (j <= i || q.userData.own) return; const g = Math.hypot(q.position.x - m.position.x, q.position.y - m.position.y) - h - FS.craft.reach(list[j][0], list[j][2], list[j][3]), z = Math.abs(q.position.z - m.position.z); if (z < 3 && g < close) close = g; if (z < 3 && g < -0.02) out.push(`${list[i][2]} touches ${list[j][2]} by ${(-g * 100).toFixed(0)} cm`); });
     if (K.WHEELS[1]) for (const w of K.WHEELS.slice(1)) { const g = Math.abs(m.position.x - w.x) - h - w.r * 0.4, z = Math.abs(m.position.z - w.z) - 1.4 - w.r; if (z < 0) { gear = Math.min(gear, g); if (g < 0 && m.position.y - h < w.y + w.r + 0.9) out.push(`${list[i][2]} in the wheel at x ${w.x.toFixed(2)}`); } }
   });
-  let low = 9; P.racks.forEach((m, i) => low = Math.min(low, m.position.y - FS.craft.reach(list[i][0], list[i][2], list[i][3]) + K.GEAR_H)); if (low < 0.12) out.push(`only ${(low * 100).toFixed(0)} cm above the runway`);
+  let low = 9; P.racks.forEach((m, i) => m.userData.own || (low = Math.min(low, m.position.y - FS.craft.reach(list[i][0], list[i][2], list[i][3]) + K.GEAR_H))); if (low < 0.12) out.push(`only ${(low * 100).toFixed(0)} cm above the runway`);
   console.log(name.padEnd(9), P.racks.length, 'hung at', [...new Set(P.racks.map(m => Math.abs(m.position.x).toFixed(2)))].join(' '), `| skin ${(skin * 100).toFixed(0)} cm, neighbour ${close > 8 ? '-' : (close * 100).toFixed(0) + ' cm'}, ground ${(low * 100).toFixed(0)} cm`, out.length ? '| ' + [...new Set(out)].slice(0, 4).join('; ') : ''); bad.push(...out);
 }
 console.log(bad.length ? bad.length + ' PROBLEMS' : 'no problems');
