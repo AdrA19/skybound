@@ -94895,22 +94895,18 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     el.hidden = !cfg.help; el.className = cfg.mini ? 'low' : '';
     if (!cfg.help) return;
     const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
-    // In the plane: what this plane can do now. In the missile camera: what the missile can do
-    const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys', pair = (a, b) => `${k(a)} / ${k(b)}`;
+    // Short: about ten lines, only what counts at this moment. Everything else stands on the Controls page
+    const k = keyName, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys', pair = (a, b) => `${k(a)} / ${k(b)}`;
     if (watching()) {
-      if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m);
-      add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(pair('Equal', 'Minus'), 'zoom (hold)');
-      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(mice ? 'Left click' : k('KeyE'), 'fire another', C.armed && C.missiles > 0); add(k('Tab'), 'next weapon', C.stores.length > 1); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
-      add(pair('ArrowUp', 'ArrowDown'), 'plane: throttle'); add(k('KeyO'), 'back to the plane');
-    } else if (spy.on) { add('Mouse', 'aim the camera'); add('Left click', 'take a picture'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'close the camera'); }
+      if (steered()) add(mice ? 'Mouse' : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m); add(pair('WheelUp', 'WheelDown'), 'zoom');
+      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(k('KeyO'), 'back to the plane');
+    } else if (spy.on) { add('Left click', 'take a picture'); add(k('Enter'), 'close the camera'); }
     else {
       if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(pair('ArrowUp', 'ArrowDown'), 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
-      else { add('Mouse', 'steer', mice); add(pair('KeyW', 'KeyS'), 'nose down / up'); add(pair('KeyA', 'KeyD'), 'bank'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(pair('ArrowLeft', 'ArrowRight'), 'rudder'); add(k('KeyH'), 'hover', !!K.VTOL); }
-      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
-      add(k('KeyJ'), 'call enemies', C.armed && C.fight && !C.on && !startOpts.mission); add(k('Comma'), C.fight ? 'fighting off' : 'fighting on', C.armed); add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyO'), 'missile camera', C.armed);
-      add(k('Space'), S.onGround ? 'brakes' : 'air brake'); add(k('ShiftLeft'), 'reverse thrust', !!K.REV && low); add(k('KeyG'), 'landing gear', !!K.RETRACT && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('KeyU'), 'cobra (hold)', !!K.COBRA && !S.onGround);
-      add(k('KeyL'), 'all lights'); add(k('KeyC'), 'change view'); add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'spy camera', startOpts.type === 'sr71');
-      add(k('Slash'), 'autopilot', !S.onGround); add(k('KeyM'), 'map, route, marker'); add(k('KeyN'), 'next airport'); add(k('Period'), 'later in the day'); add(k('KeyR'), 'restart'); add(k('Backspace'), 'eject (hold)', !S.onGround);
+      else { add(mice ? 'Mouse' : steerKeys(), 'steer'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
+      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
+      add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('Space'), 'brakes', low);
+      add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
     }
     add(k('KeyP'), 'pause, all controls'); add(k('KeyI'), 'hide this');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
