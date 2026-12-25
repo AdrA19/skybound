@@ -214,6 +214,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
+      <label>View distance <select id="sight"><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far</option></select></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label></div>
     <p id="reloadNote" hidden>Quality and Shaders reload the world and end this flight.</p>

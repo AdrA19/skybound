@@ -39,7 +39,7 @@
     laser: { ground: true, drop: true, far: 14000, cone: 0.55, lock: 1.2 },
     bomb: { ground: true, drop: true, far: 0, cone: 1, lock: 1 },
   };
-  let plan = null, stores = [], sel = 0, rounds = 0, jamT = 0, jamWait = 0, emptyT = 0, fallAt = null, barrels = [];
+  let plan = null, stores = [], sel = 0, rounds = 0, jamT = 0, jamWait = 0, emptyT = 0, fallAt = null, fallS = 0, barrels = [];
   const store = () => stores[sel] || null, leftAll = () => stores.reduce((n, s) => n + s.left, 0);
   const count = () => { rounds = 0; for (const b of barrels) rounds += b.left; };
   function fill() { let i = 0; stores = (plan ? plan.load : []).map(([k, n, name, kg]) => { const s = { k, K: STORE[k], n, left: n, name, kg: kg || 0, from: i }; i += n; return s; }); sel = 0; barrels = FS.arms.parts(plan && plan.gun).map(q => ({ q, left: q.rounds, due: 1, spin: 0, turn: 0, n: 0 })); count(); flares = plan && plan.flares === 0 ? 0 : arcade ? 30 : 20; }
@@ -600,7 +600,7 @@ void main() {
       FS.sound.gun(q.mm, q.rate, b.spin);
     }
     if (fires) count();
-    if (K && K.drop) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallAt = fallTo(dropP, dropV, hitAt) ? hitAt : null; } else fallAt = null; } else fallAt = null;
+    if (K && K.drop) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallS = fallTo(dropP, dropV, hitAt); fallAt = fallS ? hitAt : null; } else fallAt = null; } else fallAt = null;
     if (input.missile && shotT <= 0 && !K) { shotT = 1.5; events.push(stores.length ? ['Nothing left', arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up'] : ['No missiles', plan && plan.jam ? 'It was a spy plane: speed, height and the jammer (X)' : 'This plane has guns only']); }
     else if (input.missile && shotT <= 0 && K.drop) { shotT = 0.45; if (release(W)) { W.left--; } }
     else if (input.missile && shotT <= 0) {
@@ -895,13 +895,27 @@ void main() {
         if (o.front) { g.strokeStyle = hot; g.beginPath(); g.moveTo(o.x, o.y - 12); g.lineTo(o.x + 11, o.y + 8); g.lineTo(o.x - 11, o.y + 8); g.closePath(); g.stroke(); }
       }
       const W = store();
-      if (W && W.left && W.K.drop && fallAt) {                   // bomb sight: a line down to where it would land now
-        project(fallAt.x, fallAt.y, fallAt.z, o); const v = { x: 0, y: 0, front: false }; project(S.p.x + S.v.x * 8, S.p.y + S.v.y * 8, S.p.z + S.v.z * 8, v);
-        const onIt = W.k === 'laser' && target && target.ground && lock >= 1, off = onIt ? Math.hypot(target.p.x - fallAt.x, target.p.z - fallAt.z) : 1e9, near = onIt && off < 250 + (S.p.y - fallAt.y) * 0.32;
-        if (o.front) {
-          const y1 = Math.min(o.y, h - 60), x1 = o.y > h - 60 && v.front ? v.x + (o.x - v.x) * (h - 60 - v.y) / Math.max(1, o.y - v.y) : o.x; g.strokeStyle = near ? hot : amber; g.beginPath(); if (v.front) { g.moveTo(v.x, v.y); g.lineTo(x1, y1 - 14); } g.stroke(); if (y1 < o.y) g.setLineDash([5, 5]); g.beginPath(); g.arc(x1, y1, 14, 0, 7); g.stroke(); g.setLineDash([]); g.fillStyle = near ? hot : amber; g.fillRect(x1 - 2, y1 - 2, 4, 4);
-          text(near ? 'RELEASE' : onIt ? 'Fly toward the target' : 'Bomb lands here', x1, y1 - 28, near ? hot : amber);
+      // Bomb sight: the whole way down, and on the ground a ring as wide as the blast. Everything inside it breaks
+      const ringAt = (p, R, col, fill) => {
+        project(p.x, p.y, p.z, o); if (!o.front) return false; const cx = o.x, cy = o.y; let big = 0; g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+        for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, x = p.x + Math.cos(a) * R, z = p.z + Math.sin(a) * R; world.ground(x, z, gnd); project(x, gnd.h + 0.5, z, o); if (!o.front) return false; big = Math.max(big, Math.abs(o.x - cx)); if (i) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); }
+        if (big > 9) { if (fill) { g.globalAlpha = 0.16; g.fillStyle = col; g.fill(); g.globalAlpha = 1; } g.stroke(); } else { g.beginPath(); g.arc(cx, cy, 10, 0, 7); g.stroke(); }
+        g.fillStyle = col; g.fillRect(cx - 2, cy - 2, 4, 4); o.x = cx; o.y = cy; return true;
+      };
+      if (W && W.left && W.K.drop && fallAt) {
+        const onIt = W.k === 'laser' && target && target.ground && lock >= 1, off = onIt ? Math.hypot(target.p.x - fallAt.x, target.p.z - fallAt.z) : 1e9, near = onIt && off < 250 + (S.p.y - fallAt.y) * 0.32, col = near ? hot : amber, km = Math.hypot(fallAt.x - S.p.x, fallAt.z - S.p.z) / 1000;
+        g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); let pen = false;
+        for (let i = 1; i <= 26; i++) { const t = fallS * i / 26; project(dropP.x + dropV.x * t, dropP.y + dropV.y * t - 0.5 * G * t * t, dropP.z + dropV.z * t, o); if (!o.front) { pen = false; continue; } if (pen) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); pen = true; }
+        g.stroke(); g.setLineDash([]);
+        const words = `${near ? 'RELEASE' : onIt ? 'Fly toward the target' : 'Bomb hits here'}   ${km.toFixed(1)} km, ${fallS.toFixed(0)} s`, seen = ringAt(fallAt, 26 * Math.cbrt((W.kg || 227) / 227), col, true) && o.x > 20 && o.x < w - 20 && o.y > 40 && o.y < h - 40;
+        if (seen) text(words, o.x, o.y - 26, col);
+        else {                                                    // not in the picture: an arrow at the edge says where, and no ring pretends to be the place
+          project(fallAt.x, fallAt.y, fallAt.z, o); const k = o.front ? 1 : -1, dx = (o.x - w / 2) * k, dy = o.front ? o.y - h / 2 : Math.abs(o.y - h / 2) + h, m = Math.min((w / 2 - 60) / Math.max(1, Math.abs(dx)), (h / 2 - 250) / Math.max(1, Math.abs(dy)), 1), x = w / 2 + dx * m, y = h / 2 + dy * m, an = Math.atan2(dy, dx);
+          g.save(); g.translate(x, y); g.rotate(an); g.fillStyle = col; g.beginPath(); g.moveTo(18, 0); g.lineTo(-6, -11); g.lineTo(-6, 11); g.closePath(); g.fill(); g.restore(); text(`Impact out of view, ${km.toFixed(1)} km, ${fallS.toFixed(0)} s`, x, y - 26, col);
         }
+      }
+      for (const b of bombs) if (b.on) {                          // on their way: the place each one will hit, with the seconds left
+        const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, 26 * Math.cbrt(b.kg / 227), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
       }
       combat.radar(g, S, h);
     },

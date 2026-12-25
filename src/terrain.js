@@ -15,7 +15,12 @@
     potato: { ...COARSE, split: 1, morph: [1.4, 1.8], view: 12000, tiles: 220, near: 0, far: 800, bush: 400, keep: 0.12, house: 1000, scale: [0.5, 0.35, 0.6] },
   };
   const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
-  const settings = () => QUALITY[FS.quality] || QUALITY.medium;
+  // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
+  let wide = null;
+  const settings = () => {
+    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = QUALITY[FS.quality] || QUALITY.medium, k = FS.sight || 1, land = 1 + (k - 1) * 0.45;
+    wide = { of: FS.quality, k: FS.sight, q: k === 1 ? q : Object.assign({}, q, { view: q.view * land, tiles: Math.round(q.tiles * land * 1.1), far: q.far * k, bush: q.bush * Math.min(k, 1.5), house: q.house * k }) }; return wide.q;
+  };
 
   // Self-contained: its text is also sent to the workers. Turns a job into buffers, in slices if asked.
   function jobCode(N) {

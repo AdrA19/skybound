@@ -59,6 +59,8 @@
 - F-35B: `vtol`, `jets` in flight.js (`S.hov`, `S.jv`), `nozzle`, `liftFan` in craft.js; `tools/hover.cjs`.
 - `src/rubble.js`: craters (real holes through `FS.sky.PIT`, dent in `world.ground`) and collapsing buildings; `tools/rubble.cjs`. `PIT=26` with shaders.cjs draws craters.
 - Weapons: `STORES` in craft.js has true sizes; stations are spaced in `create`; `tools/racks.cjs` must show no problems. Inventory is drawn in 3D by `drawShelf` in main.js (`SHELF=1`).
+- View distance: `cfg.sight` / `FS.sight` (1, 1.5, 2.2; standard 1.5) stretches terrain.js `settings()` and ground.js. Cockpit near plane 0.1 in the wide view.
+- `loft()` in the mesh builder always faces outward: walls seen from inside need `innerWall` (craft.js).
 - Combat has two different calls: `choose(kind)` (missions) and `equip(index)` (inventory). Never add a method with a name that exists.
 - Route on the map (`FS.map.route`), autopilot `fly2`, spy camera `spyView`, liveries `LIVERIES` in craft.js (`cfg.paint`), time passes by itself (`cfg.flow`), hands weaken with the sight (`grip`), display fades in a blackout (`seenWas`), sounds get later, quieter and duller with distance (`from` in sound.js).
 - Not checked with the last version (2026-12-26, user said no more tests): planes 23-41 in smoke.cjs; nothing was flown.
