@@ -151,7 +151,7 @@ void main() {
       else puff(p.x, p.y, p.z, a5.x * 3, a5.y * 3 + 6, a5.z * 3, rnd(0.4, 1), 0.45, 0.1, 8, 4, 1.2, 1);
     }
     const d = p.distanceTo(me.p);
-    FS.sound.boom(clamp(1.1 - d / 3500, 0.05, 1));
+    FS.sound.boom(1, d);
   }
 
   // ---------- bullets ----------
@@ -173,7 +173,7 @@ void main() {
   function burst(x, y, z) {
     a5.set(x, y, z); const d = me.p.distanceTo(a5), R = arcade ? 11 : 14;
     for (let k = 0; k < 3; k++) puff(x + rnd(-2, 2), y + rnd(-2, 2), z + rnd(-2, 2), rnd(-3, 3), rnd(-3, 3), rnd(-3, 3), rnd(3, 6), 3, 11, 0.07, 0.068, 0.066, 0.75);
-    puff(x, y, z, 0, 0, 0, 0.12, 6, 3, 7, 4, 1.5, 1); if (d < 900) FS.sound.flak(clamp(1 - d / 900, 0.05, 1));
+    puff(x, y, z, 0, 0, 0, 0.12, 6, 3, 7, 4, 1.5, 1); if (d < 2600) FS.sound.flak(1, d);
     if (d > R + me.reach * 0.5 || !me.alive || !me.rig) return;
     b1.copy(a5).sub(me.p).applyQuaternion(qi.copy(me.q).invert());
     if (me.rig.nearest(b1, b3) && b3.distanceTo(b1) < R && Math.random() < (arcade ? 0.5 : 0.7)) { b2.copy(b3); me.rig.hit(b2, Math.max(0.4, me.rig.vs * 0.6), (arcade ? 0.62 : 0.85) * (1 - b2.distanceTo(b1) / R * 0.6), me.v, me.w); FS.sound.thud(); }
@@ -250,7 +250,7 @@ void main() {
     return true;
   }
   function ignite(m) {
-    const n = m.nose; FS.sound.whoosh(m.mine ? 1 : clamp(1 - m.p.distanceTo(me.p) / 2500, 0, 1));
+    const n = m.nose; FS.sound.whoosh(1, m.mine ? 0 : m.p.distanceTo(me.p));
     for (let i = 0; i < 5; i++) puff(m.p.x - n.x * i * 1.2, m.p.y - n.y * i * 1.2, m.p.z - n.z * i * 1.2, m.v.x, m.v.y, m.v.z, 0.14, 3.6 - i * 0.4, 1.5, 9, 7, 4, 1);
     for (let i = 0; i < 7; i++) puff(m.p.x - n.x * 2, m.p.y - n.y * 2, m.p.z - n.z * 2, m.v.x * 0.6 - n.x * rnd(5, 40) + rnd(-5, 5), m.v.y * 0.6 - n.y * 20 + rnd(-5, 5), m.v.z * 0.6 - n.z * rnd(5, 40) + rnd(-5, 5), rnd(1, 2.2), 1.6, 8, 0.9, 0.9, 0.9, 0.6);
   }
@@ -433,6 +433,7 @@ void main() {
     const g = e.guns, q = g.length ? g[e.burst % g.length] : null, at = q ? q.at[e.burst % q.at.length] : null;
     if (at) { boreP.fromArray(at).applyQuaternion(e.q).add(e.p); boreV.copy(e.p).addScaledVector(e.f, 420).sub(boreP).normalize(); } else { boreP.copy(e.p); boreV.copy(e.f); }
     bullet(boreP, boreV, e.v, 0, 0.016 - 0.009 * e.skill, 0, q); puff(boreP.x, boreP.y, boreP.z, e.v.x, e.v.y, e.v.z, 0.05, 0.9, 0.6, 9, 6, 2.6, 0.95);
+    if (e.burst % 3 === 0) { const d = e.p.distanceTo(me.p); if (d < 2500) FS.sound.shots(d, q ? q.mm : 20); }
   }
   function makeBody(name, enemy) {
     const b = name === 'lite' ? FS.plane.lite() : FS.craft.body(name, enemy);
@@ -574,7 +575,7 @@ void main() {
 
     shotT -= dt; flareT -= dt;
     const wasHot = me.hot, gun = plan && plan.gun, shoots = input.gun && gun && rounds > 0, cool = warm(me, shoots && !me.hot, dt, gun && gun.cool ? gun.cool * (arcade ? 1.6 : 1) : HOT());
-    emptyT -= dt; if (input.gun && !shoots && emptyT <= 0) { emptyT = 4; events.push(gun ? ['Gun empty', 'Land and stop at an airport to load up'] : ['No gun', 'This plane never had one']); }
+    emptyT -= dt; if (input.gun && !shoots && emptyT <= 0) { emptyT = 4; events.push(gun ? ['Gun empty', arcade ? 'It loads up by itself' : 'Land and stop at an airport to load up'] : ['No gun', 'This plane never had one']); }
     if (me.hot && !wasHot) { events.push(['Gun too hot', 'Let it cool down']); FS.sound.steam(); }
     if (me.hot && (steamT -= dt) <= 0) { steamT = 0.07; a4.fromArray(gun ? gun.at[0] : [0, 0, -6]).applyQuaternion(me.q).add(me.p); puff(a4.x, a4.y, a4.z, me.v.x * 0.8 + rnd(-2, 2), me.v.y * 0.8 + 3, me.v.z * 0.8 + rnd(-2, 2), 0.5, 0.35, 1.6, 0.85, 0.87, 0.9, 0.4 * me.heat); }
     const fires = shoots && cool;
@@ -600,7 +601,7 @@ void main() {
     }
     if (fires) count();
     if (K && K.drop) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallAt = fallTo(dropP, dropV, hitAt) ? hitAt : null; } else fallAt = null; } else fallAt = null;
-    if (input.missile && shotT <= 0 && !K) { shotT = 1.5; events.push(stores.length ? ['Nothing left', 'Land and stop at an airport to load up'] : ['No missiles', plan && plan.jam ? 'It was a spy plane: speed, height and the jammer (X)' : 'This plane has guns only']); }
+    if (input.missile && shotT <= 0 && !K) { shotT = 1.5; events.push(stores.length ? ['Nothing left', arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up'] : ['No missiles', plan && plan.jam ? 'It was a spy plane: speed, height and the jammer (X)' : 'This plane has guns only']); }
     else if (input.missile && shotT <= 0 && K.drop) { shotT = 0.45; if (release(W)) { W.left--; if (!W.left) pick(1); } }
     else if (input.missile && shotT <= 0) {
       shotT = arcade ? 0.35 : 0.7;
@@ -683,7 +684,7 @@ void main() {
       u.wait = 0.1; if (--u.burst <= 0) u.wait = rnd(1.8, 4) * (arcade ? 1.7 : 1);
       a1.normalize(); a2.crossVectors(a1, UP).normalize(); a1.addScaledVector(a2, u.ex); a1.y += u.ey; a1.normalize(); a3.copy(u.p).addScaledVector(a1, 4); a3.y += 1; b1.set(0, 0, 0);
       bullet(a3, a1, b1, u.burst & 1 ? 3 : 2, 0.004, u.burst & 1 ? t * rnd(0.97, 1.03) : Math.min(4.5, t + 1)); puff(a3.x, a3.y, a3.z, 0, 0, 0, 0.06, 2.4, 1, 8, 5, 2, 1);
-      if (d < 2500 && (u.burst & 1)) FS.sound.flak(clamp(0.5 - d / 5000, 0.03, 0.5));
+      if (d < 3000 && (u.burst & 1)) FS.sound.flak(0.7, d);
     }
   }
   const gauss = () => Math.random() + Math.random() + Math.random() - 1.5;
@@ -772,6 +773,7 @@ void main() {
         let left = 0, seen = 0;
         for (const e of enemies) { if (e.alive) { flyEnemy(e, dt, e.T); } else if (e.show) fall(e, dt); if (e.alive && e.how !== 'pass') left++; if (e.show) seen++; }
         foes = left;
+        { let o = null, d = 1e9; for (const e of enemies) if (e.alive) { const q = e.p.distanceTo(me.p); if (q < d) { d = q; o = e; } } FS.sound.other(d, o ? -(a5.subVectors(o.p, me.p).dot(a4.subVectors(o.v, me.v))) / Math.max(d, 1) : 0, o ? o.T.jet : true); }
         if (armed && me.alive) weapons(dt, input);
         if (on && !left && me.alive) { if ((waveT -= dt) <= 0) { waveT = 5; nextWave(); } }
         // the player's plane: broken parts change how it flies at once
@@ -901,8 +903,11 @@ void main() {
           text(near ? 'RELEASE' : onIt ? 'Fly toward the target' : 'Bomb lands here', x1, y1 - 28, near ? hot : amber);
         }
       }
-      if (!on && !foes) return;
-      const R = 62, x = 32 + R, y = h - 250;
+      combat.radar(g, S, h);
+    },
+    // round radar at the lower left: always there while flying
+    radar(g, S, h) {
+      const hot = '#E5533D', amber = '#E39A35', ink = '#F2EFE6', R = 62, x = 32 + R, y = h - 250;
       g.fillStyle = 'rgba(20,32,31,.45)'; g.strokeStyle = 'rgba(242,239,230,.5)'; g.lineWidth = 1.5;
       g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y, R / 2, 0, 7); g.stroke();
       g.fillStyle = ink; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 4, y + 5); g.lineTo(x - 4, y + 5); g.fill();

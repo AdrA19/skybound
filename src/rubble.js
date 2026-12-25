@@ -21,11 +21,29 @@
     if (!best || out.water) return; out.h += best;
     const nx = out.nx / out.ny - gx, nz = out.nz / out.ny - gz, l = 1 / Math.sqrt(nx * nx + nz * nz + 1); out.nx = nx * l; out.ny = l; out.nz = nz * l;
   }
-  function pitShape() {
-    const R = [0, 0.45, 0.86, 0.96, 1.06, 1.22, 1.5, WIDE], n = 32, pos = [], ix = [];
+  // from: 0 = the whole disc (far craters, painted), 1 = only the ring outside the hole
+  function pitShape(from) {
+    const R = from ? [0.985, 1.06, 1.22, 1.5, WIDE] : [0, 0.45, 0.86, 0.96, 1.06, 1.22, 1.5, WIDE], n = 32, pos = [], ix = [];
     R.forEach((r, k) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, u = r > 0.9 && r < 1.8 ? 0.8 + 0.4 * FS.C.hash2f(i, k, 5) : 1; pos.push(Math.cos(a) * r, rim(r) * u, Math.sin(a) * r); if (k) { const j = (i + 1) % n, a0 = (k - 1) * n; ix.push(a0 + i, a0 + j, k * n + j, a0 + i, k * n + j, k * n + i); } } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix); return g;
   }
+  // The bowl of a near crater: real, a little wider than the hole in the ground, with a skirt under its raised rim so no light comes through
+  function bowlShape() {
+    const R = [0, 0.16, 0.32, 0.48, 0.64, 0.78, 0.9, 1.02, 1.05], n = 32, pos = [], ix = [], y = r => r > 1.03 ? -0.35 : (r < 1 ? -DEEP * (1 - r * r) : 0) + rim(r);
+    R.forEach((r, k) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, u = k && k < 7 ? (FS.C.hash2f(i, k, 9) - 0.5) * 0.035 : 0; pos.push(Math.cos(a) * r, y(r) + u, Math.sin(a) * r); if (k) { const j = (i + 1) % n, a0 = (k - 1) * n; ix.push(a0 + i, k * n + j, a0 + j, a0 + i, k * n + i, k * n + j); } } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  }
+  function bowlMaterial() {
+    return FS.sky.patchLit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'bowl', vertexPars: '\nuniform vec3 uSunDir;\nvarying vec3 vD, vSun;\nvarying float vK;\n', vertexMain: `
+  mat3 cm = mat3(instanceMatrix); float cr = max(length(cm[0]), 1e-4); vD = position; vSun = transpose(cm) * uSunDir / cr; vK = instanceMatrix[3].x * 0.37;
+`, fragPars: '\nvarying vec3 vD, vSun;\nvarying float vK;\n' + EARTH, fragColor: `
+  float hr = length(vD.xz), hn = pitE(vD.xz * 5.0 + fract(vK) * 40.0);
+  vec3 soil = mix(vec3(0.03, 0.025, 0.02), vec3(0.17, 0.12, 0.076), smoothstep(0.15, 0.95, hr)) * (0.55 + 0.9 * hn);
+  vec2 e = vD.xz + vSun.xz * (-vD.y / max(vSun.y, 0.06)); soil *= 0.38 + 0.62 * (1.0 - smoothstep(0.9, 1.08, length(e)));
+  diffuseColor = vec4(soil, 1.0);
+` });
+  }
+  const EARTH = 'float pitH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat pitS(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(pitH(i), pitH(i + vec2(1.0, 0.0)), f.x), mix(pitH(i + vec2(0.0, 1.0)), pitH(i + vec2(1.0, 1.0)), f.x), f.y); }\nfloat pitE(vec2 p) { return 0.5 * pitS(p) + 0.3 * pitS(p * 2.7 + 5.0) + 0.2 * pitS(p * 7.3 + 11.0); }\n';
   function pitMaterial() {
     const m = new THREE.MeshLambertMaterial({}); m.blending = THREE.CustomBlending; m.depthWrite = false; m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -12;
     return FS.sky.patchLit(m, { key: 'pit', pull: true, vertexPars: '\nuniform vec3 uSunDir;\nvarying vec3 vD, vDir, vSun, vCx, vCz;\n', vertexMain: `
@@ -33,8 +51,8 @@
   vD = position; vCx = cm[0] / cr; vCz = cm[2] / cr;
   vDir = transpose(cm) * ((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition) / (cr * cr);
   vSun = transpose(cm) * uSunDir / cr;
-`, fragPars: '\nvarying vec3 vD, vDir, vSun, vCx, vCz;\nvec3 pitN;\n', fragColor: `
-  float pr = length(vD.xz), pa = atan(vD.z, vD.x), pn = fract(sin(dot(floor(vW.xz * 2.3), vec2(12.9898, 78.233))) * 43758.5453);
+`, fragPars: '\nvarying vec3 vD, vDir, vSun, vCx, vCz;\nvec3 pitN;\nfloat pitH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat pitS(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(pitH(i), pitH(i + vec2(1.0, 0.0)), f.x), mix(pitH(i + vec2(0.0, 1.0)), pitH(i + vec2(1.0, 1.0)), f.x), f.y); }\nfloat pitE(vec2 p) { return 0.5 * pitS(p) + 0.3 * pitS(p * 2.7 + 5.0) + 0.2 * pitS(p * 7.3 + 11.0); }\n', fragColor: `
+  float pr = length(vD.xz), pa = atan(vD.z, vD.x), pn = pitE(vD.xz * 6.0 + vCx.x * 40.0);
   pitN = vec3(0.0, 1.0, 0.0);
   vec3 soil = mix(vec3(0.15, 0.105, 0.066), vec3(0.075, 0.055, 0.038), 0.5 + 0.5 * sin(pa * 9.0 + pr * 7.0)) * (0.82 + 0.36 * pn);
   float palpha;
@@ -42,8 +60,8 @@
     vec3 d = normalize(vDir); float a = ${DEEP} * dot(d.xz, d.xz), b = 2.0 * ${DEEP} * dot(vD.xz, d.xz) - d.y, c = ${DEEP} * (pr * pr - 1.0) - vD.y;
     float t = -2.0 * c / max(b + sqrt(max(b * b - 4.0 * a * c, 0.0)), 1e-4); vec3 h = vD + d * t; float hr = length(h.xz);
     pitN = normalize(vec3(-2.0 * ${DEEP} * h.x, 1.0, -2.0 * ${DEEP} * h.z));
-    float hn = fract(sin(dot(floor(h.xz * 14.0), vec2(39.346, 11.135))) * 24634.6345);
-    soil = mix(vec3(0.03, 0.025, 0.02), vec3(0.17, 0.12, 0.076), smoothstep(0.15, 0.95, hr)) * (0.75 + 0.5 * hn) * (0.9 + 0.2 * step(0.5, fract(h.y * 9.0)));
+    float hn = pitE(h.xz * 5.0 + vCx.x * 40.0); pitN = normalize(pitN + vec3(pitS(h.xz * 9.0) - 0.5, 0.0, pitS(h.zx * 9.0 + 3.0) - 0.5) * 0.7);
+    soil = mix(vec3(0.03, 0.025, 0.02), vec3(0.17, 0.12, 0.076), smoothstep(0.15, 0.95, hr)) * (0.55 + 0.9 * hn);
     vec2 e = h.xz + vSun.xz * (-h.y / max(vSun.y, 0.06)); soil *= 0.38 + 0.62 * (1.0 - smoothstep(0.9, 1.08, length(e)));       // the far wall keeps the sun out
     palpha = 1.0;
   } else {
@@ -56,12 +74,17 @@
   const mt = new THREE.Matrix4(), qa = new THREE.Quaternion(), va = new V3(), vb = new V3(), UP = new V3(0, 1, 0), gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
   function crater(x, z, r) {
     if (!st) return; st.flat(x, z, gnd); if (gnd.water || gnd.h < 0.6) return;
-    for (const p of st.pits) if (Math.hypot(p.x - x, p.z - z) < 0.35 * p.r && r <= p.r * 1.2) { p.r = Math.min(p.r * 1.1, 16); st.moved = true; return; }                // the same place again: it grows
+    for (const p of st.pits) if (Math.hypot(p.x - x, p.z - z) < 0.35 * p.r && r <= p.r * 1.2) { p.r = Math.min(Math.max(p.r, r) * 1.05, 8); st.moved = true; return; }                // the same place again: it grows
     st.pits.push({ x, y: gnd.h, z, r, nx: gnd.nx, ny: gnd.ny, nz: gnd.nz }); if (st.pits.length > PITS) st.pits.shift(); st.moved = true;
   }
   function drawPits() {
-    let n = 0; for (const p of st.pits) { qa.setFromUnitVectors(UP, va.set(p.nx, p.ny, p.nz)); mt.compose(vb.set(p.x - FS.origin.x, p.y + 0.05, p.z - FS.origin.z), qa, va.set(p.r, p.r, p.r)); st.mesh.setMatrixAt(n++, mt); }
-    st.mesh.count = n; st.mesh.visible = n > 0; st.mesh.instanceMatrix.needsUpdate = true; st.moved = false;
+    const P = FS.sky.PIT, far = p => Math.hypot(p.x - st.cam.x, p.z - st.cam.z), near = st.pits.slice().sort((a, b) => far(a) - far(b)).filter((p, i) => i < 12 && far(p) < 2500), n = [0, 0, 0];
+    for (const p of st.pits) {
+      qa.setFromUnitVectors(UP, va.set(p.nx, p.ny, p.nz)); mt.compose(vb.set(p.x - FS.origin.x, p.y + 0.05, p.z - FS.origin.z), qa, va.set(p.r, p.r, p.r)); const k = near.includes(p);
+      if (k) { st.ring.setMatrixAt(n[1]++, mt); mt.elements[13] -= 0.05; st.bowl.setMatrixAt(n[2]++, mt); } else st.mesh.setMatrixAt(n[0]++, mt);
+    }
+    [st.mesh, st.ring, st.bowl].forEach((m, i) => { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true; });
+    if (P) { P.n.value = near.length; near.forEach((p, i) => P.at.value[i].set(p.x - FS.origin.x, p.z - FS.origin.z, (p.r * 0.985) ** 2)); } st.moved = false;
   }
 
   // ---------- cutting ----------
@@ -161,7 +184,7 @@
       else { a.v.multiplyScalar(0.985); b.v.multiplyScalar(0.985); }                                                       // resting on each other
       if (g.t > 3 && a.v.lengthSq() < 0.5 && b.v.lengthSq() < 0.5) { a.still += dt * 0.5; b.still += dt * 0.5; }
     } }
-    if (worst < -7 && g.t - g.boom > 0.35) { g.boom = g.t; const b = g.b[Math.floor(Math.random() * g.b.length)]; st.dust(b.p.x, b.p.y - b.h[1], b.p.z, 3, b.r * 2.4, 0.4, 0.37, 0.33); if (g.t < 3) FS.sound.thud(); }
+    if (worst < -7 && g.t - g.boom > 0.35) { g.boom = g.t; const b = g.b[Math.floor(Math.random() * g.b.length)]; st.dust(b.p.x, b.p.y - b.h[1], b.p.z, 3, b.r * 2.4, 0.4, 0.37, 0.33); if (g.t < 3) FS.sound.thud(Math.hypot(b.p.x - st.cam.x, b.p.y - st.cam.y, b.p.z - st.cam.z)); }
     return awake;
   }
   function place(g) { if (g.done) { g.mesh.position.set(g.x - FS.origin.x, g.y, g.z - FS.origin.z); return; } for (const b of g.b) { b.mesh.position.set(b.p.x - FS.origin.x, b.p.y, b.p.z - FS.origin.z); b.mesh.quaternion.copy(b.q); } }
@@ -184,12 +207,13 @@
     // from ground.js: the scene group, its material, its shape builder
     create(o) {
       if (st) for (const g of st.groups.slice()) drop(g);
-      st = Object.assign({ q: QUALITY[FS.quality] || QUALITY.medium, pits: [], groups: [], wait: [], live: 0, moved: false, cam: { x: 0, z: 0 }, c: 1, s: 0, ox: 0, oz: 0 }, o);
+      st = Object.assign({ q: QUALITY[FS.quality] || QUALITY.medium, pits: [], groups: [], wait: [], live: 0, moved: false, cam: { x: 0, y: 0, z: 0 }, c: 1, s: 0, ox: 0, oz: 0 }, o);
       const flat = st.flat = o.world.ground.dug || o.world.ground, own = st; o.world.ground = (x, z, out) => { flat(x, z, out); if (own.pits.length) dent(x, z, out); return out; }; o.world.ground.dug = flat;
       st.mesh = new THREE.InstancedMesh(pitShape(), pitMaterial(), PITS); st.mesh.frustumCulled = false; st.mesh.count = 0; st.mesh.visible = false; st.mesh.renderOrder = 2; st.group.add(st.mesh);
+      st.ring = new THREE.InstancedMesh(pitShape(1), st.mesh.material, 12); st.bowl = new THREE.InstancedMesh(bowlShape(), bowlMaterial(), 12); for (const m of [st.ring, st.bowl]) { m.frustumCulled = false; m.count = 0; m.visible = false; m.renderOrder = m === st.ring ? 2 : 0; st.group.add(m); } st.bowl.receiveShadow = true; st.sorted = 0;
     },
     update(cam, dt) {
-      if (!st) return; st.cam.x = cam.x; st.cam.z = cam.z; const far = FS.origin.x !== st.ox || FS.origin.z !== st.oz; if (st.moved || far) drawPits();
+      if (!st) return; st.cam.x = cam.x; st.cam.y = cam.y || 0; st.cam.z = cam.z; const far = FS.origin.x !== st.ox || FS.origin.z !== st.oz; if (st.pits.length && (st.sorted -= dt) <= 0) { st.sorted = 1; st.moved = true; } if (st.moved || far) drawPits();
       if (st.wait.length) { const t = performance.now(); do build(...st.wait.shift()); while (st.wait.length && performance.now() - t < 5); }
       for (const g of st.groups.slice()) {
         if (g.done) { if (far) place(g); continue; }

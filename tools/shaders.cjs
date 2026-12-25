@@ -1,6 +1,7 @@
 // Compiles every shader in a hidden browser and draws one still of the ground: node tools/shaders.cjs . [quality] [out.png] [height] [pitch] [km east] [km south]
 // Planes instead of ground: PLANES=f16,a320 node tools/shaders.cjs . medium out.png [turn] [height angle] [gear 0..1] [1 = flying, brakes out]
 // BURN=1 as well: hit and on fire
+// PIT=80 (without PLANES): craters 80 m ahead of the camera, buildings round them broken; WIDE = how far, WAIT = frames until the picture
 // HOV=1: the F-35B on its jets
 // NEAR=jet or NEAR=gun as well: close to the exhausts, or to the muzzles (marked); GUNAT=[[x,y,z]] marks other places
 // IN=1 as well: from the pilot's seat, [turn] [look up]
@@ -9,6 +10,7 @@
 const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process');
 const [,,root,quality='medium',out,height=60,pitch=-20,east=0,south=0]=process.argv,h=fs.readFileSync(root+'/index.html','utf8');
 const a=h.indexOf('// ===== main.js ====='),b=h.indexOf('</script>',a),dir=fs.mkdtempSync(path.join(os.tmpdir(),'fs-shaders-'));
+const main=fs.readFileSync(root+'/src/main.js','utf8');
 const mini=`(async()=>{const log=[];setTimeout(()=>fetch('/done',{method:'POST',body:log.join('\\n')+'\\nstopped after 70 s'}),70000);const say=s=>{log.push(s)};window.onerror=(m,f,l)=>say('ERROR '+m+' '+l);addEventListener('unhandledrejection',e=>say('ERROR '+(e.reason&&e.reason.stack||e.reason)));console.warn=(...x)=>say('warn '+x.join(' ').slice(0,300));
 FS.quality='${quality}';FS.fx=true;for(const e of document.body.children)e.style.display='none';document.body.insertAdjacentHTML('beforeend','<canvas id="v"></canvas>');
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('v'),antialias:'${quality}'==='low',preserveDrawingBuffer:true});renderer.setSize(960,540,false);
@@ -37,7 +39,12 @@ const t0=performance.now();while(FS.terrain.ready<1&&performance.now()-t0<40000)
 await FS.surfaces.pictures;say('world ready '+Math.round(performance.now()-t0)+' ms');
 for(let i=0;i<40;i++){step();await new Promise(r=>setTimeout(r,20))}
 if(${process.env.HIT?1:0}){const X=cam.x+Math.sin(.6)*${+(process.env.HIT||0)},Z=cam.z-Math.cos(.6)*${+(process.env.HIT||0)},Y=world.H(X,Z);FS.eject.create(scene,world);FS.eject.start(S,plane,true);FS.eject.p.set(X,Y+45,Z);FS.eject.t=9;FS.eject.open=1;FS.ground.blast(X,Y+2,Z,40,60);FS.ground.scorch(X,Z,14);for(let i=0;i<90;i++){step();FS.eject.update(0.016,0,0,FS.combat.puff);FS.combat.update(0.016,S,{},true);FS.combat.scale(540*camera.projectionMatrix.elements[5]/2);if(i%10===0)await new Promise(r=>setTimeout(r,8))}}
+if(${process.env.PIT?1:0}){const X=cam.x+Math.sin(.6)*${+(process.env.PIT||0)},Z=cam.z-Math.cos(.6)*${+(process.env.PIT||0)};FS.ground.crater(X,Z,7);FS.ground.scorch(X,Z,16);FS.ground.crater(X+22,Z-9,5);FS.ground.crater(X-19,Z-16,3.4);for(const c of FS.ground.state.cells.values())if(!c.wait&&c.mesh)for(let k=0;k<c.parts.length/9;k++){const x=c.parts[k*9]+c.x0,z=c.parts[k*9+1]+c.z0;if(Math.hypot(x-X,z-Z)<${+(process.env.WIDE||60)}){FS.ground.blast(x+4,c.parts[k*9+2]+1,z,12,90)}}for(let i=0;i<${+(process.env.WAIT||200)};i++){step();FS.combat.update(0.016,S,{},true)}}
 await FS.sky.compile(renderer,scene,camera);for(let i=0;i<3;i++){step();FS.sky.render(renderer,scene,camera)}
+if(${process.env.SHELF?1:0}){const ui={inv:{hidden:false}},mode='fly',$=()=>({hidden:false}),innerHeight=540,innerWidth=960,invBox=[],I=FS.craft.icon;let k=0;const put=(g,long,none)=>{const c=k%6,r=Math.floor(k/6);k++;const q={left:20+c*155,width:145,height:62,bottom:80+r*72};invBox.push({geo:g,long,none:!!none,sel:k===2||k===9,v:{getBoundingClientRect:()=>q}})};
+ put(I('gun','',20,true),true);put(I('gun','',30,false),true);for(const [kind,name] of [['heat','AIM-9 Sidewinder'],['radar','AIM-120 AMRAAM'],['radar','AIM-7 Sparrow'],['long','AIM-54 Phoenix'],['ground','AGM-65 Maverick'],['heat','R-73'],['radar','R-27'],['heat','Magic 2'],['radar','Super 530D'],['heat','MICA IR'],['radar','Meteor'],['heat','ASRAAM'],['heat','IRIS-T'],['heat','K-13'],['bomb','Mk 82 bomb'],['laser','GBU-49 guided bomb']])put(I(kind,name),true);put(I('flare'),false);put(I('jam'),true);put(I('heat','AIM-9 Sidewinder'),true,true);
+ ${main.slice(main.indexOf('  const shelf = {'),main.indexOf('  let invFor = null, invBox = [];'))}
+ FS.sky.render(renderer,scene,camera);for(let i=0;i<4;i++)drawShelf(0.4)}
 const flat=document.createElement('canvas');flat.width=960;flat.height=540;const fg=flat.getContext('2d');fg.fillStyle=getComputedStyle(document.body).backgroundColor;fg.fillRect(0,0,960,540);fg.drawImage(renderer.domElement,0,0,960,540);const gl=renderer.getContext(),e=gl.getError();say('programs '+renderer.info.programs.length+', draw calls '+renderer.info.render.calls+', triangles '+renderer.info.render.triangles+', gl error '+e);
 await fetch('/done',{method:'POST',body:log.join('\\n')+'\\n@@'+flat.toDataURL('image/png')})})();`;
 const page=h.slice(0,a)+mini+h.slice(b),exe=['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(f=>fs.existsSync(f));

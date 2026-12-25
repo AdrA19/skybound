@@ -29,9 +29,10 @@ button,input,select{font:inherit;color:inherit}
 #eng b{display:block;font-size:20px;font-weight:600}
 #thr{width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
 #thr div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}
-#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:104px;padding:7px 8px 5px;background:rgba(14,21,21,.55);border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv svg{display:block;width:86px;height:26px;margin:0 auto 3px;fill:var(--paper);stroke:none}#inv span{display:block;overflow:hidden;text-overflow:ellipsis}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);background:rgba(227,154,53,.24);box-shadow:0 0 0 1px var(--amber)}#inv .sel svg{fill:var(--amber)}#inv .none{opacity:.38}
-@media (max-width:900px){#inv div{width:76px}#inv svg{width:62px}#inv span{font-size:11px}}
-#arms{position:absolute;left:50%;bottom:184px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
+#view.film{filter:grayscale(1) contrast(1.25) brightness(1.05)}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.shots figure{margin:0;font-size:14px}.shots canvas{width:100%;border:1px solid var(--line)}
+#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:block;overflow:hidden;text-overflow:ellipsis}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
+@media (max-width:900px){#inv div{width:80px}#inv i{height:36px}#inv span{font-size:11px}}
+#arms{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
 #ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
@@ -200,7 +201,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button></div>
   </div>
   <div class="page" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
-  <div class="page" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
+  <div class="page" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>

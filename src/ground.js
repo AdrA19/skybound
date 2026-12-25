@@ -283,7 +283,7 @@
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), [m0, m1] = (FS.terrain && FS.terrain.morph) || [2.2, 2.8], leaf = FS.quality === 'low' || FS.quality === 'potato' ? 256 : 512;
     m.blending = THREE.CustomBlending; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4;       // like the runways
     return FS.sky.patchLit(m, {
-      key: 'road', pull: true, uniforms: { uPix, uRoadFar: uFar },
+      key: 'road', pull: true, pits: true, uniforms: { uPix, uRoadFar: uFar },
       vertexPars: `
 attribute vec4 aY;
 attribute vec4 aR;
@@ -748,7 +748,7 @@ void main() {
       tipOver(f, dt); if (Math.abs(f.x - cam.x) > 2500 || Math.abs(f.z - cam.z) > 2500) continue;
       qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); mt.compose(va.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z), qt, vb.set(f.h, f.h, f.h)); if (f.burnt) putMatrix(T, 0.035, 0.03, 0.025); else putMatrix(T, 0.05, 0.08, 0.03);
     }
-    for (const f of st.falling) { if (!f.done && tipOver(f, dt) && f.done) { dust(tip.x, tip.y + 2, tip.z, 8, 9, 0.36, 0.33, 0.28); FS.sound.thud(); later(0, tip.x, tip.y + 1, tip.z, 8, 14); if (f.piece) { qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.gone = FS.rubble.collapse({ x: f.x, y: f.y, z: f.z, rot: 0 }, f.piece, null, f.dx, f.dz, { q: qt.clone(), w: new V3(f.ax, 0, f.az).multiplyScalar(f.w * 0.5), v: new V3() }); f.piece = null; } } qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.mesh.position.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z); f.mesh.quaternion.copy(qt); f.mesh.visible = !f.gone && Math.abs(f.x - cam.x) < 7000 && Math.abs(f.z - cam.z) < 7000; }
+    for (const f of st.falling) { if (!f.done && tipOver(f, dt) && f.done) { dust(tip.x, tip.y + 2, tip.z, 8, 9, 0.36, 0.33, 0.28); FS.sound.thud(Math.hypot(tip.x - cam.x, tip.y - (cam.y || 0), tip.z - cam.z)); later(0, tip.x, tip.y + 1, tip.z, 8, 14); if (f.piece) { qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.gone = FS.rubble.collapse({ x: f.x, y: f.y, z: f.z, rot: 0 }, f.piece, null, f.dx, f.dz, { q: qt.clone(), w: new V3(f.ax, 0, f.az).multiplyScalar(f.w * 0.5), v: new V3() }); f.piece = null; } } qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.mesh.position.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z); f.mesh.quaternion.copy(qt); f.mesh.visible = !f.gone && Math.abs(f.x - cam.x) < 7000 && Math.abs(f.z - cam.z) < 7000; }
   }
   function smoke(cam, dt) {
     st.smokeT -= dt; if (st.smokeT > 0) return; st.smokeT = 0.4; let n = 0; const wind = 2.5;

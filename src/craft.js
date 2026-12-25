@@ -197,8 +197,29 @@
   // cut: { lo, hi } a box in the plane's own axes where the skin is left out, so that it does not stand in the cabin
   function lit(o, rough, cut) {
     const env = FS.sky.env, m = env ? new THREE.MeshStandardMaterial(Object.assign({ envMap: env, roughness: rough, metalness: 0 }, o)) : new THREE.MeshLambertMaterial(o);
-    return FS.sky.patchLit(m, cut ? { key: 'jetcut', uniforms: { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } }, vertexPars: '\nvarying vec3 vOwn;\n', vertexMain: '\n  vOwn = position;\n',
-      fragPars: '\nuniform vec3 uCutLo;\nuniform vec3 uCutHi;\nvarying vec3 vOwn;\n', fragColor: '\n  if (all(greaterThan(vOwn, uCutLo)) && all(lessThan(vOwn, uCutHi))) discard;\n' } : { key: 'jet' });
+    const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 } }, vert = '\n  vLp = position; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
+    return FS.sky.patchLit(m, { key: cut ? 'jetcut' : 'jet', uniforms: Object.assign({}, L, cut ? { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } } : {}), vertexPars: pars, vertexMain: vert,
+      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC;\nuniform float uLivM;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
+  if (uLivM > 0.5) {                              // new colours, but panel lines, rivets, dirt and everything black stay
+    vec3 lw = vec3(0.2126, 0.7152, 0.0722); float lum = dot(diffuseColor.rgb, lw), mean = lum;
+    #ifdef USE_MAP
+      mean = dot(texture2D(map, vMapUv, 5.0).rgb, lw);
+      #ifdef USE_COLOR
+        mean *= dot(vColor.rgb, lw);
+      #endif
+    #endif
+    float detail = clamp(lum / max(mean, 0.01), 0.6, 1.25), up = smoothstep(-0.45, 0.05, vLn); vec3 paint = mix(uLivB, uLivA, up);
+    if (uLivM > 2.5) paint = mix(paint, uLivC, smoothstep(0.0, 0.03, sin(vLp.z * 1.5 + abs(vLp.x) * 1.1) - 0.45));
+    else if (uLivM > 1.5) paint = mix(paint, uLivC, up * smoothstep(0.49, 0.52, livN(vLp * 0.62)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, paint * detail, smoothstep(0.012, 0.045, lum));
+  }
+` });
+  }
+  const LIVERY = 'float livH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat livN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(livH(i), livH(i + vec3(1, 0, 0)), f.x), mix(livH(i + vec3(0, 1, 0)), livH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(livH(i + vec3(0, 0, 1)), livH(i + vec3(1, 0, 1)), f.x), mix(livH(i + vec3(0, 1, 1)), livH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n';
+  // [name, top, underside, second colour, 1 = plain | 2 = camouflage | 3 = stripes]
+  const LIVERIES = { own: ['Standard'], white: ['White', '#E9EBEA', '#DDE1E1', '#E9EBEA', 1], winter: ['Winter camouflage', '#E4E8E8', '#C7CFD2', '#8E9BA1', 2], desert: ['Desert', '#C3A376', '#C9CCC6', '#8A6844', 2], jungle: ['Jungle', '#4F6138', '#A9AFA6', '#2E3A24', 2], night: ['Night black', '#17191B', '#141617', '#17191B', 1], navy: ['Navy blue', '#1F3A5F', '#C9CED0', '#1F3A5F', 1], aggressor: ['Blue aggressor', '#5F8FB8', '#A8BBC7', '#27415E', 2], display: ['Red display team', '#B3201C', '#B3201C', '#F1EFE8', 3], gold: ['Gold', '#C99A2E', '#B98A26', '#C99A2E', 1] };
+  function livery(P, id) {
+    const l = LIVERIES[id] || LIVERIES.own; P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } });
   }
   // Afterburner: three thin shells of glowing gas, one in the other. Blue and bright at the exhaust, orange further out, with the bright
   // knots of a supersonic jet in the middle. It has no end faces: it starts inside the exhaust and fades to nothing
@@ -628,6 +649,10 @@ void main() {
       const glass = q.k === 'glass', o = add(group, q.geo, glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
+      if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
+        const e = d.eye[2] + (d.skin === 'liner' ? 1.8 : 0.42), m = lit({ color: 0x14181a, side: THREE.BackSide }, 0.9, { lo: new THREE.Vector3(-99, -99, -99), hi: new THREE.Vector3(99, 99, e) });
+        p.back = add(group, q.geo, m, { at: q.at, cast: false }); p.back.receiveShadow = false; p.back.visible = false; p.back.userData.loose = true;
+      }
     }
     const k = d.skin === 'liner' ? (m.tip[0] > 25 ? 0.13 : 0.09) : 0.035, [x, y, z] = m.tip, high = d.high(0, d.eye[2] + 5.5);
     p.lamps = { nav: [lamp(group, 0xff2a1e, [-x, y, z], k), lamp(group, 0x22ff62, [x, y, z], k), lamp(group, 0xffffff, [m.end[0], m.end[1], m.end[2] + 0.02], k)],
@@ -802,9 +827,48 @@ void main() {
     g.color('#5B6265').rod([0, 0, -1.45], [0, 0, -1.2], 0.02, 0.065, 10);
     g.color('#C29A2E').rod([0, 0, -0.62], [0, 0, -0.56], 0.0665, 0.0665, 10); g.color('#6B4A2A').rod([0, 0, 0.2], [0, 0, 0.26], 0.0665, 0.0665, 10);
     g.color('#A9AFB1');
-    for (const [z0, z1, r] of [[-1.05, -0.8, 0.22], [1.05, 1.42, 0.3]]) g.box(-r, -0.006, z0, r, 0.006, z1).box(-0.006, -r, z0, 0.006, r, z1);
+    for (const [z0, z1, r] of [[-1.05, -0.8, 0.16], [1.05, 1.42, 0.22]]) g.box(-r, -0.006, z0, r, 0.006, z1).box(-0.006, -r, z0, 0.006, r, z1);
   }
-  const SIZE = { radar: [1.3, 1.3, 1.25], long: [2.4, 2.4, 1.35], ground: [2.2, 2.2, 0.9] };
+  // ---------- weapons with their true measures: they hang under the planes and turn in the inventory ----------
+  // l = length, r = radius of the body, fins = [front of the root, back, half span, how far the tip lies back], in metres from the nose. Hung as an X, as on the real rails
+  const STORES = {
+    'AIM-9 Sidewinder': { l: 3.0, r: 0.064, fins: [[0.36, 0.62, 0.19, 0.16], [2.5, 2.98, 0.315, 0.3]], tip: 0.1 }, 'AIM-120 AMRAAM': { l: 3.65, r: 0.089, fins: [[1.85, 2.35, 0.24, 0.42], [3.2, 3.5, 0.3, 0.2]], tip: 0.36 },
+    'AIM-7 Sparrow': { l: 3.66, r: 0.1, fins: [[1.25, 1.75, 0.5, 0.42], [3.05, 3.45, 0.4, 0.3]], tip: 0.45 }, Skyflash: { l: 3.66, r: 0.1, fins: [[1.25, 1.75, 0.5, 0.42], [3.05, 3.45, 0.4, 0.3]], tip: 0.45 },
+    'AIM-54 Phoenix': { l: 4.0, r: 0.19, fins: [[1.6, 3.25, 0.46, 1.1], [3.45, 3.85, 0.46, 0.1]], tip: 0.7 }, 'AGM-65 Maverick': { l: 2.49, r: 0.15, fins: [[0.95, 2.1, 0.36, 0.95], [2.2, 2.42, 0.3, 0.08]], tip: 0.14, eye: true },
+    'R-73': { l: 2.93, r: 0.085, fins: [[0.3, 0.5, 0.19, 0.12], [0.55, 0.78, 0.2, 0.14], [2.4, 2.82, 0.255, 0.22]], tip: 0.14 }, 'K-13': { l: 2.83, r: 0.064, fins: [[0.36, 0.62, 0.2, 0.2], [2.35, 2.8, 0.28, 0.3]], tip: 0.1 },
+    'R-27': { l: 4.08, r: 0.115, fins: [[0.75, 1.0, 0.2, 0.12], [1.5, 1.95, 0.39, -0.12], [3.35, 3.8, 0.385, 0.3]], tip: 0.5 }, 'Magic 2': { l: 2.75, r: 0.079, fins: [[0.32, 0.5, 0.16, 0.1], [0.55, 0.8, 0.22, 0.16], [2.3, 2.7, 0.33, 0.3]], tip: 0.14 },
+    'Super 530D': { l: 3.8, r: 0.131, fins: [[1.5, 3.05, 0.31, 1.0], [3.35, 3.7, 0.45, 0.2]], tip: 0.55 }, 'MICA IR': { l: 3.1, r: 0.08, fins: [[1.0, 2.4, 0.16, 0.5], [2.7, 3.02, 0.28, 0.2]], tip: 0.12 },
+    Meteor: { l: 3.65, r: 0.089, fins: [[3.2, 3.55, 0.31, 0.2]], tip: 0.4, inlets: true }, ASRAAM: { l: 2.9, r: 0.083, fins: [[2.55, 2.86, 0.225, 0.2]], tip: 0.1 }, 'IRIS-T': { l: 2.94, r: 0.064, fins: [[0.95, 2.2, 0.11, 0.4], [2.55, 2.9, 0.22, 0.2]], tip: 0.1 },
+  };
+  const KIND = { heat: 'AIM-9 Sidewinder', radar: 'AIM-120 AMRAAM', long: 'AIM-54 Phoenix', ground: 'AGM-65 Maverick' }, storeOf = (kind, name) => STORES[name] || STORES[KIND[kind]];
+  // Half the height and width it takes, hanging as an X
+  const reach = (kind, name, kg) => { if (kind === 'bomb' || kind === 'laser') return (kind === 'laser' ? 0.25 : 0.2) * Math.cbrt((kg || 227) / 227) * 1.02; const q = storeOf(kind, name); return Math.max(q.r + 0.04, Math.max(...q.fins.map(f => f[2])) * 0.72); };
+  function fin(g, a, z0, z1, r, half, back, thin) {                                        // one flat fin at angle a, both sides
+    const c = Math.cos(a), s = Math.sin(a), u = -s * thin, v = c * thin, tipA = z0 + (back > 0 ? back : 0), tipB = Math.max(tipA + 0.05, back > 0 ? z1 : z1 + back), p = [[r, z0], [half, tipA], [half, tipB], [r, z1]].map(([d, z]) => [c * d, s * d, z]);
+    g.poly(p.map(q => [q[0] + u, q[1] + v, q[2]]).reverse()); g.poly(p.map(q => [q[0] - u, q[1] - v, q[2]]));
+  }
+  function storeShape(g, kind, name) {
+    const q = storeOf(kind, name), z = v => v - q.l / 2, land = kind === 'ground', X = [0.25, 0.75, 1.25, 1.75].map(k => k * Math.PI), n = 14, ringAt = (v, r) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z(v)]); } return a; };
+    g.color(q.eye || q.tip < 0.13 ? '#1E2427' : '#D9D5C8').loft([ringAt(0, q.eye ? q.r * 0.55 : 0.006), ringAt(q.tip * 0.4, q.r * (q.eye ? 0.86 : 0.55)), ringAt(q.tip, q.r)], {});
+    g.color(land ? '#6B7257' : '#D3D7D6').loft([ringAt(q.tip, q.r), ringAt(q.l - 0.06, q.r)], {}).color('#3B4043').loft([ringAt(q.l - 0.06, q.r), ringAt(q.l, q.r * 0.8)], {}).color('#121415').loft([ringAt(q.l, q.r * 0.8), ringAt(q.l - 0.08, 0.004)], {});
+    for (const [at, w, c] of [[q.tip + 0.05, 0.05, '#4A5154'], [q.l * 0.33, 0.05, '#C9A227'], [q.l * 0.62, 0.05, '#6B3F22']]) g.color(c).loft([ringAt(at, q.r + 0.0015), ringAt(at + w, q.r + 0.0015)], {});
+    g.color(land ? '#7C8366' : '#AEB4B5'); for (const [a, b, half, back] of q.fins) for (const t of X) fin(g, t, z(a), z(b), q.r * 0.9, half, back, 0.006);
+    if (q.inlets) for (const s of [-1, 1]) g.color('#C2C7C6').box(s * 0.1 - 0.045, -0.13, z(1.7), s * 0.1 + 0.045, -0.03, z(3.4)).color('#15181A').box(s * 0.1 - 0.038, -0.125, z(1.69), s * 0.1 + 0.038, -0.036, z(1.72));
+  }
+  function guidedShape(g) {                                                        // a plain bomb with a seeker, steering fins and a longer tail; 227 kg
+    bombShape(g); g.color('#2A2F31').rod([0, 0, -1.62], [0, 0, -1.4], 0.03, 0.06, 12).color('#565E48').rod([0, 0, -1.4], [0, 0, -1.02], 0.06, 0.075, 12); g.color('#6D745A');
+    for (const k of [0.25, 0.75, 1.25, 1.75]) { fin(g, k * Math.PI, -1.36, -1.14, 0.05, 0.19, 0.12, 0.006); fin(g, k * Math.PI, 0.62, 1.2, 0.07, 0.25, 0.34, 0.007); }
+  }
+  const storeGeo = (kind, name) => kind === 'bomb' ? once('bomb', bombShape) : kind === 'laser' ? once('guided', guidedShape) : once('store' + (STORES[name] ? name : kind), g => storeShape(g, kind, name));
+  // Guns, flares and the jammer have no body under the wing: these are for the inventory only
+  function gunShape(g, mm, turning) {
+    const k = mm / 20, L = 1.9;
+    if (turning) { g.color('#8B9194'); for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2, x = Math.cos(t) * 0.085 * k, y = Math.sin(t) * 0.085 * k; g.color('#747B7E').rod([x, y, -L / 2 - 0.1], [x, y, 0.25], 0.028 * k, 0.028 * k, 8).color('#0D0F10').rod([x, y, -L / 2 - 0.105], [x, y, -L / 2 - 0.098], 0.019 * k, 0.019 * k, 8); } g.color('#5B6265'); for (const z of [-0.85, -0.4, 0.02]) g.rod([0, 0, z], [0, 0, z + 0.05], 0.135 * k, 0.135 * k, 18); g.color('#7F878A').rod([0, 0, 0.2], [0, 0, 0.62], 0.17 * k, 0.17 * k, 18).color('#50575A').rod([0, 0, 0.62], [0, 0, 0.8], 0.15 * k, 0.1 * k, 18); g.color('#9A7B32').rod([0.02, -0.33 * k, 0.12], [0.02, -0.33 * k, 0.95], 0.2 * k, 0.2 * k, 18); }
+    else { g.color('#747B7E').rod([0, 0, -1.05], [0, 0, 0.2], 0.036 * k, 0.05 * k, 14).color('#3C4245').rod([0, 0, -1.2], [0, 0, -1.02], 0.056 * k, 0.056 * k, 14).color('#0D0F10').rod([0, 0, -1.206], [0, 0, -1.198], 0.03 * k, 0.03 * k, 12); g.color('#7F878A').box(-0.09 * k, -0.1 * k, 0.15, 0.09 * k, 0.1 * k, 0.95).color('#50575A').box(-0.07 * k, 0.1 * k, 0.3, 0.07 * k, 0.15 * k, 0.75); g.color('#9A7B32'); for (let i = 0; i < 7; i++) g.rod([0.1 * k + i * 0.055 * k, -0.02 - i * i * 0.006, 0.38], [0.1 * k + i * 0.055 * k, -0.02 - i * i * 0.006, 0.66], 0.022 * k, 0.022 * k, 8); }
+  }
+  function flareShape(g) { g.color('#6F767A').box(-0.5, -0.28, -0.32, 0.5, 0.12, 0.32); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const x = -0.38 + i * 0.19, z = -0.2 + j * 0.2, up = (i + j) % 3 === 0 ? 0.14 : 0; g.color('#D8D2BF').rod([x, 0.1, z], [x, 0.16 + up, z], 0.068, 0.068, 12).color((i + j) % 3 === 0 ? '#E86A2C' : '#A8352A').rod([x, 0.16 + up, z], [x, 0.18 + up, z], 0.07, 0.06, 12); } }
+  function jamShape(g) { g.color('#8A9196').rod([0, 0, -0.9], [0, 0, 0.9], 0.2, 0.2, 18).color('#D8D3C4').rod([0, 0, -1.25], [0, 0, -0.9], 0.05, 0.2, 18).rod([0, 0, 0.9], [0, 0, 1.2], 0.2, 0.06, 18); g.color('#3C4245'); for (const z of [-0.6, 0, 0.6]) g.box(-0.03, 0.18, z - 0.07, 0.03, 0.42, z + 0.07); }
+  const icon = (kind, name, mm, turning) => kind === 'gun' ? once('gun' + mm + (turning ? 'r' : ''), g => gunShape(g, mm, turning)) : kind === 'flare' ? once('flares', flareShape) : kind === 'jam' ? once('jam', jamShape) : storeGeo(kind, name);
   function bombShape(g) {                                                          // 227 kg; others are scaled
     const st = [[-1.12, 0.01], [-1.0, 0.07], [-0.75, 0.125], [-0.4, 0.138], [0.2, 0.138], [0.6, 0.1], [0.95, 0.055]], ringAt = ([z, r]) => { const a = []; for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z]); } return a; };
     g.color('#4F5838').loft(st.map(ringAt), {}); g.color('#C2A02E').rod([0, 0, -0.7], [0, 0, -0.64], 0.133, 0.134, 12);
@@ -854,17 +918,29 @@ void main() {
     // Weapons: hung under the wings, or kept inside behind doors when the plane has a bay
     if (d.jets && !(d.racks || []).length) { const z = d.wing.a[2] + (d.wing.a[3] - d.wing.a[2]) * 0.22; P.store = doors(P, d, -0.62, 0.62, z - 1.9, z + 1.9, paint); P.storeAt = z; }
     if (K.VTOL && P.real) P.vt = liftFan(P, paint);
-    // One pair of places for every two things on board (arms.js), from the outside in; in a bay they are out of sight
-    const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], pairs = load.reduce((n, l) => n + (l[4] ? 0 : Math.ceil(l[1] / 2)), 0), root = Math.max(0.27 * tip, 1.15), most = Math.min((load.some(l => l[4] === 'tip') ? 0.74 : 0.84) * tip, root + pairs * 1.6); let pair = 0;
-    for (const [kind, n, , kg, where] of load) for (let q = 0; q < n; q++) {
-      const s = q & 1 ? 1 : -1, k = q >> 1, own = Array.isArray(where) ? where[Math.min(k, where.length - 1)] : where, rail = own === 'tip';
-      let x = s * (rail ? tip : Array.isArray(own) ? own[0] : pairs < 2 ? 0.45 * tip : mix(most, root, (pair + k) / (pairs - 1))), z = 0;
+    // One pair of places for every two things on board (arms.js), from the outside in; in a bay they are out of sight.
+    // Each place is as wide as what hangs there, keeps clear of its neighbour and of the wheels
+    const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], free = [];
+    for (const [kind, n, label, kg, where] of load) if (!where) for (let k = 0; k < Math.ceil(n / 2); k++) free.push({ kind, half: reach(kind, label, kg), x: 0 });
+    if (free.length) {
+      const gear = K.RETRACT ? Math.abs(K.WHEELS[1].x) : -9, wide = K.WHEELS[1].r * 0.7 + 0.12, end = (load.some(l => l[4] === 'tip') ? 0.8 : 0.88) * tip, need = free.reduce((q, f) => q + 2 * f.half + 0.14, 0), from = Math.max(0.27 * tip, 1.15), air = free.length > 1 ? clamp((Math.min(end, from + free.length * 1.6) - from - need) / (free.length - 1), 0, 1.1) : 0;
+      let x = free.length > 1 ? from : Math.max(from, 0.45 * tip) - free[0].half;
+      for (let i = free.length - 1; i >= 0; i--) { const f = free[i]; let c = x + f.half; if (Math.abs(c - gear) < wide + f.half) c = gear + wide + f.half; f.x = c; x = c + f.half + 0.14 + air; }
+      const over = free[0].x + free[0].half - end; if (over > 0) for (const f of free) if (f.x > gear + wide) f.x -= over * (f.x - gear) / Math.max(free[0].x - gear, 0.1);
+    }
+    let pair = 0;
+    for (const [kind, n, label, kg, where] of load) for (let q = 0; q < n; q++) {
+      const s = q & 1 ? 1 : -1, k = q >> 1, own = Array.isArray(where) ? where[Math.min(k, where.length - 1)] : where, rail = own === 'tip', half = reach(kind, label, kg);
+      let x = s * (rail ? tip : Array.isArray(own) ? own[0] : where ? 0.45 * tip : free[pair + k].x), z = 0;
       const t = P.real ? null : span(d.wing)(Math.min(Math.abs(x), d.wing.b[0])), c = t ? [t[2], t[3]] : d.chord(rail ? x * 0.97 : x) || [-1, 1];
       if (Array.isArray(own)) { z = own[1]; if (!own[0]) x = 0; if (!own[0]) z = s < 0 ? -3.2 : 1.6; } else if (rail) z = (P.real ? d.model.tip[2] : c[0]) + 0.2; else z = mix(c[0], c[1], 0.3) + 0.3;
-      const y0 = rail ? (P.real ? d.model.tip[1] : 0) : under(d, x, z), y = y0 > 8 ? -0.6 : y0, big = kind === 'bomb' || kind === 'laser', deep = rail ? 0.02 : big ? 0.24 + 0.2 * Math.cbrt((kg || 227) / 227) : Array.isArray(own) && Math.abs(x) < 1.6 ? 0.16 : kind === 'heat' ? 0.3 : 0.38;
-      const m = add(G, big ? once('bomb', bombShape) : once('missile', missileShape), M.parts, { at: [x + (rail ? s * 0.13 : 0), y - deep, z] }); if (big) m.scale.setScalar(Math.cbrt((kg || 227) / 227)); else m.scale.fromArray(SIZE[kind] || [1, 1, 1]);
+      const big = kind === 'bomb' || kind === 'laser', y0 = rail ? (P.real ? d.model.tip[1] : 0) : under(d, x, z);
+      let y = y0 > 8 ? -0.6 : y0; if (!rail) for (const a of [-half, 0, half]) for (const b of [-0.9, -0.3, 0.3, 0.9]) { const u = under(d, x + a, z + b); if (u < 8 && u > y - 0.6) y = Math.min(y, u); }      // the lowest skin above it
+      const deep = rail ? 0.02 : half + (big ? 0.12 : Array.isArray(own) && Math.abs(x) < 1.6 ? 0.03 : 0.08), at = [x + (rail ? s * 0.13 : 0), y - deep, z];
+      const m = add(G, storeGeo(kind, label), M.parts, { at }); if (big) m.scale.setScalar(Math.cbrt((kg || 227) / 227));
       if (own === 'own') m.userData.own = true;
-      if (d.jets && !rail && deep > 0.2 && own !== 'own') add(m, once('pylon', g => g.color('#7D868B').box(-0.03, 0.05, -0.55, 0.03, 0.34, 0.5)), M.parts, {}); if (q === n - 1 && !where) pair += Math.ceil(n / 2);
+      if (d.jets && !rail && own !== 'own' && deep > 0.16) { const h = deep + (y0 > 8 ? 0 : y0 - y) + 0.04; add(G, build(g => g.color('#7D868B').box(-0.03, 0.03, -0.5, 0.03, h, 0.55)), M.parts, { at }); }             // the pylon stays when the weapon has gone
+      if (q === n - 1 && !where) pair += Math.ceil(n / 2);
       spots.push(m);
     }
     if (A && A.gun && A.gun.pod) { const [x, y, z] = A.gun.at[0]; add(G, build(g => { g.color('#8A9196').rod([0, 0, 0.35], [0, 0, 3.6], 0.27, 0.27, 16).rod([0, 0, 0], [0, 0, 0.35], 0.14, 0.27, 16).rod([0, 0, 3.6], [0, 0, 4.4], 0.27, 0.06, 16); g.color('#2B2E30').rod([0, 0, -0.25], [0, 0, 0.05], 0.09, 0.09, 12); g.color('#7D868B').box(-0.05, 0.2, 1.2, 0.05, 0.75, 2.6); }), M.parts, { at: [x, y, z] }); }
@@ -930,11 +1006,12 @@ void main() {
     if (P.props) for (const q of P.props) q.update(S.crashed ? 0 : S.rpm, dt, cockpit);
     P.dash.visible = !!cockpit;
     if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
+    if (P.back) P.back.visible = !!cockpit;
     if (P.real) for (const m of P.hide) m.visible = !cockpit && !(P.empty && m === P.lid);
     if (P.pilot) P.pilot.visible = P.head.visible = P.frame.visible = P.canopy.visible = P.deck.visible = !cockpit;  // a clean view out, and room for the cockpit
     if (P.pilot && P.empty) P.pilot.visible = P.head.visible = P.canopy.visible = P.frame.visible = false;     // ejected
     if (cockpit) P.inside.update(S, dt);
   }
 
-  FS.craft = { D, create, body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  FS.craft = { D, LIVERIES, livery, icon, reach, under, create, body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();

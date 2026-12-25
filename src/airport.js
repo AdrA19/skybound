@@ -189,7 +189,7 @@ vec4 fsPavement() {
     m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4;
     const age = 0.15 + 0.7 * FS.C.hash2f(a.cx, a.cz, 61);
     return FS.sky.patchLit(m, {
-      key: good ? 'pave' : 'pavePlain', pull: true,
+      key: good ? 'pave' : 'pavePlain', pull: true, pits: true,
       uniforms: FS.surfaces.tileUniforms({
         uDigits, uRunway: { value: new THREE.Vector4(a.L, a.W, a.cls, age) },
         uEnds: { value: new THREE.Vector3(a.numA, a.numB, world.aimPoint(a)) },
@@ -390,7 +390,7 @@ vec4 fsPavement() {
     const uCam = { value: new THREE.Vector2() }, uPad = { value: new THREE.Vector2() }, uRect = { value: [] };
     for (let i = 0; i < RECTS; i++) uRect.value.push(new THREE.Vector4());
     const mat = FS.sky.patchLit(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), {
-      key: 'grass', uniforms: { uCam, uPad, uRect },
+      key: 'grass', pits: true, uniforms: { uCam, uPad, uRect },
       vertexPars: `
 attribute vec3 aG;
 uniform vec2 uCam;

@@ -2,19 +2,20 @@
 // const G = require('./world.cjs')(root, {seed, quality, worker}); G.FS, G.THREE, G.W, G.scene, G.look(cam, frames), G.draw(file, eye, to, opts)
 const fs = require('fs'), vm = require('vm'), zlib = require('zlib');
 module.exports = function (root, o = {}) {
-  const rd = f => fs.readFileSync(root + '/' + f, 'utf8'), h = rd('index.html'), js = h.slice(h.lastIndexOf('<script>\nconst THREE') + 9, h.indexOf('// ===== core.js ====='));
+  const rdb = f => fs.readFileSync(root + '/vendor/models/' + f), rd = f => fs.readFileSync(root + '/' + f, 'utf8'), h = rd('index.html'), js = h.slice(h.lastIndexOf('<script>\nconst THREE') + 9, h.indexOf('// ===== core.js ====='));
   const ctx = new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => ctx, set: (t, k, v) => (t[k] = v, true) });
   const blobs = [], waiting = [];
-  const g = { console: { log: console.log, warn: o.loud ? console.warn : () => {} }, performance, setTimeout, structuredClone, navigator: { hardwareConcurrency: 4 }, addEventListener() {}, document: { createElement: () => ({ style: {}, getContext: () => ctx, width: 1, height: 1 }), createElementNS: () => ({ style: {} }) } };
+  const g = { console: { log: console.log, warn: o.loud ? console.warn : () => {} }, performance, setTimeout, structuredClone, TextDecoder, navigator: { hardwareConcurrency: 4 }, addEventListener() {}, document: { getElementById: () => null, createElement: () => ({ style: {}, getContext: () => ctx, width: 1, height: 1 }), createElementNS: () => ({ style: {} }) } };
   g.self = g.window = g; vm.createContext(g);
   if (o.worker) {                                        // a stand-in worker: its own empty context, copies of the messages
     g.Blob = function (parts) { this.text = parts.join(''); }; g.URL = { createObjectURL: b => (blobs.push(b.text), 'b' + (blobs.length - 1)), revokeObjectURL() {} };
     g.Worker = class { constructor(u) { const w = this, c = { performance, console }; c.self = c; c.postMessage = d => waiting.push(() => w.onmessage && w.onmessage({ data: structuredClone(d) })); vm.createContext(c); vm.runInContext(blobs[+u.slice(1)], c); this.c = c; G.workers.push(this); } postMessage(d) { const m = structuredClone(d); waiting.push(() => { const t = performance.now(); this.c.onmessage({ data: m }); this.ms = (this.ms || 0) + performance.now() - t; }); } terminate() {} };
   }
   const G = { workers: [], waiting, pump(n = 1e9) { while (waiting.length && n-- > 0) waiting.shift()(); } };
-  vm.runInContext(js + ['core', 'flight', 'surfaces', 'terrain', 'airport', 'ground', 'rubble', 'plane', 'cockpit', 'cockpits', 'craft', 'hangar', 'arms', 'damage'].map(f => rd('src/' + f + '.js')).join('\n') + `
+  vm.runInContext(js + ['core', 'flight', 'surfaces', ...(o.models ? ['models'] : []), 'terrain', 'airport', 'ground', 'rubble', 'plane', 'cockpit', 'cockpits', 'craft', 'hangar', 'arms', 'damage'].map(f => rd('src/' + f + '.js')).join('\n') + `
 FS.quality=${JSON.stringify(o.quality || 'medium')};FS.fx=true;FS.origin={x:0,z:0};{const U=new Proxy({},{get:()=>({value:0})});FS.sky={patchLit:m=>m,env:null,night:0,hour:12,U,HAZE_UNIFORMS:[],GLSL_HAZE:'',makeTerrainMaterial:()=>new THREE.MeshLambertMaterial(),makeAirportLights:()=>new THREE.Group()}}FS.sound=new Proxy({},{get:()=>()=>{}});
 ` + rd('src/combat.js') + '\nglobalThis.FS=FS;globalThis.THREE=THREE;', g);
+  if (o.models) for (const f of fs.readdirSync(root + '/vendor/models')) if (f.endsWith('.bin')) { const b = zlib.gunzipSync(rdb(f)); g.FS.models.put(f.slice(0, -4), b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }
   const { FS, THREE } = g, W = FS.C.makeWorld(FS.C.hashStr(o.seed || 'heron-maple-123')), scene = new THREE.Scene(); Object.assign(G, { FS, THREE, W, scene });
   if (!o.bare) { FS.terrain.create(scene, W, W.seed); FS.airports.create(scene, W); }
   else FS.terrain = { ready: 1, treesIn: () => null, cell: () => null, touch() {}, morph: [2.2, 2.8], viewRadius: 24000 };

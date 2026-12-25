@@ -34,24 +34,26 @@
     const comp = ctx.createDynamicsCompressor();
     master = ctx.createGain(); master.gain.value = volume;
     N.ears = ctx.createBiquadFilter(); N.ears.type = 'lowpass'; N.ears.frequency.value = 20000;                    // hearing fades before sight does
+    N.air = ctx.createBiquadFilter(); N.air.type = 'lowpass'; N.air.frequency.value = 20000;                       // between the ear and the own plane
     master.connect(N.ears).connect(comp).connect(ctx.destination);
     N.breath = null;
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
+    N.air.connect(master);
     // Propeller: blade beat with overtones, a second engine slightly off, and air chopped by the blades
     N.low = ctx.createBiquadFilter(); N.low.type = 'lowpass'; N.low.Q.value = 0.9;
-    N.eng = ctx.createGain(); N.eng.gain.value = 0; N.low.connect(N.eng).connect(master);
+    N.eng = ctx.createGain(); N.eng.gain.value = 0; N.low.connect(N.eng).connect(N.air);
     N.a = osc('sawtooth', N.low, 0.5); N.b = osc('sawtooth', N.low, 0.35); N.c = osc('triangle', N.low, 0.7);
     N.chop = hiss('bandpass', 700, 0.7);
     N.chopDepth = osc('sine', N.chop.node.gain, 0);
     // Jet: rumble (replaced by the recording when there is one), turbine whine, afterburner
     N.rumble = hiss('lowpass', 500); N.burn = hiss('lowpass', 180);
-    N.whine = osc('sine', master, 0); N.whine2 = osc('triangle', master, 0);
+    N.whine = osc('sine', N.air, 0); N.whine2 = osc('triangle', N.air, 0);
     N.wind = hiss('bandpass', 500); N.roll = hiss('lowpass', 140); N.stall = hiss('lowpass', 60);
     N.breath = hiss('bandpass', 850, 1.2);
-    N.motor = osc('sawtooth', master, 0); N.motor.f.value = 210;
+    N.motor = osc('sawtooth', N.air, 0); N.motor.f.value = 210;
     const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 900; hf.connect(master);
     N.horn = osc('square', hf, 0); N.horn.f.value = 430;
 
@@ -61,7 +63,7 @@
         if (name === 'jet') {
           const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
           s.buffer = b; s.loop = true; f.type = 'lowpass'; g.gain.value = 0;
-          s.connect(f).connect(g).connect(master); s.start();
+          s.connect(f).connect(g).connect(N.air); s.start();
           N.jet = { rate: s.playbackRate, f: f.frequency, g: g.gain };
         }
       }).catch(e => console.warn('sound ' + name + ' could not be read', e));
@@ -75,27 +77,35 @@
   }
 
   // ---------- one-off sounds ----------
+  // Distance: the sound arrives later (340 m/s), quieter, and the air takes the high tones out first. Everything started inside fn goes that way
+  let bus = null, late = 0;
+  const loss = d => 1 / (1 + Math.pow(d / 260, 1.35)), dull = d => 350 + 17000 * Math.exp(-d / 850);
+  function from(d, fn) {
+    if (!ready()) return; if (!(d > 25)) { fn(); return; } const v = loss(d); if (v < 0.006) return;
+    const g = ctx.createGain(), f = ctx.createBiquadFilter(); g.gain.value = v; f.type = 'lowpass'; f.frequency.value = dull(d); f.connect(g).connect(master);
+    bus = f; late = Math.min(d / 340, 14); try { fn(); } finally { bus = null; late = 0; } setTimeout(() => { f.disconnect(); g.disconnect(); }, 1000 * Math.min(d / 340, 14) + 9000);
+  }
   function clip(name, vol, rate, len) {
     const c = clips[name];
     if (!c) return false;
-    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + late;
     s.buffer = c.b; s.playbackRate.value = rate || 1; g.gain.value = vol;
     if (len) { g.gain.setValueAtTime(vol, t + len * 0.5); g.gain.linearRampToValueAtTime(0, t + len); }
-    s.connect(g).connect(master); s.start(t, c.at); if (len) s.stop(t + len);
+    s.connect(g).connect(bus || master); s.start(t, c.at); if (len) s.stop(t + len);
     return true;
   }
   function burst(freq, len, vol, type, to) {             // noise through a filter that can slide to another pitch
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime + late;
     s.buffer = noise; s.loop = true; f.type = type || 'bandpass'; f.frequency.setValueAtTime(freq, t);
     if (to) f.frequency.exponentialRampToValueAtTime(to, t + len);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + len);
+    s.connect(f).connect(g).connect(bus || master); s.start(t, Math.random()); s.stop(t + len);
   }
   function tone(type, f0, f1, len, vol, wait) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + (wait || 0);
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + late + (wait || 0);
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
-    o.connect(g).connect(master); o.start(t); o.stop(t + len + 0.02);
+    o.connect(g).connect(bus || master); o.start(t); o.stop(t + len + 0.02);
   }
   const wide = (a, b) => a + (b - a) * Math.random();
   // A loop of single shots at the gun's real rate: 100 a second runs together into a buzz, 25 a second still hammers. Bigger shells sound deeper
@@ -113,9 +123,12 @@
   let clock = 0, pulse = 0, crunched = 0, thumped = 0;
 
   // ---------- every frame ----------
-  function update(S, dt, cockpit) {
+  // away: metres from the ear to the plane, outside views only
+  let own = 1;
+  function update(S, dt, cockpit, away) {
     if (!ready()) return;
-    const K = S.spec, jet = K.jet, live = S.crashed ? 0 : 1, inside = cockpit ? 0.6 : 1, p = Math.max(S.eng, 0.8 * (S.rev || 0));
+    const gone = cockpit ? 0 : Math.max(0, (away || 0) - 45); own = 1 / (1 + Math.pow(gone / 95, 1.25)); set(N.air.frequency, 900 + 19000 * Math.exp(-gone / 260), 0.1);
+    const K = S.spec, jet = K.jet, live = (S.crashed ? 0 : 1) * own, inside = cockpit ? 0.6 : 1, p = Math.max(S.eng, 0.8 * (S.rev || 0));
     const burn = K.TAB ? Math.max(0, p - 0.8) * 5 : 0, blade = Math.max(8, ok(S.rpm, 700) / 30);
     set(N.a.f, blade); set(N.b.f, blade * (K.KIND === 'prop' && K.RETRACT ? 1.013 : 1.004)); set(N.c.f, blade / 2);
     set(N.low.frequency, (cockpit ? 240 : 480) + 1000 * p);
@@ -163,23 +176,30 @@
       if (!ready()) return; const key = `${mm}/${rate}`, t = ctx.currentTime; let G = guns[key];
       if (!G) { G = guns[key] = { b: rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
       if (!G.s || t > G.until + 0.2) { if (G.s) { G.s.stop(); G.s.disconnect(); } G.s = ctx.createBufferSource(); G.s.buffer = G.b; G.s.loop = true; G.s.connect(G.g); G.s.start(t); }
-      G.s.playbackRate.setValueAtTime(0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime(Math.min(0.72, 0.34 + mm * 0.012), t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
+      G.s.playbackRate.setValueAtTime(0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime(Math.min(0.72, 0.34 + mm * 0.012) * own, t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
     },
-    whoosh(v) {                                          // missile leaving
-      if (!ready() || v < 0.02) return;
+    whoosh(v, d) {                                       // missile leaving
+      if (!ready() || v < 0.02) return; if (d > 25) { from(d, () => this.whoosh(v)); return; }
       const a = clip('missile', 0.8 * v), b = clip('launch', 0.5 * v);
       if (!a && !b) { burst(400, 1.6, 0.8 * v, 'bandpass', 2600); burst(120, 0.5, 0.8 * v, 'lowpass'); }
     },
     flare() { if (ready()) for (let i = 0; i < 3; i++) setTimeout(() => { if (ready()) { burst(500, 0.07, 0.5, 'lowpass'); burst(3500, 0.5, 0.12, 'highpass'); } }, i * 90); },
-    boom(v) {
-      if (!ready()) return;
+    boom(v, d) {
+      if (!ready()) return; if (d > 25) { const k = v * (d < 900 ? 1.5 : 2.2); from(d, () => this.boom(d < 900 ? Math.max(k, 0.6) : Math.min(k, 0.5))); return; }
       const near = v > 0.55;
       if (!clip(near ? 'boom' : 'far', near ? v : Math.min(1, v * 1.6), wide(0.85, 1.1))) { burst(320, 1.9, 1.3 * v, 'lowpass', 45); if (near) burst(900, 0.5, 0.6 * v); }
       if (near) tone('sine', 90, 28, 0.7, 0.6 * v);      // the punch
     },
-    thud() { if (ready()) { burst(420, 0.14, 0.9, 'lowpass', 120); tone('triangle', wide(500, 900), 220, 0.18, 0.2); } },
+    thud(d) { if (d > 25) { from(d, () => this.thud()); return; } if (ready()) { burst(420, 0.14, 0.9, 'lowpass', 120); tone('triangle', wide(500, 900), 220, 0.18, 0.2); } },
     crunch() { if (!ready() || ctx.currentTime - crunched < 0.09) return; crunched = ctx.currentTime; burst(520, 0.25, 0.9, 'lowpass', 90); tone('triangle', wide(300, 900), wide(120, 260), 0.22, 0.25); burst(2600, 0.12, 0.35); },
-    flak(v) { if (!ready() || ctx.currentTime - thumped < 0.05) return; thumped = ctx.currentTime; burst(wide(170, 260), 0.35, 0.8 * v, 'lowpass', 60); if (v > 0.5) burst(1500, 0.08, 0.35 * v); },
+    flak(v, d) { if (d > 25) { from(d, () => this.flak(v * 1.6)); return; } if (!ready() || !late && ctx.currentTime - thumped < 0.05) return; thumped = ctx.currentTime; burst(wide(170, 260), 0.35, 0.8 * v, 'lowpass', 60); if (v > 0.5) burst(1500, 0.08, 0.35 * v); },
+    // somebody else's gun: a short rattle
+    shots(d, mm) { from(Math.max(26, d), () => { for (let i = 0; i < 3; i++) burst(wide(500, 900) * 20 / mm, 0.07, 0.8, 'lowpass', 90); }); },
+    // The nearest other plane: d metres away, closing with c m/s. Higher tone while it comes, lower when it leaves
+    other(d, c, jet) {
+      if (!ready()) return; if (!N.oth) { N.oth = hiss('bandpass', 400, 0.6); N.othT = osc('sawtooth', master, 0); }
+      const v = d < 6000 ? loss(d * 0.75) : 0, pitch = 340 / Math.max(120, 340 - Math.max(-300, Math.min(200, c))); set(N.oth.g, v * (jet ? 0.8 : 0.25), 0.12); set(N.oth.f, (jet ? 520 : 300) * pitch * (0.4 + 0.6 * Math.exp(-d / 1500)), 0.12); set(N.othT.g, jet ? 0 : v * 0.16, 0.12); set(N.othT.f, 95 * pitch, 0.12);
+    },
     alarm() { if (ready()) for (let i = 0; i < 6; i++) tone('square', i & 1 ? 980 : 1480, i & 1 ? 980 : 1480, 0.09, 0.09, i * 0.11); },      // a missile has left the ground
     release() { if (ready()) { tone('square', 240, 90, 0.05, 0.16); burst(300, 0.1, 0.6, 'lowpass', 90); } },                                       // the rack lets a missile go
     steam() { if (ready()) { burst(5200, 0.9, 0.22, 'highpass'); tone('square', 380, 330, 0.2, 0.08); tone('square', 380, 330, 0.2, 0.08, 0.26); } },
