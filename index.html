@@ -205,7 +205,9 @@ button,input,select{font:inherit;color:inherit}
     fly.appendChild(pic(23 * vm, 10 * vm, function (g) { var k = 21 * vm / 200; g.translate(vm, 2 * vm); g.rotate(-0.06); g.scale(k, k); all('#loadF path').forEach(function (p) { g.fillStyle = p.getAttribute('fill'); g.fill(new Path2D(p.getAttribute('d'))); }); }));
     var h = L.querySelector('h1'), size = parseFloat(getComputedStyle(h).fontSize) / u, name = h.textContent, font = '600 ' + size + 'px "JetBrains Mono",Consolas,monospace';
     function title() { h.textContent = ''; h.setAttribute('aria-label', name); h.appendChild(pic(size * 5.4, size * 1.25, function (g) { g.font = font; g.fillStyle = '#f2efe6'; g.textBaseline = 'top'; g.fillText(name, 0, size * 0.1); })); }
-    title(); if (document.fonts && document.fonts.load) document.fonts.load(font, name).then(title, function () { /* the first one stays */ });
+    // JetBrains Mono for every word here. The title is painted once the font is there, never in another one
+    L.style.fontFamily = '"JetBrains Mono",Consolas,monospace'; h.style.visibility = 'hidden';
+    var show = function () { title(); h.style.visibility = ''; }; if (document.fonts && document.fonts.load) document.fonts.load(font, name).then(show, show); else show();
   }
   if (big) try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { el('load').classList.remove('px'); }
   function key(m, a) { var c = String(own[a] || a); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys
@@ -93905,6 +93907,21 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     for (let k = 0; k < len; k++) top = Math.max(top, Math.abs(o[k])); for (let k = 0; k < len; k++) o[k] *= 0.95 / top;
     return out;
   }
+  // The A-10's gun: 65 heavy shells a second melt into one raw, deep BRRRT. Every shot is a crack and a few short ringing tones, slightly uneven;
+  // together they are driven hard, so that it growls instead of hammering
+  function brrrt(o, sr) {
+    const len = o.length, n = Math.round(len / sr * 65), step = len / n, take = Math.round(0.05 * sr), R = [[98, 0.02, 0.6], [196, 0.016, 0.8], [390, 0.013, 1], [720, 0.01, 1], [1300, 0.007, 0.85], [2400, 0.004, 0.55]];
+    for (let i = 0; i < n; i++) {
+      const at = Math.round(i * step + (Math.random() - 0.5) * 0.0011 * sr) + len, loud = 0.8 + Math.random() * 0.4, off = 0.97 + Math.random() * 0.06; let low = 0;
+      for (let k = 0; k < take; k++) { const t = k / sr; let x = 0; for (const [f, d, a] of R) x += Math.sin(6.2832 * f * off * t) * a * Math.exp(-t / d); const w = Math.random() * 2 - 1; low += (w - low) * 0.35; x += w * 0.7 * Math.exp(-t / 0.0016) + low * 0.75 * Math.exp(-t / 0.012); o[(at + k) % len] += x * loud; }
+    }
+    let top = 1e-4; for (let k = 0; k < len; k++) { o[k] = Math.tanh(o[k] * 1.15); top = Math.max(top, Math.abs(o[k])); } for (let k = 0; k < len; k++) o[k] *= 0.95 / top;
+  }
+  let brrtT = 0, brrtFrom = 0;
+  // When it stops: the roar rolls back from the land, and the barrels run down
+  function brrtEnd(v, held) {
+    if (!ready()) return; const k = v * Math.min(1, 0.35 + held * 0.6); burst(520, 1.9, 0.75 * k, 'lowpass', 60); burst(210, 2.8, 0.7 * k, 'lowpass', 40); late = 0.28; burst(340, 1.7, 0.4 * k, 'lowpass', 50); late = 0; tone('sawtooth', 210, 55, 0.9, 0.035 * v);
+  }
   let clock = 0, pulse = 0, crunched = 0, thumped = 0;
 
   // ---------- every frame ----------
@@ -93958,10 +93975,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     beep(freq, len) { if (ready()) { tone('square', freq, freq, len + 0.05, 0.07); tone('sine', freq * 2, freq * 2, len + 0.05, 0.05); } },
     // One kind of gun fires during this frame. rate = rounds per second, spin = 0..1 for rotary guns
     gun(mm, rate, spin) {
-      if (!ready()) return; const key = `${mm}/${rate}`, t = ctx.currentTime; let G = guns[key];
-      if (!G) { G = guns[key] = { b: rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
+      if (!ready()) return; const key = `${mm}/${rate}`, t = ctx.currentTime, big = mm === 30 && rate === 65; let G = guns[key];
+      if (big) { if (brrtT) clearTimeout(brrtT); else brrtFrom = t; const v = own; brrtT = setTimeout(() => { brrtT = 0; brrtEnd(v, t - brrtFrom); }, 130); }
+      if (!G) { G = guns[key] = { b: big ? (() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2.4), ctx.sampleRate); brrrt(b.getChannelData(0), ctx.sampleRate); return b; })() : rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
       if (!G.s || t > G.until + 0.2) { if (G.s) { G.s.stop(); G.s.disconnect(); } G.s = ctx.createBufferSource(); G.s.buffer = G.b; G.s.loop = true; G.s.connect(G.g); G.s.start(t); }
-      G.s.playbackRate.setValueAtTime(0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime(Math.min(0.72, 0.34 + mm * 0.012) * own, t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
+      G.s.playbackRate.setValueAtTime(0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime((big ? 1.05 : Math.min(0.72, 0.34 + mm * 0.012)) * own, t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
     },
     whoosh(v, d) {                                       // missile leaving
       if (!ready() || v < 0.02) return; if (d > 25) { from(d, () => this.whoosh(v)); return; }
@@ -94895,22 +94913,18 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     el.hidden = !cfg.help; el.className = cfg.mini ? 'low' : '';
     if (!cfg.help) return;
     const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
-    // In the plane: what this plane can do now. In the missile camera: what the missile can do
-    const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys', pair = (a, b) => `${k(a)} / ${k(b)}`;
+    // Short: about ten lines, only what counts at this moment. Everything else stands on the Controls page
+    const k = keyName, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys', pair = (a, b) => `${k(a)} / ${k(b)}`;
     if (watching()) {
-      if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m);
-      add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(pair('Equal', 'Minus'), 'zoom (hold)');
-      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(mice ? 'Left click' : k('KeyE'), 'fire another', C.armed && C.missiles > 0); add(k('Tab'), 'next weapon', C.stores.length > 1); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
-      add(pair('ArrowUp', 'ArrowDown'), 'plane: throttle'); add(k('KeyO'), 'back to the plane');
-    } else if (spy.on) { add('Mouse', 'aim the camera'); add('Left click', 'take a picture'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'close the camera'); }
+      if (steered()) add(mice ? 'Mouse' : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m); add(pair('WheelUp', 'WheelDown'), 'zoom');
+      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(k('KeyO'), 'back to the plane');
+    } else if (spy.on) { add('Left click', 'take a picture'); add(k('Enter'), 'close the camera'); }
     else {
       if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(pair('ArrowUp', 'ArrowDown'), 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
-      else { add('Mouse', 'steer', mice); add(pair('KeyW', 'KeyS'), 'nose down / up'); add(pair('KeyA', 'KeyD'), 'bank'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(pair('ArrowLeft', 'ArrowRight'), 'rudder'); add(k('KeyH'), 'hover', !!K.VTOL); }
-      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
-      add(k('KeyJ'), 'call enemies', C.armed && C.fight && !C.on && !startOpts.mission); add(k('Comma'), C.fight ? 'fighting off' : 'fighting on', C.armed); add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyO'), 'missile camera', C.armed);
-      add(k('Space'), S.onGround ? 'brakes' : 'air brake'); add(k('ShiftLeft'), 'reverse thrust', !!K.REV && low); add(k('KeyG'), 'landing gear', !!K.RETRACT && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('KeyU'), 'cobra (hold)', !!K.COBRA && !S.onGround);
-      add(k('KeyL'), 'all lights'); add(k('KeyC'), 'change view'); add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'spy camera', startOpts.type === 'sr71');
-      add(k('Slash'), 'autopilot', !S.onGround); add(k('KeyM'), 'map, route, marker'); add(k('KeyN'), 'next airport'); add(k('Period'), 'later in the day'); add(k('KeyR'), 'restart'); add(k('Backspace'), 'eject (hold)', !S.onGround);
+      else { add(mice ? 'Mouse' : steerKeys(), 'steer'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
+      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
+      add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('Space'), 'brakes', low);
+      add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
     }
     add(k('KeyP'), 'pause, all controls'); add(k('KeyI'), 'hide this');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
