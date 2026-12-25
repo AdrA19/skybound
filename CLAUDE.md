@@ -59,6 +59,8 @@
 - F-35B: `vtol`, `jets` in flight.js (`S.hov`, `S.jv`), `nozzle`, `liftFan` in craft.js; `tools/hover.cjs`.
 - `src/rubble.js`: craters (real holes through `FS.sky.PIT`, dent in `world.ground`) and collapsing buildings; `tools/rubble.cjs`. `PIT=26` with shaders.cjs draws craters.
 - Weapons: `STORES` in craft.js has true sizes; stations are spaced in `create`; `tools/racks.cjs` must show no problems. Inventory is drawn in 3D by `drawShelf` in main.js (`SHELF=1`).
+- Planes rolling onto their back (user report): mouse steering rolled over to pull toward points below. Now `upright` in main.js limits the bank; `node tools/smoke.cjs . flip-f16` must show 0 %. No delays inside the steering loop.
+- Mouse wheel = keys `WheelUp` / `WheelDown` in `ACTIONS`.
 - View distance: `cfg.sight` / `FS.sight` (1, 1.5, 2.2; standard 1.5) stretches terrain.js `settings()` and ground.js. Cockpit near plane 0.1 in the wide view.
 - `loft()` in the mesh builder always faces outward: walls seen from inside need `innerWall` (craft.js).
 - Combat has two different calls: `choose(kind)` (missions) and `equip(index)` (inventory). Never add a method with a name that exists.

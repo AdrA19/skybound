@@ -93743,10 +93743,10 @@ void main() {
       const off = mouse() ? ((aim.h - cur.hdg / DEG + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI : 0; input.vr = on ? clamp((axis('ArrowRight', 'ArrowLeft') || pad.r) + off * 1.6, -1, 1) : 0;
       if (on && mouse() && axis('ArrowRight', 'ArrowLeft')) aim.h = cur.hdg / DEG;
     }
-    // The darker it gets, the weaker and later the hands; out cold there is nothing. Afterwards the strength comes back in about three seconds
+    // The darker it gets, the weaker and later the hands (only weaker with the mouse: a delay inside that steering would make it swing and roll over); out cold there is nothing. Afterwards the strength comes back in about three seconds
     const able = cur.out > 0 ? 0 : 1 - clamp((cur.dim - 0.25) / 0.7, 0, 1); grip = able < grip ? able : Math.min(able, grip + dt * 0.33);
     if (grip < 0.999) {
-      const w = grip * grip * (3 - 2 * grip), lag = 1 - Math.exp(-dt / (0.03 + 1.1 * (1 - w))), rest = cur.spec.fbw || mouse() ? 1 : null;
+      const w = grip * grip * (3 - 2 * grip), lag = 1 - Math.exp(-dt / (0.03 + (mouse() || auto ? 0 : 1.1 * (1 - w)))), rest = cur.spec.fbw || mouse() ? 1 : null;
       for (const k of ['e', 'a', 'r']) { weak[k] += (input[k] * w - weak[k]) * lag; input[k] = weak[k]; }
       const nz = input.nz == null ? rest : rest + (input.nz - rest) * w; if (nz != null) { weak.nz += (nz - weak.nz) * lag; input.nz = weak.nz; }
       input.thr = clamp(weak.thr + (input.thr - weak.thr) * w, 0, 1); for (const k of ['vf', 'vs', 'vy', 'vr']) if (input[k]) input[k] *= w;
@@ -93828,6 +93828,13 @@ void main() {
     const power = clamp(input.thr + ((auto.v - c.ias) * 0.03 - (c.ias - (auto.was ?? c.ias)) / Math.max(dt, 1e-3) * 0.02) * dt * 2, 0.05, K.TAB ? 0.8 : 1); auto.was = c.ias; input.thr = power;
     if (!mouse()) camAim.h = aim.h; input.e = 0; return steer(dt, 0);
   }
+  // Mouse and autopilot never roll the plane onto its back by themselves: past the limit the stick goes against the roll, and an inverted plane is
+  // turned upright the short way. Only aiming steeply up or down (a loop, a dive), a fighter aiming far away from its nose, or the bank keys go further
+  function upright(c, a, off) {
+    const free = Math.max(clamp((Math.abs(led.p) - 1) / 0.25, 0, 1), clamp((Math.abs(c.pitch) - 58) / 14, 0, 1)); if (free >= 1) return a;
+    const lim = (c.spec.fbw ? 78 : 66) + (c.spec.fighter ? 62 * clamp((off - 0.75) / 0.5, 0, 1) : 0), damp = c.w.z * 0.3, right = clamp((lim - c.bank) * 0.05 + damp, -1, 1), left = clamp((-lim - c.bank) * 0.05 + damp, -1, 1);
+    return a + (clamp(a, Math.min(left, right), Math.max(left, right)) - a) * (1 - free);
+  }
   function steer(dt, rud) {
     const c = cur, fast = c.spec.fbw;
     aimQ.set(c.q.x, c.q.y, c.q.z, c.q.w);
@@ -93860,7 +93867,7 @@ void main() {
     const near = 1 - Math.min(1, off / 0.27);
     input.e = clamp(e, -1, 1);
     const roll = clamp(clamp(x * (3.4 + 2.2 * (1 - calm.busy)), -1, 1) * (1 - near) + tilt * 1.2 * near + c.w.z * 0.35, -1, 1);
-    input.a += (roll - input.a) * (1 - Math.exp(-dt * 9));
+    input.a += (roll - input.a) * (1 - Math.exp(-dt * 9)); input.a = upright(c, input.a, off);
     return clamp(x * 4, -0.45, 0.45) * near + clamp((c.beta || 0) * 2, -0.4, 0.4) * (1 - near);   // feet: point the nose when close, else keep the ball centred
   }
   // Planes with a flight computer: work out which way and how hard the path must bend, roll the lift there, ask for that load.
@@ -93902,6 +93909,7 @@ void main() {
     const wide = clamp((off - 0.25) / 0.4, 0, 1), up = Math.max(u, 0.9 * G) * (1 - wide) + u * wide;
     const turn = Math.atan2(r, up) * clamp(K.PMAX * (0.85 + 0.45 * still), 1.2, 3.2 + 1.7 * still) * Math.min(1, Math.hypot(up, r) / (0.7 * G));
     input.a += (clamp(turn / K.PMAX, -0.7 - 0.3 * still, 0.7 + 0.3 * still) - input.a) * (1 - Math.exp(-dt * (10 + 8 * still)));      // eases into and out of a roll
+    input.a = upright(c, input.a, off);
     input.nz = u / G;
     input.e = clamp((input.nz - 1) / (K.GMAX - 1), -1, 1);
   }
