@@ -623,8 +623,8 @@
     parts.throttle.position.z = PANEL_Z + 0.03 + 0.06 * (1 - (S.thr || 0));
 
     M.dial.emissiveIntensity = M.horizon.emissiveIntensity = M.white.emissiveIntensity = M.orange.emissiveIntensity = 0.16 + 0.3 * (FS.sky.night || 0);
-    lights.beacon.visible = t % 1.2 < 0.12;
-    lights.left.visible = lights.right.visible = t % 1.4 < 0.05;
+    lights.beacon.visible = !FS.unlit && t % 1.2 < 0.12;
+    lights.left.visible = lights.right.visible = !FS.unlit && t % 1.4 < 0.05;
     instruments(S, dt, rpm);
   }
 

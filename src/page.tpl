@@ -250,7 +250,7 @@ button,input,select{font:inherit;color:inherit}
 <canvas id="mini" width="330" height="330" hidden></canvas>
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
-  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p id="atlasR"></p></header>
+  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p>Marker: right click any other place. You see it from everywhere, through hills too. Right click it again to remove it.</p><p id="atlasR"></p></header>
   <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
 </section>
 
@@ -277,6 +277,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="page" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
     <div class="row">
       <label>Start <select id="from"><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
+      <label>Region <select id="region"><option value="">Home, green land</option><option value="desert">Desert</option><option value="snow">Snow land</option><option value="ocean">Ocean and islands</option></select></label>
       <label>Airport <select id="port"></select></label>
       <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour a minute; in missions four times slower)</label>
       <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>

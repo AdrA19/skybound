@@ -122,7 +122,7 @@
   let settle = 0, waited = 0;                  // seconds left to wait for ground after a jump
   let acc = 0, last = 0, landingSeen = 0;
   const input = { e: 0, a: 0, r: 0, thr: 0, brake: 1, flap: 0, trim: 0 };
-  let holdBrake = true, light = false, target = home, targetPinned = false;
+  FS.unlit = false; let holdBrake = true, light = false, target = home, targetPinned = false;
   const near = [];
   // A tree, a building or the ground touched the plane at body point b. Outer parts break off and the flight goes on.
   F.onStrike = (s, b) => {
@@ -158,7 +158,7 @@
     if (!respawn) { target = startOpts.airport; targetPinned = false; }
     camSnap = true; noteUntil = 0; settle = 6;
     FS.sound.reset(cur);
-    if (!respawn) FS.map.newFlight();
+    if (!respawn) { FS.map.newFlight(); FS.unlit = light = false; }
     wasDown = cur.onGround; upFor = 0; maxG = 1;
   }
 
@@ -180,7 +180,7 @@
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold). Missile camera: self-destruct'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Comma', 'Fighting on / off']]],
-    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   const phys = a => cfg.binds[a] || a, NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
@@ -241,7 +241,7 @@
       case 'KeyU':
         if (!S.spec.COBRA) note('No cobra', 'Only fighter jets can do it.', 4);
         break;
-      case 'KeyL': light = !light; break;
+      case 'KeyL': FS.unlit = !FS.unlit; light = !FS.unlit; note(FS.unlit ? 'Lights off' : 'All lights on', '', 2); break;
       case 'Period': hourNow = (hourNow + 1.5) % 24; FS.sky.setHour(hourNow); note(hourText(hourNow), '', 2); break;
       case 'KeyO': shotCam.on = !shotCam.on; shotCam.auto = false; shotCam.m = null; shotCam.hold = 0; look.x = look.y = 0; if (shotCam.on) { if (FS.combat.mine) watch(FS.combat.mine); } else { shotCam.no = 1e9; const l = FS.combat.flying; shotCam.no = l.length ? l[l.length - 1].no : 0; aimAtNose(); } camSnap = true; note(shotCam.on ? 'Missile camera on' : 'Missile camera off', shotCam.on ? 'Follows every missile and bomb you fire. The plane flies straight on meanwhile' : '', 4); break;
       case 'BracketLeft': nextShot(); break;
@@ -800,11 +800,19 @@
     const R = plane.rig, k = 84 / Math.max(R.dim.x, R.dim.z), x0 = innerWidth - 90, y0 = innerHeight - 210;
     R.plan((x, z, size, left) => { ovX.fillStyle = left > 0.95 ? 'rgba(242,239,230,.75)' : left > 0.05 ? 'rgba(255,193,99,.9)' : 'rgba(229,83,61,.9)'; ovX.fillRect(x0 + x * k, y0 + z * k, size * k + 0.5, size * k + 0.5); });
   }
+  // The marker from the map (right click): seen from everywhere, through hills too; at the edge of the picture when it lies outside
+  function pin() {
+    const p = FS.map.marker; if (!p) return; const from = watching() && shotCam.m ? shotCam.m.p : S.p, d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z), o = project(p.x, p.y, p.z, mark), w = innerWidth, h = innerHeight; let x = o.x, y = o.y, out = false;
+    if (!o.front || x < 40 || x > w - 40 || y < 70 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 70), Math.abs(ay) / (h / 2 - 120)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; out = true; }
+    ovX.lineWidth = 2; ovX.strokeStyle = 'rgba(19,28,27,.8)'; ovX.fillStyle = '#FF5FA8'; ovX.beginPath(); ovX.moveTo(x, y); ovX.lineTo(x - 8, y - 14); ovX.arc(x, y - 18, 9, Math.PI - 0.4, 0.4); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.fillStyle = '#131C1B'; ovX.beginPath(); ovX.arc(x, y - 18, 3, 0, 7); ovX.fill();
+    if (!out) { ovX.strokeStyle = 'rgba(255,95,168,.45)'; ovX.beginPath(); ovX.moveTo(x, y - 28); ovX.lineTo(x, Math.max(0, y - 150)); ovX.stroke(); }
+    ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.lineWidth = 3; ovX.strokeStyle = 'rgba(10,16,16,.65)'; ovX.fillStyle = '#FF9CCB'; const t = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; ovX.strokeText(t, x, y + 17); ovX.fillText(t, x, y + 17);
+  }
   function overlay(dt) {
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
+    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
@@ -843,18 +851,22 @@
     el.hidden = !cfg.help; el.className = cfg.mini ? 'low' : '';
     if (!cfg.help) return;
     const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
-    // Short: only what counts at this moment. Everything else stands on the Controls page
-    const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys';
+    // In the plane: what this plane can do now. In the missile camera: what the missile can do
+    const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys', pair = (a, b) => `${k(a)} / ${k(b)}`;
     if (watching()) {
-      if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m); add('Right click', 'look around (hold)', mice && steered());
-      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyO'), 'back to the plane');
-    } else if (spy.on) { add('Left click', 'take a picture'); add(k('Enter'), 'close the camera'); }
+      if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m);
+      add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(pair('Equal', 'Minus'), 'zoom (hold)');
+      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(mice ? 'Left click' : k('KeyE'), 'fire another', C.armed && C.missiles > 0); add(k('Tab'), 'next weapon', C.stores.length > 1); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
+      add(pair('ArrowUp', 'ArrowDown'), 'plane: throttle'); add(k('KeyO'), 'back to the plane');
+    } else if (spy.on) { add('Mouse', 'aim the camera'); add('Left click', 'take a picture'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'close the camera'); }
     else {
-      if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
-      else { add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
-      add(mice ? 'Left click' : `${k('KeyQ')} / ${k('KeyE')}`, 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
-      add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(`${k('KeyF')} / ${k('KeyV')}`, 'flaps', low); add(k('Space'), 'brakes', low);
-      add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
+      if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(pair('ArrowUp', 'ArrowDown'), 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
+      else { add('Mouse', 'steer', mice); add(pair('KeyW', 'KeyS'), 'nose down / up'); add(pair('KeyA', 'KeyD'), 'bank'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(pair('ArrowLeft', 'ArrowRight'), 'rudder'); add(k('KeyH'), 'hover', !!K.VTOL); }
+      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed);
+      add(k('KeyJ'), 'call enemies', C.armed && C.fight && !C.on && !startOpts.mission); add(k('Comma'), C.fight ? 'fighting off' : 'fighting on', C.armed); add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyO'), 'missile camera', C.armed);
+      add(k('Space'), S.onGround ? 'brakes' : 'air brake'); add(k('ShiftLeft'), 'reverse thrust', !!K.REV && low); add(k('KeyG'), 'landing gear', !!K.RETRACT && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('KeyU'), 'cobra (hold)', !!K.COBRA && !S.onGround);
+      add(k('KeyL'), 'all lights'); add(k('KeyC'), 'change view'); add(mice ? 'Right click' : k('KeyB'), 'look around (hold)'); add(pair('WheelUp', 'WheelDown'), 'zoom'); add(k('Enter'), 'spy camera', startOpts.type === 'sr71');
+      add(k('Slash'), 'autopilot', !S.onGround); add(k('KeyM'), 'map, route, marker'); add(k('KeyN'), 'next airport'); add(k('Period'), 'later in the day'); add(k('KeyR'), 'restart'); add(k('Backspace'), 'eject (hold)', !S.onGround);
     }
     add(k('KeyP'), 'pause, all controls'); add(k('KeyI'), 'hide this');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
@@ -891,7 +903,7 @@
     if (invFor !== C.stores || invBox.plan !== p) {
       invFor = C.stores; invBox = []; invBox.plan = p; el.replaceChildren();
       const box = (geo, name, long) => { const d = document.createElement('div'), v = document.createElement('i'), n = document.createElement('b'), t = document.createElement('span'); t.textContent = name; const aid = name === 'Flares' || name === 'Jammer'; if (aid || invBox.length < 6) { const u = document.createElement('u'); u.textContent = keyName(aid ? 'KeyX' : 'Digit' + (invBox.length + 1)); if (aid) u.className = 'key'; d.append(u); } d.append(v, n, t); el.append(d); const e = { d, v, n, t, key: '', geo, long, sel: false, none: false }; invBox.push(e); return e; }, I = FS.craft.icon; shelf.at = 0;
-      invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); const turn = C.stores.map(s => s.K.drop ? 0 : s.K.g), best = Math.max(0, ...turn); C.stores.forEach((s, i) => { if (!turn[i]) return; const e = make('em', `turns ${turn[i]} g`); if (turn[i] === best && turn.some(g => g && g < best)) { e.className = 'best'; e.textContent = `most agile, ${turn[i]} g`; } invBox.stores[i].d.append(e); }); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
+      invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); const turn = C.stores.map(s => s.K.drop ? 0 : s.K.g), best = Math.max(0, ...turn); C.stores.forEach((s, i) => { if (!turn[i]) return; invBox.stores[i].d.append(make('em', `${C.topSpeed(s.K).toLocaleString('en')} km/h`)); const e = make('em', `turns ${turn[i]} g`); if (turn[i] === best && turn.some(g => g && g < best)) { e.className = 'best'; e.textContent = `most agile, ${turn[i]} g`; } invBox.stores[i].d.append(e); }); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
     }
     if (gunUp && !gunIn()) gunUp = false;
     const show = (e, n, sel, none) => { e.sel = sel; e.none = none; const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
@@ -1048,15 +1060,17 @@
   const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   // Free flight
-  const ports = [];
+  const ports = [], landAt = () => $('region').value ? world.regions(0, 0).find(q => q.kind === $('region').value) : null;
+  $('region').onchange = () => drawFree();
   function drawFree() {
     const K = F.SPECS[cfg.plane][0]; $('freeP').textContent = `You fly the ${K.name}. Choose another plane in the hangar. Lift off at ${kts(K.VR)} knots.`;
-    const sel = $('port'), was = sel.value; sel.textContent = ''; world.airportsNear(home.x, home.z, 40000, ports);
-    const list = ports.filter(a => !K.liner || a.paved && a.L >= 1000).slice(0, 14); if (!list.length) list.push(field());
+    const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
+    const list = ports.filter(a => (!K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
+    if (!list.length) { if (land) { const e = make('option', 'None here, starts in the air'); e.value = ''; sel.append(e); return; } list.push(field()); }
     for (const a of list) { const e = make('option', `${a.name}, ${a.L} m${a.paved ? '' : ' grass'}`); e.value = a.id; sel.append(e); }
     const f0 = field(); sel.value = list.some(a => a.id === was) ? was : f0.id; if (sel.selectedIndex < 0) sel.selectedIndex = 0;
   }
-  $('bFree').onclick = () => { const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); };
+  $('bFree').onclick = () => { const land = landAt(); if (land && !$('port').value) { fly(withPlane({ airport: null, mode: 'air', x: land.x, z: land.z, hdg: 0 })); return; } const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); };
 
   // Hangar: choosing a plane shows it behind the menu at once
   function setPlane(k) {
@@ -1253,6 +1267,7 @@
       if (acc >= H) acc = 0;
       F.lerp(prev, cur, acc / H, S);
       FS.map.explore(dt, cur);
+      if ((landT -= dt) <= 0) { landT = 2; const k = world.regionAt(cur.p.x, cur.p.z); if (k !== landWas) { landWas = k; note({ desert: 'Desert', snow: 'Snow land', ocean: 'Ocean' }[k] || 'Green land', { desert: 'Dunes and dry mountains', snow: 'Firs, ice and snow', ocean: 'Open water and islands' }[k] || 'Fields, forests and towns', 4); } }
       FS.missions.update(dt, cur);
       if (doneAt && clock > doneAt) missionOver();
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
@@ -1309,7 +1324,7 @@
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
-  let wakeT = 0, wasCold = false, seenWas = '1.00';
+  let landT = 3, landWas = 'green', wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
   let compiling = false, shaders = false, finishing = false, loadTick = 0;
   function loading() {

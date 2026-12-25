@@ -877,16 +877,33 @@ void main() {
   vec2 side = vec2(0.62 * smoothstep(0.15, 1.0, open), 0.75 * (1.0 - open)) * exp(-e * 0.95);
   gl_FragColor = vec4(mix(vec2(open * open * open * (0.42 * exp(-d * 1.7) + 0.4 * exp(-d * d * 16.0)), (1.0 - open) * exp(-d * 1.2)), side, uOut), 0.0, 1.0);       // r: light, g: shade in the streaks
 }`),
-      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 } }, `
+      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 }, uHeatN: { value: 0 }, uHeatT: { value: 0 }, uHeatA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uHeatB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } }, `
 uniform sampler2D tSrc, tGlow, tRays;
 uniform vec2 uTexel;
 uniform vec3 uRayCol;
-uniform float uShade;
+uniform float uShade, uHeatT;
+uniform int uHeatN;
+uniform vec4 uHeatA[6], uHeatB[6];      // A: from, to (height of the picture = 1); B: radius there and there, strength
+float hH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hH(i), hH(i + vec2(1, 0)), f.x), mix(hH(i + vec2(0, 1)), hH(i + vec2(1, 1)), f.x), f.y); }
+// Hot air bends the light: behind every exhaust the picture shimmers, streaming away with the gas
+vec2 shimmer(vec2 uv) {
+  vec2 sum = vec2(0.0); float asp = uTexel.y / uTexel.x; vec2 p = vec2(uv.x * asp, uv.y);
+  for (int i = 0; i < 6; i++) {
+    if (i >= uHeatN) break;
+    vec2 a = uHeatA[i].xy, d = uHeatA[i].zw - a; float l = max(length(d), 0.0001); vec2 e = d / l, q = p - a; float along = dot(q, e), t = clamp(along / l, 0.0, 1.0), r = mix(uHeatB[i].x, uHeatB[i].y, t), side = dot(q, vec2(-e.y, e.x)), out1 = max(0.0, max(-along, along - l));
+    float k = exp(-(side * side + out1 * out1 * 2.0) / (r * r) * 1.1) * (1.0 - 0.75 * t) * uHeatB[i].z; if (k < 0.01) continue;
+    vec2 g = vec2(along / r * 1.5 - uHeatT * 6.0, side / r * 2.0);
+    sum += (vec2(hN(g), hN(g + 17.3)) - 0.5 + 0.5 * (vec2(hN(g * 2.3 + 5.1), hN(g * 2.3 + 41.7)) - 0.5)) * k * min(r * 0.42, 0.016);
+  }
+  return vec2(sum.x / asp, sum.y);
+}
 void main() {
-  vec3 c = max(textureLod(tSrc, vUv, 0.0).rgb, vec3(0.0));
+  vec2 hu = uHeatN > 0 ? vUv + shimmer(vUv) : vUv;
+  vec3 c = max(textureLod(tSrc, hu, 0.0).rgb, vec3(0.0));
   // Crisper edges: a little of the difference to the neighbours, never more than a quarter of their brightness.
-  vec3 near = 0.25 * (max(textureLod(tSrc, vUv + vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, vUv - vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0))
-    + max(textureLod(tSrc, vUv + vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, vUv - vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)));
+  vec3 near = 0.25 * (max(textureLod(tSrc, hu + vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, hu - vec2(uTexel.x, 0.0), 0.0).rgb, vec3(0.0))
+    + max(textureLod(tSrc, hu + vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, hu - vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)));
   c = max(c + 0.45 * clamp(c - near, -0.25 * near, 0.25 * near), vec3(0.0));
   c += textureLod(tGlow, vUv, 0.0).rgb * 0.07;
   vec2 ray = 0.25 * (textureLod(tRays, vUv + vec2(-1.5, -1.5) * uTexel, 0.0).rg + textureLod(tRays, vUv + vec2(1.5, -1.5) * uTexel, 0.0).rg
@@ -954,6 +971,17 @@ void main() {
     }
     p.last.uniforms.uShade.value = 0.62 * ray; p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(ray * (0.24 + 0.22 * Math.max(0, Math.min(1, (28 - sky.elevation) / 24))));          // strongest while the sun is low
 
+    // Hot air behind the exhausts, as strips on the screen. From in front the plane itself hides it
+    const L = p.last.uniforms, once = new Set(), hot = heat.filter(h => !once.has(h.m) && once.add(h.m) && h.m.parent && h.m.parent.visible !== false); let hn = 0; L.uHeatT.value = performance.now() / 1000 % 600;
+    for (const h of hot) { tv.setFromMatrixPosition(h.m.matrixWorld); h.d = tv.distanceTo(camera.position); } hot.sort((a, b) => a.d - b.d);
+    for (const h of hot) {
+      if (hn > 5 || h.d > 1500) break; const M = h.m.matrixWorld.elements, x = M[12], y = M[13], z = M[14], s = Math.hypot(M[8], M[9], M[10]) || 1, dx = M[8] / s, dy = M[9] / s, dz = M[10] / s;
+      const front = ((x - camera.position.x) * dx + (y - camera.position.y) * dy + (z - camera.position.z) * dz) / Math.max(h.d, 1), k = h.k * Math.max(0, Math.min(1, (0.75 - front) / 0.4)); if (k < 0.02) continue;
+      const spot = (q, v) => { tv.set(x + dx * q, y + dy * q, z + dz * q).applyMatrix4(camera.matrixWorldInverse); if (tv.z > -0.6) return 0; v[0] = (0.5 - 0.5 * tv.x * e[0] / tv.z) * e[5] / e[0]; v[1] = 0.5 - 0.5 * tv.y * e[5] / tv.z; return 0.5 * e[5] / -tv.z; }, A = [0, 0], B = [0, 0], ka = spot(h.r * 0.8, A);
+      let far = h.len, kb = spot(far, B); while (!kb && far > h.r * 1.5) { far *= 0.6; kb = spot(far, B); } if (!ka || !kb || ka * h.r < 0.0015) continue;
+      L.uHeatA.value[hn].set(A[0], A[1], B[0], B[1]); L.uHeatB.value[hn].set(Math.min(0.5, h.r * 1.5 * ka), Math.min(0.5, h.r * 3 * kb), k, 0); hn++;
+    }
+    L.uHeatN.value = hn;
     let bad = false;
     try {
       if (!p.checked) renderer.debug.onShaderError = () => { bad = true; };
@@ -983,7 +1011,11 @@ void main() {
     for (const t of [p.main, p.rays, ...p.glow]) t.dispose();
   }
 
+  const heat = [];                                             // filled anew for every picture by craft.js
   function render(rn, sc, camera) {
+    try { renderAll(rn, sc, camera); } finally { heat.length = 0; }
+  }
+  function renderAll(rn, sc, camera) {
     if (post) {
       try { drawPost(sc, camera); return; } catch (err) { stopPost(err); }
     }
@@ -1155,7 +1187,7 @@ void main() {
   }
 
   const sky = {
-    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, small, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small, compile, setHour, makeTerrainMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };

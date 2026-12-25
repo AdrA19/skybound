@@ -934,7 +934,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     use(rig, racks) { arms = racks || null; me.rig = rig; me.reach = rig ? rig.dim.length() * 0.52 : 6; },
     // for missions: n fighters, how = 'hunt' | 'pass'
     send(n, how) { for (let i = 0; i < n; i++) spawn(i, n, how || 'hunt'); roamT = 1e9; },
-    lead(e, out) { return leadPoint(e, out); }, boom, clear, debris, flash,
+    lead(e, out) { return leadPoint(e, out); }, boom, clear,
+    // top speed of a missile fired at 900 km/h, to the nearest 50 km/h
+    topSpeed(K) { let v = 275; for (let t = 0; t < K.burn; t += 0.02) v += (K.push - K.drag * v * v) * 0.02; return Math.round(v * 3.6 / 50) * 50; }, debris, flash,
     // how far the picture shakes now (radians); add: a new push
     jolt(dt, add) { if (add) shake = Math.max(shake, add); shake *= Math.exp(-dt * 3.2); return shake; },
     // ground.js: one of the targets on the ground is destroyed

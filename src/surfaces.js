@@ -257,8 +257,10 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   float rock = max(smoothstep(0.58, 0.88, slope + v * 0.35), cold * 0.55);
   float snow = (1.0 - smoothstep(0.09, 0.17, mask.x + v * 0.1)) * (1.0 - smoothstep(0.75, 1.15, slope + v * 0.3));
 
+  float des = smoothstep(0.85, 0.91, mask.x) * (1.0 - smoothstep(0.08, 0.2, mask.y));                        // desert
+
   float w[6];
-  w[0] = 1.0; w[1] = farm; w[2] = wood; w[3] = rock; w[4] = max(sand, paved); w[5] = snow;
+  w[0] = 1.0; w[1] = farm; w[2] = wood; w[3] = rock; w[4] = max(max(sand, paved), des); w[5] = snow;
   float left = 1.0;
   for (int i = 5; i > 0; i--) { float k = w[i] * left; left -= k; w[i] = k; }
   w[0] = left;
@@ -274,6 +276,8 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   c[2] = mix(${glCol('#2B382B')}, ${glCol('#3A472C')}, smoothstep(0.36, 0.62, mask.x + (n1 - 0.5) * 0.25));
   c[3] = mix(${glCol('#706C66')}, ${glCol('#867F74')}, n1);
   c[4] = mix(${glCol('#76694F')}, ${glCol('#A99B78')}, smoothstep(0.15, 1.1, wp.y));
+  c[3] = mix(c[3], mix(${glCol('#8A5A3C')}, ${glCol('#A87850')}, n1), des);
+  c[4] = mix(c[4], mix(${glCol('#B98A55')}, ${glCol('#D2AC74')}, smoothstep(0.25, 0.75, n0 * 0.5 + n1 * 0.5)), des);
   c[4] = mix(c[4], mix(${glCol('#7D7A73')}, ${glCol('#8F8B80')}, n1), paved);
   c[5] = ${glCol('#E2E6EA')};
 

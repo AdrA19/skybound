@@ -94,7 +94,7 @@ function core() {
   C.makeWorld = function (seed) {
     seed = seed >>> 0;
     var W = { seed: seed };
-    var LAYERS = 24, sd = new Int32Array(LAYERS), ox = new Float64Array(LAYERS), oz = new Float64Array(LAYERS);
+    var LAYERS = 32, sd = new Int32Array(LAYERS), ox = new Float64Array(LAYERS), oz = new Float64Array(LAYERS);
     for (var li = 0; li < LAYERS; li++) {
       sd[li] = hash2i(li, 777, seed) | 0;
       // offsets, or every layer would be 0 at the world centre
@@ -103,8 +103,44 @@ function core() {
     }
     function n(i, x, z, f) { return noise(x * f + ox[i], z * f + oz[i], sd[i]); }
 
+    // ---------- regions: the world is a grid of 56 km squares. Home lies in the usual green land; the four squares next to it hold a desert, a snow
+    // land, an ocean with islands and more green land, in an order of their own for each world; further out it is by chance ----------
+    var RS = 56000, regs = new Map(), regK = NaN, regV = null, turnR = floor(hash2f(5, 9, seed ^ 0x2c1b) * 4), REG = ['green', 'desert', 'snow', 'ocean'];
+    function regionCell(cx, cz) {
+      var k = cx * 4096 + cz; if (k === regK) return regV;
+      var v = regs.get(k);
+      if (!v) {
+        var kind = 0, side = cz === 0 && cx === 1 ? 0 : cx === 0 && cz === 1 ? 1 : cz === 0 && cx === -1 ? 2 : cx === 0 && cz === -1 ? 3 : -1;
+        if (side >= 0) kind = (side + turnR) % 4; else if (cx || cz) { var u = hash2f(cx, cz, seed ^ 0x6e61); kind = u < 0.34 ? 0 : u < 0.56 ? 1 : u < 0.78 ? 2 : 3; }
+        v = { kind: REG[kind], n: kind, x: cx * RS + (hash2f(cx, cz, seed ^ 0x11) - 0.5) * 3000, z: cz * RS + (hash2f(cx, cz, seed ^ 0x12) - 0.5) * 3000, r: 24000 };
+        regs.set(k, v);
+      }
+      regK = k; regV = v; return v;
+    }
+    // How much x, z belongs to the region of its square, 0..1 (always 0 in green land), with a ragged edge
+    function regionW(x, z) {
+      var v = regionCell(Math.round(x / RS), Math.round(z / RS)); if (!v.n) return 0;
+      var dx = x - v.x, dz = z - v.z, d = Math.sqrt(dx * dx + dz * dz); if (d > 26400) return 0; if (d < 14500) return 1;
+      return 1 - ss(17000, 24000, d + 2400 * n(24, x, z, 1 / 5200));
+    }
+    W.regionAt = function (x, z) { var v = regionCell(Math.round(x / RS), Math.round(z / RS)); return regionW(x, z) > 0.5 ? v.kind : 'green'; };
+    W.regions = function (x, z, span) { var out = [], a = Math.round(x / RS), b = Math.round(z / RS), m = span || 1; for (var i = -m; i <= m; i++) for (var j = -m; j <= m; j++) out.push(regionCell(a + i, b + j)); return out; };
+
     // ---------- raw height: plains, rivers, lakes, sea, mountain regions ----------
     function H0(x, z) {
+      var h = green(x, z), w = regionW(x, z); if (w <= 0) return h;
+      var kind = regionCell(Math.round(x / RS), Math.round(z / RS)).n, t = h;
+      if (kind === 1) {                                  // desert: no water, and long dunes where the land is low
+        if (h < 22) t = 22 + (h - 22) * 0.06;
+        var low = 1 - ss(110, 260, h), xr = x * 0.86 + z * 0.5, zr = z * 0.86 - x * 0.5, s = 1 - Math.abs(n(25, xr * 1.0, zr * 0.42, 1 / 820)), big = 1 - Math.abs(n(26, xr, zr * 0.5, 1 / 3100));
+        t += low * (15 * s * s * s + 34 * big * big * big * ss(-0.1, 0.4, n(27, x, z, 1 / 7000)));
+      } else if (kind === 3) {                           // ocean with islands
+        var i = n(28, x, z, 1 / 6800) + 0.35 * n(29, x, z, 1 / 1900), up = ss(0.24, 0.62, i);
+        t = -75 + 100 * ss(0.12, 0.34, i) + up * (30 + 0.45 * Math.max(0, h) + 150 * Math.max(0, n(30, x, z, 1 / 2400)));
+      } else t = h + 10;
+      return h + (t - h) * w;
+    }
+    function green(x, z) {
       var xr = x * 0.8 - z * 0.6, zr = x * 0.6 + z * 0.8;
       var c = n(0, x, z, 1 / 41000) + 0.5 * n(1, xr, zr, 1 / 17000);
       var hilly = 0.35 + 1.5 * ss(-0.2, 0.6, n(2, x, z, 1 / 9500));
@@ -296,11 +332,16 @@ function core() {
       var pad = padW(x, z);
       var temp = clamp(0.64 + 0.2 * n(18, x, z, 1 / 30000) - Math.max(h, 0) * 0.00042, 0, 1);
       var moist = clamp(0.5 + 0.55 * n(19, x, z, 1 / 12000) + 0.15 * (1 - ss(0, 40, h)), 0, 1);
+      var rw = regionW(x, z), rk = rw > 0 ? regionCell(Math.round(x / RS), Math.round(z / RS)).n : 0, grow = temp;        // grow: the warmth that trees feel
+      if (rk === 1) { moist += (0.02 - moist) * rw; temp += (0.96 - temp) * rw; grow = temp; }
       var forest = 0;
       if (h > 1.5 && slope < 1.1 && temp > 0.16 && pad < 1) {
         var f = n(20, x, z, 1 / 1500) + 0.45 * n(21, x, z, 1 / 380) + (moist - 0.5) * 1.1 + 0.25 * ss(0.12, 0.3, slope);
         forest = ss(0.12, 0.42, f) * (1 - ss(0.7, 1.1, slope)) * ss(0.16, 0.3, temp) * ss(1.5, 5, h) * (1 - pad) * (1 - pad);
       }
+      if (rk === 1) forest *= 1 - rw;
+      if (rk === 2) { temp += (0.05 - temp) * ss(0.2, 0.75, rw); grow += (Math.min(grow, 0.36) - grow) * rw; }              // snow lies down to the shore; firs stand in it
+      out.grow = grow;
       out.temp = temp; out.moist = moist; out.forest = forest; out.pad = pad;
       return out;
     };
@@ -1043,7 +1084,7 @@ function core() {
     W.toHedge = toHedge;
 
     // ---------- trees, 1024 m cells, one possible tree per 11 m square: forests, hedgerows, copses, river banks, lone trees ----------
-    var N1 = 34, tH = new Float64Array(N1 * N1), tF = new Float64Array(N1 * N1), tT = new Float64Array(N1 * N1), tA = new Float64Array(N1 * N1), tW = new Float64Array(N1 * N1);
+    var N1 = 34, tH = new Float64Array(N1 * N1), tF = new Float64Array(N1 * N1), tT = new Float64Array(N1 * N1), tM = new Float64Array(N1 * N1), tA = new Float64Array(N1 * N1), tW = new Float64Array(N1 * N1);
     var NT = 92, SQ = 1024 / NT, tBuf = new Float32Array(NT * NT * 4);
     W.treesInCell = function (ix, iz) {
       var X0 = ix * 1024, Z0 = iz * 1024, i, j, k, mk = {}, near = [], c = 0;
@@ -1057,8 +1098,9 @@ function core() {
         tA[k] = farmland(X0 + i * 32, Z0 + j * 32, tH[k], sl, mk);
         tW[k] = ss(0.2, 0.55, mk.moist) * (1 - ss(0.5, 0.9, sl));      // how well trees grow in the open
         W.built(X0 + i * 32, Z0 + j * 32, bt); mk.forest *= 1 - 0.93 * bt.own; tA[k] *= 1 - bt.own;
+        tM[k] = mk.moist;
         tF[k] = mk.pad > 0.5 ? -1 : mk.forest;           // -1: no lone trees either
-        tT[k] = mk.temp;
+        tT[k] = mk.grow;
       }
       W.airportsNear(X0 + 512, Z0 + 512, 7200, near);
       var houses = W.housesInCell(ix, iz);
@@ -1076,6 +1118,7 @@ function core() {
         if (chance < pick && tA[k] > 0.5) { if (toHedge(x, z) < 6) { chance = 0.92; low = 0.4; } else chance = Math.max(chance, 0.007); }
         else if (chance < pick) {                        // open ground: copses, green river banks, lone trees
           chance = Math.max(chance, 0.035 + tW[k] * (0.8 * ss(0.56, 0.74, soft(x, z, 128, 61) * 0.7 + soft(x, z, 512, 62) * 0.3) + 0.3 * ss(9, 3, tH[k])));
+          if (tM[k] < 0.12) chance = 0.0008;            // desert
           low = 0.3;
         }
         if (pick > chance) continue;

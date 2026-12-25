@@ -595,9 +595,15 @@
     };
     return M;
   }
+  // Painted parts of the cabin take on the colour of the livery; black stays black, screens and dials are other materials
+  let hue = null;
+  function tint(c) {
+    if (c !== undefined) hue = c; if (!M) return; for (const m of [M.cabin, M.deco]) m.color.set(0xffffff);
+    if (!hue) return; const k = new THREE.Color(hue), most = Math.max(k.r, k.g, k.b, 0.001), dim = most < 0.05 ? 0.6 : 1.35; k.multiplyScalar(dim / most); for (const [m, a] of [[M.cabin, 0.75], [M.deco, 0.4]]) m.color.lerp(k, a);
+  }
   const make = f => { const g = new FS.surfaces.Mesher(); f(g); return g.build(); };
   function create(name, parent) {
-    materials();
+    materials(); tint();
     const s = shapes(name), P = s.P, me = {}, moving = [], hud = P.hud || P.sight;
     const add = (geo, mat, at, order) => { const m = new THREE.Mesh(geo, mat); if (at) m.position.set(at[0], at[1], at[2]); m.receiveShadow = true; m.frustumCulled = false; if (order) m.renderOrder = order; parent.add(m); return m; };
     add(s.cabin, M.cabin); for (const k of ['screen', 'deco', 'dial']) if (s[k].attributes.position.count) add(s[k], M[k]);
@@ -634,5 +640,5 @@
     } };
   }
 
-  FS.cockpit = { create, shapes, soft, pipe, thighs, shade };
+  FS.cockpit = { create, tint, shapes, soft, pipe, thighs, shade };
 })();

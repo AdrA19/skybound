@@ -197,10 +197,12 @@
   // cut: { lo, hi } a box in the plane's own axes where the skin is left out, so that it does not stand in the cabin
   function lit(o, rough, cut) {
     const env = FS.sky.env, m = env ? new THREE.MeshStandardMaterial(Object.assign({ envMap: env, roughness: rough, metalness: 0 }, o)) : new THREE.MeshLambertMaterial(o);
-    const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 }, uLivD: { value: new THREE.Color() }, uLivP: { value: new THREE.Vector4() }, uLivQ: { value: new THREE.Vector4() }, uLivE: { value: new THREE.Vector4() }, uLivN: { value: new THREE.Vector4() } }, vert = '\n  vLp = position + aOff; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
+    const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 }, uLivD: { value: new THREE.Color() }, uLivP: { value: new THREE.Vector4() }, uLivQ: { value: new THREE.Vector4() }, uLivE: { value: new THREE.Vector4() }, uLivN: { value: new THREE.Vector4() }, uLivJ: { value: new THREE.Vector4(0, 0, 0, 0) }, uLivG: { value: new THREE.Vector4(0, 0, 0, 0) } }, vert = '\n  vLp = position + aOff; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
     return FS.sky.patchLit(m, { key: cut ? 'jetcut' : 'jet', uniforms: Object.assign({}, L, cut ? { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } } : {}), vertexPars: pars + 'attribute vec3 aOff;\n', vertexMain: vert,
-      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC, uLivD;\nuniform float uLivM;\nuniform vec4 uLivP, uLivQ, uLivE, uLivN;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
-  if (uLivM > 0.5) {                              // new colours, but panel lines, rivets, dirt and everything black stay
+      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC, uLivD;\nuniform float uLivM;\nuniform vec4 uLivP, uLivQ, uLivE, uLivN, uLivJ, uLivG;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
+  // Bare metal stays bare: the exhausts (uLivJ: place and radius), and the glass where it belongs to the skin (uLivG: eye, 1)
+  bool bareL = uLivJ.w > 0.0 && vLp.z > uLivJ.z - 1.35 * uLivJ.w && length(vec2(abs(vLp.x) - uLivJ.x, vLp.y - uLivJ.y)) < 1.3 * uLivJ.w || uLivG.w > 0.5 && abs(vLp.x) < 0.52 && vLp.y > uLivG.y - 0.12 && vLp.z > uLivG.z - 1.5 && vLp.z < uLivG.z + 1.0;
+  if (uLivM > 0.5 && !bareL) {                    // new colours, but panel lines, rivets, dirt and everything black stay
     vec3 lw = vec3(0.2126, 0.7152, 0.0722); float lum = dot(diffuseColor.rgb, lw), mean = lum;
     #ifdef USE_MAP
       mean = dot(texture2D(map, vMapUv, 5.0).rgb, lw);
@@ -253,36 +255,48 @@ void livSpecial(vec3 p, float up, inout vec3 paint, inout float bite, inout vec3
       const band = sp.band || (sp.liner ? [mix(low, top, 0.42), half * 0.09, 9] : sp.small ? [mix(low, top, 0.45), half * 0.13, 1.4] : [-far, 0, 0]), tail = sp.tail || (sp.liner || sp.small ? top + (high - top) * 0.12 : far);
       v = { P: [sp.tip || (sp.small ? d.wing.b[0] * 0.86 : far), tail, band[0], band[1]], N: [band[2], sp.nose || -far, sp.back || far, sp.kind ? 1 + ['camo', 'tiger', 'check', 'flag', 'dday', 'tail3'].indexOf(sp.kind) : 0], Q: sp.mouth || (sp.dday || [0, 1, 0]).concat(0), E: (sp.eye || [0, 0, 1]).concat(sp.mouth ? 1 : 0) };
     }
-    P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } if (v) { u.uLivD.value.set(sp.D); for (const k of 'PNQE') u['uLiv' + k].value.fromArray(v[k]); } });
+    // The canopy gets a hint of the livery's own colour
+    const panes = []; P.group.traverse(o => { if (o.isMesh && o.material.userData.pane) panes.push(o); });
+    if (panes.length) { if (!P.glass) P.glass = clearGlass(0x5a6468); P.glass.color.set(sp ? sp.D && sp.D !== sp.A ? sp.D : sp.A : l[1] ? l[3] || l[1] : 0x5a6468); const h = { h: 0, s: 0, l: 0 }; P.glass.color.getHSL(h); P.glass.color.setHSL(h.h, Math.min(0.75, h.s * 1.1), clamp(h.l, 0.16, 0.34)); for (const o of panes) o.material = P.glass; }
+    if (FS.cockpit.tint && P.dash) FS.cockpit.tint(l[1] || null);
+    const J = P.d && P.d.jets && P.d.skin !== 'liner' ? P.d.jets[0] : null, seen = P.real && P.d.model && !P.d.model.parts.some(q => q.k === 'glass') && P.d.skin !== 'liner';
+    P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (J) u.uLivJ.value.set(Math.abs(J[0]), J[1], J[2], J[3]); if (seen) u.uLivG.value.set(...P.d.eye, 1); if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } if (v) { u.uLivD.value.set(sp.D); for (const k of 'PNQE') u['uLiv' + k].value.fromArray(v[k]); } });
   }
   // Afterburner: three thin shells of glowing gas, one in the other. Blue and bright at the exhaust, orange further out, with the bright
   // knots of a supersonic jet in the middle. It has no end faces: it starts inside the exhaust and fades to nothing
   const uFlame = { uT: { value: 0 }, uDay: { value: 1 } };
-  const FLAME = [`
+  const FNOISE = 'float fsH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }\nfloat fsN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(fsH(i), fsH(i + vec3(1, 0, 0)), f.x), mix(fsH(i + vec3(0, 1, 0)), fsH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(fsH(i + vec3(0, 0, 1)), fsH(i + vec3(1, 0, 1)), f.x), mix(fsH(i + vec3(0, 1, 1)), fsH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n';
+  const FLAME = [FNOISE + `
 attribute vec2 aU;
+varying vec2 vA;
 varying vec2 vU;
 varying vec3 vN, vP;
 uniform float uT;
 void main() {
   float u = aU.x, s = aU.y, a = position.x;
   float swell = 0.9 + 0.22 * sin(min(u * 5.0, 1.0) * 3.1416) * s;
-  float r = s * swell * pow(max(1.0 - u, 0.0), 0.75) * (1.0 + 0.05 * sin(uT * 47.0 + u * 19.0) * u * 3.0);
+  float lash = fsN(vec3(cos(a) * 1.3, sin(a) * 1.3, u * 5.0 - uT * 7.0)) - 0.5;             // tongues that run down the flame
+  float r = s * swell * pow(max(1.0 - u, 0.0), 0.62) * (1.0 + lash * (0.25 + 1.5 * u));
   vec4 p = modelViewMatrix * vec4(cos(a) * r, sin(a) * r, u, 1.0);
-  vN = normalize(normalMatrix * vec3(cos(a), sin(a), 0.0)); vP = p.xyz; vU = aU;
+  vN = normalize(normalMatrix * vec3(cos(a), sin(a), 0.0)); vP = p.xyz; vU = aU; vA = vec2(cos(a), sin(a));
   gl_Position = projectionMatrix * p;
-}`, `
-varying vec2 vU;
+}`, FNOISE + `
+varying vec2 vU, vA;
 varying vec3 vN, vP;
 uniform float uT, uDay;
 void main() {
-  float u = vU.x, core = 1.0 - smoothstep(0.35, 0.95, vU.y);
-  float soft = pow(abs(dot(normalize(vN), normalize(vP))), 2.2);
-  float knot = pow(0.5 + 0.5 * cos(u * 26.0 - 1.2), 5.0) * (1.0 - smoothstep(0.1, 0.62, u));
-  float fade = pow(1.0 - u, 2.0) * smoothstep(0.0, 0.03, u);
-  float lick = 0.86 + 0.14 * sin(uT * 61.0 - u * 33.0) * sin(uT * 37.0 + u * 11.0);
-  vec3 c = mix(vec3(0.34, 0.5, 1.25), vec3(1.25, 0.46, 0.13), smoothstep(0.02, 0.42, u));
-  c = mix(c, vec3(0.75, 0.16, 0.05), smoothstep(0.5, 1.0, u)) + vec3(1.5, 1.15, 0.85) * knot * core * 1.6;
-  gl_FragColor = vec4(c * soft * fade * lick * mix(0.75, 1.5, core) * uDay, 1.0);
+  float u = clamp(vU.x, 0.0, 1.0), core = 1.0 - smoothstep(0.35, 0.95, vU.y);
+  float soft = pow(abs(dot(normalize(vN), normalize(vP))) + 0.0001, 1.8);
+  // gas that streams backwards: broad billows and fine threads
+  float big = fsN(vec3(vA * 1.6, u * 7.0 - uT * 9.0)), fine = fsN(vec3(vA * 4.0, u * 20.0 - uT * 21.0)), gas = 0.5 + 0.7 * big + 0.35 * (fine - 0.5);
+  // shock diamonds: they stand still, get closer together and weaker further out
+  float w = pow(u, 0.86) * 27.0 - 1.1, knot = pow(0.5 + 0.5 * cos(w), 7.0) * (1.0 - smoothstep(0.08, 0.6, u)) * smoothstep(0.02, 0.06, u);
+  float fade = pow(1.0 - u, 1.7) * smoothstep(0.0, 0.025, u);
+  vec3 c = mix(vec3(0.42, 0.5, 1.35), vec3(0.95, 0.42, 0.62), smoothstep(0.03, 0.2, u));      // blue at the nozzle, violet, orange, dull red
+  c = mix(c, vec3(1.35, 0.5, 0.13), smoothstep(0.14, 0.42, u)); c = mix(c, vec3(0.7, 0.13, 0.03), smoothstep(0.5, 1.0, u + (big - 0.5) * 0.3));
+  c = c * gas * mix(0.55, 1.25, core) + vec3(1.7, 1.2, 1.0) * knot * core * 1.7;
+  c *= mix(1.0, smoothstep(0.12, 0.55, big + 0.35 * (1.0 - u)), smoothstep(0.3, 0.9, u));     // breaks up toward the end
+  gl_FragColor = vec4(c * soft * fade * uDay, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`], GLOW = [`
@@ -292,11 +306,13 @@ varying vec2 vU;
 uniform float uT, uDay;
 void main() {
   float r = length(vU) / 0.86;
-  gl_FragColor = vec4(mix(vec3(2.4, 1.5, 0.75), vec3(1.1, 0.24, 0.05), smoothstep(0.1, 0.9, r)) * (1.0 - smoothstep(0.75, 1.0, r)) * (0.9 + 0.1 * sin(uT * 53.0)) * uDay, 1.0);
+  gl_FragColor = vec4(mix(vec3(2.4, 1.5, 0.75), vec3(1.1, 0.24, 0.05), smoothstep(0.1, 0.9, r)) * (1.0 - smoothstep(0.75, 1.0, r)) * (0.95 + 0.05 * sin(uT * 8.0)) * uDay, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`];
   const flameMaterial = ([v, f]) => new THREE.ShaderMaterial({ uniforms: uFlame, vertexShader: v, fragmentShader: f, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, side: THREE.DoubleSide });
+  // Canopy: nearly invisible, with a breath of colour and the sky mirrored in it
+  const clearGlass = color => { const m = lit({ color, transparent: true, opacity: 0.17, depthWrite: false }, 0.04); m.userData.pane = true; return m; };
   let flameGeo = null, glowGeo = null;
   function flameShape() {
     if (flameGeo) return flameGeo; const A = 20, U = 22, pos = [], u = [], ix = [];
@@ -310,7 +326,7 @@ void main() {
     M = {
       panel: lit({ vertexColors: true, map: panelSheet(small() ? 512 : 1024) }, 0.5),
       parts: lit({ vertexColors: true }, 0.55),
-      glass: lit({ color: 0x2a2a1e, transparent: true, opacity: 0.38, depthWrite: false }, 0.05),
+      glass: clearGlass(0x5a6468),
       cabin: FS.sky.patchLit(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'jet' }),
       flame: flameMaterial(FLAME), glow: flameMaterial(GLOW),
     };
@@ -652,6 +668,7 @@ void main() {
   function shine(p, t) {
     if (!p.lamps) return;
     const night = FS.sky.night || 0, q = p.lamps;
+    if (p.unlit) { for (const k in q) for (const n of q[k]) n.visible = false; return; } for (const n of q.nav) n.visible = true;
     for (const n of q.nav) n.userData.glow.material.opacity = 0.3 + 0.7 * night;
     for (const n of q.strobe) n.visible = t % 1.3 < 0.05 || (t % 1.3 > 0.12 && t % 1.3 < 0.17);
     for (const n of q.beacon) n.visible = t % 1.1 < 0.14;
@@ -659,6 +676,51 @@ void main() {
 
   // A plane from a real model. Its parts come sorted: body, glass, cabin, moving surfaces, legs, wheels
   const real = {};
+  // Second seat, metres behind and above the first
+  const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
+  // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
+  function headShape(g, modern) {
+    const S = FS.cockpit;
+    if (modern) {
+      g.color('#C9CBC6').ball([0, 0.035, 0.005], 0.128, 0.132, 0.15, 20, 14); g.color('#B4B7B2').ball([0, 0.075, -0.03], 0.118, 0.085, 0.128, 18, 10);                  // shell and visor cover
+      g.color('#0B0D0F').ball([0, 0.012, -0.045], 0.112, 0.066, 0.122, 18, 10); g.color('#8E938F'); for (const s of [-1, 1]) g.ball([s * 0.118, 0.0, 0.015], 0.024, 0.05, 0.05, 10, 8);
+      g.color('#23282A').ball([0, -0.075, -0.105], 0.055, 0.058, 0.058, 12, 9).rod([0, -0.08, -0.14], [0, -0.085, -0.172], 0.03, 0.026, 10); g.color('#3B4246'); for (const s of [-1, 1]) g.rod([s * 0.045, -0.06, -0.12], [s * 0.118, -0.03, -0.01], 0.009, 0.009, 6);
+      S.pipe(g.color('#4A5052'), [[0, -0.1, -0.165], [0.03, -0.17, -0.2], [0.08, -0.26, -0.17], [0.11, -0.34, -0.09]], 0.019); g.color('#C4483A').box(-0.02, 0.158, -0.07, 0.02, 0.164, 0.08);
+    } else {
+      g.color('#C08E6E').ball([0, -0.015, -0.035], 0.083, 0.11, 0.095, 16, 12).ball([0, -0.02, -0.13], 0.014, 0.02, 0.018, 8, 6); g.color('#5A3B24').ball([0, 0.03, 0.01], 0.103, 0.112, 0.118, 18, 12);
+      for (const s of [-1, 1]) { g.color('#4A2F1C').ball([s * 0.095, -0.02, 0.01], 0.022, 0.042, 0.04, 10, 8); g.color('#2B2B2B').ball([s * 0.036, 0.0, -0.118], 0.034, 0.028, 0.018, 12, 8); g.color('#8FA6A8').ball([s * 0.036, 0.0, -0.127], 0.026, 0.021, 0.013, 12, 8); }
+      g.color('#2B2B2B').box(-0.105, -0.012, -0.075, 0.105, 0.012, -0.03);
+    }
+    g.color(modern ? '#4B5542' : '#C08E6E').rod([0, -0.17, 0.03], [0, -0.07, 0.015], 0.056, 0.052, 10);
+  }
+  function crewShape(g, modern) {
+    const S = FS.cockpit, suit = modern ? '#4E5A44' : '#6B5134', dark = modern ? '#343C2F' : '#4A3622', strap = modern ? '#8C8A72' : '#B9A77C', both = f => { for (const s of [-1, 1]) f(s); };
+    if (modern) {                                              // ejection seat: rails, padded back, headrest box with the parachute, pan, pull handle
+      S.soft(g.color('#2C3134'), -0.21, -0.82, 0.24, 0.21, 0.02, 0.36, 0.03); S.soft(g.color('#4B5145'), -0.18, -0.66, 0.17, 0.18, -0.1, 0.25, 0.035); S.soft(g.color('#3A4043'), -0.15, 0.0, 0.17, 0.15, 0.2, 0.37, 0.035); S.soft(g.color('#15181A'), -0.1, 0.02, 0.145, 0.1, 0.13, 0.18, 0.02);
+      g.color('#6E7679'); both(s => g.box(s * 0.225 - 0.018, -0.86, 0.28, s * 0.225 + 0.018, 0.14, 0.33)); g.color('#C9A227'); both(s => g.box(s * 0.155 - 0.006, 0.05, 0.2, s * 0.155 + 0.006, 0.09, 0.33));
+      S.soft(g.color('#2C3134'), -0.23, -0.86, -0.34, 0.23, -0.72, 0.26, 0.03); S.soft(g.color('#4B5145'), -0.19, -0.735, -0.32, 0.19, -0.69, 0.2, 0.02); both(s => S.soft(g.color('#2C3134'), s * 0.235 - 0.02, -0.8, -0.3, s * 0.235 + 0.02, -0.55, 0.22, 0.015));
+      S.pipe(g.color('#D8B21F'), [[-0.05, -0.68, -0.31], [-0.045, -0.6, -0.335], [0.045, -0.6, -0.335], [0.05, -0.68, -0.31]], 0.012);
+    } else {
+      S.soft(g.color('#5C6358'), -0.21, -0.78, 0.2, 0.21, -0.1, 0.25, 0.03); S.soft(g, -0.21, -0.82, -0.26, 0.21, -0.72, 0.24, 0.03); S.soft(g.color('#5A3B24'), -0.18, -0.7, 0.15, 0.18, -0.16, 0.21, 0.03); S.soft(g.color('#3F4540'), -0.13, -0.06, 0.2, 0.13, 0.16, 0.24, 0.025);
+    }
+    g.color(suit).ball([0, -0.36, 0.05], 0.185, 0.2, 0.125, 16, 12).ball([0, -0.56, 0.05], 0.165, 0.16, 0.135, 14, 10);                                              // chest, hips
+    both(s => {
+      g.color(suit).ball([s * 0.185, -0.24, 0.06], 0.072, 0.07, 0.074, 12, 9).rod([s * 0.19, -0.25, 0.06], [s * 0.245, -0.48, -0.05], 0.058, 0.048, 10).ball([s * 0.245, -0.48, -0.05], 0.049, 0.049, 0.049, 10, 8).rod([s * 0.245, -0.48, -0.05], [s * 0.2, -0.52, -0.29], 0.046, 0.035, 10);
+      g.color(modern ? '#5E6A52' : '#3B2616').ball([s * 0.195, -0.52, -0.335], 0.036, 0.036, 0.055, 10, 8);                                                          // gloves
+      g.color(suit).rod([s * 0.09, -0.63, 0.0], [s * 0.13, -0.57, -0.42], 0.088, 0.066, 12).ball([s * 0.13, -0.57, -0.42], 0.067, 0.067, 0.067, 12, 9).rod([s * 0.13, -0.57, -0.42], [s * 0.12, -0.86, -0.62], 0.06, 0.045, 10);
+      if (modern) S.soft(g.color(dark), s * 0.11 - 0.05, -0.56, -0.32, s * 0.11 + 0.05, -0.525, -0.16, 0.012);                                                       // map pocket of the g-suit
+      S.pipe(g.color(strap), [[s * 0.07, -0.16, 0.1], [s * 0.085, -0.2, -0.04], [s * 0.075, -0.36, -0.085], [s * 0.04, -0.52, -0.085]], 0.016);
+      g.rod([s * 0.19, -0.64, 0.02], [s * 0.03, -0.55, -0.1], 0.016, 0.016, 6);
+    });
+    if (modern) { S.soft(g.color(dark), -0.15, -0.47, -0.095, -0.03, -0.29, -0.03, 0.02); S.soft(g, 0.03, -0.47, -0.095, 0.15, -0.29, -0.03, 0.02); both(s => S.soft(g, s * 0.1 - 0.075, -0.21, -0.075, s * 0.1 + 0.075, -0.15, 0.12, 0.028)); }
+    else { g.color('#D9C48F').ball([0, -0.17, 0.03], 0.1, 0.045, 0.09, 14, 8); both(s => S.soft(g.color('#D9C23A'), s * 0.09 - 0.045, -0.45, -0.1, s * 0.09 + 0.045, -0.2, -0.02, 0.03)); }       // fur collar and life vest
+    g.color('#A8ADAE').box(-0.028, -0.555, -0.115, 0.028, -0.51, -0.095);
+  }
+  function crewOf(group, d, rear) {
+    const w = d.jets ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
+    for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, !!d.jets)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, !!d.jets)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
+    for (const m of out) m.userData.loose = true; return out;
+  }
   function realShape(name) {                                   // the table of this plane with the places taken from the model
     if (real[name]) return real[name];
     const m = FS.models.get(name), D0 = D[name], d = real[name] = Object.assign({}, D0, { model: m });
@@ -673,6 +735,8 @@ void main() {
   }
   // Where the usual box around the pilot cuts something in half
   const CUTS = { mig29: b => { b[0][2] += 0.43; return b; }, mirage: b => { b[0][2] -= 3.4; b[1][0] = 1.3; b[1][1] += 1.2; return b; } };
+  // The same picture without a livery: wheels, legs and the inside of the cabin keep their own colours
+  function plainOf(id, m, enemy) { const k = 'plain' + id; if (!M[k]) { M[k] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), 0.6); M[k].userData.livery = null; } return M[k]; }
   function realBody(name, enemy) {
     const d = realShape(name), m = d.model, group = new THREE.Group(), p = { group, d, moving: [], flames: [], fans: [], real: true, name, hide: [] }, id = 'real' + name + (enemy ? '!' : '');
     const mat = M[id] || (M[id] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), d.skin === 'liner' ? 0.34 : 0.5));
@@ -685,7 +749,7 @@ void main() {
       if (q.k === 'leg' || q.k === 'wheel') continue;
       if (q.at && !q.geo.attributes.aOff) { const n = q.geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) a[i] = q.at[i % 3]; q.geo.setAttribute('aOff', new THREE.BufferAttribute(a, 3)); }       // moving parts take part in the pattern of the whole plane
       if (name === 'f35' && q.k === 'body' && !q.cut) { q.cut = true; q.geo = bare(q.geo); }
-      const glass = q.k === 'glass', o = add(group, q.geo, glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
+      const glass = q.k === 'glass', o = add(group, q.geo, q.k === 'cabin' ? plainOf(id, m, enemy) : glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
       if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
@@ -698,6 +762,7 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
+    if (d.skin !== 'liner' && m.parts.some(q => q.k === 'glass')) p.crew = crewOf(group, d, REAR[name]);
     engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
   }
@@ -808,13 +873,7 @@ void main() {
       p.deck = add(group, once(id + 'deck', g => skinOf(g, d, C, true)), mat);
       p.canopy = add(group, once(name + 'can', g => g.loft(d.canopy.map(s => ring(s, 24)))), M.glass, { cast: false, order: 7 });
       p.frame = add(group, once(name + 'frame', g => canopyFrame(g, d)), M.parts, { cast: false });
-      p.head = add(group, once(name + 'head', g => {
-        g.color('#D8D9D4').ball([0, 0.02, -0.03], 0.13, 0.14, 0.15, 14, 9); g.color('#15181A').ball([0, 0.01, -0.08], 0.11, 0.08, 0.13, 12, 7); g.color('#2A2D2F').rod([0, -0.07, -0.12], [0, -0.16, -0.16], 0.035, 0.03, 8);
-      }), M.cabin, { cast: false, at: e });
-      p.pilot = add(group, once(name + 'pil', g => {
-        g.color('#23272A').box(-0.22, e[1] - 0.5, e[2] + 0.22, 0.22, e[1] + 0.05, e[2] + 0.42);
-        g.color('#4B5542').ball([0, e[1] - 0.33, e[2]], 0.21, 0.2, 0.16, 10, 6);
-      }), M.cabin, { cast: false });
+      [p.pilot, p.head] = crewOf(group, d);
     }
     // moving surfaces: kind, side, hinge axis
     const uv = d.skin ? uvPlain : null, top = d.skin ? C.wing : C.top, W = d.wing, sec = span(W);
@@ -847,6 +906,11 @@ void main() {
       const m = add(group, flameShape(), M.flame, { at: [x, y, z - 0.25 * r], cast: false, order: 6 }); p.flames.push(m); m.userData.flat = p.real && p.name === 'f22' ? 0.55 : 1;
       m.add(new THREE.Mesh(glowShape(), M.glow));                 // hot metal deep inside the exhaust
     }
+    // Round exhausts get the inside of the F-35's: turbine, tail cone, flame ring, ribbed shield, petals. The F-22's are flat
+    if (d.jets && d.skin !== 'liner' && p.name !== 'f35' && !(p.real && p.name === 'f22')) for (const [x, y, z, r] of d.jets) {
+      const k = r / 0.45, deep = p.real && { f16: 0.2, f15: 0.16, mig21: 0.2, typhoon: 0.18 }[p.name] || 0.72;      // some models have a plate close behind the opening: there it is flatter
+      add(group, once('burner', g => inside(g)), M.parts, { at: [x, y, z - 0.6 * k * deep - (deep < 0.5 ? 0 : 0.02)], cast: false }).scale.set(k, k, k * deep); if (deep < 0.5) for (const f of p.flames) f.position.z = z + 0.03;      // the glow lies in front of it
+    }
     p.flames.forEach((m, i) => { m.userData.r = d.jets[i][3]; m.userData.loose = true; });
     for (const f of p.fans) f.userData.loose = true;
     p.eye = new THREE.Vector3().fromArray(d.eye);
@@ -874,7 +938,8 @@ void main() {
     uFlame.uT.value = t % 1000; uFlame.uDay.value = 0.5 + 0.7 * (FS.sky.night || 0);          // pale in sunlight, bright at night
     for (const m of p.flames) {
       const r = m.userData.r; m.visible = burn > 0.02;
-      m.scale.set(r, r * m.userData.flat, r * (3.5 + 9.5 * burn) * (1 + 0.03 * Math.sin(t * 71)));
+      m.scale.set(r, r * m.userData.flat, r * (4 + 9.5 * burn) * (1 + 0.025 * Math.sin(t * 7.3) + 0.02 * Math.sin(t * 11.9)));
+      if (FS.sky.heat && p.group.visible && !(p.cold > 0)) FS.sky.heat.push({ m, r, k: 0.45 + 0.55 * burn, len: r * (9 + 9 * burn) });       // the hot air behind it shimmers
     }
   }
 
@@ -948,7 +1013,7 @@ void main() {
     const P = body(name), K = FS.flight.SPECS[name][0], d = P.d, G = P.group; P.name = name;
     P.legs = P.real ? K.WHEELS.map((w, i) => {                     // legs and wheels of the model; every axle turns by itself
       const m = d.model, l = m.parts.find(q => q.k === 'leg' && q.leg === i), W = m.parts.filter(q => q.k === 'wheel' && q.leg === i), at = l ? l.at : W.length ? [W[0].at[0], W[0].at[1] + 1, W[0].at[2]] : [w.x, w.y + 1, w.z], n = node(G, at);
-      if (l) add(n, l.geo, M['real' + name]); const wheels = W.map(q => add(n, q.geo, M['real' + name], { at: q.at.map((v, c) => v - at[c]) }));
+      const bare = plainOf('real' + name, m); if (l) add(n, l.geo, bare); const wheels = W.map(q => add(n, q.geo, bare, { at: q.at.map((v, c) => v - at[c]) }));
       return { n, wheels, wheel: wheels[0] || n, y: at[1], fold: i ? (d.skin ? 0 : -80) : 85, side: i && d.skin ? Math.sign(w.x) * -85 : 0 };
     }) : K.WHEELS.map((w, i) => {
       const len = (-w.y - w.r) * (d.skin === 'light' && !K.RETRACT ? 0.62 : 0.55), at = [w.x * (d.skin === 'liner' ? 0.92 : d.skin ? 0.75 : 0.55), w.y + w.r + len, w.z - (i ? 0.1 : 0)];
@@ -1077,9 +1142,12 @@ void main() {
     }
     if (P.props) for (const q of P.props) q.update(S.crashed ? 0 : S.rpm, dt, cockpit);
     P.dash.visible = !!cockpit;
+    P.unlit = !!FS.unlit;
+    P.cold = S.eng > 0.12 && !S.crashed ? 0 : 1;
     if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
     if (P.back) P.back.visible = !!cockpit;
     if (P.real) for (const m of P.hide) m.visible = !cockpit && !(P.empty && m === P.lid);
+    if (P.crew) { const k = 1 - Math.exp(-dt * 5), hy = clamp(-S.a * 0.5 - S.r * 0.4, -0.8, 0.8), hp = clamp(S.e * 0.35 + (S.g - 1) * -0.02, -0.4, 0.4); for (const m of P.crew) { m.visible = !cockpit && !P.empty; if (m.userData.head) { m.rotation.y += (hy - m.rotation.y) * k; m.rotation.x += (hp - m.rotation.x) * k; } } }
     if (P.pilot) P.pilot.visible = P.head.visible = P.frame.visible = P.canopy.visible = P.deck.visible = !cockpit;  // a clean view out, and room for the cockpit
     if (P.pilot && P.empty) P.pilot.visible = P.head.visible = P.canopy.visible = P.frame.visible = false;     // ejected
     if (cockpit) P.inside.update(S, dt);
