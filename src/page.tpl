@@ -170,7 +170,7 @@ button,input,select{font:inherit;color:inherit}
 <script>
 // Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
 (function () {
-  var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Space} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 10,000 feet, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
+  var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Space} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 3,000 metres, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
   var own = {}; try { own = JSON.parse(localStorage.getItem('flight-sim') || '{}').binds || {}; } catch (e) { /* no storage */ }
   function key(m, a) { var c = String(own[a] || a); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys
   function tip() { var h = el('loadH'); if (h) h.textContent = tips[n++ % tips.length].replace(/\{(\w+)\}/g, key); else clearInterval(clock); } var clock = setInterval(tip, 5000); tip();
@@ -210,7 +210,7 @@ button,input,select{font:inherit;color:inherit}
     <div id="brk" hidden><b id="brkT">on</b>brakes</div>
   </div>
   <dl id="help" hidden></dl>
-  <div id="alt" class="read"><b>0</b><span>feet</span><i></i></div>
+  <div id="alt" class="read"><b>0</b><span>metres</span><i></i></div>
 </div>
 <canvas id="mini" width="330" height="330" hidden></canvas>
 <section id="atlas" aria-label="Map" hidden>
@@ -243,7 +243,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="row">
       <label>Start <select id="from"><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
       <label>Airport <select id="port"></select></label>
-      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour in four minutes)</label>
+      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour a minute; in missions four times slower)</label>
       <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     </div>
     <div class="row"><label class="check"><input type="checkbox" id="roam"> Fighter jets turn up now and then</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label><label class="check"><input type="checkbox" id="fight"> Fighting (also a key while you fly)</label></div>

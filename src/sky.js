@@ -852,26 +852,30 @@ void main() {
   c += textureLod(tSrc, vUv + vec2(-1.0, 1.0) * uTexel, 0.0).rgb + textureLod(tSrc, vUv + vec2(1.0, 1.0) * uTexel, 0.0).rgb;
   gl_FragColor = vec4(c / 6.0, 1.0);
 }`, { transparent: true, blending: THREE.AdditiveBlending }),
-      // God rays: walks from each pixel all the way to the sun and counts open sky on the way. What stands before the sun (clouds, hills,
+      // God rays: walks from each pixel all the way to the sun and counts open sky on the way (beyond the edge it goes on as at the edge). What stands before the sun (clouds, hills,
       // trees, planes) throws long dark streaks between them
-      shaft: pass({ tSrc: tex(), uSunUv: vec2(), uAspect: { value: 1 } }, `
+      shaft: pass({ tSrc: tex(), uSunUv: vec2(), uAspect: { value: 1 }, uOut: { value: 0 } }, `
 uniform sampler2D tSrc;
 uniform vec2 uSunUv;
-uniform float uAspect;
+uniform float uAspect, uOut;      // uOut: 0 sun in the picture, 1 far outside it
 void main() {
-  vec2 stp = (uSunUv - vUv) / 36.0;
+  vec2 to = uSunUv - vUv;
+  to *= mix(1.0, min(1.0, 0.8 / max(length(to * vec2(uAspect, 1.0)), 0.001)), uOut);      // outside: only as far as the clouds and hills in the picture
+  vec2 stp = to / 36.0;
   vec2 p = vUv + stp * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float sum = 0.0, all = 0.0, fade = 1.0;
   for (int i = 0; i < 36; i++) {
     vec2 r = (p - uSunUv) * vec2(uAspect, 1.0);
-    float w = exp(-dot(r, r) * 14.0) + 0.05;
     vec2 inside = step(vec2(0.0), p) * step(p, vec2(1.0));
-    sum += mix(0.6, textureLod(tSrc, p, 0.0).a, inside.x * inside.y) * w; all += w;
+    float w = mix(exp(-dot(r, r) * 14.0) + 0.05, 1.0, uOut);
+    sum += mix(0.6, textureLod(tSrc, clamp(p, 0.002, 0.998), 0.0).a, max(inside.x * inside.y, uOut)) * w; all += w;
     p += stp;
   }
   vec2 far = (vUv - uSunUv) * vec2(uAspect, 1.0);
   float open = sum / all, d = length(far);
-  gl_FragColor = vec4(open * open * open * (0.42 * exp(-d * 1.7) + 0.4 * exp(-d * d * 16.0)), (1.0 - open) * exp(-d * 1.2), 0.0, 1.0);       // r: light, g: shade in the streaks
+  float e = length((vUv - clamp(uSunUv, 0.0, 1.0)) * vec2(uAspect, 1.0));       // from the edge where the light comes in
+  vec2 side = vec2(0.62 * smoothstep(0.15, 1.0, open), 0.75 * (1.0 - open)) * exp(-e * 0.95);
+  gl_FragColor = vec4(mix(vec2(open * open * open * (0.42 * exp(-d * 1.7) + 0.4 * exp(-d * d * 16.0)), (1.0 - open) * exp(-d * 1.2)), side, uOut), 0.0, 1.0);       // r: light, g: shade in the streaks
 }`),
       last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 } }, `
 uniform sampler2D tSrc, tGlow, tRays;
@@ -937,13 +941,15 @@ void main() {
     // Where is the sun on the screen?
     const e = camera.projectionMatrix.elements;
     tv.copy(U.uGlowDir.value).transformDirection(camera.matrixWorldInverse);
+    // With the sun beside or above you the light comes in from that edge of the picture; only with the sun right behind you it fades away
     let ray = 0;
-    if (tv.z < -0.05) {
-      const x = 0.5 - 0.5 * tv.x * e[0] / tv.z, y = 0.5 - 0.5 * tv.y * e[5] / tv.z;
+    if (tv.z < 0.93) {
+      const side = tv.z < -0.3 ? 1 : 0.954 / Math.max(0.001, Math.hypot(tv.x, tv.y)), z = Math.max(0.3, -tv.z), x = 0.5 + 0.5 * tv.x * side * e[0] / z, y = 0.5 + 0.5 * tv.y * side * e[5] / z;
       const out = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
       p.shaft.uniforms.uSunUv.value.set(x, y);
       p.shaft.uniforms.uAspect.value = p.w / p.h;
-      ray = Math.max(0, 1 - out / 0.55) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
+      const off = Math.min(1, out / 0.5); p.shaft.uniforms.uOut.value = off;
+      ray = (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
     }
     p.last.uniforms.uShade.value = 0.62 * ray; p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(ray * (0.24 + 0.22 * Math.max(0, Math.min(1, (28 - sky.elevation) / 24))));          // strongest while the sun is low
 

@@ -3,7 +3,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-  const KT = 1.943844, FT = 3.28084, DEG = 180 / Math.PI;
+  const KT = 1.943844, DEG = 180 / Math.PI;
 
   // ---------- errors are shown on the page, since shaders can fail on one GPU only ----------
   let failed = false;
@@ -173,7 +173,7 @@
   // ---------- input ----------
   const keys = new Set();
   const look = { x: 0, y: 0 }, head = { x: 0, y: 0 };      // look: turned by hand; head: turned by itself toward the aim point, cockpit only
-  let dragging = false, view = 0;  // 0 chase, 1 cockpit, 2 circling
+  let dragging = false, view = 0;  // 0 chase, 1 cockpit
   const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && t.type === 'text' || t.tagName === 'SELECT'); };
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
@@ -212,20 +212,21 @@
     switch (code) {
       case 'KeyF': input.flap = Math.min(2, input.flap + 1); break;
       case 'KeyV': input.flap = Math.max(0, input.flap - 1); break;
-      case 'KeyC': view = (view + 1) % 3; look.x = look.y = 0; camSnap = true; break;
+      case 'KeyC': view = 1 - view; look.x = look.y = 0; camSnap = true; break;
       case 'KeyM': openMap(); break;
       case 'Tab': if (FS.combat.armed) nextWeapon(); break;
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': if (FS.combat.armed) takeWeapon(+code[5] - 1); break;
       case 'KeyZ': cfg.mini = !cfg.mini; save(); break;
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
-      case 'Comma': if (!FS.combat.free) note('Not now', 'A mission has its own enemies', 3); else { fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back' : 'Enemies turn away, anti-air is quiet', 4); } break;
+      case 'Comma': fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back' : 'Nobody shoots at you, and no new enemies come', 4); break;
       case 'Slash': autopilot(!auto); break;
       case 'Enter': spyCamera(!spy.on); break;
       case 'WheelUp': zoomBy(1.17); break;
       case 'WheelDown': zoomBy(1 / 1.17); break;
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
-      case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
+      case 'KeyJ': if (!FS.combat.fight) { note('Fighting is off', `${keyName('Comma')} switches it on`, 3); break; }
+        if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
         if (FS.combat.armed) FS.combat.begin(); else note('No weapons', 'Airliners and transports have none. Choose another plane in the menu.', 4); break;
       case 'ShiftLeft': if (!cur.spec.REV) note('No reversers', cur.spec.CHUTE ? 'This plane has a brake parachute: hold the brakes' : 'Only airliners and transports have them', 3); else if (!cur.onGround) note('Not in the air', 'Reverse thrust works once the wheels are down', 3); break;
       case 'KeyH':
@@ -339,7 +340,7 @@
   function nextWeapon() {
     const first = gunIn() ? -1 : 0, n = FS.combat.stores.length - first; if (n > 1) take(first + (inHand() - first + 1) % n);
   }
-  const zoomBy = k => { if (watching()) { shotCam.zoomTo = clamp(shotCam.zoomTo * k, 0.12, 3); return; } if (spy.on) { spy.zoom = clamp(spy.zoom * k, 1, 60); return; } zoomTo = clamp(zoomTo * k, view === 1 ? 0.42 : 0.07, 5); };
+  const zoomBy = k => { if (watching()) { shotCam.zoomTo = clamp(shotCam.zoomTo * k, 0.03, 14); return; } if (spy.on) { spy.zoom = clamp(spy.zoom * k, 1, 60); return; } zoomTo = clamp(zoomTo * k, view === 1 ? 0.42 : 0.07, 5); };
   // The wheel counts as two keys, 'WheelUp' and 'WheelDown', so any action can sit on it. Zooming, its own job, stays smooth; everything else gets one press per notch
   let notch = 0; const letGo = {};
   addEventListener('wheel', e => {
@@ -366,8 +367,8 @@
       turnLook(e.movementX, e.movementY, 0.0035); return;
     }
     if (auto && hands() && mode === 'fly') { turnLook(e.movementX, e.movementY, 0.003); return; }       // the plane flies itself: the mouse only looks
-    if (stickMode() && mode === 'fly' && view !== 2) { const k = 0.0042 * cfg.sens; vs.x = clamp(vs.x + e.movementX * k, -1, 1); vs.y = clamp(vs.y + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }
-    if (mouse() && mode === 'fly' && view !== 2) {
+    if (stickMode() && mode === 'fly') { const k = 0.0042 * cfg.sens; vs.x = clamp(vs.x + e.movementX * k, -1, 1); vs.y = clamp(vs.y + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }
+    if (mouse() && mode === 'fly') {
       moveAim(e.movementX, e.movementY * (cfg.invert ? -1 : 1));
       return;
     }
@@ -391,7 +392,7 @@
       pad.up = (g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0);
       const lx = ax(2), ly = ax(3); if (lx || ly) { look.x = -lx * PI; look.y = -ly * 1.5; }
       pad.gun = down(0); pad.missile = down(1); pad.flare = down(2); pad.brake = down(13); pad.cobra = down(10);
-      if (hit(3)) { view = (view + 1) % 3; camSnap = true; } if (hit(12)) input.flap = (input.flap + 1) % 3; if (hit(14)) nextTarget(); if (hit(15) && S.spec.RETRACT && !S.onGround) input.gear = cur.gearPos > 0.5 ? -1 : 1; if (hit(8)) openMap();
+      if (hit(3)) { view = 1 - view; camSnap = true; } if (hit(12)) input.flap = (input.flap + 1) % 3; if (hit(14)) nextTarget(); if (hit(15) && S.spec.RETRACT && !S.onGround) input.gear = cur.gearPos > 0.5 ? -1 : 1; if (hit(8)) openMap();
     }
     pad.was = g.buttons.map(b => b.pressed);
   }
@@ -460,7 +461,7 @@
     calm.h1 += (aim.h - calm.h1) * k; calm.p1 += (aim.p - calm.p1) * k; calm.h += (calm.h1 - calm.h) * k; calm.p += (calm.p1 - calm.p) * k;
   }
   // Turns the aim point into stick: bank until it is above the nose, then pull. Close to it, level the wings.
-  // ---------- spy camera of the SR-71: looks at one place on the ground and holds it while the plane passes over ----------
+  // ---------- spy camera of the SR-71: sits under its belly, looks at one place on the ground and holds it while the plane passes over ----------
   const spy = { on: false, x: 0, z: 0, zoom: 3, wide: 1000, snap: false, shots: [], seen: new Set() };
   function spyCamera(on) {
     if (startOpts.type !== 'sr71') { note('No spy camera', 'Only the SR-71 Blackbird has one', 3); return; }
@@ -472,13 +473,18 @@
     const v = Math.max(1, Math.hypot(S.v.x, S.v.z)), fx = S.v.x / v, fz = S.v.z / v, along = (spy.x - S.p.x) * fx + (spy.z - S.p.z) * fz, most = Math.max(600, S.agl * 0.55);
     if (along < -most) { spy.x = S.p.x + fx * most * 0.7; spy.z = S.p.z + fz * most * 0.7; }                                    // passed: the mirror swings forward to the next place
     const dx = spy.x - S.p.x, dz = spy.z - S.p.z, d = Math.hypot(dx, dz), lim = most * 1.25; if (d > lim) { spy.x = S.p.x + dx / d * lim; spy.z = S.p.z + dz / d * lim; }
-    spy.wide = Math.max(180, S.agl * 0.62 / spy.zoom); const high = Math.max(1500, Math.min(spy.wide * 1.2, 4500)); world.ground(spy.x, spy.z, gnd);
-    cam.x = spy.x; cam.z = spy.z; cam.y = gnd.h + high; camera.quaternion.setFromEuler(eul.set(-Math.PI / 2, -S.hdg / DEG, 0)); const fov = 2 * Math.atan(spy.wide / 2 / high) * DEG;
+    spy.wide = Math.max(180, S.agl * 0.62 / spy.zoom); world.ground(spy.x, spy.z, gnd);
+    // The line from the belly to the place. From high up the picture is taken further down on that same line, with a wider lens: it looks the same,
+    // but trees, vehicles and buildings are still drawn there
+    t1.set(S.p.x - spy.x, S.p.y - 1.5 - gnd.h, S.p.z - spy.z); const all = Math.max(1, t1.length()), high = Math.min(all, Math.max(1500, Math.min(spy.wide * 1.2, 4500))); t1.multiplyScalar(1 / all);
+    cam.x = spy.x + t1.x * high; cam.z = spy.z + t1.z * high; cam.y = gnd.h + t1.y * high; const fov = 2 * Math.atan(spy.wide / 2 / high) * DEG;
+    const b = S.hdg / DEG; t2.set(Math.sin(b), clamp(((spy.x - S.p.x) * Math.sin(b) - (spy.z - S.p.z) * Math.cos(b)) / Math.max(1, S.agl), 0, 1), -Math.cos(b)); camera.quaternion.setFromRotationMatrix(lookM.lookAt(t1, ORIGIN, t2)); world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 5) { camera.fov = fov; camera.near = 5; camera.updateProjectionMatrix(); } camSnap = true; return true;
   }
+  const ORIGIN = new THREE.Vector3();
   function spyMarks() {
     const w = innerWidth, h = innerHeight, c = 'rgba(240,240,232,.85)'; ovX.strokeStyle = ovX.fillStyle = c; ovX.lineWidth = 1.5; ovX.strokeRect(w * 0.12, h * 0.1, w * 0.76, h * 0.72); ovX.beginPath(); ovX.moveTo(w / 2 - 22, h / 2); ovX.lineTo(w / 2 + 22, h / 2); ovX.moveTo(w / 2, h / 2 - 22); ovX.lineTo(w / 2, h / 2 + 22); ovX.stroke();
-    ovX.font = `600 15px ${family()}`; ovX.textAlign = 'left'; ovX.fillText(`${Math.round(S.alt * FT / 100) * 100} ft   ${Math.round(spy.wide)} m across   ${spy.shots.length} picture${spy.shots.length === 1 ? '' : 's'}, ${spy.seen.size} targets found`, w * 0.12 + 12, h * 0.1 + 24);
+    ovX.font = `600 15px ${family()}`; ovX.textAlign = 'left'; ovX.fillText(`${Math.round(S.alt / 10) * 10} m high   picture ${Math.round(spy.wide)} m wide   ${spy.shots.length} picture${spy.shots.length === 1 ? '' : 's'}, ${spy.seen.size} targets found`, w * 0.12 + 12, h * 0.1 + 24);
     for (const s of FS.ground.sites || []) for (const u of s.units) if (u.alive && Math.abs(u.p.x - spy.x) < spy.wide && Math.abs(u.p.z - spy.z) < spy.wide && spy.seen.has(u)) { project(u.p.x, u.p.y, u.p.z, mark); if (mark.front) { ovX.strokeStyle = '#FFC163'; ovX.strokeRect(mark.x - 11, mark.y - 11, 22, 22); } }
   }
   function spyShot() {                                         // straight after drawing, while the picture is still there
@@ -590,7 +596,8 @@
     sAcc.y += G;
     // A point below the nose is reached by pushing the nose down with level wings, not by rolling over to pull: for the bank, the lift always
     // counts as upward. Only a very steep dive or a loop may turn the plane over
-    const steep = Math.max(clamp((Math.abs(led.p) - 1.2) / 0.2, 0, 1), clamp((Math.abs(c.pitch) - 62) / 14, 0, 1)), push = Math.max(sAcc.dot(sU), -0.8 * G * (1 - steep) - 3 * G * steep);
+    const steep = Math.max(clamp((Math.abs(led.p) - 1.2) / 0.2, 0, 1), clamp((Math.abs(c.pitch) - 62) / 14, 0, 1)), 
+      down = 0.8 + Math.max(0, Math.min(K.GMIN || 1, 2.6) - 0.8) * clamp((off - 0.06) / 0.25, 0, 1), push = Math.max(sAcc.dot(sU), -down * G * (1 - steep) - 3 * G * steep);      // a point well below is pushed for hard, a near one gently
     if (sAcc.y < G) {                                          // and only as much bank as the point really lies to the side
       const aside = Math.abs(nearTo(led.h - Math.atan2(sF.x, -sF.z), 0)) * Math.cos(led.p), k = 1 - (1 - clamp(aside / 0.35, 0, 1)) * clamp((G - sAcc.y) / G, 0, 1) * (1 - steep);
       sAcc.x *= k; sAcc.z *= k; sAcc.y += (G - sAcc.y) * (1 - steep);
@@ -625,24 +632,31 @@
   const steerKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join(' ');
   function shotMarks() {
     const b = box2; if (b.w) {
-      ovX.strokeStyle = 'rgba(242,239,230,.75)'; ovX.lineWidth = 1.5; ovX.strokeRect(b.x, b.y, b.w, b.h); ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left'; ovX.fillStyle = '#F2EFE6'; ovX.fillText(`Your plane   ${Math.round(S.ias * KT)} kt   ${Math.round(S.alt * FT)} ft`, b.x, b.y + b.h + 18);
-      ovX.beginPath(); ovX.moveTo(b.x + b.w / 2 - 9, b.y + b.h / 2); ovX.lineTo(b.x + b.w / 2 + 9, b.y + b.h / 2); ovX.stroke(); if (S.agl < 300 && S.vs < -3) { ovX.fillStyle = '#FF6A4D'; ovX.textAlign = 'center'; ovX.fillText('PULL UP', b.x + b.w / 2, b.y + 22); }
+      ovX.strokeStyle = 'rgba(242,239,230,.75)'; ovX.lineWidth = 1.5; ovX.strokeRect(b.x, b.y, b.w, b.h); ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left'; ovX.fillStyle = '#F2EFE6'; ovX.fillText(`Your plane   ${Math.round(S.ias * KT)} kt   ${Math.round(S.alt)} m`, b.x, b.y + b.h + 18);
+      if (view === 1) { const y = b.y + b.h * 0.418; ovX.beginPath(); ovX.moveTo(b.x + b.w / 2 - 9, y); ovX.lineTo(b.x + b.w / 2 + 9, y); ovX.stroke(); } if (S.agl < 300 && S.vs < -3) { ovX.fillStyle = '#FF6A4D'; ovX.textAlign = 'center'; ovX.fillText('PULL UP', b.x + b.w / 2, b.y + 22); }
     }
     const m = shotCam.m; if (!m) return; const L = FS.combat.flying;
     ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left';
     world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground`, b.x, b.y + b.h + 38); ovX.textAlign = 'center';
-    if (!steered()) return; const ahead = (v, k) => project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark);
+    // The marks lie on the first hill in the way, never behind it
+    if (!steered()) return; const ahead = (v, k) => { for (let s = 40; s < k; s += 40) if (world.H(m.p.x + v.x * s, m.p.z + v.z * s) > m.p.y + v.y * s) { k = s; break; } return project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark); };
     if (ahead(t2.copy(m.v).normalize(), 1500).front) { ovX.beginPath(); ovX.moveTo(mark.x - 16, mark.y); ovX.lineTo(mark.x - 5, mark.y); ovX.moveTo(mark.x + 5, mark.y); ovX.lineTo(mark.x + 16, mark.y); ovX.moveTo(mark.x, mark.y - 16); ovX.lineTo(mark.x, mark.y - 5); ovX.moveTo(mark.x, mark.y + 5); ovX.lineTo(mark.x, mark.y + 16); ovX.stroke(); }       // where it flies
     if (ahead(m.aim, 1500).front) { ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(mark.x, mark.y, 22, 0, 7); ovX.stroke(); }                  // where you steer it
   }
-  // Small picture at the top left: what the pilot sees ahead while you watch the missile
-  const eye2 = new THREE.PerspectiveCamera(62, 16 / 9, 1, 30000), box2 = { x: 32, y: 24, w: 0, h: 0 }; let turn2 = 0;
+  // Small picture at the top left while you watch the missile: your plane in the view you fly it in, from behind or from the seat
+  const eye2 = new THREE.PerspectiveCamera(62, 16 / 9, 1, 30000), box2 = { x: 32, y: 24, w: 0, h: 0 }; let turn2 = 0, far2 = 0; const q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
   function planeView() {
-    box2.w = Math.round(clamp(innerWidth * 0.24, 180, 400)); box2.h = Math.round(box2.w * 9 / 16); box2.y = $('goals').hidden ? 24 : 170; const was = plane.group.visible, fresh = turn2++ % 3 === 0;         // a new picture every third time is enough
-    q.set(S.q.x, S.q.y, S.q.z, S.q.w); t1.copy(plane.eye).applyQuaternion(q); eye2.position.set(S.p.x + t1.x - FS.origin.x, S.p.y + t1.y, S.p.z + t1.z - FS.origin.z); eye2.quaternion.copy(q);
-    if (eye2.far !== camera.far) { eye2.far = camera.far; eye2.updateProjectionMatrix(); } eye2.updateMatrixWorld();
-    plane.group.visible = false; FS.combat.scale(box2.h * renderer.getPixelRatio() * eye2.projectionMatrix.elements[5] / 2);
-    FS.sky.small(renderer, scene, eye2, box2.x, innerHeight - box2.y - box2.h, box2.w, box2.h, fresh); plane.group.visible = was;
+    box2.w = Math.round(clamp(innerWidth * 0.24, 180, 400)); box2.h = Math.round(box2.w * 9 / 16); box2.y = $('goals').hidden ? 24 : 170; const fresh = turn2++ % 3 === 0, seat = view === 1, fov = seat ? 68 : 58, near = seat ? 0.1 : 1;         // a new picture every third time is enough
+    q.set(S.q.x, S.q.y, S.q.z, S.q.w);
+    if (seat) { t1.copy(plane.eye).applyQuaternion(q); eye2.quaternion.copy(q).multiply(q3.setFromEuler(eul.set(-0.11, 0, 0))); far2 = 0; }
+    else {                                                     // behind the plane with a level horizon; close to straight up or down it leans with the plane
+      t2.set(0, 0, -1).applyQuaternion(q); if (Math.abs(t2.y) < 0.94) q3.setFromEuler(eul.set(Math.asin(t2.y), Math.atan2(-t2.x, -t2.z), 0)); else q3.copy(q);
+      if (clock - far2 > 0.5) q2.copy(q3); else q2.slerp(q3, 1 - Math.exp(-Math.max(0, clock - far2) * 6)); far2 = clock; eye2.quaternion.copy(q2); t1.set(0, S.spec.CAM[1], S.spec.CAM[0]).applyQuaternion(q2);
+    }
+    world.ground(S.p.x + t1.x, S.p.z + t1.z, gnd); eye2.position.set(S.p.x + t1.x - FS.origin.x, seat ? S.p.y + t1.y : Math.max(S.p.y + t1.y, gnd.h + 1.2), S.p.z + t1.z - FS.origin.z);
+    if (eye2.far !== camera.far || eye2.fov !== fov) { eye2.far = camera.far; eye2.fov = fov; eye2.near = near; eye2.updateProjectionMatrix(); } eye2.updateMatrixWorld();
+    if (seat && fresh) plane.update(S, 0, true); FS.combat.scale(box2.h * renderer.getPixelRatio() * eye2.projectionMatrix.elements[5] / 2);
+    FS.sky.small(renderer, scene, eye2, box2.x, innerHeight - box2.y - box2.h, box2.w, box2.h, fresh); if (seat && fresh) plane.update(S, 0, false);
   }
   function shotView(dt) {
     const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no) { C.no = n.no; watch(n); }               // a new shot takes the camera
@@ -650,10 +664,10 @@
     if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 5 : 0.7; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0) { if (C.auto) C.on = C.auto = false; camSnap = true; look.x = look.y = 0; aimAtNose(); return false; } }
     const zk = axis('Equal', 'Minus'); if (zk) zoomBy(Math.exp(zk * 1.6 * dt)); C.zoom += (C.zoomTo - C.zoom) * (1 - Math.exp(-dt * 10));
     // Circles all the way round the missile; after a hit it draws back, from a nuclear bomb by kilometres, to see the whole cloud
-    const s = C.m ? 0 : (C.big ? 5 : 0.7) - C.hold, far = 1 - Math.exp(-s / 2), near = 1 / C.zoom, back = near * (C.big ? 11 + 4300 * far : 11 + s * 45), up = near * (C.big ? 2.4 + 500 * far : 1.7 + s * 14), lift = C.big ? 900 * far : 0;
+    const s = C.m ? 0 : (C.big ? 5 : 0.7) - C.hold, far = 1 - Math.exp(-s / 2), near = 1 / Math.min(C.zoom, 2.4), fov = 2 * Math.atan(Math.tan(29 / DEG) / Math.max(1, C.zoom / 2.4)) * DEG, back = near * (C.big ? 11 + 4300 * far : 11 + s * 45), up = near * (C.big ? 2.4 + 500 * far : 1.7 + s * 14), lift = C.big ? 900 * far : 0;
     const tilt = Math.asin(clamp(C.d.y, -1, 1)); camera.quaternion.setFromEuler(eul.set(clamp((C.big ? tilt + (-0.1 - tilt) * Math.min(1, s) : tilt) + look.y, -1.55, 1.55), Math.atan2(-C.d.x, -C.d.z) + look.x, 0));
-    t1.set(0, up, back).applyQuaternion(camera.quaternion); cam.x = C.p.x + t1.x; cam.y = C.p.y + t1.y + lift; cam.z = C.p.z + t1.z; world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);
-    if (Math.abs(camera.fov - 58) > 0.01 || camera.near !== 1) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); } return true;
+    t1.set(0, up, back).applyQuaternion(camera.quaternion); cam.x = C.p.x + t1.x; cam.y = C.p.y + t1.y + lift; cam.z = C.p.z + t1.z; world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);       // first closer, then a longer lens
+    if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 1) { camera.fov = fov; camera.near = 1; camera.updateProjectionMatrix(); } return true;
   }
   function updateCamera(dt) {
     if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, `Mouse or ${steerKeys()} steer it. Hold the right button to look round`, 4); } } }      // one you steer always gets the camera
@@ -670,11 +684,11 @@
     const cockpit = view === 1 && mode !== 'menu';
     if (mode === 'fly') { passTime(dt); const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
-    if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
+    if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly') { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
     const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? zoom < 1.3 ? 0.1 : 0.3 : 1;          // wide view: walls and seat right beside the eye must not be cut away
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== zn) { camera.fov = fov; camera.near = zn; camera.updateProjectionMatrix(); }
     if (cockpit && zoomTo < 0.42) zoom = zoomTo = 1;
-    const out = mode === 'menu' ? 1 : 1 / Math.min(1, zoom), far = S.spec.CAM[0] * out, high = S.spec.CAM[1] * out, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu' && view !== 2;
+    const out = mode === 'menu' ? 1 : 1 / Math.min(1, zoom), far = S.spec.CAM[0] * out, high = S.spec.CAM[1] * out, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu';
     if (steering) {
       levelAim(dt); const k = camSnap ? 1 : 1 - Math.exp(-dt * 9);
       camAim.h += (aim.h - camAim.h) * k; camAim.p += (aim.p - camAim.p) * k;
@@ -682,7 +696,7 @@
     if (cockpit) {
       if (steering) {                                          // turn the head a little toward the aim point
         aimDir(camAim, t2).applyQuaternion(qLook.copy(q).invert());
-        head.x = clamp(-Math.atan2(t2.x, Math.max(0.2, -t2.z)) * 0.5, -0.9, 0.9); head.y = clamp(Math.asin(clamp(t2.y, -1, 1)) * 0.5, -0.4, 0.9);
+        head.x = clamp(-Math.atan2(t2.x, Math.max(0.2, -t2.z)) * 0.5, -0.9, 0.9); head.y = clamp(Math.asin(clamp(t2.y, -1, 1)) * (t2.y < 0 ? 0.7 : 0.5), -0.6, 0.9);
       } else head.x = head.y = 0;
       t1.copy(plane.eye).applyQuaternion(q);
       cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y; cam.z = S.p.z + t1.z;
@@ -691,9 +705,9 @@
       return cockpit;
     }
     let yaw, pitch, dist;
-    if (view === 2 || mode === 'menu') {
-      circle += dt * (mode === 'menu' ? 0.06 : 0.12);
-      yaw = circle + 2.4 + look.x; pitch = 0.14 - look.y; dist = far * (mode === 'menu' ? 1.2 : 1.6);
+    if (mode === 'menu') {                                    // circles round the plane behind the menu
+      circle += dt * 0.06;
+      yaw = circle + 2.4 + look.x; pitch = 0.14 - look.y; dist = far * 1.2;
     } else if (steering || loops) {
       // Looks along the aim point (mouse), or hangs behind the plane and rolls with it (keyboard, F-16 or Arcade)
       if (steering) qCam.setFromEuler(eul.set(camAim.p + look.y, -camAim.h + look.x, camRoll));
@@ -780,7 +794,7 @@
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
     ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
-    if (view !== 2) {
+    {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
       if (mark.front) {                                        // where the nose points
@@ -794,13 +808,13 @@
       }
     }
     const way = FS.missions.mark;
-    if (way && view !== 2) {                                   // the place the mission wants you to go
+    if (way && (!cfg.mini || FS.combat.clear(way))) {                                   // the place the mission wants you to go
       const o = project(way.x, way.y, way.z, mark), d = Math.hypot(way.x - S.p.x, way.y - S.p.y, way.z - S.p.z); let x = o.x, y = o.y; const w = innerWidth, h = innerHeight;
       if (!o.front || x < 30 || x > w - 30 || y < 60 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 60), Math.abs(ay) / (h / 2 - 110)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; }
       ovX.strokeStyle = ovX.fillStyle = '#FFC163'; ovX.lineWidth = 2; ovX.beginPath(); ovX.moveTo(x, y - 11); ovX.lineTo(x + 11, y); ovX.lineTo(x, y + 11); ovX.lineTo(x - 11, y); ovX.closePath(); ovX.stroke();
       ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.fillText(d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`, x, y + 27);
     }
-    if (stickMode() && view !== 2) {                             // where the stick is
+    if (stickMode()) {                             // where the stick is
       const cx = innerWidth / 2, cy = innerHeight / 2, R = 90; ovX.strokeStyle = 'rgba(242,239,230,.35)'; ovX.lineWidth = 1.5; ovX.strokeRect(cx - R, cy - R, 2 * R, 2 * R);
       ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(cx + vs.x * R, cy + vs.y * R, 7, 0, 7); ovX.stroke();
     }
@@ -894,9 +908,9 @@
       if (!targetPinned) { world.airportsNear(S.p.x, S.p.z, 22000, near); if (near.length) target = near[0]; }
     }
     put(ui.spd, String(Math.round(S.ias * KT)));
-    put(ui.spdI, `${Math.round(S.vs * FT * 60 / 50) * 50} ft/min`);
-    put(ui.alt, String(Math.round(S.alt * FT / 10) * 10));
-    put(ui.altI, S.agl < 760 ? `${Math.max(0, Math.round((S.agl - S.spec.GEAR_H) * FT))} ft above ground` : '');
+    put(ui.spdI, `${(Math.round(S.vs * 2) / 2).toFixed(1).replace('-0.0', '0.0')} m/s`);
+    put(ui.alt, String(Math.round(S.alt / 5) * 5));
+    put(ui.altI, S.agl < 760 ? `${Math.max(0, Math.round(S.agl - S.spec.GEAR_H))} m above ground` : '');
     put(ui.hdg, String(Math.round(S.hdg) % 360).padStart(3, '0') + '°');
     const brg = bearing(dx, dz), rel = ((brg - S.hdg + 540) % 360) - 180;
     FS.nav = { name: target.name, dist, brg, run: target.hdg, rwy: `${two(target.numA)}/${two(target.numB)}` };   // for the cockpit displays
@@ -989,20 +1003,22 @@
     ['Guns only', () => 'Eurofighter, one enemy at a time, no missiles.', () => flyMission(FS.missions.byId('f-duel'))],
     ['Heavy arrival', () => 'Boeing 747 on approach at sunset.', () => flyMission(FS.missions.byId('a-heavy'))],
     ['Ring race', () => 'Sport plane, twelve rings, one clock.', () => flyMission(FS.missions.byId('c-rings'))],
-    ['No engines', () => 'A320 at 9,000 feet, and it has gone quiet.', () => flyMission(FS.missions.byId('a-glide'))],
+    ['No engines', () => 'A320 at 2,700 metres, and it has gone quiet.', () => flyMission(FS.missions.byId('a-glide'))],
     ['Radar hunt', () => 'F-16 against a radar missile site: go in low.', () => flyMission(FS.missions.byId('g-radar'))],
     ['Under the radar', () => 'F-16, twelve kilometres just above the ground.', () => flyMission(FS.missions.byId('f-low'))],
     ['Surprise me', () => 'Any mission from the library.', () => flyMission(FS.missions.LIST[Math.floor(Math.random() * FS.missions.LIST.length)])],
   ];
-  // Time of day in this flight. It runs on by itself: an hour in four minutes, so dusk and night come while you fly
+  // Time of day in this flight. It runs on by itself: an hour a minute (a quarter of that in missions), so dusk and night come while you fly
   let hourNow = cfg.hour, hourT = 0; const dark = h => h < 6 || h >= 19.5, hourText = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
-  function passTime(dt) { if (!cfg.flow || (hourT += dt) < 4) return; hourNow = (hourNow + hourT / 240) % 24; hourT = 0; FS.sky.setHour(hourNow); }
+  // Free flights go on at the hour where the last one ended; choosing a time of day in the menu starts again from there
+  let hourFrom = null;
+  function passTime(dt) { if (!cfg.flow || (hourT += dt) < 2) return; hourNow = (hourNow + hourT / (startOpts.mission ? 240 : 60)) % 24; if (!startOpts.mission) hourFrom = hourNow; hourT = 0; FS.sky.setHour(hourNow); }
   // Start page: the plane you fly next, one big button, and the ways to another plane. Over a flight: what happened, and the way back
   function drawHome(paused) {
     const own = FS.builder && group === FS.builder.GROUP, k = cfg.plane, B = $('homeB'); if (!paused) { $('homeT').textContent = 'Your plane'; $('homeN').textContent = nameOf(k); $('homeP').textContent = ABOUT[k] ? words(ABOUT[k]) : own ? 'Your own design.' : ''; }
     B.textContent = ''; const add = (t, cls, go) => { const b = make('button', t, cls); b.onclick = go; if (cls === 'go') b.disabled = !canFly(); B.append(b); };
     if (paused) { add('Choose a plane', 'alt', () => show('hangar')); add('Quick start', 'alt', () => show('quick')); }
-    else { add('Fly', 'go', () => fly(withPlane(runwayStart()))); add('Choose a plane', 'alt', () => show('hangar')); add('Build a plane', 'alt', () => show('build')); add(dark(cfg.hour) ? 'Night: switch to day' : 'Day: switch to night', 'alt', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(false); }); }
+    else { add('Fly', 'go', () => fly(withPlane(runwayStart()))); add('Choose a plane', 'alt', () => show('hangar')); add('Build a plane', 'alt', () => show('build')); add(dark(cfg.hour) ? 'Night: switch to day' : 'Day: switch to night', 'alt', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; hourFrom = null; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(false); }); }
   }
   function drawQuick() { const q = $('quick'); q.textContent = ''; for (const [t, d, go] of QUICK) { const b = make('button', undefined, 'tile'); b.append(make('b', t), make('span', d())); b.onclick = go; b.disabled = !canFly(); q.append(b); } }
 
@@ -1013,7 +1029,7 @@
     for (const m of FS.missions.LIST) if (m.cat === cat) { const b = make('button'); b.append(make('span', m.name), make('i', book.medals[m.id] ? book.medals[m.id].medal : '')); if (m === mission) b.setAttribute('aria-current', 'true'); b.onclick = () => { mission = m; drawMissions(); }; l.append(b); }
     const B = $('mBrief'), m = mission; B.textContent = '';
     B.append(make('h2', m.name), make('p', `${nameOf(m.plane)}, ${m.hour < 9 ? 'early morning' : m.hour < 15 ? 'daytime' : m.hour < 18 ? 'afternoon' : m.hour < 20 ? 'sunset' : 'night'}. ${words(m.text)}`));
-    const medal = m.sink ? `Gold: touch down at under ${Math.round(m.sink[0] * FT * 60)} ft/min. Silver: under ${Math.round(m.sink[1] * FT * 60)}.` : m.par ? `Gold: under ${clockText(m.par[0])}. Silver: under ${clockText(m.par[1])}.` : 'Gold: bring the plane back without a scratch.';
+    const medal = m.sink ? `Gold: touch down at under ${m.sink[0].toFixed(1)} m/s. Silver: under ${m.sink[1].toFixed(1)}.` : m.par ? `Gold: under ${clockText(m.par[0])}. Silver: under ${clockText(m.par[1])}.` : 'Gold: bring the plane back without a scratch.';
     B.append(make('p', medal)); const got = book.medals[m.id]; if (got) B.append(make('p', `Your best: ${got.medal}, ${got.why}.`));
     const b = make('button', 'Fly this mission', 'go'); b.disabled = !canFly(); b.onclick = () => flyMission(m); B.append(b);
   }
@@ -1062,7 +1078,7 @@
   function drawLog() {
     { const box = $('photos'); box.textContent = ''; box.hidden = !spy.shots.length; if (spy.shots.length) { box.append(make('h2', 'Spy pictures')); const r = make('div', undefined, 'shots'); for (const q of spy.shots) { const f = make('figure'); f.append(q.c, make('figcaption', q.text)); r.append(f); } box.append(r); } }
     const s = $('logS'), l = $('logM'); s.textContent = l.textContent = '';
-    for (const [v, n] of [[`${(book.seconds / 3600).toFixed(1)} h`, 'in the air'], [book.flights, 'flights'], [`${Math.round(book.km).toLocaleString('en')} km`, 'flown'], [book.landings, 'landings'], [book.best ? `${Math.round(book.best * FT * 60)} ft/min` : 'none yet', 'softest landing'], [book.kills, 'enemies shot down'], [book.razed, 'ground targets destroyed'], [book.broken, 'buildings wrecked'], [`${book.topG.toFixed(1)} g`, 'highest load']]) { const d = make('div'); d.append(make('b', String(v)), make('span', n)); s.append(d); }
+    for (const [v, n] of [[`${(book.seconds / 3600).toFixed(1)} h`, 'in the air'], [book.flights, 'flights'], [`${Math.round(book.km).toLocaleString('en')} km`, 'flown'], [book.landings, 'landings'], [book.best ? `${book.best.toFixed(1)} m/s` : 'none yet', 'softest landing'], [book.kills, 'enemies shot down'], [book.razed, 'ground targets destroyed'], [book.broken, 'buildings wrecked'], [`${book.topG.toFixed(1)} g`, 'highest load']]) { const d = make('div'); d.append(make('b', String(v)), make('span', n)); s.append(d); }
     const won = FS.missions.LIST.filter(m => book.medals[m.id]);
     if (!won.length) l.append(make('p', 'No medals yet. Finish a mission to earn your first one.'));
     for (const m of won) { const b = make('button'); b.append(make('span', m.name), make('i', `${book.medals[m.id].medal}, ${book.medals[m.id].why}`)); b.onclick = () => { mission = m; cat = m.cat; show('missions'); }; l.append(b); }
@@ -1102,7 +1118,7 @@
   $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') seedGo(); });
   $('bRand').onclick = () => loadSeed(randomSeed());
   $('flow').checked = cfg.flow; $('flow').onchange = e => { cfg.flow = e.target.checked; save(); };
-  $('hour').onchange = e => { cfg.hour = +e.target.value; FS.sky.setHour(cfg.hour); save(); };
+  $('hour').onchange = e => { cfg.hour = +e.target.value; hourFrom = null; FS.sky.setHour(cfg.hour); save(); };
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
   $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
@@ -1124,7 +1140,7 @@
   let resumedAt = 0;
   function resume(byEsc) { mode = 'fly'; resumedAt = performance.now(); menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); if (byEsc === true) noLock = true; else grab(); }
   function fly(opts) {
-    FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); hourNow = m.hour; } else hourNow = cfg.hour; FS.sky.setHour(hourNow);
+    FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); hourNow = m.hour; } else hourNow = hourFrom === null ? cfg.hour : hourFrom; FS.sky.setHour(hourNow);
     resetFlight(opts); started = true; book.flights++; saveBook(); doneAt = 0;
     if (opts.mission) { const m = FS.missions.byId(opts.mission); FS.missions.begin(m, cur, opts.airport); prev.dmg = S.dmg = cur.dmg; note(m.name, words(m.text), 7); }
     resume();
@@ -1199,7 +1215,7 @@
 
   function landed(l) {
     FS.missions.landed(l); book.landings++; if (l.airport && (!book.best || l.sink < book.best)) book.best = l.sink;
-    note(l.grade, `${Math.round(l.sink * FT * 60)} ft/min${Number.isFinite(l.centre) ? `, ${Math.abs(l.centre).toFixed(0)} m from the centreline` : ''}${l.airport ? `, ${l.airport.name || l.airport}` : ''}`, 8);
+    note(l.grade, `${l.sink.toFixed(1)} m/s${Number.isFinite(l.centre) ? `, ${Math.abs(l.centre).toFixed(0)} m from the centreline` : ''}${l.airport ? `, ${l.airport.name || l.airport}` : ''}`, 8);
   }
 
   function frame(now) {
@@ -1228,7 +1244,7 @@
       if (doneAt && clock > doneAt) missionOver();
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
       if (FS.combat.razed > razedWas) book.razed += FS.combat.razed - razedWas; razedWas = FS.combat.razed; if (FS.ground.broken > brokenWas) book.broken += FS.ground.broken - brokenWas; brokenWas = FS.ground.broken;
-      FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15);
+      FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15, plane.d && plane.d.wing);
       upFor = cur.onGround ? 0 : upFor + dt; wasDown = cur.onGround;
       plane.rig.throttle = input.thr; plane.rig.trail(dt, FS.combat.puff, cur.v); for (const e of FS.combat.enemies) if (e.alive && e.body) e.body.rig.trail(dt, FS.combat.puff, e.v);
       while (plane.rig.news.length) { const n = plane.rig.news.shift(); note(n[0], n[1], n[2] ? 5 : 3.5); FS.sound.beep(n[2] ? 700 : 520, n[2] ? 0.5 : 0.2); }
@@ -1273,7 +1289,8 @@
     if (dark !== dimWas) { dimWas = dark; canvas.style.filter = dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '';  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
     if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed'); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
     if (!compiled) { loading(); return; }                       // nothing is drawn before all is ready: half a world costs as much time as a whole one
-    FS.sky.render(renderer, scene, camera); if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); drawShelf(dt);
+    const own = plane.group.visible; if (spy.on) plane.group.visible = false;      // the camera hangs under the plane and never sees it
+    FS.sky.render(renderer, scene, camera); plane.group.visible = own; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); drawShelf(dt);
     FS.perf.end();
 
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu

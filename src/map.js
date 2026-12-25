@@ -164,7 +164,7 @@
     l.forEach((p, i) => {
       const x = X(p), z = Z(p), done = i < route.at, r = big ? 11 : 5; g.beginPath(); g.arc(x, z, r, 0, 7); g.fillStyle = done ? 'rgba(90,105,108,.9)' : i === route.at ? '#6FD3E8' : '#20383F'; g.fill(); g.lineWidth = big && i === route.pick ? 3 : 1.5; g.strokeStyle = big && i === route.pick ? AMBER : '#DDF6FB'; g.stroke();
       if (!big) return; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = i === route.at ? '#10262C' : INK; g.fillText(String(i + 1), x, z + 1);
-      const t = `${Math.round(p.h * 3.28084 / 100) * 100} ft`; g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(t, x + 17, z); g.fillStyle = '#CDEFF6'; g.fillText(t, x + 17, z);
+      const t = `${Math.round(p.h / 10) * 10} m`; g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(t, x + 17, z); g.fillStyle = '#CDEFF6'; g.fillText(t, x + 17, z);
     });
   }
 
@@ -179,6 +179,8 @@
     // north, and the way to the chosen airport when it lies outside
     const rim = (deg, draw) => { g.save(); g.translate(C, C); g.rotate(h + deg * Math.PI / 180); g.translate(0, -R); draw(); g.restore(); };
     rim(0, () => { g.fillStyle = DARK; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.rotate(-h); g.fillStyle = INK; g.font = `700 14px ${o.font()}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, 1); });
+    const way = FS.missions.mark;                          // where the mission wants you: a diamond, at the rim when it lies outside
+    if (way) { const x = way.x - S.p.x, z = way.z - S.p.z, d = Math.hypot(x, z) || 1, k = Math.min(s, (R - 10) / d); g.save(); g.translate(C, C); g.rotate(h); g.translate(x * k, z * k); g.rotate(-h + Math.PI / 4); g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); }
     const t = o.target(), dx = t.x - S.p.x, dz = t.z - S.p.z;
     if (Math.hypot(dx, dz) > range) rim(Math.atan2(dx, -dz) * 180 / Math.PI, () => { g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -5); g.lineTo(9, 12); g.lineTo(-9, 12); g.closePath(); g.stroke(); g.fill(); });
   }

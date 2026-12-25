@@ -283,7 +283,7 @@
   function sums() {
     const s = res.sum, K = res.K; sumBox.textContent = ''; tellBox.textContent = '';
     const kt = v => `${Math.round(v * KT).toLocaleString('en')} kt`;
-    for (const [n, v] of [['top speed' + (s.y ? ` at ${Math.round(s.y / 0.3048 / 1000)},000 ft` : ''), s.top ? (s.mach > 0.75 ? `Mach ${s.mach.toFixed(2)}` : kt(s.top)) : 'none'], ['stall speed', kt(s.stall)], ['thrust to weight', s.push.toFixed(2)], ['wing loading', `${Math.round(s.load)} kg/m²`], ['load limit', `${s.g} g`], ['climb', s.climb > 0 ? `${(Math.round(s.climb * 196.85 / 100) * 100).toLocaleString('en')} ft/min` : 'none'], ['runway needed', s.roll < Infinity ? `${Math.ceil(s.roll / 50) * 50} m` : 'never lifts off'], ['weight', `${K.M.toLocaleString('en')} kg`]]) { const e = el('div'); e.append(el('b', v), el('span', n)); sumBox.append(e); }
+    for (const [n, v] of [['top speed' + (s.y ? ` at ${(Math.round(s.y / 100) * 100).toLocaleString('en')} m` : ''), s.top ? (s.mach > 0.75 ? `Mach ${s.mach.toFixed(2)}` : kt(s.top)) : 'none'], ['stall speed', kt(s.stall)], ['thrust to weight', s.push.toFixed(2)], ['wing loading', `${Math.round(s.load)} kg/m²`], ['load limit', `${s.g} g`], ['climb', s.climb > 0 ? `${(Math.round(s.climb * 196.85 / 100) * 100).toLocaleString('en')} ft/min` : 'none'], ['runway needed', s.roll < Infinity ? `${Math.ceil(s.roll / 50) * 50} m` : 'never lifts off'], ['weight', `${K.M.toLocaleString('en')} kg`]]) { const e = el('div'); e.append(el('b', v), el('span', n)); sumBox.append(e); }
     for (const w of s.warn) tellBox.append(el('p', w, 'bad')); for (const w of res.notes) tellBox.append(el('p', w)); if (!s.warn.length) tellBox.append(el('p', 'It flies well.'));
     if (told) tellBox.append(el('p', told));
   }

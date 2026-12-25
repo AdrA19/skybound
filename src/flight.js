@@ -579,7 +579,7 @@ function step(S, input, world) {
   if (load > 0) {
     if (!wasLoad) {
       const limit = world.padW(p.x, p.z) === 1 ? K.SINK_MAX : K.SINK_MAX_ROUGH;
-      if (sink > limit) return crash(S, `You came down too hard: ${Math.round(sink * 196.85)} ft/min`);
+      if (sink > limit) return crash(S, `You came down too hard: ${sink.toFixed(1)} m/s`);
       if (S.pend) {
         if (S.airT > 0.25) S.pBounce++;
         if (sink > S.pSink) S.pSink = sink;

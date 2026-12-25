@@ -907,7 +907,8 @@ void main() {
   function storeShape(g, kind, name) {
     const q = storeOf(kind, name), z = v => v - q.l / 2, land = kind === 'ground' || kind === 'tv', X = [0.25, 0.75, 1.25, 1.75].map(k => k * Math.PI), n = 14, ringAt = (v, r) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z(v)]); } return a; };
     g.color(q.eye || q.tip < 0.13 ? '#1E2427' : '#D9D5C8').loft([ringAt(0, q.eye ? q.r * 0.55 : 0.006), ringAt(q.tip * 0.4, q.r * (q.eye ? 0.86 : 0.55)), ringAt(q.tip, q.r)], {});
-    g.color(land ? '#6B7257' : '#D3D7D6').loft([ringAt(q.tip, q.r), ringAt(q.l - 0.06, q.r)], {}).color('#3B4043').loft([ringAt(q.l - 0.06, q.r), ringAt(q.l, q.r * 0.8)], {}).color('#121415').loft([ringAt(q.l, q.r * 0.8), ringAt(q.l - 0.08, 0.004)], {});
+    g.color(land ? '#6B7257' : '#D3D7D6').loft([ringAt(q.tip, q.r), ringAt(q.l - 0.06, q.r)], {}).color('#3B4043').loft([ringAt(q.l - 0.06, q.r), ringAt(q.l, q.r * 0.8)], {}).color('#1A1D1F').poly(ringAt(q.l - 0.004, q.r * 0.81)).poly(ringAt(q.l - 0.004, q.r * 0.81).reverse());      // the tail is closed, seen from either side
+    g.color('#54483C').poly(ringAt(q.l + 0.002, q.r * 0.5)).poly(ringAt(q.l + 0.002, q.r * 0.5).reverse());
     for (const [at, w, c] of [[q.tip + 0.05, 0.05, '#4A5154'], [q.l * 0.33, 0.05, '#C9A227'], [q.l * 0.62, 0.05, '#6B3F22']]) g.color(c).loft([ringAt(at, q.r + 0.0015), ringAt(at + w, q.r + 0.0015)], {});
     g.color(land ? '#7C8366' : '#AEB4B5'); for (const [a, b, half, back] of q.fins) for (const t of X) fin(g, t, z(a), z(b), q.r * 0.9, half, back, 0.006);
     if (q.inlets) for (const s of [-1, 1]) g.color('#C2C7C6').box(s * 0.1 - 0.045, -0.13, z(1.7), s * 0.1 + 0.045, -0.03, z(3.4)).color('#15181A').box(s * 0.1 - 0.038, -0.125, z(1.69), s * 0.1 + 0.038, -0.036, z(1.72));
@@ -928,7 +929,7 @@ void main() {
   const icon = (kind, name, mm, turning) => kind === 'gun' ? once('gun' + mm + (turning ? 'r' : ''), g => gunShape(g, mm, turning)) : kind === 'flare' ? once('flares', flareShape) : kind === 'jam' ? once('jam', jamShape) : storeGeo(kind, name);
   function bombShape(g) {                                                          // 227 kg; others are scaled
     const st = [[-1.12, 0.01], [-1.0, 0.07], [-0.75, 0.125], [-0.4, 0.138], [0.2, 0.138], [0.6, 0.1], [0.95, 0.055]], ringAt = ([z, r]) => { const a = []; for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z]); } return a; };
-    g.color('#4F5838').loft(st.map(ringAt), {}); g.color('#C2A02E').rod([0, 0, -0.7], [0, 0, -0.64], 0.133, 0.134, 12);
+    g.color('#4F5838').loft(st.map(ringAt), {}).poly(ringAt([0.945, 0.056])).poly(ringAt([0.945, 0.056]).reverse()); g.color('#C2A02E').rod([0, 0, -0.7], [0, 0, -0.64], 0.133, 0.134, 12);
     g.color('#454D33'); for (let i = 0; i < 4; i++) { const t = i / 4 * Math.PI * 2 + Math.PI / 4, c = Math.cos(t), s = Math.sin(t); for (const q of [[0, 1, 2, 3], [3, 2, 1, 0]]) { const p = [[c * 0.05, s * 0.05, 0.6], [c * 0.2, s * 0.2, 0.78], [c * 0.2, s * 0.2, 1.05], [c * 0.05, s * 0.05, 1.05]]; g.poly(q.map(k => p[k])); } }
   }
   const bomb = () => { materials(); return { geometry: once('bomb', bombShape), material: M.parts }; };
