@@ -1,4 +1,4 @@
-# flight-sim (on GitHub: Skybound)
+# flight-sim (on GitHub: AdrA19/skybound)
 
 ## Details
 - Procedural flight sim: endless seeded world, random airports, 41 planes, dogfights. Three.js 0.188 and both fonts inlined.
