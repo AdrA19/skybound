@@ -180,7 +180,7 @@
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold). Missile camera: self-destruct'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Comma', 'Fighting on / off']]],
-    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   const phys = a => cfg.binds[a] || a, NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
@@ -219,6 +219,7 @@
       case 'KeyZ': cfg.mini = !cfg.mini; save(); break;
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
+      case 'Semicolon': if (startOpts.type !== 'f35') note('No such helmet', 'Only the F-35 looks through its own floor', 3); else { helmet = !helmet; note(helmet ? 'Helmet picture on' : 'Helmet picture off', view === 1 ? '' : 'Works in the cockpit view', 2.5); } break;
       case 'Comma': fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back' : 'Nobody shoots at you, and no new enemies come', 4); break;
       case 'Slash': autopilot(!auto); break;
       case 'Enter': spyCamera(!spy.on); break;
@@ -808,11 +809,21 @@
     if (!out) { ovX.strokeStyle = 'rgba(255,95,168,.45)'; ovX.beginPath(); ovX.moveTo(x, y - 28); ovX.lineTo(x, Math.max(0, y - 150)); ovX.stroke(); }
     ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.lineWidth = 3; ovX.strokeStyle = 'rgba(10,16,16,.65)'; ovX.fillStyle = '#FF9CCB'; const t = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; ovX.strokeText(t, x, y + 17); ovX.fillText(t, x, y + 17);
   }
+  // Helmet of the F-35 (cockpit view): cameras in the skin show the world through the plane, as a picture of heat
+  let helmet = true, cssWas = ''; const visor = () => helmet && view === 1 && startOpts.type === 'f35' && mode !== 'menu' && mode !== 'ejected' && mode !== 'crashed' && !watching() && !spy.on;
+  function heatSpots() {
+    const h = innerHeight / 2 * camera.projectionMatrix.elements[5], spot = (p, size, k) => {
+      const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 15 || d > 16000) return; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < -50 || o.x > innerWidth + 50 || o.y < -50 || o.y > innerHeight + 50 || !FS.combat.clear(p)) return;
+      const r = clamp(size * h / d * 1.5, 5, 150), g = ovX.createRadialGradient(o.x, o.y, 0, o.x, o.y, r); g.addColorStop(0, `rgba(255,255,255,${k})`); g.addColorStop(0.35, `rgba(225,255,225,${k * 0.55})`); g.addColorStop(1, 'rgba(140,255,170,0)'); ovX.fillStyle = g; ovX.fillRect(o.x - r, o.y - r, 2 * r, 2 * r);
+    };
+    for (const e of FS.combat.enemies) if (e.alive) spot(e.p, e.reach || 8, 1); for (const m of FS.combat.flying) spot(m.p, 2.5, 1);
+    let n = 0; for (const s of FS.ground.sites || []) if (Math.abs(s.x - S.p.x) < 14000 && Math.abs(s.z - S.p.z) < 14000) for (const u of s.units) if (u.alive && n++ < 40) spot(u.p, u.reach || 5, 0.8);
+  }
   function overlay(dt) {
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
+    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (visor()) heatSpots(); pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
@@ -862,7 +873,7 @@
       else { add(mice ? 'Mouse' : steerKeys(), 'steer'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
       add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
       add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('Space'), 'brakes', low);
-      add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
+      add(k('Semicolon'), 'see-through helmet', startOpts.type === 'f35' && view === 1); add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
     }
     add(k('KeyP'), 'pause, all controls'); add(k('KeyI'), 'hide this');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
@@ -1310,11 +1321,13 @@
     const dark = S.crashed || mode === 'menu' || mode === 'ejected' ? 0 : clamp((S.dim - 0.12) / 0.88, 0, 1);
     // The display goes with the sight: gone before all is black, back when the eyes are open again
     const seen = (1 - Math.max(shut, clamp((dark - 0.3) / 0.4, 0, 1))).toFixed(2); if (seen !== seenWas) { seenWas = seen; for (const id of ['hud', 'ov', 'mini']) $(id).style.opacity = seen; }
-    if (dark !== dimWas) { dimWas = dark; canvas.style.filter = dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '';  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
+    if (dark !== dimWas) { dimWas = dark; canvas.style.filter = cssWas || (dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '');  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
     if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed'); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
     if (!compiled) { loading(); return; }                       // nothing is drawn before all is ready: half a world costs as much time as a whole one
+    const vis = visor(), hid = [], css = FS.sky.thermal(vis) || !vis ? '' : 'grayscale(1) contrast(1.3) brightness(.75) sepia(1) hue-rotate(65deg) saturate(1.8)'; FS.cockpit.ghost(vis); if (css !== cssWas) { cssWas = css; canvas.style.filter = css; dimWas = -1; }
+    if (vis && plane.dash) for (const m of plane.group.children) if (m !== plane.dash && m.visible) { m.visible = false; hid.push(m); }      // only the outline of the cabin is left
     const own = plane.group.visible; if (spy.on) plane.group.visible = false;      // the camera hangs under the plane and never sees it
-    FS.sky.render(renderer, scene, camera); plane.group.visible = own; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); drawShelf(dt);
+    FS.sky.render(renderer, scene, camera); plane.group.visible = own; for (const m of hid) m.visible = true; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); drawShelf(dt);
     FS.perf.end();
 
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu

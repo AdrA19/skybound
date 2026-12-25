@@ -877,11 +877,11 @@ void main() {
   vec2 side = vec2(0.62 * smoothstep(0.15, 1.0, open), 0.75 * (1.0 - open)) * exp(-e * 0.95);
   gl_FragColor = vec4(mix(vec2(open * open * open * (0.42 * exp(-d * 1.7) + 0.4 * exp(-d * d * 16.0)), (1.0 - open) * exp(-d * 1.2)), side, uOut), 0.0, 1.0);       // r: light, g: shade in the streaks
 }`),
-      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 }, uHeatN: { value: 0 }, uHeatT: { value: 0 }, uHeatA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uHeatB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } }, `
+      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 }, uTherm: { value: 0 }, uHeatN: { value: 0 }, uHeatT: { value: 0 }, uHeatA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uHeatB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } }, `
 uniform sampler2D tSrc, tGlow, tRays;
 uniform vec2 uTexel;
 uniform vec3 uRayCol;
-uniform float uShade, uHeatT;
+uniform float uShade, uHeatT, uTherm;
 uniform int uHeatN;
 uniform vec4 uHeatA[6], uHeatB[6];      // A: from, to (height of the picture = 1); B: radius there and there, strength
 float hH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -915,6 +915,10 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   float grey = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  if (uTherm > 0.5) {                           // heat picture: cold sky dark, land in greys, everything that burns white
+    float cold = 1.0 - clamp(textureLod(tSrc, hu, 0.0).a, 0.0, 1.0), warm = smoothstep(0.9, 3.0, max(c.r - c.b * 0.5, 0.0)), t = mix(0.06 + 0.85 * grey, 0.05 + 0.16 * grey, cold);
+    t = clamp((t - 0.05) * 1.25, 0.0, 1.0) + warm; gl_FragColor.rgb = min(vec3(0.5, 0.95, 0.6) * t + vec3(0.5, 0.3, 0.4) * smoothstep(0.75, 1.3, t), vec3(1.0)); return;
+  }
   vec3 graded = clamp(mix(vec3(grey), gl_FragColor.rgb, 1.15), 0.0, 1.0);
   graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.2);          // a bit more contrast
   graded += vec3(0.022, 0.006, -0.022) * (grey - 0.42);                       // warm lights, cool shadows
@@ -1187,7 +1191,9 @@ void main() {
   }
 
   const sky = {
-    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
+    // heat picture on or off; false when this quality has no last step that could do it
+    thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };

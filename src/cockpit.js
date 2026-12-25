@@ -601,6 +601,9 @@
     if (c !== undefined) hue = c; if (!M) return; for (const m of [M.cabin, M.deco]) m.color.set(0xffffff);
     if (!hue) return; const k = new THREE.Color(hue), most = Math.max(k.r, k.g, k.b, 0.001), dim = most < 0.05 ? 0.6 : 1.35; k.multiplyScalar(dim / most); for (const [m, a] of [[M.cabin, 0.75], [M.deco, 0.4]]) m.color.lerp(k, a);
   }
+  // The F-35's helmet looks through the plane: the cabin is only a faint outline, the screens a little more
+  let ghostly = false;
+  function ghost(on) { if (!M || on === ghostly) return; ghostly = on; for (const [k, a] of [['cabin', 0.13], ['deco', 0.13], ['dial', 0.4], ['screen', 0.55]]) { const m = M[k]; m.transparent = on; m.opacity = on ? a : 1; m.needsUpdate = true; } }
   const make = f => { const g = new FS.surfaces.Mesher(); f(g); return g.build(); };
   function create(name, parent) {
     materials(); tint();
@@ -640,5 +643,5 @@
     } };
   }
 
-  FS.cockpit = { create, tint, shapes, soft, pipe, thighs, shade };
+  FS.cockpit = { create, tint, ghost, shapes, soft, pipe, thighs, shade };
 })();
