@@ -39,7 +39,7 @@ for(const name of names.split(',')){
   // --- places the game needs: wing tip, top of the fin, end of the tail, exhausts
   const far=(f)=>{let b=-9e9,w=null;for(let i=0;i<pos.length;i+=3){const v=f(pos[i],pos[i+1],pos[i+2]);if(v>b){b=v;w=[pos[i],pos[i+1],pos[i+2]]}}return q3(w)};
   head.tip=far((x,y,z)=>x+z*0.02);head.top=far((x,y,z)=>y);head.end=far((x,y,z)=>z-Math.abs(x)*0.3);
-  const FLATJETS={f22:[[-1.26,-0.33,6.45,0.42],[1.26,-0.33,6.45,0.42]]};                 // square exhausts, found by eye
+  const FLATJETS={f22:[[-0.55,-0.52,5.35,0.36],[0.55,-0.52,5.35,0.36]]};                 // square exhausts, found by eye
   if(FLATJETS[name])head.jets=FLATJETS[name];else if(D.jets){const o=parts.filter(o=>o.kind==='body'&&Math.abs(size(o,0)-size(o,1))<0.22*size(o,0)&&size(o,0)>0.45&&size(o,0)<1.9&&o.hi[2]>r.lastZ-0.35*r.len&&o.hi[2]>0.2*r.len);head.jets=D.jets.map(([x,y,z,rr])=>{const c=o.filter(q=>x?Math.sign(mid(q,0))===Math.sign(x)&&Math.abs(mid(q,0))>0.15:Math.abs(mid(q,0))<0.15).sort((a,b)=>b.hi[2]-a.hi[2])[0];return c?q3([mid(c,0),mid(c,1),c.hi[2]-0.15,size(c,0)/2*0.92]):null})}
   if(r.dome)head.eye=q3([0,r.dome.hi[1]-0.27,(()=>{let best=0,z=0;for(const t of r.dome.tris)for(let q=0;q<3;q++){const i=I[t*3+q]*3;if(P[i+1]>r.dome.hi[1]-0.02){z+=P[i+2];best++}}return z/best})()]);
   // --- bytes: small differences, low and high halves apart, then squeezed

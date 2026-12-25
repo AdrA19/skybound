@@ -98,12 +98,24 @@
     o.connect(g).connect(master); o.start(t); o.stop(t + len + 0.02);
   }
   const wide = (a, b) => a + (b - a) * Math.random();
-  let shots = 0, clock = 0, pulse = 0, crunched = 0, thumped = 0;
+  // A loop of single shots at the gun's real rate: 100 a second runs together into a buzz, 25 a second still hammers. Bigger shells sound deeper
+  const guns = {};
+  function rattle(mm, rate) {
+    const sr = ctx.sampleRate, n = Math.max(6, Math.round(rate * 0.6)), len = Math.round(n / rate * sr), out = ctx.createBuffer(1, len, sr), o = out.getChannelData(0), c = clips.gun;
+    const src = c ? c.b.getChannelData(0) : null, from = c ? c.at * c.b.sampleRate : 0, pitch = Math.min(1.7, Math.max(0.62, Math.sqrt(20 / mm))) * (c ? c.b.sampleRate / sr : 1), take = Math.min(len, Math.round((0.1 + mm * 0.004) * sr)); let top = 1e-4;
+    for (let i = 0; i < n; i++) {
+      const at = Math.round((i + (Math.random() - 0.5) * 0.06) / rate * sr) + len, loud = 0.85 + Math.random() * 0.3; let low = 0;
+      for (let k = 0; k < take; k++) { const e = 1 - k / take; low += ((Math.random() * 2 - 1) - low) * 0.2; const x = src ? src[Math.floor(from + k * pitch)] || 0 : low * 2 * e; o[(at + k) % len] += x * e * e * loud; }
+    }
+    for (let k = 0; k < len; k++) top = Math.max(top, Math.abs(o[k])); for (let k = 0; k < len; k++) o[k] *= 0.95 / top;
+    return out;
+  }
+  let clock = 0, pulse = 0, crunched = 0, thumped = 0;
 
   // ---------- every frame ----------
   function update(S, dt, cockpit) {
     if (!ready()) return;
-    const K = S.spec, jet = K.jet, live = S.crashed ? 0 : 1, inside = cockpit ? 0.6 : 1, p = S.eng;
+    const K = S.spec, jet = K.jet, live = S.crashed ? 0 : 1, inside = cockpit ? 0.6 : 1, p = Math.max(S.eng, 0.8 * (S.rev || 0));
     const burn = K.TAB ? Math.max(0, p - 0.8) * 5 : 0, blade = Math.max(8, ok(S.rpm, 700) / 30);
     set(N.a.f, blade); set(N.b.f, blade * (K.KIND === 'prop' && K.RETRACT ? 1.013 : 1.004)); set(N.c.f, blade / 2);
     set(N.low.frequency, (cockpit ? 240 : 480) + 1000 * p);
@@ -146,11 +158,12 @@
     start, update,
     ringing() { if (ready()) { tone('sine', 4100, 4000, 5.5, 0.09); tone('sine', 5230, 5180, 4, 0.045); } },
     beep(freq, len) { if (ready()) { tone('square', freq, freq, len + 0.05, 0.07); tone('sine', freq * 2, freq * 2, len + 0.05, 0.05); } },
-    shot() {
-      if (!ready()) return;
-      if (clips.gun ? ++shots % 2 && clip('gun', 0.55, wide(1.1, 1.25), 0.16) : false) return;
-      if (clips.gun) return;
-      burst(1700, 0.05, 0.45, 'bandpass', 700); burst(190, 0.09, 0.7, 'lowpass', 60);
+    // One kind of gun fires during this frame. rate = rounds per second, spin = 0..1 for rotary guns
+    gun(mm, rate, spin) {
+      if (!ready()) return; const key = `${mm}/${rate}`, t = ctx.currentTime; let G = guns[key];
+      if (!G) { G = guns[key] = { b: rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
+      if (!G.s || t > G.until + 0.2) { if (G.s) { G.s.stop(); G.s.disconnect(); } G.s = ctx.createBufferSource(); G.s.buffer = G.b; G.s.loop = true; G.s.connect(G.g); G.s.start(t); }
+      G.s.playbackRate.setValueAtTime(0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime(Math.min(0.72, 0.34 + mm * 0.012), t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
     },
     whoosh(v) {                                          // missile leaving
       if (!ready() || v < 0.02) return;

@@ -49,10 +49,13 @@
 - User wants a full library of planes (first misread as missions; missions stayed).
 - Keys (2026-12-25, user's wish): WASD pitch and bank, arrows throttle and turn.
 - Wheel wells, weapon bays, air brakes: `doors`, `swing`, `brakePanels` in craft.js, cut to the skin by `under`.
-- Blackout: `S.dim`, `S.out` (unconscious); in Arcade the view only darkens.
+- Blackout: `S.dim`, `S.out` (unconscious); the same in Arcade, only at more g.
 - `node tools/shaders.cjs . medium out.png [height] [pitch] [km east] [km south]` compiles all shaders in a hidden browser and draws one still of the ground. Run it after any GLSL change.
 - `node tools/fight.cjs . systems` shows what each kind of damage does.
 - Cobra: hold U, `S.cob`/`K.COBRA` in flight.js; all fighter jets, at any speed.
+- Guns (2026-12-26): `SHELL` in arms.js (weight, speed, drag, tracer per real gun), `parts` = each kind of gun of a plane with its own rate, rounds and muzzles; `barrels` in combat.js fires every single round; `FS.sound.gun` loops shots at the real rate. `NEAR=gun|jet` with shaders.cjs marks muzzles or shows exhausts.
+- Keys 1 = reverse thrust (airliners, `REV`, `S.rev`; `tools/stop.cjs` measures landing rolls), 0 = fighting on/off (`FS.combat.fight`, `cfg.fight`).
+- Bombs and circle use the same exact fall (`fallTo`, `rackOf`); `tools/bombs.cjs` must show 0 m.
 - Controls list at the right side while flying: `helpList` in main.js (I hides it); shows only keys that work in the current plane.
 - Gamepad: `readPad` in main.js. Tail wheel planes: `TAILW`, `PITCH0`.
 - Mouse: `cfg.control` = mouse (fly to the point) | stick | keys; wheel zooms, middle button or B looks around. `settleAim` separates following (`vh`, `vp`) from tremble (`busy`).

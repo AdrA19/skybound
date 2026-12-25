@@ -117,7 +117,7 @@ button,input,select{font:inherit;color:inherit}
 .stats b{display:block;font-size:30px;font-weight:600;line-height:1.1}
 .stats span{font-size:14px;opacity:.8}
 .keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 18px;max-width:680px}
-.keys dt{font-weight:600}.keys dt button{min-width:92px;padding:4px 10px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
+.keys dt{font-weight:600}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
 #credit{font-size:13px;opacity:.75;margin-top:18px}
 #goals{position:absolute;left:32px;top:22px;font-size:16px;display:grid;gap:3px;max-width:340px}
 #goals b{font-size:18px;font-weight:600}
@@ -153,6 +153,7 @@ button,input,select{font:inherit;color:inherit}
     <div><b id="flap">0</b>flaps</div>
     <div><b id="trim">0</b>trim</div>
     <div id="gearBox" hidden><b id="gear">down</b>gear (G)</div>
+    <div id="rev" hidden><b id="revT">0%</b>reverse</div>
     <div id="brk" hidden><b id="brkT">on</b>brakes</div>
   </div>
   <dl id="help" hidden></dl>
@@ -189,7 +190,7 @@ button,input,select{font:inherit;color:inherit}
       <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label>
       <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     </div>
-    <div class="row"><label class="check"><input type="checkbox" id="roam"> Fighter jets turn up now and then</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label></div>
+    <div class="row"><label class="check"><input type="checkbox" id="roam"> Fighter jets turn up now and then</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label><label class="check"><input type="checkbox" id="fight"> Fighting (also a key while you fly)</label></div>
     <div class="row"><button class="go" id="bFree" disabled>Fly</button></div>
     <h2>World</h2><p>Every seed is its own world, with its own airports and its own map.</p>
     <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button></div>

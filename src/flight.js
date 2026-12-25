@@ -112,6 +112,7 @@ const TYPHOON = make(JET, {
 { nose: [-0.4, -8.4], tip: [5.5, -0.3, 4.3], low: [0, -1.42, -2], top: [1.3, -5], fin: [3.6, 5.6], tail: [-0.55, 6] });
 
 const LINER = Object.assign({}, JET, {
+  REV: 0.36,                                               // reverse thrust as a share of full power
   fighter: false, liner: true, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
   GMAX: 2.5, GMIN: 0.5, PMAX: 0.35, WMAX: 0.15, VCTL: 62, AB: 0.065, WM: [0.79, 0.9], WD: 0.05, KH: 0, SPOOL: [0.09, 0.28], MU_BRAKE: 0.3, VGEAR: 110, Vfe: 120, Vno: 175, Vne: 188, VBREAK: 300, VAIR: 140, FLAP_START: 1
 });
@@ -145,7 +146,7 @@ const wrap180 = d => { d = (d + 540) % 360; return (d < 0 ? d + 360 : d) - 180; 
 
 // ---------- state ----------
 const SHOWN = ['ias', 'tas', 'alt', 'agl', 'vs', 'pitch', 'alpha', 'beta', 'g', 'stall', 'rpm', 'thr', 'eng', 'flapPos', 'trim',
-  'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute'];
+  'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev'];
 const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT'];
 const REFS = ['onGround', 'crashed', 'landing', 'pA', 'spec', 'dmg'];
 
@@ -414,6 +415,8 @@ function step(S, input, world) {
   S.thr = num(input.thr, 0, 1, S.thr);
   S.brake = num(input.brake, 0, 1, 0);
   if (K.CHUTE) { if (S.onGround && S.brake > 0.5 && S.thr < 0.05 && S.tas > 30) S.chute = Math.min(1, S.chute + K.DT / 1.2); else if (S.tas < 12 || S.thr > 0.3 || !S.onGround) S.chute = 0; }
+  // Reversers: only with weight on the wheels and the power back. They need two seconds to open and wind up, one to close
+  S.rev = slide(S.rev || 0, K.REV && input.rev && S.onGround && S.load > 0 && S.thr < 0.05 ? 1 : 0, K.DT / (input.rev ? 2.2 : 0.9));
   S.trim = num(input.trim, -1, 1, S.trim);
   S.flapPos = slide(S.flapPos, num(input.flap, 0, 2, S.flapPos), 0.5 * dt);
   S.eng = slide(S.eng, S.thr, mix(K.SPOOL[0], K.SPOOL[1], ss(0.1, 0.35, S.eng)) * dt);   // big engines need seconds to wind up
@@ -431,7 +434,7 @@ function step(S, input, world) {
   if (ias > K.VBREAK) return crash(S, 'Far too fast: the wings came off');
 
   const st = ss(K.ST[0], K.ST[1], alpha) + ss(K.ST[2], K.ST[3], -alpha); // 0 = air follows the wing, 1 = stalled
-  // Airliner on its wheels with the power back: spoilers dump the lift, reversers push backwards while braking
+  // Airliner on its wheels with the power back: spoilers dump the lift
   const dump = K.liner && S.load > 0 && S.thr < 0.05 && S.contT > 0.3, mach = V / soundAt(p.y);
   const CL = ((K.CL0 + flapAt(K.FL, S.flapPos) + K.CLA * alpha) * (1 - st) + 1.1 * Math.sin(2 * alpha) * st) * (dump ? 0.35 : 1) * S.dmg.lift;
   world.ground(p.x, p.z, G);
@@ -440,7 +443,8 @@ function step(S, input, world) {
   ge *= ge; ge /= 1 + ge;                                  // less drag close to the ground
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
-  const T = S.dmg.eng * (dump && S.brake > 0.5 ? -0.22 * K.TMIL * ss(15, 35, V) : thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
+  const T = S.dmg.eng * (S.rev > 0.01 ? -K.REV * K.TMIL * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
+     thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   if (S.dmg.hurt) {                                        // lift and thrust pull where the remaining wing and engines are
     const L = QS * CL, D = S.dmg;
@@ -588,9 +592,9 @@ function step(S, input, world) {
   // shown values
   S.t += dt; S.mach = mach;
   // Blood leaves the head: at 9 g the view greys within 2 seconds and is gone after 5; then the pilot is out until it comes back.
-  // In Arcade the view only darkens
+  // The same in Arcade, only later: the plane may pull more there
   const pull = S.g - (K.arcade ? (K.fighter ? 8.5 : 5.5) : K.fighter ? 5.6 : 4.2);
-  S.dim = clamp(S.dim + (pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, K.arcade ? 0.72 : 1);
+  S.dim = clamp(S.dim + (pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
   S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) : 0;            // rises a little before the wing lets go: horn from 0.05
