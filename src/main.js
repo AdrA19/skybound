@@ -147,9 +147,10 @@
     else FS.combat.reset({ kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner });
     aimAtNose(); trimE = 0;
     acc = 0; landingSeen = cur.landing ? cur.landing.id : 0;
-    input.e = input.a = input.r = 0; input.nz = null; input.gear = 0;
+    input.e = input.a = input.r = 0; input.nz = null; input.gear = 0; input.vtol = false;
     input.thr = cur.thr || 0; input.trim = cur.trim || 0; input.flap = Math.round(cur.flapPos || 0);
     holdBrake = o.mode === 'runway'; input.brake = holdBrake ? 1 : 0;
+    auto = null; gunUp = gunIn() || true;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
     if (!respawn) { target = startOpts.airport; targetPinned = false; }
     camSnap = true; noteUntil = 0; settle = 6;
@@ -166,9 +167,9 @@
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'Digit1'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
-    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['Digit1', 'Reverse thrust after landing (hold)'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['Digit1', 'Reverse thrust after landing (hold)'], ['Digit2', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Digit0', 'Fighting on / off']]],
-    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['KeyM', 'Map'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['KeyH', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['KeyM', 'Map and route'], ['Digit3', 'Autopilot'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['KeyH', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   const phys = a => cfg.binds[a] || a, NAMES = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
@@ -201,15 +202,20 @@
       case 'KeyV': input.flap = Math.max(0, input.flap - 1); break;
       case 'KeyC': view = (view + 1) % 3; look.x = look.y = 0; camSnap = true; break;
       case 'KeyM': openMap(); break;
-      case 'Tab': if (FS.combat.armed) FS.combat.next(); break;
+      case 'Tab': if (FS.combat.armed) nextWeapon(); break;
       case 'KeyZ': cfg.mini = !cfg.mini; save(); break;
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
       case 'Digit0': if (!FS.combat.free) note('Not now', 'A mission has its own enemies', 3); else { fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back' : 'Enemies turn away, anti-air is quiet', 4); } break;
+      case 'Digit3': autopilot(!auto); break;
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
       case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
         if (FS.combat.armed) FS.combat.begin(); else note('No weapons', 'Airliners and transports have none. Choose another plane in the menu.', 4); break;
       case 'Digit1': if (!cur.spec.REV) note('No reversers', cur.spec.CHUTE ? 'This plane has a brake parachute: hold the brakes' : 'Only airliners and transports have them', 3); else if (!cur.onGround) note('Not in the air', 'Reverse thrust works once the wheels are down', 3); break;
+      case 'Digit2':
+        if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B can', 3);
+        else if (input.vtol) { input.vtol = false; input.thr = 0.8; note('Back to the wing', 'It speeds up by itself, then the doors close', 4); }
+        else { input.vtol = true; note(cur.ias > 130 ? 'Too fast to open the doors' : 'Hover', cur.ias > 130 ? 'It starts below 250 knots' : `${keyName('KeyW')} / ${keyName('KeyS')} speed, ${keyName('Space')} stop, ${keyName('ArrowUp')} / ${keyName('ArrowDown')} up and down`, 6); } break;
       case 'KeyG':
         if (!S.spec.RETRACT) note('Fixed gear', 'The wheels of this plane always stay down.', 3);
         else if (S.onGround) note('On the ground', 'The gear stays down until you are flying.', 3);
@@ -260,8 +266,18 @@
     }
     dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
   });
-  const press = (b, down) => { if (b === 0) fireGun = down; if (b === 2) fireMissile = down; if (b === 1) freeLook = down; };
-  canvas.addEventListener('wheel', e => { if (mode !== 'fly') return; e.preventDefault(); zoomTo = clamp(zoomTo * Math.exp(-clamp(e.deltaY, -200, 200) * 0.0016), view === 1 ? 1 : 0.07, 5); }, { passive: false });
+  // Left button: the weapon chosen in the inventory. The gun fires as long as the button is down, a missile or bomb once per click. Right button: look around
+  let gunUp = true, before = 0; const gunIn = () => { const p = FS.combat.plan; return !!(p && p.gun); };
+  const press = (b, down) => {
+    if (b === 0) { if (gunUp && gunIn() || !FS.combat.missiles && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
+    if (b === 2 || b === 1) freeLook = down;
+  };
+  // Tab: gun, first weapon, second weapon, ... and round again; empty ones are left out
+  function nextWeapon() {
+    const C = FS.combat, l = []; if (gunIn()) l.push(-1); C.stores.forEach((s, i) => { if (s.left) l.push(i); }); if (!l.length) return;
+    const now = l.indexOf(gunUp && gunIn() ? -1 : C.chosen), n = l[(now + 1) % l.length]; gunUp = n < 0; if (n >= 0) C.choose(n); fireGun = fireMissile = false; FS.sound.beep(760, 0.04);
+  }
+  canvas.addEventListener('wheel', e => { if (mode !== 'fly') return; e.preventDefault(); zoomTo = clamp(zoomTo * Math.exp(-clamp(e.deltaY, -200, 200) * 0.0016), view === 1 ? 0.42 : 0.07, 5); }, { passive: false });
   addEventListener('mousedown', e => { if (locked) press(e.button, true); });   // a second button while the first is held
   addEventListener('mouseup', e => press(e.button, false));
   const dragEnd = () => { dragging = false; };
@@ -272,6 +288,7 @@
     if (hands() && mode === 'fly' && (freeLook || keys.has('KeyB'))) {      // look around while the plane keeps its course
       look.x = clamp(look.x - e.movementX * 0.0035, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.0035, -1.2, 1.3); return;
     }
+    if (auto && hands() && mode === 'fly') { look.x = clamp(look.x - e.movementX * 0.003, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.003, -1.2, 1.3); return; }       // the plane flies itself: the mouse only looks
     if (stickMode() && mode === 'fly' && view !== 2) { const k = 0.0042 * cfg.sens; vs.x = clamp(vs.x + e.movementX * k, -1, 1); vs.y = clamp(vs.y + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }
     if (mouse() && mode === 'fly' && view !== 2) {
       const k = 0.0011 * cfg.sens / Math.sqrt(Math.max(1, zoom));
@@ -287,7 +304,7 @@
   const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
   const kb = { a: 0 };
   // Gamepad: left stick flies, right stick looks, triggers are the throttle. It takes over as soon as a stick or button moves.
-  const pad = { x: 0, y: 0, r: 0, used: false, gun: false, missile: false, flare: false, cobra: false, brake: false, was: [] };
+  const pad = { x: 0, y: 0, r: 0, up: 0, used: false, gun: false, missile: false, flare: false, cobra: false, brake: false, was: [] };
   function readPad(dt) {
     pad.used = false; let g = null; try { for (const p of (navigator.getGamepads && navigator.getGamepads()) || []) if (p && p.connected && p.mapping === 'standard') { g = p; break; } } catch (e) { /* not allowed here */ }
     if (!g) return;
@@ -296,6 +313,7 @@
     if (mode === 'fly') {
       pad.x = curve(ax(0)); pad.y = curve(ax(1)) * (cfg.invert ? -1 : 1); pad.r = (down(5) ? 1 : 0) - (down(4) ? 1 : 0); pad.used = !!(pad.x || pad.y);
       input.thr = clamp(input.thr + ((g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0)) * 0.7 * dt, 0, 1);
+      pad.up = (g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0);
       const lx = ax(2), ly = ax(3); if (lx || ly) { look.x = clamp(-lx * 2.4, -2.9, 2.9); look.y = clamp(-ly * 1.1, -1.2, 1.3); }
       pad.gun = down(0); pad.missile = down(1); pad.flare = down(2); pad.brake = down(13); pad.cobra = down(10);
       if (hit(3)) { view = (view + 1) % 3; camSnap = true; } if (hit(12)) input.flap = (input.flap + 1) % 3; if (hit(14)) nextTarget(); if (hit(15) && S.spec.RETRACT && !S.onGround) input.gear = cur.gearPos > 0.5 ? -1 : 1; if (hit(8)) openMap();
@@ -306,7 +324,8 @@
     const pull = axis('KeyS', 'KeyW') * (cfg.invert ? -1 : 1), bank = axis('KeyD', 'KeyA');
     let rud = axis('ArrowRight', 'ArrowLeft') || pad.r;
     input.nz = null;
-    if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
+    if (auto) rud = fly2(dt, pull, bank);
+    else if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
     else if (mouse()) {                                        // the mouse keeps the plane; keys only push while they are held
       const c = cur.pitch / DEG; if (pull && Math.abs(aim.p + pull * 0.05 - c) < 0.5) aim.p = clamp(aim.p + pull * 0.8 * dt, -1.5, 1.5);
       rud = steer(dt, rud); kb.a = ramp(kb.a, bank, dt * 1.4); const w = Math.abs(kb.a); if (w > 0.01) input.a = input.a * (1 - w) + kb.a * w * 0.8;
@@ -326,8 +345,15 @@
     if (holdBrake && (input.thr > 0.08 || keys.has('Space'))) holdBrake = false; // parking brake lets go with power
     input.brake = holdBrake || keys.has('Space') ? 1 : 0;
     input.rev = keys.has('Digit1') && !!cur.spec.REV; if (input.rev && cur.onGround) input.thr = Math.max(0, input.thr - 2.5 * dt);      // the levers come back first
+    if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
+      const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
+      input.vf = on ? clamp(axis('KeyW', 'KeyS') - pad.y, -1, 1) : 0; input.vs = on ? clamp(bank + pad.x, -1, 1) : 0; input.vy = on ? clamp(axis('ArrowUp', 'ArrowDown') + pad.up, -1, 1) : 0;
+      const off = mouse() ? ((aim.h - cur.hdg / DEG + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI : 0; input.vr = on ? clamp((axis('ArrowRight', 'ArrowLeft') || pad.r) + off * 1.6, -1, 1) : 0;
+      if (on && mouse() && axis('ArrowRight', 'ArrowLeft')) aim.h = cur.hdg / DEG;
+    }
     if (cur.out > 0) { input.e = input.a = input.r = 0; input.nz = mouse() || cur.spec.fbw ? 1 : null; fireGun = false; }
     if (pad.brake) { holdBrake = false; input.brake = 1; }
+    if (fireMissile && FS.combat.missiles < before) fireMissile = false;             // one click, one bomb
     input.gun = fireGun || keys.has('KeyQ') || pad.gun; input.missile = fireMissile || keys.has('KeyE') || pad.missile; input.flare = keys.has('KeyX') || pad.flare; input.cobra = (keys.has('KeyU') || pad.cobra) && cur.dim < 0.9;
     if (cur.cob > 0) { input.nz = null; input.e = input.a = 0; }
   }
@@ -347,6 +373,31 @@
     calm.h1 += (aim.h - calm.h1) * k; calm.p1 += (aim.p - calm.p1) * k; calm.h += (calm.h1 - calm.h) * k; calm.p += (calm.p1 - calm.p) * k;
   }
   // Turns the aim point into stick: bank until it is above the nose, then pull. Close to it, level the wings.
+  // ---------- autopilot: flies the route of the map, or straight on. It moves the aim point the way a calm hand would ----------
+  let auto = null; const hop = { x: 0, z: 0 };
+  function autopilot(on, why) {
+    if (!on) { if (auto) { auto = null; aimAtNose(); trimE = 0; note('Autopilot off', why || '', 3); } return; }
+    if (cur.onGround || cur.hov > 0 || cur.agl < 60) { note('Not now', 'The autopilot takes over in the air, from 60 m up', 3); return; }
+    const K = cur.spec, R = FS.map.route; if (R.at >= R.list.length) R.at = 0; aimAtNose();
+    auto = { h: cur.hdg / DEG, y: cur.p.y, v: clamp(cur.ias, K.Vs1 * 1.35, Math.min(K.Vno, K.Vs1 * 3.2)), climb: 0 };
+    note('Autopilot', R.list.length ? `Flies your route of ${R.list.length} point${R.list.length > 1 ? 's' : ''}. ${keyName('Digit3')} or the stick takes it back` : `Holds course and height. Set a route on the map (${keyName('KeyM')})`, 5);
+  }
+  function fly2(dt, pull, bank) {
+    const c = cur, K = c.spec, R = FS.map.route;
+    if (pull || bank || pad.used || c.onGround || c.out > 0 || c.cob > 0 || input.vtol) { autopilot(false, c.onGround ? '' : 'You have the controls'); return 0; }
+    if (FS.map.follow(c)) { const n = R.list.length; FS.sound.beep(880, 0.08); if (R.at >= n) { auto.h = c.hdg / DEG; auto.y = c.p.y; note('Route flown', `Holding course. ${target.name} is ${km(Math.hypot(target.x - c.p.x, target.z - c.p.z))} km away`, 5); } else note(`Point ${R.at} of ${n}`, '', 2); }
+    const p = R.list[R.at], v = Math.max(30, Math.hypot(c.v.x, c.v.z)); let h = auto.h, y = auto.y, d = v * 20;
+    if (p) {                                                    // come back to the line between the points, not only to its end
+      const a = R.list[R.at - 1], dx = p.x - c.p.x, dz = p.z - c.p.z; d = Math.hypot(dx, dz); y = p.h; hop.x = p.x; hop.z = p.z;
+      if (a) { const lx = p.x - a.x, lz = p.z - a.z, l = Math.hypot(lx, lz) || 1, at = ((c.p.x - a.x) * lx + (c.p.z - a.z) * lz) / l + v * 12; if (at > 0 && at < l) { hop.x = a.x + lx / l * at; hop.z = a.z + lz / l * at; } }
+      h = Math.atan2(hop.x - c.p.x, -(hop.z - c.p.z));
+    }
+    let need = -1e9; for (let i = 1; i <= 7; i++) { const s = v * i * 3; need = Math.max(need, world.H(c.p.x + c.v.x / v * s, c.p.z + c.v.z / v * s) + 180 + s * 0.02); }           // hills ahead
+    y = Math.max(y, need); const up = clamp((y - c.p.y) / Math.max(v * 9, 500), -0.2, 0.32) * (c.ias < K.Vs1 * 1.25 && y > c.p.y ? 0.2 : 1); auto.climb += (up - auto.climb) * (1 - Math.exp(-dt * 1.2));
+    const off = ((h - c.hdg / DEG + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; aim.h = c.hdg / DEG + clamp(off, -0.32, 0.32); aim.p = auto.climb;
+    const power = clamp(input.thr + ((auto.v - c.ias) * 0.03 - (c.ias - (auto.was ?? c.ias)) / Math.max(dt, 1e-3) * 0.02) * dt * 2, 0.05, K.TAB ? 0.8 : 1); auto.was = c.ias; input.thr = power;
+    if (!mouse()) camAim.h = aim.h; input.e = 0; return steer(dt, 0);
+  }
   function steer(dt, rud) {
     const c = cur, fast = c.spec.fbw;
     aimQ.set(c.q.x, c.q.y, c.q.z, c.q.w);
@@ -443,10 +494,10 @@
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     const cockpit = view === 1 && mode !== 'menu';
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
-    if (hands() && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
-    const base = cockpit ? 68 : 58, fov = zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
+    if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
+    const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== zn) { camera.fov = fov; camera.near = zn; camera.updateProjectionMatrix(); }
-    if (cockpit && zoomTo < 1) zoom = zoomTo = 1;
+    if (cockpit && zoomTo < 0.42) zoom = zoomTo = 1;
     const out = mode === 'menu' ? 1 : 1 / Math.min(1, zoom), far = S.spec.CAM[0] * out, high = S.spec.CAM[1] * out, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu' && view !== 2;
     if (steering) {
       const k = camSnap ? 1 : 1 - Math.exp(-dt * 9);
@@ -520,7 +571,7 @@
   const ui = {
     spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
     hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
-    rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
+    inv: $('inv'), vt: $('vt'), vtT: $('vtT'), rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
   };
   let hudT = 0, nearT = 0, noteUntil = 0, clock = 0, fps = 60;
 
@@ -592,26 +643,48 @@
     const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
     const k = keyName;
     add(k('KeyI'), 'hide this list');
-    add('Mouse', 'steer', cfg.control !== 'keys');
+    add('Mouse', 'steer', cfg.control !== 'keys'); add('Left click', 'fire the chosen weapon', cfg.control !== 'keys' && C.armed); add('Right click', 'look around (hold)', cfg.control !== 'keys');
     add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'throttle'); add(`${k('ArrowLeft')} / ${k('ArrowRight')}`, cfg.control === 'mouse' ? 'turn' : 'rudder');
     add(cfg.invert ? `${k('KeyW')} / ${k('KeyS')}` : `${k('KeyS')} / ${k('KeyW')}`, 'nose up / down'); add(`${k('KeyA')} / ${k('KeyD')}`, 'bank');
     add(k('KeyG'), 'landing gear', !!K.RETRACT); add(`${k('KeyF')} / ${k('KeyV')}`, 'flaps down / up'); add(k('Space'), S.onGround ? 'wheel brakes' : K.AB ? 'air brake' : 'wheel brakes');
-    const W = C.store, drop = W && W.K.drop, can = !!FS.arms.of(startOpts.type, true); add(k('KeyQ'), 'gun', C.armed && !!(C.plan && C.plan.gun)); add(k('KeyE'), drop ? 'drop bomb' : 'missile', C.armed && C.missiles > 0); add(k('Tab'), 'next weapon', C.armed && C.stores.filter(s => s.left).length > 1);
+    const W = C.store, drop = W && W.K.drop, can = !!FS.arms.of(startOpts.type, true); add(k('KeyQ'), 'gun', C.armed && !!(C.plan && C.plan.gun)); add(k('KeyE'), drop ? 'drop bomb' : 'missile', C.armed && C.missiles > 0); add(k('Tab'), 'choose weapon', C.armed && C.stores.filter(s => s.left).length + (gunIn() ? 1 : 0) > 1);
     add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && (C.flares > 0 || !!(C.plan && C.plan.jam))); add(k('KeyJ'), 'call enemies', can && !C.on && !startOpts.mission || C.armed && !C.on); add(k('Digit0'), C.fight ? 'fighting off' : 'fighting on', C.free && can);
+    add(k('Digit2'), S.hov > 0 ? 'back to normal flight' : 'hover', !!K.VTOL); if (K.VTOL && S.hov > 0.2) { add(`${k('KeyW')} / ${k('KeyS')}`, 'hover: faster / slower'); add(`${k('KeyA')} / ${k('KeyD')}`, 'hover: step aside'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('Space'), 'hover: stop'); }
     add(k('Digit1'), 'reverse thrust (hold)', !!K.REV && S.onGround);
     add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner);
-    add(k('KeyC'), 'change view'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('KeyM'), 'map'); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
+    add(k('KeyC'), 'change view'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('KeyM'), 'map and route'); add(k('Digit3'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
   }
 
-  // What is on board: the chosen weapon first, then the rest
-  function weaponLine(C) {
-    const W = C.store, p = C.plan, l = []; if (!p) return '';
-    if (W && W.left) l.push(`${W.name}: ${W.left}`); for (const s of C.stores) if (s !== W && s.left) l.push(`${s.name} ${s.left}`);
-    if (p.gun) l.push(S.spec.arcade ? 'gun' : C.ammo); if (p.jam) l.push(C.jamming ? 'JAMMING' : C.jamReady ? `jammer ready (${keyName('KeyX')})` : 'jammer cooling'); if (C.flares) l.push(`flares ${C.flares}`);
-    return l.join('   ');
+  // ---------- inventory: one box per weapon with its outline, what is left, and a frame round the chosen one ----------
+  const SHAPES = {                                              // outlines, 86 x 26, nose to the right
+    gun: 'M2 9h24v-3h10v3h6v2h38v4H42v2h-6v5h-7l-2-5H14l-4 7H3l3-9H2z',
+    gatling: 'M2 8h26v-2h8v1h44v2H38v1h42v2H38v1h42v2H38v1h42v2H36v1h-8v-2H18l-4 6H6l3-6H2z',
+    heat: 'M2 5h8l6 6h42l5-5h3l-2 5h9q6 0 9 2q-3 2-9 2h-9l2 5h-3l-5-5H16l-6 6H2l4-6v-4z',
+    radar: 'M2 4h8l7 6h17l7-6h4l-2 6h25q9 0 14 3q-5 3-14 3H43l2 6h-4l-7-6H17l-7 6H2l4-6v-6z',
+    long: 'M2 2h9l5 6h12l10-6h9l-2 6h22q11 0 15 5q-4 5-15 5H45l2 6h-9l-10-6H16l-5 6H2l3-6V8z',
+    ground: 'M6 2h9l22 6h26q13 0 13 5t-13 5H37l-22 6H6l3-6V8z',
+    laser: 'M2 3h11l6 5h9l5-3h26l6 4h5l3-4h4l-2 5h5v6h-5l2 5h-4l-3-4h-5l-6 4H33l-5-3h-9l-6 5H2l5-6v-8z',
+    bomb: 'M3 3h11l5 5q9-4 27-4q25 0 36 9q-11 9-36 9q-18 0-27-4l-5 5H3l5-6v-8z',
+    flare: 'M43 1l3 8 9-5-5 9 11 1-11 3 5 8-9-5-3 6-3-6-9 5 5-8-11-3 11-1-5-9 9 5z',
+    jam: 'M40 26V14a3 3 0 1 1 6 0v12zM33 6l3 2q-4 5 0 11l-3 2q-6-8 0-15zM53 6l-3 2q4 5 0 11l3 2q6-8 0-15zM25 2l3 2q-7 9 0 19l-3 2q-9-12 0-23zM61 2l-3 2q7 9 0 19l3 2q9-12 0-23z',
+  };
+  let invFor = null, invBox = [];
+  function inventory(C) {
+    const p = C.plan, el = ui.inv; if (!p) return;
+    if (invFor !== C.stores || invBox.plan !== p) {
+      invFor = C.stores; invBox = []; invBox.plan = p; el.replaceChildren();
+      const box = (shape, name) => { const d = document.createElement('div'), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), q = document.createElementNS('http://www.w3.org/2000/svg', 'path'), n = document.createElement('b'), t = document.createElement('span'); s.setAttribute('viewBox', '0 0 86 26'); q.setAttribute('d', SHAPES[shape]); s.append(q); t.textContent = name; d.append(s, n, t); el.append(d); const e = { d, n, t, key: '' }; invBox.push(e); return e; };
+      invBox.gun = p.gun ? box(C.barrels.some(b => b.q.spin) ? 'gatling' : 'gun', p.gun.name) : null; invBox.stores = C.stores.map(s => box(s.k, s.name)); invBox.last = p.jam ? box('jam', 'Jammer') : p.flares === 0 ? null : box('flare', 'Flares');
+    }
+    if (gunUp && !gunIn() || !gunUp && !C.missiles && gunIn()) gunUp = !gunUp;                                 // nothing left there: the other one
+    const show = (e, n, sel, none) => { const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
+    if (invBox.gun) show(invBox.gun, S.spec.arcade ? '∞' : C.barrels.map(b => Math.ceil(b.left)).join('+'), gunUp, !S.spec.arcade && !C.rounds);
+    C.stores.forEach((s, i) => { const e = invBox.stores[i]; if (e) show(e, String(s.left), !gunUp && i === C.chosen, !s.left); });
+    if (invBox.last) show(invBox.last, p.jam ? C.jamming ? 'ON' : C.jamReady ? 'ready' : '...' : String(C.flares), false, !p.jam && !C.flares);
   }
+  const statusLine = C => { const p = C.plan, W = C.store; return !p ? '' : `${gunUp && p.gun ? p.gun.name : W ? W.name : ''}   `; };
   function hud(dt) {
     // The airport marker moves every frame; the rest updates 12 times a second.
     t1.set(target.x - FS.origin.x, target.y + 15, target.z - FS.origin.z);
@@ -646,21 +719,22 @@
     put(ui.trim, String(Math.round(input.trim * 100)));
     const R = plane.rig; ui.ills.hidden = !R.broken;                       // what is wrong with the plane
     if (R.broken) put(ui.ills, [R.flames > 0 && 'FIRE: throttle to 0', ...R.inside.filter(q => q.h < 0.9).map(q => `${{ engine: 'Engine', fuel: 'Tank', controls: 'Controls', instruments: 'Instruments' }[q.kind]}${q.kind === 'engine' && R.inside.filter(x => x.kind === 'engine').length > 1 ? ' ' + (q.i + 1) : ''} ${Math.round(q.h * 100)}%`), R.tank < 0.98 && `Fuel ${Math.round(R.tank * 100)}%`, R.weak < 0.7 && 'Weak: do not pull hard'].filter(Boolean).join('\n'));
+    ui.vt.hidden = !(S.hov > 0.02); if (S.hov > 0.02) { put(ui.vtT, S.hov < 0.98 ? `${Math.round(S.hov * 100)}%` : `${Math.round(S.jv * KT)} kt`); ui.thr.style.transform = `scaleX(${clamp(S.lift, 0, 1).toFixed(2)})`; put(ui.thrT, Math.round(S.lift * 100) + '%'); }
     ui.rev.hidden = !(S.rev > 0.02); put(ui.revT, Math.round(S.rev * 100) + '%');
     ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
     ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
     const C = FS.combat;
-    ui.arms.hidden = !C.armed; const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
+    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) inventory(C); const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
-    if (C.armed) put(ui.arms, weaponLine(C) + (C.razed ? `, ${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `, health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `, health ${Math.round(C.hp)}, ${C.kills} shot down` : !C.fight ? `, fighting off (${keyName('Digit0')})` : `, press ${keyName('KeyJ')} for enemies`));
+    if (C.armed) put(ui.arms, statusLine(C) + (C.razed ? `${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}, ${C.kills} shot down` : !C.fight ? `  fighting off (${keyName('Digit0')})` : `  press ${keyName('KeyJ')} for enemies`));
     const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
     if (key !== goalsWas) {
       goalsWas = key; const g = $('goals'); g.textContent = ''; g.hidden = !key;
       if (key) { g.append(make('b', `${FS.missions.current.name}  ${clockText(FS.missions.time)}`)); for (const [t, c] of L) g.append(make('span', t, c)); }
     }
     maxG = Math.max(maxG, S.g); put(ui.gee, `${S.g.toFixed(1)} g, most ${maxG.toFixed(1)}`);
-    const warn = S.crashed ? '' : S.out > 0 ? 'BLACKOUT' : S.dim > 0.35 ? 'TOO MANY G: ease off' : plane.rig.weak < 0.35 && S.g > 2.5 ? 'WING DAMAGED: pull gently' : C.incoming < 9000 ? `MISSILE ${(C.incoming / 1000).toFixed(1)} km: turn hard, press ${keyName('KeyX')}` : S.stall > 0.5 && !S.onGround ? 'STALL: nose down, add power' : C.threat ? C.threat
+    const warn = S.crashed ? '' : S.out > 0 ? 'BLACKOUT' : S.hov > 0.9 && S.lift > 0.99 && S.vs < -1.5 ? 'AIR TOO THIN TO HOVER: speed up or go lower' : S.dim > 0.35 ? 'TOO MANY G: ease off' : plane.rig.weak < 0.35 && S.g > 2.5 ? 'WING DAMAGED: pull gently' : C.incoming < 9000 ? `MISSILE ${(C.incoming / 1000).toFixed(1)} km: turn hard, press ${keyName('KeyX')}` : S.stall > 0.5 && !S.onGround ? 'STALL: nose down, add power' : C.threat ? C.threat
       : S.ias > S.spec.Vne ? 'TOO FAST' : S.gearPos < 0.9 && !S.onGround && S.agl < 120 && S.vs < -1 && S.ias < S.spec.VGEAR ? `GEAR IS UP: press ${keyName('KeyG')}` : S.flapPos > 0.1 && S.ias > S.spec.Vfe ? 'Flaps up: too fast' : '';
     ui.warn.hidden = !warn; put(ui.warn, warn);
     if (!ui.stats.hidden) {
@@ -680,6 +754,8 @@
   }
   function closeMap() { FS.map.close(); $('atlas').hidden = true; resume(); }
   $('atlasX').onclick = closeMap; $('atlasMe').onclick = () => FS.map.centre(S);
+  $('atlasLo').onclick = () => FS.map.lift(-150); $('atlasHi').onclick = () => FS.map.lift(150); $('atlasDel').onclick = () => FS.map.clearRoute();
+  $('atlasGo').onclick = () => { closeMap(); FS.map.route.at = 0; autopilot(true); };
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
 
   // ---------- logbook: medals and totals, kept in the browser ----------

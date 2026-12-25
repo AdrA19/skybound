@@ -5,7 +5,7 @@ const ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createImageData'?(w,h)=>({da
 const g={console,TextDecoder,performance,setTimeout};g.self=g.window=g;g.addEventListener=()=>{};g.document={getElementById:()=>null,createElement:()=>({style:{},getContext:()=>ctx,width:1,height:1}),createElementNS:()=>({style:{}})};vm.createContext(g);
 const m=rd('src/main.js'),cut=(x,y)=>m.slice(m.indexOf(x),m.indexOf(y));
 vm.runInContext(js+['core','flight','surfaces','models','plane','cockpit','cockpits','craft','hangar','arms','damage'].map(f=>rd('src/'+f+'.js')).join('\n')+`
-FS.quality='medium';FS.fx=true;FS.origin={x:0,z:0};FS.terrain={treesIn:()=>null};FS.ground={sites:[],update(){},create(){},reset(){},probe:()=>null,blast(){},scorch(){},hurt(){},hitUnit(){}};const U=new Proxy({},{get:()=>({value:0})});FS.sky={patchLit:m=>m,env:null,night:0,hour:12,U,HAZE_UNIFORMS:[],GLSL_HAZE:''};FS.sound=new Proxy({},{get:()=>()=>{}});
+FS.quality='medium';FS.fx=true;FS.origin={x:0,z:0};FS.terrain={treesIn:()=>null};FS.ground={sites:[],update(){},create(){},reset(){},probe:()=>null,blast(){},scorch(){},hurt(){},hitUnit(){},crater(){}};const U=new Proxy({},{get:()=>({value:0})});FS.sky={patchLit:m=>m,env:null,night:0,hour:12,U,HAZE_UNIFORMS:[],GLSL_HAZE:''};FS.sound=new Proxy({},{get:()=>()=>{}});
 `+rd('src/combat.js')+`
 'use strict';const DEG=180/Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const cfg={invert:false,control:'mouse',sens:1};const keys=new Set();
 let cur,trimE=0,holdBrake=false,fireGun=false,fireMissile=false;const mouse=()=>true,stickMode=()=>false,hands=()=>true,vs={x:0,y:0};const navigator={};let mode='fly';

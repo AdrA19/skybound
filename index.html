@@ -30,10 +30,12 @@ button,input,select{font:inherit;color:inherit}
 #eng b{display:block;font-size:20px;font-weight:600}
 #thr{width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
 #thr div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}
-#arms{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
+#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:104px;padding:7px 8px 5px;background:rgba(14,21,21,.55);border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv svg{display:block;width:86px;height:26px;margin:0 auto 3px;fill:var(--paper);stroke:none}#inv span{display:block;overflow:hidden;text-overflow:ellipsis}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);background:rgba(227,154,53,.24);box-shadow:0 0 0 1px var(--amber)}#inv .sel svg{fill:var(--amber)}#inv .none{opacity:.38}
+@media (max-width:900px){#inv div{width:76px}#inv svg{width:62px}#inv span{font-size:11px}}
+#arms{position:absolute;left:50%;bottom:184px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
-#ills{position:absolute;left:32px;bottom:154px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
+#ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
 #lids{position:fixed;inset:0;pointer-events:none;background:#000}
 #dim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent var(--hole,60%),rgba(0,0,0,.99) calc(var(--hole,60%) + 28%))}
 #nav{position:absolute;top:22px;left:50%;transform:translateX(-50%);text-align:center}
@@ -148,12 +150,14 @@ button,input,select{font:inherit;color:inherit}
   <div id="gee"></div>
   <div id="ills" hidden></div>
   <div id="arms" hidden></div>
+  <div id="inv" hidden></div>
   <div id="heat" hidden><i></i>gun heat</div>
   <div id="eng">
     <div><div id="thr"><div></div></div>throttle <span id="thrT">0%</span></div>
     <div><b id="flap">0</b>flaps</div>
     <div><b id="trim">0</b>trim</div>
     <div id="gearBox" hidden><b id="gear">down</b>gear (G)</div>
+    <div id="vt" hidden><b id="vtT">0%</b>hover</div>
     <div id="rev" hidden><b id="revT">0%</b>reverse</div>
     <div id="brk" hidden><b id="brkT">on</b>brakes</div>
   </div>
@@ -163,8 +167,8 @@ button,input,select{font:inherit;color:inherit}
 <canvas id="mini" width="330" height="330" hidden></canvas>
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
-  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p></header>
-  <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button></footer>
+  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p id="atlasR"></p></header>
+  <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
 </section>
 
 <section class="shell" id="menu" aria-label="Main menu">
@@ -212,7 +216,7 @@ button,input,select{font:inherit;color:inherit}
     <p id="credit" hidden></p>
   </div>
   <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one. <button id="keysBack">Back to the standard keys</button></p>
-    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Wheel</dt><dd>zoom</dd><dt>Left / right click</dt><dd>gun / missile or bomb</dd><dt>Middle button</dt><dd>look around (hold)</dd></dl>
+    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd><dt>Wheel</dt><dd>zoom in and out</dd></dl>
     <div id="binds"></div>
     <h2>Gamepad</h2><dl class="keys"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
   <footer class="foot" id="foot"></footer>
@@ -83251,6 +83255,7 @@ const B747 = make(LINER, {
 
 function arcade(o) {
   const c = Object.assign({}, o, { arcade: true, fbw: true, SPOOL: [1.2, 1.2], KH: 0, Vfe: 1000, Vne: 1000, VBREAK: 1e9 });
+  if (o.VTOL) c.VTOL = o.VTOL * 1.45;
   if (o.fighter && o.jet) Object.assign(c, { TMIL: o.TMIL * 1.5, TAB: o.TAB * 1.5, COBRA: o.COBRA || 1.75, GMAX: o.GMAX + 4, GMIN: 5, PMAX: 4.5, WMAX: 1.5, SINK_MAX: 9, SINK_MAX_ROUGH: 7 });
   else if (o.liner) Object.assign(c, { TMIL: o.TMIL * 2, TAB: (o.TAB || 0) * 2, TS: o.TS * 2, GMAX: 5, GMIN: 2, PMAX: 1.3, WMAX: 0.5, SINK_MAX: 6, SINK_MAX_ROUGH: 6 });
   else Object.assign(c, { TS: o.TS * 2.4, VZ: o.VZ * 1.45, GMAX: 7, GMIN: 3, AMAX: 0.225, AMIN: 0.17, PMAX: 3.2, WMAX: 2, VCTL: o.Vs1 * 1.03, ROT: 0.2 + (o.PITCH0 || 0), AB: 0.06, SINK_MAX: 7, SINK_MAX_ROUGH: 6, VAIR: o.VAIR * 1.35 });
@@ -83270,8 +83275,8 @@ const wrap180 = d => { d = (d + 540) % 360; return (d < 0 ? d + 360 : d) - 180; 
 
 // ---------- state ----------
 const SHOWN = ['ias', 'tas', 'alt', 'agl', 'vs', 'pitch', 'alpha', 'beta', 'g', 'stall', 'rpm', 'thr', 'eng', 'flapPos', 'trim',
-  'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev'];
-const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT'];
+  'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev', 'hov', 'lift', 'jv'];
+const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'hold'];
 const REFS = ['onGround', 'crashed', 'landing', 'pA', 'spec', 'dmg'];
 
 // What is left of the plane, worked out from its real shape by damage.js. lift: share of the wing left; x, z: how far the middle of the
@@ -83524,6 +83529,34 @@ function gradeLanding(S) {
   S.pend = 0; S.pA = null;
 }
 
+// ---------- F-35B: standing on its jets ----------
+// S.hov: 0 = flies on the wing, 1 = doors open, nozzle down, lift fan runs. S.jv: the forward speed the computer holds, S.hold: the height, S.lift: share of the lifting thrust in use.
+// Returns how much the jets have taken over from the wing
+function vtol(S, input, ias, agl) {
+  const dt = K.DT, want = !!input.vtol && S.dmg.eng > 0.3, on = want ? (S.hov > 0 || ias < 130 ? 1 : 0) : S.onGround ? 0 : 1 - ss(50, 80, ias);      // back to the wing only as fast as the wing can carry
+  if (!(S.hov > 0)) { if (!on || !want) { S.hov = S.lift = 0; return 0; } S.jv = Math.max(0, -(S.v.x * m02 + S.v.z * m22)); S.hold = 0; }
+  S.hov = slide(S.hov || 0, on, dt / 4.5);
+  const l = Math.hypot(m02, m22) || 1, now = -(S.v.x * m02 + S.v.z * m22) / l, f = num(input.vf, -1, 1, 0);
+  if (!want) S.jv = slide(S.jv, 125, 9 * dt); else if (S.brake > 0.5) S.jv = slide(S.jv, 0, 7 * dt); else if (f) S.jv += f * 6 * dt; else if (Math.abs(S.jv) < 2) S.jv = slide(S.jv, 0, 1.5 * dt);
+  S.jv = clamp(clamp(S.jv, now - 14, now + 14), -9, 125);
+  const h = ss(0.1, 1, S.hov); S.thr = mix(S.thr, 0.3 + 0.45 * S.lift, h); return h;
+}
+// The forces of nozzle, lift fan and the two small jets in the wings, and the computer that balances on them
+function jets(S, input, h, sigma) {
+  const M = K.M, dt = K.DT, l = Math.hypot(m02, m22) || 1, fx = -m02 / l, fz = -m22 / l, rx = -fz, rz = fx, v = S.v, along = v.x * fx + v.z * fz, side = v.x * rx + v.z * rz, up = num(input.vy, -1, 1, 0), high = Math.max(0, S.agl - K.GEAR_H), down = S.load > 0;
+  let vy = up > 0 ? 7 * up : up < 0 ? up * Math.min(7, 0.8 + 0.22 * high) : 0;              // slower and slower toward the ground
+  if (up || down) S.hold = 0; else if (!S.hold && Math.abs(v.y) < 0.8) S.hold = S.p.y; if (S.hold) vy = clamp((S.hold - S.p.y) * 0.7, -1.5, 1.5);
+  const most = K.VTOL * sigma * S.dmg.eng, need = down && up <= 0 ? 0.25 * M * K.G * ss(8, 40, along) : clamp((M * (K.G + 2.2 * (vy - v.y)) - FY) / Math.max(0.6, m11), 0, most);
+  S.lift = slide(S.lift || 0, most > 0 ? need / most : 0, 1.6 * dt); const J = S.lift * most * h;
+  const push = clamp(M * 1.3 * (S.jv - along) - (FX * fx + FZ * fz), -3.6 * M, 4.5 * M), room = Math.max(0.15 * most, Math.sqrt(Math.max(0, most * most - J * J))), a = clamp(push, -Math.min(room, 3.6 * M), room) * h * (down && up <= 0 && Math.abs(S.jv) < 1 ? 0 : 1);
+  FX += m01 * J + fx * a; FY += m11 * J; FZ += m21 * J + fz * a;
+  // hold the nose a little up and lean into turns and side steps
+  const fast = ss(12, 60, Math.abs(along)), turn = num(input.vr, -1, 1, 0) * Math.min(0.6, 5 / Math.max(1, Math.abs(along))), lean = clamp(Math.atan(along * turn / K.G) + 0.055 * (num(input.vs, -1, 1, 0) * 9 * (1 - fast) - side), -mix(0.26, 0.7, fast), mix(0.26, 0.7, fast)) * (down ? 0 : 1);
+  const pitch = Math.asin(clamp(-m12, -1, 1)), bank = Math.atan2(-m10, m11), k = down ? 0.25 : 1;
+  MX = MX * (1 - h) + h * k * K.IX * (5 * (mix(0.035, 0.12, fast) - pitch) - 4 * w3(S.w.x)); MY = MY * (1 - h) + h * K.IY * 3 * (-turn - w3(S.w.y)); MZ = MZ * (1 - h) + h * k * K.IZ * (-6 * (lean - bank) - 4.5 * w3(S.w.z));
+}
+const w3 = x => clamp(x, -3, 3);
+
 // ---------- one step of 1/120 s ----------
 let good = null, goodIn = 0;                               // last sound state, in case a number breaks
 function step(S, input, world) {
@@ -83531,7 +83564,7 @@ function step(S, input, world) {
   K = S.spec;
   // Pugachev's cobra. cob 1: limiter off, the nose swings up past vertical while the plane flies on and brakes hard; 2: the nose drops back
   if (S.cobT > 0) S.cobT -= K.DT;
-  if (S.cob === 0 && input.cobra && K.COBRA && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) S.cob = 1;
+  if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) S.cob = 1;
   else if (S.cob === 1 && (!input.cobra && S.alpha > 0.5 || S.alpha > K.COBRA || S.tas < 14)) S.cob = 2;
   else if (S.cob === 2 && S.alpha < 0.3) { S.cob = 0; S.cobT = 2.5; }
   const dt = K.DT, p = S.p, v = S.v, w = S.w, q = S.q;
@@ -83570,6 +83603,7 @@ function step(S, input, world) {
   const T = S.dmg.eng * (S.rev > 0.01 ? -K.REV * K.TMIL * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
      thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
+  const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
   if (S.dmg.hurt) {                                        // lift and thrust pull where the remaining wing and engines are
     const L = QS * CL, D = S.dmg;
     MX -= D.z * L; MZ += D.x * L; MY += D.engX * T;
@@ -83577,7 +83611,7 @@ function step(S, input, world) {
     MZ += push * K.IZ * Math.min(1, (K.PMAX || 2.5) / 2.5) * (4 * D.pull + 9 * D.shake); MX += push * K.IX * (1.6 * D.shake - 0.3 * Math.abs(D.pull));
   }
 
-  let fbx = 0, fby = 0, fbz = -T;
+  let fbx = 0, fby = 0, fbz = -T * (1 - hover);
   if (V > 0.1) {
     const nx = bx / V, ny = by / V, nz = bz / V, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1), d = QS * CD;
     fbx = -nx * d - QS * K.CYB * sb;
@@ -83589,6 +83623,7 @@ function step(S, input, world) {
   if (K.fbw) {
     S.e = num(input.e, -1, 1, 0); S.a = num(input.a, -1, 1, 0); S.r = num(input.r, -1, 1, 0);
     fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -K.GMIN, K.GMAX, 1));
+    if (hover > 0) jets(S, input, hover, sigma);
   } else {
   // controls lose travel with speed, so a held key cannot overload the plane
   const vi = Math.max(ias, 1), eLim = Math.min(1, (K.VE / vi) * (K.VE / vi)), rLim = Math.min(1, 0.9 * (K.VE / vi) * (K.VE / vi));
@@ -83721,7 +83756,7 @@ function step(S, input, world) {
   S.dim = clamp(S.dim + (pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
-  S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) : 0;            // rises a little before the wing lets go: horn from 0.05
+  S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05
   S.rpm += (600 + 1750 * Math.pow(S.eng, 0.7) + 6 * fwd - S.rpm) * Math.min(1, 3 * dt);
   S.wheelSpin += S.spinV * dt;
   show(S, world);
@@ -87600,7 +87635,7 @@ void main() {
   function heal() {                                      // a new flight: everything stands again
     for (const r of st.scarred.values()) { const tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); if (!tc) continue; for (let i = 0; i < r.h.length; i += 3) sizeHouse(tc, r.h[i], r.h[i + 1], r.h[i + 2]); for (let i = 0; i < r.t.length; i += 3) { const k = findTree(tc, r.t[i], r.t[i + 1]); if (k >= 0) sizeTree(tc, k, r.t[i + 2]); } }
     const S = Q(); for (const [k, c] of st.cells) if (!c.wait && (c.hp || c.houses.some((h, q) => st.scarred.has(keyOf(c.i * 4 + (q & 3), c.j * 4 + (q >> 2)))))) { dropCell(c); st.cells.delete(k); }
-    st.scarred.clear(); st.gone.clear(); st.heaps.length = st.burns.length = st.later.length = 0; for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
+    st.scarred.clear(); st.gone.clear(); st.heaps.length = st.burns.length = st.later.length = st.slow.length = 0; FS.rubble.clear(); for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
     for (const c of st.extra) dropCell(c); st.extra.length = 0; st.asks.length = 0;
     for (const [k, s] of st.sites) { if (s.asked) { st.sites.delete(k); continue; } s.aware = 0; s.seen = false; s.wait = 0; s.left = s.units.length; for (const u of s.units) { u.alive = true; u.hp = u.full; u.heat = u.shots = 0; } }
     for (const r of st.roads.values()) r.cut = false; st.broken = 0; st.near = 0;
@@ -87619,16 +87654,27 @@ void main() {
   function burn(x, y, z, size, secs) { let f = st.fires[0]; for (const e of st.fires) { if (e.left <= 0) { f = e; break; } if (e.left < f.left) f = e; } f.x = x; f.y = y; f.z = z; f.size = size; f.left = secs; f.t = 0; }
   function scorch(x, z, r) { st.world.ground(x, z, gnd); if (gnd.water) return; st.burns.unshift({ x, y: gnd.h + 0.08, z, r, nx: gnd.nx, ny: gnd.ny, nz: gnd.nz }); if (st.burns.length > 200) st.burns.pop(); st.near = Math.min(st.near, 0.05); }
   function heap(o, tone) { st.heaps.push({ x: o.x, y: o.y, z: o.z, rot: o.rot, w: Math.min(o.w, 60) * 1.05, d: Math.min(o.d, 60) * 1.05, h: clamp(o.h * 0.22, 0.6, 7), tone }); if (st.heaps.length > 500) st.heaps.shift(); st.near = Math.min(st.near, 0.05); }
-  function topple(c, k, o, dx, dz) {                     // the corners of this one part become a mesh of their own that tips over its foot
-    if (!c.mesh) return;
-    const g = c.mesh.geometry, a = c.first[k], n = c.first[k + 1] - a, I = g.index.array; if (!n) return;
+  // The triangles of one part, round its foot
+  function pieceOf(c, k, o) {
+    if (!c.mesh) return null;
+    const g = c.mesh.geometry, a = c.first[k], n = c.first[k + 1] - a, I = g.index.array; if (!n) return null;
     const cut = (name, s) => g.attributes[name].array.slice(a * s, (a + n) * s), P = cut('position', 3); for (let i = 0; i < n * 3; i += 3) { P[i] += c.x0 - o.x; P[i + 1] -= o.y; P[i + 2] += c.z0 - o.z; }
     const idx = []; let lo = 0, hi = I.length / 3; while (lo < hi) { const m = (lo + hi) >> 1; if (I[m * 3] < a) lo = m + 1; else hi = m; } for (let i = lo * 3; i < I.length && I[i] < a + n; i++) idx.push(I[i] - a);
-    const geo = toGeometry({ P, N: cut('normal', 4), K: cut('color', 4), T: cut('aT', 3), F: cut('aF', 4), I: new Uint16Array(idx), lo: [-o.h, -o.h, -o.h], hi: [o.h, o.h, o.h] }), mesh = new THREE.Mesh(geo, st.stuff); mesh.receiveShadow = true; st.group.add(mesh);
-    const l = Math.hypot(dx, dz) || 1; st.falling.push({ mesh, x: o.x, y: o.y + 0.5, z: o.z, ax: dz / l, az: -dx / l, dx: dx / l, dz: dz / l, h: o.h, w: 0.12, t: 0.02, done: false }); if (st.falling.length > 14) drop(st.falling.shift());
+    return { P, N: cut('normal', 4), K: cut('color', 4), T: cut('aT', 3), F: cut('aF', 4), I: new Uint16Array(idx), lo: [-o.h, -o.h, -o.h], hi: [o.h, o.h, o.h] };
+  }
+  // The farms are drawn by terrain.js: a plain house of the same size stands in for them
+  function farmPiece(o) {
+    const g = new st.M.Shape(), w = o.w / 2, d = o.d / 2, e = o.h * 0.62; g.place(0, 0, 0, o.rot); g.color(o.matter === 'steel' ? '#9AA0A2' : o.matter === 'wood' ? '#7A3B2C' : '#CFC6B4').box(-w, -0.3, -d, w, e, d);
+    g.color('#6E4236').poly([[-w, e, d], [w, e, d], [w, o.h, 0], [-w, o.h, 0]]).poly([[w, e, -d], [-w, e, -d], [-w, o.h, 0], [w, o.h, 0]]); g.color('#BDB4A2').poly([[w, e, d], [w, e, -d], [w, o.h, 0]]).poly([[-w, e, -d], [-w, e, d], [-w, o.h, 0]]); return g.out();
+  }
+  function topple(c, k, o, dx, dz) {                     // the corners of this one part become a mesh of their own that tips over its foot
+    const piece = pieceOf(c, k, o); if (!piece) return;
+    const mesh = new THREE.Mesh(toGeometry(piece), st.stuff); mesh.receiveShadow = true; st.group.add(mesh);
+    const l = Math.hypot(dx, dz) || 1; st.falling.push({ mesh, x: o.x, y: o.y + 0.5, z: o.z, ax: dz / l, az: -dx / l, dx: dx / l, dz: dz / l, h: o.h, w: 0.12, t: 0.02, done: false, piece: o.matter === 'tall' ? piece : null }); if (st.falling.length > 14) drop(st.falling.shift());
   }
 
   // Takes away strength; at zero the thing breaks. o: what probe() gave
+  let bang = null;                                         // the explosion that is doing its work right now
   function hurt(o, dmg, dx, dz) {
     const M = MATTER[o.matter], full = M.hp * sizeOf(o);
     if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const left = (h === h ? h : full) - dmg; c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
@@ -87638,29 +87684,30 @@ void main() {
     breakIt(o, dx || rnd(-1, 1), dz || rnd(-1, 1)); return true;
   }
   function breakIt(o, dx, dz) {
-    const M = MATTER[o.matter], s = sizeOf(o), x = o.x, y = o.y, z = o.z; if (o.type !== 3 && o.matter !== 'part') { st.broken++; }
+    let fell = false; const M = MATTER[o.matter], s = sizeOf(o), x = o.x, y = o.y, z = o.z; if (o.type !== 3 && o.matter !== 'part') { st.broken++; }
     if (o.type === 3) {                                  // a tree: falls away from the blow
       const T = o.c.trees, v = T[o.k * 4 + 3], r = record(Math.round(o.c.x / 1024), Math.round(o.c.z / 1024)); r.t.push(T[o.k * 4], T[o.k * 4 + 1], v); r.on = o.c; sizeTree(o.c, o.k, Math.floor(v)); st.trees++;
       const f = st.felled[st.felledAt]; st.felledAt = (st.felledAt + 1) % st.felled.length; const l = Math.hypot(dx, dz) || 1; f.on = true; f.x = x; f.y = y; f.z = z; f.h = o.h; f.ax = dz / l; f.az = -dx / l; f.dx = dx / l; f.dz = dz / l; f.t = 0.05; f.w = 0.5; f.done = false; f.burnt = Math.random() < 0.4; dust(x, y + o.h * 0.5, z, 2, 3, 0.16, 0.2, 0.1); return;
     }
     if (o.type === 1) {
-      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (M.fall === 'topple') topple(c, k, o, dx, dz);
+      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz);
       goneIn(keyOf(c.i, c.j)).add(k); hidePart(c, k);
       if (me === kind.turbine && c.parts[(k + 1) * 9 + 7] === kind.blades) { c.hp[k + 1] = 0; goneIn(keyOf(c.i, c.j)).add(k + 1); scatter({ x, y: y + o.h, z, w: 40, d: 4, h: 8 }, [0.7, 0.71, 0.71], 6, 7); }
       if (me === kind.deck) { for (const r of st.traffic) if (x > r.x0 - 20 && x < r.x1 + 20 && z > r.z0 - 20 && z < r.z1 + 20) for (let i = 0; i < r.n; i++) if (Math.abs(r.x[i] - x) < 12 && Math.abs(r.z[i] - z) < 12) r.cut = true; st.near = 0; }
     } else {
+      if (M.fall === 'crumble') fell = FS.rubble.collapse(o, farmPiece(o), bang, dx, dz);
       const h = o.a, r = record(o.c.i * 4 + (o.q & 3), o.c.j * 4 + (o.q >> 2)), k = o.k * 6, tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); r.h.push(h[k], h[k + 1], h[k + 5]); h[k + 5] = 0; if (tc) { r.on = r.on || tc; sizeHouse(tc, h[k], h[k + 1], 0); }
     }
     const big = Math.min(s, 3.5), grey = 0.34;
-    scatter(o, M.tint, Math.round(M.junk * (0.6 + 0.3 * big)), M.fall === 'burst' ? 13 : 5 + big * 2); dust(x, y + Math.min(o.h * 0.3, 20), z, Math.round(4 + 3 * big), 5 + 5 * big, grey, grey * 0.94, grey * 0.86);
-    if (M.fall === 'crumble') heap(o, 0.8); else if (M.fall === 'burst') heap(o, 0.25);
+    scatter(o, M.tint, Math.round(M.junk * (0.6 + 0.3 * big) * (fell ? 0.5 : 1)), M.fall === 'burst' ? 13 : 5 + big * 2); dust(x, y + Math.min(o.h * 0.3, 20), z, Math.round(4 + 3 * big), 5 + 5 * big, grey, grey * 0.94, grey * 0.86);
+    if (M.fall === 'crumble') { if (fell) st.slow.push({ t: 1.6, o: Object.assign({}, o, { a: null, c: null, h: o.h * 0.35 }) }); else heap(o, 0.8); } else if (M.fall === 'burst') heap(o, 0.25);
     if (M.fall === 'burst') { va.set(x, y + o.h * 0.4, z); FS.combat.boom(va, 0.7 + 0.75 * s); scorch(x, z, 5 + 7 * s); later(0.18, x, y + 2, z, 12 + 13 * s, 16 + 20 * s); }
     if (Math.random() < M.fire) burn(x, y + Math.min(o.h * 0.15, 3), z, clamp(1 + s, 1.2, 5), rnd(40, 90));
   }
   function later(t, x, y, z, r, dmg) { if (st.later.length < 40) st.later.push({ t, x, y, z, r, dmg }); }
   // Everything within r of a point; the nearer the worse. Works through the squares it touches.
-  function blast(x, y, z, r, dmg) {
-    if (!st) return;
+  function blast(x, y, z, r, dmg) { if (!st) return; const was = bang; bang = { x, y, z, r, dmg }; bangAt(x, y, z, r, dmg); bang = was; }
+  function bangAt(x, y, z, r, dmg) {
     for (const s of st.around) if (Math.abs(s.x - x) < 700 && Math.abs(s.z - z) < 700) for (const u of s.units) if (u.alive) { const d = Math.hypot(u.p.x - x, u.p.y - y, u.p.z - z) - u.reach * 0.6; if (d < r) hitUnit(u, dmg * (1 - Math.max(0, d) / r)); }
     const S = Q(); let seen = 0;
     for (let j = Math.floor((z - r) / S); j <= Math.floor((z + r) / S); j++) for (let i = Math.floor((x - r) / S); i <= Math.floor((x + r) / S); i++) {
@@ -87735,7 +87782,7 @@ void main() {
       tipOver(f, dt); if (Math.abs(f.x - cam.x) > 2500 || Math.abs(f.z - cam.z) > 2500) continue;
       qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); mt.compose(va.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z), qt, vb.set(f.h, f.h, f.h)); if (f.burnt) putMatrix(T, 0.035, 0.03, 0.025); else putMatrix(T, 0.05, 0.08, 0.03);
     }
-    for (const f of st.falling) { if (!f.done && tipOver(f, dt) && f.done) { dust(tip.x, tip.y + 2, tip.z, 8, 9, 0.36, 0.33, 0.28); FS.sound.thud(); later(0, tip.x, tip.y + 1, tip.z, 8, 14); } qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.mesh.position.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z); f.mesh.quaternion.copy(qt); f.mesh.visible = Math.abs(f.x - cam.x) < 7000 && Math.abs(f.z - cam.z) < 7000; }
+    for (const f of st.falling) { if (!f.done && tipOver(f, dt) && f.done) { dust(tip.x, tip.y + 2, tip.z, 8, 9, 0.36, 0.33, 0.28); FS.sound.thud(); later(0, tip.x, tip.y + 1, tip.z, 8, 14); if (f.piece) { qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.gone = FS.rubble.collapse({ x: f.x, y: f.y, z: f.z, rot: 0 }, f.piece, null, f.dx, f.dz, { q: qt.clone(), w: new V3(f.ax, 0, f.az).multiplyScalar(f.w * 0.5), v: new V3() }); f.piece = null; } } qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.mesh.position.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z); f.mesh.quaternion.copy(qt); f.mesh.visible = !f.gone && Math.abs(f.x - cam.x) < 7000 && Math.abs(f.z - cam.z) < 7000; }
   }
   function smoke(cam, dt) {
     st.smokeT -= dt; if (st.smokeT > 0) return; st.smokeT = 0.4; let n = 0; const wind = 2.5;
@@ -87758,12 +87805,13 @@ void main() {
     create(scene, world) {
       const q = QUALITY[FS.quality] || QUALITY.medium;
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), around: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
-        gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
+        gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;
       for (let i = 0; i < q.junk; i++) st.junk.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, wa: 0, wb: 0, sx: 1, sy: 1, sz: 1, left: 0, y0: NaN, r: 1, g: 1, bl: 1 });
       for (let i = 0; i < 64; i++) st.felled.push({ on: false, x: 0, y: 0, z: 0, h: 1, ax: 0, az: 0, dx: 0, dz: 0, t: 0, w: 0, done: true, burnt: false });
       for (let i = 0; i < 24; i++) st.fires.push({ x: 0, y: 0, z: 0, size: 1, left: 0, t: 0 });
       makeMovers(st.M, FS.surfaces.WALL, q); scene.add(st.group);
+      FS.rubble.create({ world, group: st.group, stuff: st.stuff, Shape: st.M.Shape, toGeometry, dust });
       const buf = (n, s) => new THREE.BufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage), LN = FS.quality === 'potato' ? 1200 : 5000, WN = 12000;
       st.lampGeo = new THREE.BufferGeometry(); st.lampGeo.setAttribute('position', buf(LN, 3)); st.lampGeo.setAttribute('aP', buf(LN, 2)); st.lamps = new THREE.Points(st.lampGeo, lampMaterial()); st.lamps.frustumCulled = false; st.lamps.renderOrder = 4;
       st.wireGeo = new THREE.BufferGeometry(); st.wireGeo.setAttribute('position', buf(WN, 3)); const wm = FS.sky.patchLit(new THREE.LineBasicMaterial({ color: 0x25282a, transparent: true }), { key: 'wire', fragOut: 'gl_FragColor.a *= 0.75 * (1.0 - smoothstep(500.0, 1700.0, length(vRel)));' }); st.wires = new THREE.LineSegments(st.wireGeo, wm); st.wires.frustumCulled = false; st.wires.renderOrder = 3; st.wires.visible = FS.quality !== 'potato';
@@ -87790,11 +87838,13 @@ void main() {
       else if (st.run && (!st.full || st.asks.length)) { const job = nextJob(cam); if (job) st.inbox.push(st.run(job)); }
       if (st.lampsOld) lamps(cam);
       st.lamps.visible = st.lampGeo.drawRange.count > 0; st.wires.visible = FS.quality !== 'potato' && cam.y < 3500 && st.wireGeo.drawRange.count > 0;
-      moveThings(cam, dt);
+      moveThings(cam, dt); FS.rubble.update(cam, dt);
+      for (let i = st.slow.length - 1; i >= 0; i--) if ((st.slow[i].t -= dt) <= 0) heap(st.slow.splice(i, 1)[0].o, 0.7);          // small stuff under the big blocks
       if (dt > 0 && FS.combat) { smoke(cam, dt); flames(cam, dt); for (let i = st.later.length - 1; i >= 0; i--) { const l = st.later[i]; if ((l.t -= dt) <= 0) { st.later.splice(i, 1); blast(l.x, l.y, l.z, l.r, l.dmg); break; } } }
     },
 
     reset() { if (st) { heal(); st.razed = st.trees = 0; } },
+    crater(x, z, r) { FS.rubble.crater(x, z, r); },
     probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
     strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) hurt(o, o.type === 3 ? 99 : 6, 0, 0); },
@@ -87806,6 +87856,211 @@ void main() {
     counts() { let draws = 0, tris = 0; st.group.traverse(o => { if ((o.isMesh || o.isPoints || o.isLineSegments) && o.visible) { draws++; if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : 0) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return { draws, tris }; },
   };
   const NONE = [], NOHOUSES = new Float32Array(0);
+})();
+
+// ===== rubble.js =====
+// Craters in the ground, and buildings that come down as pieces of themselves. ground.js decides what breaks; this file moves it.
+// A crater is a bowl that the shader works out pixel by pixel on a flat disc, plus a real dent in world.ground(), so wheels, bombs and rubble drop into it.
+// A building is cut into 8 to 30 blocks: its own walls and roof, with a floor and an inner wall inside each. They are stiff bodies with weight, spin,
+// friction and knocks against each other. When all lie still they become one mesh, which costs one draw and no more work.
+(function () {
+  'use strict';
+  const V3 = THREE.Vector3, G = 9.81, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a);
+  const QUALITY = { high: { blocks: 30, most: 150, piles: 40 }, medium: { blocks: 24, most: 100, piles: 28 }, low: { blocks: 16, most: 56, piles: 16 }, potato: { blocks: 8, most: 24, piles: 8 } };
+  const DEEP = 0.5, WIDE = 1.9, PITS = 64;                    // depth of a crater and reach of the thrown-out earth, as shares of its radius
+  let st = null;
+
+  // ---------- craters ----------
+  const rim = r => r < 0.86 || r > WIDE ? 0 : r < 1.06 ? 0.13 * (r - 0.86) / 0.2 : 0.13 * Math.pow((WIDE - r) / (WIDE - 1.06), 2.2);
+  function dent(x, z, out) {
+    let best = 0, gx = 0, gz = 0;
+    for (const p of st.pits) {
+      const dx = x - p.x, dz = z - p.z, R = p.r; if (dx > R * WIDE || dx < -R * WIDE || dz > R * WIDE || dz < -R * WIDE) continue;
+      const r = Math.hypot(dx, dz) / R; if (r > WIDE) continue; const h = R * ((r < 1 ? -DEEP * (1 - r * r) : 0) + rim(r));
+      if (h < best || best === 0) { best = h; const s = r < 1 ? 2 * DEEP * r : 0, l = r * R || 1; gx = s * dx / l; gz = s * dz / l; }          // the deepest one counts
+    }
+    if (!best || out.water) return; out.h += best;
+    const nx = out.nx / out.ny - gx, nz = out.nz / out.ny - gz, l = 1 / Math.sqrt(nx * nx + nz * nz + 1); out.nx = nx * l; out.ny = l; out.nz = nz * l;
+  }
+  function pitShape() {
+    const R = [0, 0.45, 0.86, 0.96, 1.06, 1.22, 1.5, WIDE], n = 32, pos = [], ix = [];
+    R.forEach((r, k) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, u = r > 0.9 && r < 1.8 ? 0.8 + 0.4 * FS.C.hash2f(i, k, 5) : 1; pos.push(Math.cos(a) * r, rim(r) * u, Math.sin(a) * r); if (k) { const j = (i + 1) % n, a0 = (k - 1) * n; ix.push(a0 + i, a0 + j, k * n + j, a0 + i, k * n + j, k * n + i); } } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix); return g;
+  }
+  function pitMaterial() {
+    const m = new THREE.MeshLambertMaterial({}); m.blending = THREE.CustomBlending; m.depthWrite = false; m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -12;
+    return FS.sky.patchLit(m, { key: 'pit', pull: true, vertexPars: '\nuniform vec3 uSunDir;\nvarying vec3 vD, vDir, vSun, vCx, vCz;\n', vertexMain: `
+  mat3 cm = mat3(instanceMatrix); float cr = max(length(cm[0]), 1e-4);
+  vD = position; vCx = cm[0] / cr; vCz = cm[2] / cr;
+  vDir = transpose(cm) * ((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition) / (cr * cr);
+  vSun = transpose(cm) * uSunDir / cr;
+`, fragPars: '\nvarying vec3 vD, vDir, vSun, vCx, vCz;\nvec3 pitN;\n', fragColor: `
+  float pr = length(vD.xz), pa = atan(vD.z, vD.x), pn = fract(sin(dot(floor(vW.xz * 2.3), vec2(12.9898, 78.233))) * 43758.5453);
+  pitN = vec3(0.0, 1.0, 0.0);
+  vec3 soil = mix(vec3(0.15, 0.105, 0.066), vec3(0.075, 0.055, 0.038), 0.5 + 0.5 * sin(pa * 9.0 + pr * 7.0)) * (0.82 + 0.36 * pn);
+  float palpha;
+  if (pr < 1.0) {                                  // where does the eye meet the bowl under this point?
+    vec3 d = normalize(vDir); float a = ${DEEP} * dot(d.xz, d.xz), b = 2.0 * ${DEEP} * dot(vD.xz, d.xz) - d.y, c = ${DEEP} * (pr * pr - 1.0) - vD.y;
+    float t = -2.0 * c / max(b + sqrt(max(b * b - 4.0 * a * c, 0.0)), 1e-4); vec3 h = vD + d * t; float hr = length(h.xz);
+    pitN = normalize(vec3(-2.0 * ${DEEP} * h.x, 1.0, -2.0 * ${DEEP} * h.z));
+    float hn = fract(sin(dot(floor(h.xz * 14.0), vec2(39.346, 11.135))) * 24634.6345);
+    soil = mix(vec3(0.03, 0.025, 0.02), vec3(0.17, 0.12, 0.076), smoothstep(0.15, 0.95, hr)) * (0.75 + 0.5 * hn) * (0.9 + 0.2 * step(0.5, fract(h.y * 9.0)));
+    vec2 e = h.xz + vSun.xz * (-h.y / max(vSun.y, 0.06)); soil *= 0.38 + 0.62 * (1.0 - smoothstep(0.9, 1.08, length(e)));       // the far wall keeps the sun out
+    palpha = 1.0;
+  } else {
+    float ray = 0.5 + 0.28 * sin(pa * 7.0 + vCx.x * 9.0) + 0.22 * sin(pa * 17.0 + 2.0);
+    pitN = normalize(vec3(vD.x, 5.0, vD.z)); palpha = 0.96 * (1.0 - smoothstep(1.05 + 0.25 * ray, 1.25 + 0.65 * ray, pr)); soil *= 0.8;
+  }
+  diffuseColor = vec4(soil, palpha);
+`, fragNormal: '\n normal = normalize((viewMatrix * vec4(vCx * pitN.x + cross(vCz, vCx) * pitN.y + vCz * pitN.z, 0.0)).xyz);\n' });
+  }
+  const mt = new THREE.Matrix4(), qa = new THREE.Quaternion(), va = new V3(), vb = new V3(), UP = new V3(0, 1, 0), gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
+  function crater(x, z, r) {
+    if (!st) return; st.flat(x, z, gnd); if (gnd.water || gnd.h < 0.6) return;
+    for (const p of st.pits) if (Math.hypot(p.x - x, p.z - z) < 0.35 * p.r && r <= p.r * 1.2) { p.r = Math.min(p.r * 1.1, 16); st.moved = true; return; }                // the same place again: it grows
+    st.pits.push({ x, y: gnd.h, z, r, nx: gnd.nx, ny: gnd.ny, nz: gnd.nz }); if (st.pits.length > PITS) st.pits.shift(); st.moved = true;
+  }
+  function drawPits() {
+    let n = 0; for (const p of st.pits) { qa.setFromUnitVectors(UP, va.set(p.nx, p.ny, p.nz)); mt.compose(vb.set(p.x - FS.origin.x, p.y + 0.05, p.z - FS.origin.z), qa, va.set(p.r, p.r, p.r)); st.mesh.setMatrixAt(n++, mt); }
+    st.mesh.count = n; st.mesh.visible = n > 0; st.mesh.instanceMatrix.needsUpdate = true; st.moved = false;
+  }
+
+  // ---------- cutting ----------
+  // A corner of a triangle while it is cut: place (3), normal (3), colour (3), wall texture (3), distance (1)
+  const NV = 13, along = (v, ax) => ax === 1 ? v[1] : ax === 0 ? v[0] * st.c + v[2] * st.s : v[2] * st.c - v[0] * st.s;
+  function split(poly, ax, at) {                              // [part below the plane, part above]
+    const lo = [], hi = []; let a = poly[poly.length - 1], da = along(a, ax) - at;
+    for (const b of poly) {
+      const db = along(b, ax) - at;
+      if (da < 0 !== db < 0) { const t = da / (da - db), m = new Float32Array(NV); for (let i = 0; i < NV; i++) m[i] = a[i] + (b[i] - a[i]) * t; lo.push(m); hi.push(m); }
+      (db < 0 ? lo : hi).push(b); a = b; da = db;
+    }
+    return [lo.length > 2 ? lo : null, hi.length > 2 ? hi : null];
+  }
+  function slices(polys, ax, a, step, n) {
+    const out = Array.from({ length: n }, () => []);
+    for (let p of polys) for (let i = 0; i < n && p; i++) { if (i === n - 1) { out[i].push(p); break; } const [lo, hi] = split(p, ax, a + step * (i + 1)); if (lo) out[i].push(lo); p = hi; }
+    return out;
+  }
+  const INNER = ['#8D867B', '#A39C90', '#7C766C', '#9A8F80'];
+  // d: triangles {P, N, K, T, F, I} round their foot (0, 0, 0). rot: how the building stands. Returns blocks [{geometry data, middle, half sizes}]
+  function cut(d, rot, most) {
+    st.c = Math.cos(rot); st.s = Math.sin(rot); const polys = [], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    if (d.I.length > 12000) return [];
+    for (let t = 0; t < d.I.length; t += 3) {
+      const p = []; for (let q = 0; q < 3; q++) { const i = d.I[t + q], v = new Float32Array(NV); for (let k = 0; k < 3; k++) { v[k] = d.P[i * 3 + k]; v[3 + k] = d.N[i * 4 + k]; v[6 + k] = d.K[i * 4 + k]; v[9 + k] = d.T[i * 3 + k]; } if (v[1] < -0.4) v[1] = -0.4; v[12] = d.F[i * 4]; p.push(v); for (let k = 0; k < 3; k++) { const x = along(v, k); lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); } }
+      polys.push(p);
+    }
+    const L = [0, 1, 2].map(k => Math.max(0.3, hi[k] - lo[k])), size = Math.max(2.2, Math.cbrt(L[0] * L[1] * L[2] / most)), n = L.map((l, k) => clamp(Math.round(l / size), 1, k === 1 ? 8 : 5));
+    while (n[0] * n[1] * n[2] > most) { let k = 0; for (let i = 1; i < 3; i++) if (n[i] / L[i] > n[k] / L[k]) k = i; if (n[k] < 2) k = n.indexOf(Math.max(...n)); n[k]--; }
+    const S = L.map((l, k) => l / n[k]), out = [], flat = slices(polys, 0, lo[0], S[0], n[0]);
+    flat.forEach((a, i) => slices(a, 1, lo[1], S[1], n[1]).forEach((b, j) => slices(b, 2, lo[2], S[2], n[2]).forEach((c, k) => {
+      if (!c.length) return;                                  // nothing of the outside here: the middle of a big hall
+      const u = lo[0] + (i + 0.5) * S[0], w = lo[2] + (k + 0.5) * S[2], mid = [u * st.c - w * st.s, lo[1] + (j + 0.5) * S[1], u * st.s + w * st.c], h = S.map(s => s / 2), g = new st.Shape(); g.far = 90;
+      for (const p of c) { const first = g.n; for (const v of p) { g.k = [v[6] / 255, v[7] / 255, v[8] / 255]; const m = g.vert(v[0] - mid[0], v[1] - mid[1], v[2] - mid[2], 0, 0, 0, v[9], v[10], Math.round(v[11])); g.N[m * 4] = v[3]; g.N[m * 4 + 1] = v[4]; g.N[m * 4 + 2] = v[5]; } for (let q = 1; q < p.length - 1; q++) g.tri(first, first + q, first + q + 1); }
+      const e = 0.97, x = h[0] * e, y = h[1], z = h[2] * e, wall = Math.min(0.3, x * 0.4); g.place(0, 0, 0, rot); g.color(INNER[(i + j * 2 + k) % 4]); g.box(-x, -y, -z, x, -y + Math.min(0.35, h[1] * 0.4), z); g.poly([[-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z]]);
+      g.color(INNER[(i * 3 + j + k + 1) % 4]); if ((i + j + k) & 1) g.box(-wall / 2, -y, -z, wall / 2, y * rnd(0.3, 0.95), z); else g.box(-x, -y, -wall / 2, x, y * rnd(0.3, 0.95), wall / 2);
+      const o = g.out(); g.far = 255; out.push({ o, mid, h });
+    })));
+    return out;
+  }
+
+  // ---------- moving ----------
+  // x, y, z: foot of the building; data: its triangles; hit: {x, y, z, r, dmg} of the explosion or null; dx, dz: the way it was pushed. start: {q, w, v} when it was already falling
+  function collapse(o, data, hit, dx, dz, start) {
+    if (!st || !data) return false; const cam = st.cam; if (Math.hypot(o.x - cam.x, o.z - cam.z) > 4200) return false;
+    if (data.I.length > 12000 || st.wait.length > 14) return false;
+    st.wait.push([{ x: o.x, y: o.y, z: o.z, rot: o.rot, h: o.h }, data, hit && Object.assign({}, hit), dx, dz, start]); return true;
+  }
+  // Cutting takes a few milliseconds a building: when a street goes down at once, it is spread over the next frames, under the dust
+  function build(o, data, hit, dx, dz, start) {
+    const list = cut(data, start ? 0 : o.rot, st.q.blocks); if (!list.length) return;
+    while (st.live && st.live + list.length > st.q.most) { const a = st.groups.find(g => !g.done); if (!a) break; settle(a); }
+    const g = { x: o.x, y: o.y, z: o.z, b: [], t: 0, done: false, mesh: null, boom: 0 }, l = Math.hypot(dx, dz) || 1;
+    for (const { o: geo, mid, h } of list) {
+      const mesh = new THREE.Mesh(st.toGeometry(geo), st.stuff), k2 = (h[0] * h[0] + h[1] * h[1] + h[2] * h[2]) * 0.4, b = { mesh, geo, p: new V3(mid[0], mid[1], mid[2]), v: new V3(), w: new V3(rnd(-0.3, 0.3), rnd(-0.2, 0.2), rnd(-0.3, 0.3)), q: new THREE.Quaternion(), h, k2, m: h[0] * h[1] * h[2], r: Math.min(Math.cbrt(h[0] * h[1] * h[2]) * 0.66, h[1] * 1.05), still: 0, flat: 1, c: [] };
+      const c = start ? 1 : Math.cos(o.rot), s = start ? 0 : Math.sin(o.rot); for (let i = 0; i < 8; i++) { const x = (i & 1 ? 1 : -1) * h[0] * 0.95, y = (i & 2 ? 1 : -1) * h[1] * 0.95, z = (i & 4 ? 1 : -1) * h[2] * 0.95; b.c.push(new V3(x * c - z * s, y, x * s + z * c)); }
+      if (start) { b.p.applyQuaternion(start.q); b.q.copy(start.q); b.v.copy(start.w).cross(b.p).add(start.v); b.w.copy(start.w).multiplyScalar(0.6); }
+      b.p.x += o.x; b.p.y += o.y; b.p.z += o.z;
+      if (hit) {                                              // light blocks near the bang fly far, heavy ones hardly move
+        va.set(b.p.x - hit.x, b.p.y - hit.y + 2, b.p.z - hit.z); const d = va.length() || 1, k = Math.min(17, clamp(hit.dmg * 0.26 * Math.max(0, 1 - d / (hit.r * 1.3)), 0, 34) / Math.sqrt(Math.max(1, b.m * 0.6))); b.v.addScaledVector(va, k / d); b.v.y += k * 0.2; b.w.x += rnd(-1, 1) * k * 0.2; b.w.z += rnd(-1, 1) * k * 0.2;
+      } else if (!start) { b.v.x += dx / l * rnd(0.4, 2); b.v.z += dz / l * rnd(0.4, 2); }
+      if (!start) { const f = rnd(0.02, 0.1) * Math.sqrt(Math.max(0, mid[1])); b.v.x += mid[0] * f; b.v.z += mid[2] * f; }                // the top leans out while it comes down
+      mesh.receiveShadow = true; mesh.castShadow = false; st.group.add(mesh); g.b.push(b);
+    }
+    st.live += g.b.length; st.groups.push(g); place(g);
+  }
+  // Hard knocks press a block flat: rooms fold up, so a pile is far lower than the house was
+  function crush(b, k) { if (b.flat < 0.42) return; b.flat *= k; b.h = [b.h[0], b.h[1] * k, b.h[2]]; b.r *= Math.sqrt(k); for (const c of b.c) c.y *= k; b.mesh.scale.y = b.flat; }
+  const r1 = new V3(), n1 = new V3(), rv = new V3(), tq = new V3(), t1 = new V3();
+  function knock(b, r, n, j) { b.v.addScaledVector(n, j); b.w.addScaledVector(tq.copy(r).cross(n), j / b.k2); }        // j: push per kilogram
+  function step(g, dt) {
+    let awake = 0, worst = 0;
+    for (const b of g.b) { let hard = 0;
+      if (b.still > 0.7) continue; awake++;
+      b.v.y -= G * dt; const air = Math.exp(-0.05 * dt), turn = Math.exp(-0.25 * dt); b.v.multiplyScalar(air); b.w.multiplyScalar(turn);
+      const sp = b.w.length(); if (sp > 9) b.w.multiplyScalar(9 / sp);
+      b.p.addScaledVector(b.v, dt); const q = b.q, w = b.w, x = q.x, y = q.y, z = q.z, o = q.w, h = 0.5 * dt; q.set(x + h * (o * w.x + w.y * z - w.z * y), y + h * (o * w.y + w.z * x - w.x * z), z + h * (o * w.z + w.x * y - w.y * x), o - h * (x * w.x + y * w.y + z * w.z)).normalize();
+      st.world.ground(b.p.x, b.p.z, gnd); n1.set(gnd.nx, gnd.ny, gnd.nz); const base = gnd.h * gnd.ny; let deep = 0, touch = 0;
+      if (b.p.y - gnd.h > (b.h[0] + b.h[1] + b.h[2]) * 1.1) { b.still = 0; continue; }
+      for (const c of b.c) {
+        r1.copy(c).applyQuaternion(b.q); const d = (r1.x * n1.x + (b.p.y + r1.y) * n1.y + r1.z * n1.z) - base; if (d > 0) continue; touch++; deep = Math.max(deep, -d);
+        rv.copy(b.w).cross(r1).add(b.v); const vn = rv.dot(n1); if (vn >= 0) continue; worst = Math.min(worst, vn); hard = Math.min(hard, vn);
+        const j = -(vn < -3 ? 1.18 : 1) * vn / (1 + tq.copy(r1).cross(n1).lengthSq() / b.k2); knock(b, r1, n1, j);
+        rv.addScaledVector(n1, -vn); const vt = rv.length(); if (vt > 1e-3) { t1.copy(rv).multiplyScalar(-1 / vt); knock(b, r1, t1, Math.min(0.75 * j, vt / (1 + tq.copy(r1).cross(t1).lengthSq() / b.k2))); }
+      }
+      if (hard < -4.5) crush(b, 0.72);
+      if (deep > 0) b.p.y += Math.min(deep, 0.6) * 0.45; if (touch) b.w.multiplyScalar(Math.exp(-1.6 * dt));
+      if (touch > 1 && b.v.lengthSq() + b.w.lengthSq() * b.k2 < 0.35) b.still += dt; else if (touch || b.near) b.still = Math.max(0, b.still - dt * 0.5); else b.still = 0;
+    }
+    // block against block, as balls: enough to pile up instead of sinking into each other
+    for (let i = 0; i < g.b.length; i++) { const a = g.b[i]; for (let k = i + 1; k < g.b.length; k++) {
+      const b = g.b[k]; if (a.still > 0.7 && b.still > 0.7) continue; const R = a.r + b.r, dx = b.p.x - a.p.x, dy = b.p.y - a.p.y, dz = b.p.z - a.p.z, dd = dx * dx + dy * dy + dz * dz; if (dd >= R * R || dd < 1e-6) continue;
+      const d = Math.sqrt(dd), nx = dx / d, ny = dy / d, nz = dz / d, A = b.still > 0.7 ? 1 : a.still > 0.7 ? 0 : b.m / (a.m + b.m), B = 1 - A, over = (R - d) * 0.25, vn = (b.v.x - a.v.x) * nx + (b.v.y - a.v.y) * ny + (b.v.z - a.v.z) * nz;
+      a.p.x -= nx * over * A; a.p.y -= ny * over * A; a.p.z -= nz * over * A; b.p.x += nx * over * B; b.p.y += ny * over * B; b.p.z += nz * over * B;
+      if (vn < 0) { const j = -1.1 * vn; a.v.x -= nx * j * A; a.v.y -= ny * j * A; a.v.z -= nz * j * A; b.v.x += nx * j * B; b.v.y += ny * j * B; b.v.z += nz * j * B; const s = 0.12 * j; a.w.x += rnd(-s, s) * A; a.w.z += rnd(-s, s) * A; b.w.x += rnd(-s, s) * B; b.w.z += rnd(-s, s) * B; if (vn < -5) { if (Math.abs(ny) > 0.5) crush(ny > 0 ? a : b, 0.78); if (a.still > 0.7 && B > 0) a.still = 0; if (b.still > 0.7) b.still = 0; } }
+      else { a.v.multiplyScalar(0.985); b.v.multiplyScalar(0.985); }                                                       // resting on each other
+      if (g.t > 3 && a.v.lengthSq() < 0.5 && b.v.lengthSq() < 0.5) { a.still += dt * 0.5; b.still += dt * 0.5; }
+    } }
+    if (worst < -7 && g.t - g.boom > 0.35) { g.boom = g.t; const b = g.b[Math.floor(Math.random() * g.b.length)]; st.dust(b.p.x, b.p.y - b.h[1], b.p.z, 3, b.r * 2.4, 0.4, 0.37, 0.33); if (g.t < 3) FS.sound.thud(); }
+    return awake;
+  }
+  function place(g) { if (g.done) { g.mesh.position.set(g.x - FS.origin.x, g.y, g.z - FS.origin.z); return; } for (const b of g.b) { b.mesh.position.set(b.p.x - FS.origin.x, b.p.y, b.p.z - FS.origin.z); b.mesh.quaternion.copy(b.q); } }
+  // All still: one mesh out of the blocks
+  function settle(g) {
+    if (g.done) return; let n = 0, m = 0; for (const b of g.b) { n += b.geo.P.length / 3; m += b.geo.I.length; }
+    const P = new Float32Array(n * 3), N = new Int8Array(n * 4), K = new Uint8Array(n * 4), T = new Float32Array(n * 3), F = new Uint8Array(n * 4), I = n > 65535 ? new Uint32Array(m) : new Uint16Array(m), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let a = 0, e = 0;
+    for (const b of g.b) {
+      const o = b.geo, c = o.P.length / 3; 
+      for (let i = 0; i < c; i++) { va.set(o.P[i * 3], o.P[i * 3 + 1] * b.flat, o.P[i * 3 + 2]).applyQuaternion(b.q); const v = [va.x + b.p.x - g.x, va.y + b.p.y - g.y, va.z + b.p.z - g.z]; for (let k = 0; k < 3; k++) { P[(a + i) * 3 + k] = v[k]; lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); } va.set(o.N[i * 4], o.N[i * 4 + 1], o.N[i * 4 + 2]).applyQuaternion(b.q); N[(a + i) * 4] = va.x; N[(a + i) * 4 + 1] = va.y; N[(a + i) * 4 + 2] = va.z; }
+      K.set(o.K, a * 4); T.set(o.T, a * 3); F.set(o.F, a * 4); for (let i = 0; i < o.I.length; i++) I[e + i] = o.I[i] + a; a += c; e += o.I.length; b.mesh.geometry.dispose(); st.group.remove(b.mesh);
+    }
+    g.mesh = new THREE.Mesh(st.toGeometry({ P, N, K, T, F, I, lo, hi }), st.stuff); g.mesh.receiveShadow = true; st.group.add(g.mesh); st.live -= g.b.length; g.b = []; g.done = true; place(g);
+    const old = st.groups.filter(q => q.done); if (old.length > st.q.piles) drop(old[0]);
+  }
+  function drop(g) { if (g.mesh) { st.group.remove(g.mesh); g.mesh.geometry.dispose(); } for (const b of g.b) { st.group.remove(b.mesh); b.mesh.geometry.dispose(); } st.live -= g.b.length; st.groups.splice(st.groups.indexOf(g), 1); }
+
+  FS.rubble = {
+    crater, collapse, cut: (d, rot, n) => cut(d, rot, n), get pits() { return st ? st.pits : []; }, get groups() { return st ? st.groups : []; }, get live() { return st ? st.live + st.wait.length : 0; },
+    // from ground.js: the scene group, its material, its shape builder
+    create(o) {
+      if (st) for (const g of st.groups.slice()) drop(g);
+      st = Object.assign({ q: QUALITY[FS.quality] || QUALITY.medium, pits: [], groups: [], wait: [], live: 0, moved: false, cam: { x: 0, z: 0 }, c: 1, s: 0, ox: 0, oz: 0 }, o);
+      const flat = st.flat = o.world.ground.dug || o.world.ground, own = st; o.world.ground = (x, z, out) => { flat(x, z, out); if (own.pits.length) dent(x, z, out); return out; }; o.world.ground.dug = flat;
+      st.mesh = new THREE.InstancedMesh(pitShape(), pitMaterial(), PITS); st.mesh.frustumCulled = false; st.mesh.count = 0; st.mesh.visible = false; st.mesh.renderOrder = 2; st.group.add(st.mesh);
+    },
+    update(cam, dt) {
+      if (!st) return; st.cam.x = cam.x; st.cam.z = cam.z; const far = FS.origin.x !== st.ox || FS.origin.z !== st.oz; if (st.moved || far) drawPits();
+      if (st.wait.length) { const t = performance.now(); do build(...st.wait.shift()); while (st.wait.length && performance.now() - t < 5); }
+      for (const g of st.groups.slice()) {
+        if (g.done) { if (far) place(g); continue; }
+        if (dt > 0) { const n = Math.min(4, Math.ceil(dt * 90)); let awake = 0; for (let i = 0; i < n; i++) { g.t += dt / n; awake = step(g, dt / n); } if (!awake || g.t > 16) { settle(g); continue; } }
+        place(g);
+      }
+      st.ox = FS.origin.x; st.oz = FS.origin.z;
+    },
+    clear() { if (!st) return; for (const g of st.groups.slice()) drop(g); st.pits.length = st.wait.length = 0; st.moved = true; },
+  };
 })();
 
 // ===== plane.js =====
@@ -90025,6 +90280,7 @@ void main() {
     const shell = enemy ? mat : lit({ vertexColors: true, map: m.map }, d.skin === 'liner' ? 0.34 : 0.5, p.cut);
     for (const q of m.parts) {
       if (q.k === 'leg' || q.k === 'wheel') continue;
+      if (name === 'f35' && q.k === 'body' && !q.cut) { q.cut = true; q.geo = bare(q.geo); }
       const glass = q.k === 'glass', o = add(group, q.geo, glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
@@ -90034,8 +90290,56 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
-    engines(p, d, group);
+    engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
+  }
+  // ---------- F-35B ----------
+  // The model's own nozzle has a slanted disc inside that cuts the fire in half: its triangles go, a jointed one takes its place
+  function bare(geo) {
+    const P = geo.attributes.position.array, I = geo.index.array, keep = [], inside = i => Math.hypot(P[i * 3], P[i * 3 + 1]) < 0.525 && P[i * 3 + 2] > 4.1, out = new THREE.BufferGeometry();
+    for (let t = 0; t < I.length; t += 3) if (!(inside(I[t]) && inside(I[t + 1]) && inside(I[t + 2]))) keep.push(I[t], I[t + 1], I[t + 2]);
+    for (const n in geo.attributes) out.setAttribute(n, geo.attributes[n]); out.setIndex(new THREE.BufferAttribute(new I.constructor(keep), 1)); out.boundingSphere = geo.boundingSphere; out.boundingBox = geo.boundingBox;
+    const turned = [], back = i => P[i * 3 + 2] > 3.3 && Math.abs(P[i * 3]) < 1.15; for (let t = 0; t < keep.length; t += 3) if (back(keep[t]) && back(keep[t + 1]) && back(keep[t + 2])) turned.push(keep[t], keep[t + 2], keep[t + 1]);
+    const g = out.userData.inner = new THREE.BufferGeometry(), N = geo.attributes.normal, n = new Float32Array(N.count * 3); for (let i = 0; i < N.count; i++) { n[i * 3] = -N.getX(i); n[i * 3 + 1] = -N.getY(i); n[i * 3 + 2] = -N.getZ(i); } g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setIndex(new THREE.BufferAttribute(new I.constructor(turned), 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+    return out;
+  }
+  const ringZ = (z, r, n = 30, dz) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z + (dz ? dz(i) : 0)]); } return a; };
+  function nozzle(p) {
+    const J = p.joints = [], tube = (g, z0, r0, z1, r1, out, inn) => g.color(out).loft([ringZ(z0, r0), ringZ(z1, r1)], {}).color(inn).loft([ringZ(z1, r1 - 0.025), ringZ(z0, r0 - 0.025)], {});
+    // With the nozzle turned down you look into the tail: the hull gets an inner side, and a plate in its own shape closes it further in
+    const hull = p.group.children.find(m => m.isMesh && m.geometry.userData.inner); if (hull) add(p.group, hull.geometry.userData.inner, M.dark || (M.dark = lit({ color: 0x1a1d1f }, 0.8)), { cast: false });
+    add(p.group, build(g => { const z = 3.72, d = p.d, n = 16; g.color('#0E1011'); for (let i = 0; i < n; i++) { const a = -0.95 + 1.9 * i / n, b = a + 1.9 / n, l0 = d.low(a, z), h0 = d.high(a, z), l1 = d.low(b, z), h1 = d.high(b, z); if (Math.max(Math.abs(l0), Math.abs(l1), Math.abs(h0), Math.abs(h1)) < 5) g.poly([[a, l0, z], [b, l1, z], [b, h1, z], [a, h0, z]]); }
+      g.color('#33383A'); for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2; g.rod([Math.cos(t) * 0.52, Math.sin(t) * 0.52, 3.74], [Math.cos(t) * 0.52, Math.sin(t) * 0.52, 4.4], 0.02, 0.02, 5); } }), M.parts, { cast: false });
+    let at = p.group; for (const [z, len, r0, r1, c] of [[4.12, 0.42, 0.5, 0.495, '#3C4144'], [0.4, 0.32, 0.49, 0.48, '#474C4F'], [0.3, 0, 0, 0, '']]) {
+      at = node(at, [0, 0, z]); J.push(at);
+      if (len) add(at, build(g => { tube(g, -0.06, r0, len, r1, c, '#17191A'); g.color('#2A2E30').loft([ringZ(len - 0.05, r1 + 0.012), ringZ(len, r1 + 0.012)], {}); }), M.parts);
+      else add(at, build(g => {                                    // fifteen petals with pointed ends
+        const n = 30, saw = i => i & 1 ? 0.09 : 0; g.color('#565B5E').loft([ringZ(-0.05, 0.478), ringZ(0.28, 0.462)], {}).color('#6B6863').loft([ringZ(0.28, 0.462), ringZ(0.6, 0.4, n, saw)], {});
+        g.color('#1B1A19').loft([ringZ(0.6, 0.385, n, saw), ringZ(0.28, 0.44)], {}).color('#121314').loft([ringZ(0.28, 0.44), ringZ(-0.05, 0.45)], {}).color('#0B0B0C').loft([ringZ(0.0, 0.45), ringZ(-0.001, 0.02)], {});
+      }), M.parts);
+    }
+    for (const f of p.flames) { J[2].add(f); f.position.set(0, 0, 0.06); f.userData.r = 0.41; }
+  }
+  // A piece of skin that opens. at: a point on its hinge
+  function lid(P, x0, x1, z0, z1, at) {
+    const n = 4, m = 5, spots = [], d = P.d, y = (x, z) => { const h = d.high(x, z); return h > -8 ? h : at[1]; };
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) spots.push([mix(x0, x1, i / n), mix(z0, z1, j / m)]);
+    const o = add(P.group, build(g => { g.color('#D9DBD6'); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = [spots[j * 5 + i], spots[j * 5 + i + 1], spots[j * 5 + i + 6], spots[j * 5 + i + 5]].map(([x, z]) => [x - at[0], y(x, z) + 0.012 - at[1], z - at[2]]); for (const t of [[0, 1, 2], [0, 2, 3]]) { const c = t.map(k => q[k]); g.poly(c); g.poly(c.slice().reverse()); } } }), M.parts, { at, cast: false });
+    o.add(new THREE.Mesh(skinSheet(P, spots, n, true, at, 0.022), M['real' + P.name])); return o;
+  }
+  // Lift fan behind the pilot, its lid, the two small air doors, the doors in the belly
+  function liftFan(P, paint) {
+    const d = P.d, z = d.eye[2] + 2.55, R = 0.62, y = (x, q) => d.high(x, q) + 0.008, zb = z + R + 0.06;
+    const fan = add(P.group, build(g => { const n = 28; for (let i = 0; i < n; i++) for (const [a, b, c] of [[0, 0.2, '#8C9194'], [0.2, 0.52, i & 1 ? '#4A4F52' : '#1C1F20'], [0.52, 0.86, i & 1 ? '#3A3F41' : '#141617'], [0.86, 1, '#23272A']]) { const at = (r, t) => { const x = Math.cos(t) * r * R, q = z + Math.sin(t) * r * R; return [x, y(x, q), q]; }, t0 = i / n * Math.PI * 2, t1 = (i + 1) / n * Math.PI * 2, q = [at(a, t0), at(a, t1), at(b, t1), at(b, t0)]; g.color(c); if (a) g.poly([q[0], q[1], q[2]]); g.poly([q[0], q[2], q[3]]); } }), M.parts, { cast: false });
+    const top = lid(P, -0.66, 0.66, z - R - 0.06, zb, [0, d.high(0, zb), zb]), side = [-1, 1].map(s => ({ s, m: lid(P, s < 0 ? -0.5 : 0.02, s < 0 ? -0.02 : 0.5, zb + 0.12, zb + 0.95, [s * 0.5, d.high(s * 0.5, zb + 0.5), zb + 0.5]) }));
+    const hole = add(P.group, build(g => { g.color('#0B0D0E'); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const q = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([a, b]) => { const x = -0.46 + a * 0.23, k = zb + 0.16 + b * 0.19; return [x, y(x, k), k]; }); g.poly(q); } }), M.parts, { cast: false });
+    return { fan, top, side, hole, belly: doors(P, d, -0.55, 0.55, z - R, z + R, paint), tail: doors(P, d, -0.42, 0.42, 3.0, 4.05, paint), a: 0 };
+  }
+  function moveFan(P, S, dt, cockpit) {
+    const F = P.vt, h = S.hov || 0, open = ease(h / 0.45), turn = 1.62 * ease((h - 0.25) / 0.75); F.a += (turn - F.a) * (1 - Math.exp(-dt * 5));
+    for (const j of P.joints) j.rotation.x = F.a / 3;
+    F.top.rotation.x = 1.15 * open; for (const q of F.side) q.m.rotation.z = -q.s * 1.35 * open; for (const m of [F.fan, F.hole, F.top, ...F.side.map(q => q.m)]) m.visible = h > 0.003;
+    swing(F.belly, open); swing(F.tail, open);
   }
   // Four strips of skin that lift: air brakes and spoilers of the real models, cut to their shape
   // [x0, x1, z0, z1, under]: panels in metres, both sides when x0 > 0. Planes that are not listed have none
@@ -90205,6 +90509,7 @@ void main() {
     }) : [];
     // Weapons: hung under the wings, or kept inside behind doors when the plane has a bay
     if (d.jets && !(d.racks || []).length) { const z = d.wing.a[2] + (d.wing.a[3] - d.wing.a[2]) * 0.22; P.store = doors(P, d, -0.62, 0.62, z - 1.9, z + 1.9, paint); P.storeAt = z; }
+    if (K.VTOL && P.real) P.vt = liftFan(P, paint);
     // One pair of places for every two things on board (arms.js), from the outside in; in a bay they are out of sight
     const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], pairs = load.reduce((n, l) => n + (l[4] ? 0 : Math.ceil(l[1] / 2)), 0), root = Math.max(0.27 * tip, 1.15), most = Math.min((load.some(l => l[4] === 'tip') ? 0.74 : 0.84) * tip, root + pairs * 1.6); let pair = 0;
     for (const [kind, n, , kg, where] of load) for (let q = 0; q < n; q++) {
@@ -90256,6 +90561,7 @@ void main() {
     }
     P.sweep = 20 + 48 * ease(((S.mach || 0) - 0.65) / 0.3) * (S.onGround ? 0 : 1); P.sweep = P.sweepWas = (P.sweepWas ?? 20) + clamp(P.sweep - (P.sweepWas ?? 20), -dt * 7.5, dt * 7.5);       // 7.5 degrees a second
     pose(P, N.e, N.a, N.r, N.f, S.crashed || !K.TAB ? 0 : clamp((S.eng - 0.8) / 0.2, 0, 1), t);
+    if (P.vt) moveFan(P, S, dt, cockpit);
     P.legs.forEach((l, i) => {
       // the nose leg leads, all ease in and out
       const g = S.gearPos, bay = P.bays[i];
@@ -90448,7 +90754,7 @@ void main() {
   FS.flight.SPECS.a380.forEach(k => { k.REV = 0.18; });        // reversers on the two inner engines only
   // ---- fighters
   fighter('fa18', { name: 'F/A-18 Hornet', two: true, len: 17.1, span: 12.3, S: 38, kg: 15500, g: 7.5, mil: 98000, ab: 158000, mach: 1.8, sweep: 24, cr: 4.2, ct: 1.6, w: 1.25, sep: 0.5, nr: 0.44, in: 'f22', inX: 1.15, inY: -0.1, inSize: 0.85, inZ: 2.6, lerx: true, tails: 2, finX: 1.25, cant: 20, fh: 2.5, finZ: -1.7, stab: 6.8, look: ['#76808A', '#8F999F', '#6A737B', '#1F2A33'], racks: 2, tanks: [[0, -1.3, 0.4, 4.6, 0.36]] });
-  fighter('f35', { name: 'F-35 Lightning II', like: 'f22', len: 15.7, span: 10.7, S: 42.7, kg: 19500, g: 7, mil: 116000, ab: 169000, mach: 1.6, sweep: 34, cr: 5.4, ct: 1.5, w: 1.75, deep: 1.25, nr: 0.62, in: 'f22', inX: 1.25, shelf: true, tails: 2, finX: 1.35, cant: 25, fh: 2.5, stab: 6.9, look: ['#5F676B', '#747D81', '#555C60', '#474E52'] });
+  fighter('f35', { name: 'F-35B Lightning II', like: 'f22', len: 15.7, span: 10.7, S: 42.7, kg: 17000, g: 7, mil: 120000, ab: 182000, mach: 1.6, sweep: 34, cr: 5.4, ct: 1.5, w: 1.75, deep: 1.25, nr: 0.62, in: 'f22', inX: 1.25, shelf: true, tails: 2, finX: 1.35, cant: 25, fh: 2.5, stab: 6.9, look: ['#5F676B', '#747D81', '#555C60', '#474E52'] });
   fighter('f14', { name: 'F-14 Tomcat', two: true, len: 19.1, span: 19.5, S: 52.5, kg: 25000, g: 7.5, mil: 110000, ab: 186000, mach: 2.3, sweep: 22, cr: 3.3, ct: 1.3, x0: 2.6, w: 1.75, sep: 1.35, legs: 1.45, nr: 0.58, inX: 1.75, lerx: true, tails: 2, finX: 1.6, cant: 5, fh: 2.6, stab: 10, cs: 1.3, roll: 3, look: ['#737D83', '#949DA1', '#67717A', '#1F2A33'], racks: 1 });
   fighter('su27', { name: 'Sukhoi Su-27', two: true, len: 21.9, span: 14.7, S: 62, kg: 22000, mil: 150000, ab: 245000, mach: 2.35, sweep: 42, cr: 6.4, ct: 2, w: 1.9, sep: 1.2, nr: 0.62, inY: -0.55, lerx: true, tails: 2, finX: 2.1, fh: 3.1, stab: 9.9, amax: 0.5, cobra: 2.0, look: ['#6E8CA0', '#9DB2BC', '#5E7787', '#C2402F'], racks: 3 });
   fighter('mig29', { name: 'Mikoyan MiG-29', two: true, len: 17.3, span: 11.4, S: 38, kg: 14500, mil: 100000, ab: 163000, mach: 2.25, sweep: 42, cr: 5, ct: 1.5, w: 1.55, sep: 0.95, nr: 0.52, inY: -0.45, lerx: true, tails: 2, finX: 1.7, cant: 6, fh: 2.6, stab: 7.8, amax: 0.46, cobra: 1.75, look: ['#7C8468', '#98A3A0', '#6C745A', '#C2402F'], racks: 3 });
@@ -90475,7 +90781,7 @@ void main() {
     sr22: 'The fast family car of the sky.', caravan: 'A flying van: carries anything, lands anywhere.', pc12: 'One turbine, nine seats and a long range.', kingair: 'The classic twin turboprop for business.', extra: 'Built for air shows. Rolls almost as fast as you can think.', beaver: 'Bush plane with a tail wheel. Slow, strong and at home on grass.',
     spitfire: 'Light on the controls and very good at turning. Guns only.', mustang: 'Fast, with range to spare. Keep your speed and it wins.', bf109: 'Small and strong in the climb. Narrow, but quick.', lightning: 'Two engines, two tails, one pilot in the middle.',
     a320: 'The everyday airliner. The computer flies with you; the weight does not.', b737: 'The most common Boeing there is.', b787: 'Long, thin wings that hardly want to come down.', b777: 'Two of the largest engines in the world.', b747: 'Four engines and 280 tonnes. Think ahead: it answers slowly.', a380: 'Two full decks and 450 tonnes. The largest of them all.', concorde: 'Twice the speed of sound with passengers on board. Lands nose high and fast.', crj: 'Slim regional jet with its engines at the tail.', atr72: 'Propellers, short runways, short hops.', g650: 'A private jet nearly as fast as sound.',
-    f16: 'Small, simple and very quick to roll.', f15: 'Big, fast and high. Mach 2 when the air gets thin.', f22: 'Holds a turn where others stall. Its nozzles push the nose up into a cobra: hold {KeyU}.', f35: 'One huge engine in a compact body.', fa18: 'Made for carriers: good at low speed and high nose angles.', f14: 'Broad wings, two engines and a crew of two.', f4: 'Heavy, smoky and fast in a straight line.', typhoon: 'Small wings in front, a big one behind: made for turning.', rafale: 'French all-rounder, light on its feet.', gripen: 'The smallest modern fighter here. Cheap to run, hard to hit.', mirage: 'A pure delta wing: superb first turn, then it needs speed again.', su27: 'Large, graceful, and the plane that made the cobra famous. Hold {KeyU}.', mig29: 'Two engines in a short body. Climbs like a lift and can fly the cobra: hold {KeyU}.', mig21: 'Tiny wings and an engine. Fast, but do not turn slowly.',
+    f16: 'Small, simple and very quick to roll.', f15: 'Big, fast and high. Mach 2 when the air gets thin.', f22: 'Holds a turn where others stall. Its nozzles push the nose up into a cobra: hold {KeyU}.', f35: 'The version that lands like a helicopter: {Digit2} opens the lift fan and turns the nozzle down. Then W and S set the speed, the throttle keys climb and sink.', fa18: 'Made for carriers: good at low speed and high nose angles.', f14: 'Broad wings, two engines and a crew of two.', f4: 'Heavy, smoky and fast in a straight line.', typhoon: 'Small wings in front, a big one behind: made for turning.', rafale: 'French all-rounder, light on its feet.', gripen: 'The smallest modern fighter here. Cheap to run, hard to hit.', mirage: 'A pure delta wing: superb first turn, then it needs speed again.', su27: 'Large, graceful, and the plane that made the cobra famous. Hold {KeyU}.', mig29: 'Two engines in a short body. Climbs like a lift and can fly the cobra: hold {KeyU}.', mig21: 'Tiny wings and an engine. Fast, but do not turn slowly.',
     a10: 'Slow, tough and built around its gun: 65 shells a second, made for tanks.', f117: 'Radar hardly sees it. Fly by night, straight and steady, drop two guided bombs and leave. Hopeless in a dogfight.', sr71: 'Three times the speed of sound, if you give it height and time. It took pictures, jammed the missiles fired at it and outran the rest.', c130: 'Transport: four propellers and a big belly. Takes off almost anywhere.',
   };
   const FOES = ['f16', 'su27', 'mig29', 'f15', 'typhoon', 'mig21'], WAR = ['spitfire', 'bf109', 'mustang'];
@@ -90483,6 +90789,7 @@ void main() {
   const tune = (k, M, more) => { const K = FS.flight.SPECS[k][0], q = M / K.M, v = Math.sqrt(q); for (const n of ['IX', 'IY', 'IZ', 'LEG_K', 'LEG_C', 'SIDE_C']) K[n] *= q; for (const n of ['VR', 'VFINAL', 'Vs0', 'Vs1']) if (K[n]) K[n] *= v; K.M = M; Object.assign(K, more); };
   tune('f16', 12000, { TMIL: 76000, TAB: 131000, PMAX: 5.2, WD: 0.04 }); tune('f15', 20200, {}); tune('f22', 29000, { TMIL: 232000, TAB: 312000 }); tune('typhoon', 16000, {});
   // No air brake at all, or the control surfaces do a little of its work; a parachute on landing
+  FS.flight.SPECS.f35[0].VTOL = FS.flight.SPECS.f35[1].VTOL = 181000;            // lift fan 89, nozzle 80, wing jets 17 kN together, less a few losses
   for (const k of ['f35', 'f117', 'sr71']) FS.flight.SPECS[k][0].AB = 0; for (const k of ['f22', 'rafale']) FS.flight.SPECS[k][0].AB = 0.05;
   for (const k of ['sr71', 'f117', 'su27', 'mirage', 'f4', 'typhoon', 'mig29']) FS.flight.SPECS[k][0].CHUTE = k === 'sr71' ? 90 : 38;
   // The cobra: easy for the ones built for it, a fight with the controls for the other fighters
@@ -91170,7 +91477,7 @@ void main() {
       if (!hit && FS.ground && m.t > 0.5 && m.p.y < gnd.h + 150 && (FS.ground.probe(m.p.x, m.p.y, m.p.z, 0.8, false) || FS.ground.probe(m.p.x - dx / 2, m.p.y - dy / 2, m.p.z - dz / 2, 0.8, false))) hit = true;
       if (hit || m.p.y < gnd.h || m.t > (K ? K.life : 11)) {
         m.on = false; boom(m.p, hit ? 0.9 : 0.6);
-        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [16, 42]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) FS.ground.scorch(m.p.x, m.p.z, 7.5); }
+        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [16, 42]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { FS.ground.scorch(m.p.x, m.p.z, 7.5); FS.ground.crater(m.p.x, m.p.z, m.S && m.S.blast ? 3.4 : 1.8); } }
       }
       if (m.t < motor) for (let q = 0; q < 2; q++) {           // thick and white while it burns; it spreads and fades for seconds
         const b = q * 0.5 * dt; puff(m.p.x - dir.x * 3 - m.v.x * b, m.p.y - dir.y * 3 - m.v.y * b, m.p.z - dir.z * 3 - m.v.z * b, rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(3.5, 5.5), 1.3, 7.5, 0.93, 0.93, 0.94, 0.62);
@@ -91231,7 +91538,7 @@ void main() {
   function explode(b) {
     const s = Math.cbrt(b.kg / 227), r = 26 * s, d = b.p.distanceTo(me.p); boom(b.p, 1.5 * s);
     for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, q = rnd(8, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 34) * s, Math.sin(a) * q, rnd(1.6, 3.8), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
-    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); FS.ground.scorch(b.p.x, b.p.z, 11 * s); }
+    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
     for (const e of enemies) if (e.alive && e.p.distanceTo(b.p) < r) down(e);
     if (me.alive && me.rig && d < r * 1.7) { b1.copy(b.p).sub(me.p).applyQuaternion(qi.copy(me.q).invert()); if (me.rig.nearest(b1, b3)) me.rig.hit(b3.clone(), 1.4, 2.6 * (1 - d / (r * 1.7)), me.v, me.w, true); events.push(['Hit by your own bomb', 'Drop from higher up']); }
   }
@@ -91546,7 +91853,7 @@ void main() {
 
   const combat = {
     enemies, events,
-    get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, get stores() { return stores; }, get plan() { return plan; }, get rounds() { return Math.ceil(rounds); }, get ammo() { return barrels.length < 2 ? `gun ${Math.ceil(rounds)}` : barrels.map(b => `${b.q.mm} mm ${Math.ceil(b.left)}`).join(', '); }, get jamming() { return jamT > 0 ? jamT : 0; }, get jamReady() { return jamWait <= 0; }, get fallAt() { return fallAt; }, hangs, next() { if (leftAll()) { pick(1); FS.sound.beep(760, 0.04); } }, choose(k) { const i = stores.findIndex(s => s.k === k); if (i >= 0) { sel = i; lock = 0; } return i >= 0; }, get flares() { return flares; },
+    get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, choose(i) { if (stores[i] && stores[i].left && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get stores() { return stores; }, get plan() { return plan; }, get rounds() { return Math.ceil(rounds); }, get ammo() { return barrels.length < 2 ? `gun ${Math.ceil(rounds)}` : barrels.map(b => `${b.q.mm} mm ${Math.ceil(b.left)}`).join(', '); }, get jamming() { return jamT > 0 ? jamT : 0; }, get jamReady() { return jamWait <= 0; }, get fallAt() { return fallAt; }, hangs, next() { if (leftAll()) { pick(1); FS.sound.beep(760, 0.04); } }, choose(k) { const i = stores.findIndex(s => s.k === k); if (i >= 0) { sel = i; lock = 0; } return i >= 0; }, get flares() { return flares; },
     get hp() { return health(); }, me, get wave() { return wave; }, get kills() { return kills; }, get incoming() { return incoming; }, get threat() { return threat; }, get heat() { return me.heat || 0; }, get hot() { return !!me.hot; }, get razed() { return razed; }, set flak(v) { flak = v; }, AIR, get lock() { return lock; }, get target() { return target; },
 
     create(sc, w) {
@@ -91678,7 +91985,7 @@ void main() {
     crashAt(p, kg, speed) {
       a4.set(p.x, p.y, p.z); boom(a4, 1.6); if (!FS.ground) return;
       const k = clamp(Math.cbrt((kg || 9000) / 9000), 0.5, 3.2) * clamp((speed || 60) / 90, 0.4, 1.4); world.ground(p.x, p.z, gnd);
-      FS.ground.blast(p.x, p.y, p.z, 10 + 11 * k, 22 + 40 * k); if (p.y < gnd.h + 12) FS.ground.scorch(p.x, p.z, 5 + 5 * k);
+      FS.ground.blast(p.x, p.y, p.z, 10 + 11 * k, 22 + 40 * k); if (p.y < gnd.h + 12) { FS.ground.scorch(p.x, p.z, 5 + 5 * k); if (k > 0.4) FS.ground.crater(p.x, p.z, 1.5 + 2.4 * k); }
     },
     scale(v) { if (pts) pts.material.uniforms.uScale.value = v; if (bMat) bMat.uniforms.uScale.value = v; },
 
@@ -91986,13 +92293,35 @@ void main() {
     const k = big ? 1.25 : 1; g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11 * k); g.lineTo(8 * k, 9 * k); g.lineTo(0, 5 * k); g.lineTo(-8 * k, 9 * k); g.closePath(); g.stroke(); g.fill(); g.restore();
   }
 
+  // ---------- route: points the player set on the big map. h = metres above the sea. at = the one to fly to next ----------
+  const route = { list: [], at: 0, pick: -1 }, rough = { h: 0 };
+  const saveRoute = () => { try { localStorage.setItem(store + ':route', JSON.stringify(route.list.map(p => [Math.round(p.x), Math.round(p.z), Math.round(p.h)]))); } catch (e) { /* private mode */ } };
+  function loadRoute() { route.list = []; route.at = 0; try { const a = JSON.parse(localStorage.getItem(store + ':route') || '[]'); if (Array.isArray(a)) for (const p of a.slice(0, 40)) if (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && Math.abs(p[0]) < 1e7 && Math.abs(p[1]) < 1e7) route.list.push({ x: p[0], z: p[1], h: clamp(p[2], 100, 24000) }); } catch (e) { /* broken: no route */ } }
+  const lowest = (x, z) => { world.ground(x, z, rough); return Math.max(0, rough.h) + 300; };
+  function addPoint(x, z) { if (route.list.length >= 40) return; const l = route.list, h = l.length ? l[l.length - 1].h : last ? last.y : 1500; if (route.at >= l.length) route.at = l.length; l.push({ x, z, h: Math.max(Math.round(h / 100) * 100, Math.ceil(lowest(x, z) / 100) * 100) }); route.pick = l.length - 1; saveRoute(); }
+  function lift(d) { const p = route.list[route.pick]; if (p) { p.h = clamp(p.h + d, Math.ceil(lowest(p.x, p.z) / 100) * 100, 24000); saveRoute(); } }
+  function dropPoint(i) { route.list.splice(i, 1); if (route.at > i) route.at--; route.pick = Math.min(route.pick, route.list.length - 1); saveRoute(); }
+  const nearPoint = (x, z, r) => { let b = -1, d = r; route.list.forEach((p, i) => { const q = Math.hypot(p.x - x, p.z - z); if (q < d) { d = q; b = i; } }); return b; };
+  function drawRoute(g, S, cx, cz, s, big, turn, font) {
+    const l = route.list; if (!l.length) return; const X = p => (p.x - cx) * s, Z = p => (p.z - cz) * s;
+    g.lineJoin = 'round'; for (const [w, c] of [[big ? 6 : 4, 'rgba(19,28,27,.6)'], [big ? 2.5 : 2, '#6FD3E8']]) {
+      g.strokeStyle = c; g.lineWidth = w; g.beginPath(); if (route.at < l.length) { g.moveTo((S.p.x - cx) * s, (S.p.z - cz) * s); g.lineTo(X(l[route.at]), Z(l[route.at])); }
+      for (let i = route.at + 1; i < l.length; i++) { g.moveTo(X(l[i - 1]), Z(l[i - 1])); g.lineTo(X(l[i]), Z(l[i])); } g.stroke();
+    }
+    l.forEach((p, i) => {
+      const x = X(p), z = Z(p), done = i < route.at, r = big ? 11 : 5; g.beginPath(); g.arc(x, z, r, 0, 7); g.fillStyle = done ? 'rgba(90,105,108,.9)' : i === route.at ? '#6FD3E8' : '#20383F'; g.fill(); g.lineWidth = big && i === route.pick ? 3 : 1.5; g.strokeStyle = big && i === route.pick ? AMBER : '#DDF6FB'; g.stroke();
+      if (!big) return; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = i === route.at ? '#10262C' : INK; g.fillText(String(i + 1), x, z + 1);
+      const t = `${Math.round(p.h * 3.28084 / 100) * 100} ft`; g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(t, x + 17, z); g.fillStyle = '#CDEFF6'; g.fillText(t, x + 17, z);
+    });
+  }
+
   function mini(S, dt) {
     const c = o.mini, g = c.getContext('2d'), W = c.width, C = W / 2, R = C - 6;
     range += (clamp(S.tas * 45, 4500, 13000) - range) * Math.min(1, dt * 0.8);
     const s = R / range, h = -S.hdg * Math.PI / 180;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
     g.save(); g.beginPath(); g.arc(C, C, R, 0, 7); g.clip(); g.fillStyle = DARK; g.fillRect(0, 0, W, W);
-    g.translate(C, C); g.rotate(h); ground(g, S.p.x, S.p.z, s, range * 1.05); things(g, S, S.p.x, S.p.z, s, range * 1.05, h, false, ''); g.restore();
+    g.translate(C, C); g.rotate(h); ground(g, S.p.x, S.p.z, s, range * 1.05); things(g, S, S.p.x, S.p.z, s, range * 1.05, h, false, ''); drawRoute(g, S, S.p.x, S.p.z, s, false); g.restore();
     g.lineWidth = 3; g.strokeStyle = 'rgba(242,239,230,.85)'; g.beginPath(); g.arc(C, C, R, 0, 7); g.stroke();
     // north, and the way to the chosen airport when it lies outside
     const rim = (deg, draw) => { g.save(); g.translate(C, C); g.rotate(h + deg * Math.PI / 180); g.translate(0, -R); draw(); g.restore(); };
@@ -92010,7 +92339,7 @@ void main() {
     const step = view.m < 40 ? 5000 : view.m < 130 ? 10000 : 50000;
     const lines = a => { g.strokeStyle = a; g.lineWidth = 1; g.beginPath(); for (let x = Math.ceil((view.x - R) / step) * step; x < view.x + R; x += step) { g.moveTo((x - view.x) * s, -h / 2); g.lineTo((x - view.x) * s, h / 2); } for (let z = Math.ceil((view.z - R) / step) * step; z < view.z + R; z += step) { g.moveTo(-w / 2, (z - view.z) * s); g.lineTo(w / 2, (z - view.z) * s); } g.stroke(); };
     lines('rgba(242,239,230,.07)'); ground(g, view.x, view.z, s, R); lines('rgba(19,28,27,.12)');
-    things(g, S, view.x, view.z, s, R, 0, true, `600 15px ${o.font()}`);
+    things(g, S, view.x, view.z, s, R, 0, true, `600 15px ${o.font()}`); drawRoute(g, S, view.x, view.z, s, true, 0, `600 14px ${o.font()}`);
     g.setTransform(1, 0, 0, 1, 0, 0);                    // scale bar
     const px = step * s; g.fillStyle = INK; g.fillRect(w - 32 - px, h - 34, px, 3); g.fillRect(w - 32 - px, h - 40, 2, 9); g.fillRect(w - 34, h - 40, 2, 9); g.font = `600 14px ${o.font()}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(`${step / 1000} km`, w - 32 - px / 2, h - 46);
   }
@@ -92035,17 +92364,19 @@ void main() {
   }
 
   function hands() {                                      // moving, zooming and choosing on the big map
-    const c = o.big; let down = null, moved = 0;
-    c.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
-    c.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); view.x -= dx * view.m; view.z -= dy * view.m; down = { x: e.clientX, y: e.clientY }; });
+    const c = o.big; let down = null, moved = 0, hold = -1; const place = e => [view.x + (e.clientX - innerWidth / 2) * view.m, view.z + (e.clientY - innerHeight / 2) * view.m];
+    c.addEventListener('contextmenu', e => { e.preventDefault(); const [x, z] = place(e), i = nearPoint(x, z, 20 * view.m); if (i >= 0) dropPoint(i); });
+    c.addEventListener('pointerdown', e => { if (e.button) return; { const [x, z] = place(e); hold = nearPoint(x, z, 16 * view.m); if (hold >= 0) route.pick = hold; } down = { x: e.clientX, y: e.clientY }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
+    c.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); if (hold >= 0) { const p = route.list[hold]; if (p && moved > 5) { [p.x, p.z] = place(e); } down = { x: e.clientX, y: e.clientY }; return; } view.x -= dx * view.m; view.z -= dy * view.m; down = { x: e.clientX, y: e.clientY }; });
     c.addEventListener('pointercancel', () => { down = null; });
     c.addEventListener('pointerup', e => {
-      if (down && moved < 6) {
+      if (hold >= 0) { const p = route.list[hold]; if (p) { p.h = Math.max(p.h, Math.ceil(lowest(p.x, p.z) / 100) * 100); saveRoute(); } }
+      else if (down && moved < 6) {
         const x = view.x + (e.clientX - innerWidth / 2) * view.m, z = view.z + (e.clientY - innerHeight / 2) * view.m; let best = null, d = 26 * view.m;
         for (const t of tiles.values()) if (t.air) for (const a of t.air) { const q = Math.hypot(a.x - x, a.z - z); if (q < d && known(Math.floor(a.x / SQ), Math.floor(a.z / SQ))) { d = q; best = a; } }
-        if (best) o.setTarget(best);
+        if (best) o.setTarget(best); else addPoint(x, z);
       }
-      down = null;
+      down = null; hold = -1;
     });
     c.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -240, 240) * 0.0014), e.clientX, e.clientY); }, { passive: false });
   }
@@ -92056,9 +92387,12 @@ void main() {
 
   FS.map = {
     // opts: {world, seed (text), mini, big (canvases), info (element), font(), target(), setTarget(airport)}
-    create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); hands(); addEventListener('pagehide', save); },
+    create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); loadRoute(); hands(); addEventListener('pagehide', save); },
     get isOpen() { return view.open; },
-    newFlight() { trail.length = 0; },
+    newFlight() { trail.length = 0; route.at = 0; },
+    route, lift, clearRoute() { route.list.length = 0; route.at = 0; route.pick = -1; saveRoute(); },
+    // close to the point, or already past it: on to the next one. Returns true when that happens
+    follow(S) { const p = route.list[route.at]; if (!p) return false; const dx = p.x - S.p.x, dz = p.z - S.p.z, d = Math.hypot(dx, dz), v = Math.hypot(S.v.x, S.v.z), near = clamp(v * 5, 350, 3000); if (d > near && !(d < near * 2 && dx * S.v.x + dz * S.v.z < 0)) return false; route.at++; return true; },
     // the real flight only: opens up the ground around the plane, further from higher up
     explore(dt, S) {
       last = S.p;
@@ -92637,9 +92971,10 @@ void main() {
     else FS.combat.reset({ kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner });
     aimAtNose(); trimE = 0;
     acc = 0; landingSeen = cur.landing ? cur.landing.id : 0;
-    input.e = input.a = input.r = 0; input.nz = null; input.gear = 0;
+    input.e = input.a = input.r = 0; input.nz = null; input.gear = 0; input.vtol = false;
     input.thr = cur.thr || 0; input.trim = cur.trim || 0; input.flap = Math.round(cur.flapPos || 0);
     holdBrake = o.mode === 'runway'; input.brake = holdBrake ? 1 : 0;
+    auto = null; gunUp = gunIn() || true;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
     if (!respawn) { target = startOpts.airport; targetPinned = false; }
     camSnap = true; noteUntil = 0; settle = 6;
@@ -92656,9 +92991,9 @@ void main() {
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'Digit1'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
-    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['Digit1', 'Reverse thrust after landing (hold)'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['Digit1', 'Reverse thrust after landing (hold)'], ['Digit2', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Digit0', 'Fighting on / off']]],
-    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['KeyM', 'Map'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['KeyH', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['KeyM', 'Map and route'], ['Digit3', 'Autopilot'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['KeyH', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   const phys = a => cfg.binds[a] || a, NAMES = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
@@ -92691,15 +93026,20 @@ void main() {
       case 'KeyV': input.flap = Math.max(0, input.flap - 1); break;
       case 'KeyC': view = (view + 1) % 3; look.x = look.y = 0; camSnap = true; break;
       case 'KeyM': openMap(); break;
-      case 'Tab': if (FS.combat.armed) FS.combat.next(); break;
+      case 'Tab': if (FS.combat.armed) nextWeapon(); break;
       case 'KeyZ': cfg.mini = !cfg.mini; save(); break;
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
       case 'Digit0': if (!FS.combat.free) note('Not now', 'A mission has its own enemies', 3); else { fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back' : 'Enemies turn away, anti-air is quiet', 4); } break;
+      case 'Digit3': autopilot(!auto); break;
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
       case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
         if (FS.combat.armed) FS.combat.begin(); else note('No weapons', 'Airliners and transports have none. Choose another plane in the menu.', 4); break;
       case 'Digit1': if (!cur.spec.REV) note('No reversers', cur.spec.CHUTE ? 'This plane has a brake parachute: hold the brakes' : 'Only airliners and transports have them', 3); else if (!cur.onGround) note('Not in the air', 'Reverse thrust works once the wheels are down', 3); break;
+      case 'Digit2':
+        if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B can', 3);
+        else if (input.vtol) { input.vtol = false; input.thr = 0.8; note('Back to the wing', 'It speeds up by itself, then the doors close', 4); }
+        else { input.vtol = true; note(cur.ias > 130 ? 'Too fast to open the doors' : 'Hover', cur.ias > 130 ? 'It starts below 250 knots' : `${keyName('KeyW')} / ${keyName('KeyS')} speed, ${keyName('Space')} stop, ${keyName('ArrowUp')} / ${keyName('ArrowDown')} up and down`, 6); } break;
       case 'KeyG':
         if (!S.spec.RETRACT) note('Fixed gear', 'The wheels of this plane always stay down.', 3);
         else if (S.onGround) note('On the ground', 'The gear stays down until you are flying.', 3);
@@ -92750,8 +93090,18 @@ void main() {
     }
     dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
   });
-  const press = (b, down) => { if (b === 0) fireGun = down; if (b === 2) fireMissile = down; if (b === 1) freeLook = down; };
-  canvas.addEventListener('wheel', e => { if (mode !== 'fly') return; e.preventDefault(); zoomTo = clamp(zoomTo * Math.exp(-clamp(e.deltaY, -200, 200) * 0.0016), view === 1 ? 1 : 0.07, 5); }, { passive: false });
+  // Left button: the weapon chosen in the inventory. The gun fires as long as the button is down, a missile or bomb once per click. Right button: look around
+  let gunUp = true, before = 0; const gunIn = () => { const p = FS.combat.plan; return !!(p && p.gun); };
+  const press = (b, down) => {
+    if (b === 0) { if (gunUp && gunIn() || !FS.combat.missiles && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
+    if (b === 2 || b === 1) freeLook = down;
+  };
+  // Tab: gun, first weapon, second weapon, ... and round again; empty ones are left out
+  function nextWeapon() {
+    const C = FS.combat, l = []; if (gunIn()) l.push(-1); C.stores.forEach((s, i) => { if (s.left) l.push(i); }); if (!l.length) return;
+    const now = l.indexOf(gunUp && gunIn() ? -1 : C.chosen), n = l[(now + 1) % l.length]; gunUp = n < 0; if (n >= 0) C.choose(n); fireGun = fireMissile = false; FS.sound.beep(760, 0.04);
+  }
+  canvas.addEventListener('wheel', e => { if (mode !== 'fly') return; e.preventDefault(); zoomTo = clamp(zoomTo * Math.exp(-clamp(e.deltaY, -200, 200) * 0.0016), view === 1 ? 0.42 : 0.07, 5); }, { passive: false });
   addEventListener('mousedown', e => { if (locked) press(e.button, true); });   // a second button while the first is held
   addEventListener('mouseup', e => press(e.button, false));
   const dragEnd = () => { dragging = false; };
@@ -92762,6 +93112,7 @@ void main() {
     if (hands() && mode === 'fly' && (freeLook || keys.has('KeyB'))) {      // look around while the plane keeps its course
       look.x = clamp(look.x - e.movementX * 0.0035, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.0035, -1.2, 1.3); return;
     }
+    if (auto && hands() && mode === 'fly') { look.x = clamp(look.x - e.movementX * 0.003, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.003, -1.2, 1.3); return; }       // the plane flies itself: the mouse only looks
     if (stickMode() && mode === 'fly' && view !== 2) { const k = 0.0042 * cfg.sens; vs.x = clamp(vs.x + e.movementX * k, -1, 1); vs.y = clamp(vs.y + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }
     if (mouse() && mode === 'fly' && view !== 2) {
       const k = 0.0011 * cfg.sens / Math.sqrt(Math.max(1, zoom));
@@ -92777,7 +93128,7 @@ void main() {
   const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
   const kb = { a: 0 };
   // Gamepad: left stick flies, right stick looks, triggers are the throttle. It takes over as soon as a stick or button moves.
-  const pad = { x: 0, y: 0, r: 0, used: false, gun: false, missile: false, flare: false, cobra: false, brake: false, was: [] };
+  const pad = { x: 0, y: 0, r: 0, up: 0, used: false, gun: false, missile: false, flare: false, cobra: false, brake: false, was: [] };
   function readPad(dt) {
     pad.used = false; let g = null; try { for (const p of (navigator.getGamepads && navigator.getGamepads()) || []) if (p && p.connected && p.mapping === 'standard') { g = p; break; } } catch (e) { /* not allowed here */ }
     if (!g) return;
@@ -92786,6 +93137,7 @@ void main() {
     if (mode === 'fly') {
       pad.x = curve(ax(0)); pad.y = curve(ax(1)) * (cfg.invert ? -1 : 1); pad.r = (down(5) ? 1 : 0) - (down(4) ? 1 : 0); pad.used = !!(pad.x || pad.y);
       input.thr = clamp(input.thr + ((g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0)) * 0.7 * dt, 0, 1);
+      pad.up = (g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0);
       const lx = ax(2), ly = ax(3); if (lx || ly) { look.x = clamp(-lx * 2.4, -2.9, 2.9); look.y = clamp(-ly * 1.1, -1.2, 1.3); }
       pad.gun = down(0); pad.missile = down(1); pad.flare = down(2); pad.brake = down(13); pad.cobra = down(10);
       if (hit(3)) { view = (view + 1) % 3; camSnap = true; } if (hit(12)) input.flap = (input.flap + 1) % 3; if (hit(14)) nextTarget(); if (hit(15) && S.spec.RETRACT && !S.onGround) input.gear = cur.gearPos > 0.5 ? -1 : 1; if (hit(8)) openMap();
@@ -92796,7 +93148,8 @@ void main() {
     const pull = axis('KeyS', 'KeyW') * (cfg.invert ? -1 : 1), bank = axis('KeyD', 'KeyA');
     let rud = axis('ArrowRight', 'ArrowLeft') || pad.r;
     input.nz = null;
-    if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
+    if (auto) rud = fly2(dt, pull, bank);
+    else if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
     else if (mouse()) {                                        // the mouse keeps the plane; keys only push while they are held
       const c = cur.pitch / DEG; if (pull && Math.abs(aim.p + pull * 0.05 - c) < 0.5) aim.p = clamp(aim.p + pull * 0.8 * dt, -1.5, 1.5);
       rud = steer(dt, rud); kb.a = ramp(kb.a, bank, dt * 1.4); const w = Math.abs(kb.a); if (w > 0.01) input.a = input.a * (1 - w) + kb.a * w * 0.8;
@@ -92816,8 +93169,15 @@ void main() {
     if (holdBrake && (input.thr > 0.08 || keys.has('Space'))) holdBrake = false; // parking brake lets go with power
     input.brake = holdBrake || keys.has('Space') ? 1 : 0;
     input.rev = keys.has('Digit1') && !!cur.spec.REV; if (input.rev && cur.onGround) input.thr = Math.max(0, input.thr - 2.5 * dt);      // the levers come back first
+    if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
+      const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
+      input.vf = on ? clamp(axis('KeyW', 'KeyS') - pad.y, -1, 1) : 0; input.vs = on ? clamp(bank + pad.x, -1, 1) : 0; input.vy = on ? clamp(axis('ArrowUp', 'ArrowDown') + pad.up, -1, 1) : 0;
+      const off = mouse() ? ((aim.h - cur.hdg / DEG + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI : 0; input.vr = on ? clamp((axis('ArrowRight', 'ArrowLeft') || pad.r) + off * 1.6, -1, 1) : 0;
+      if (on && mouse() && axis('ArrowRight', 'ArrowLeft')) aim.h = cur.hdg / DEG;
+    }
     if (cur.out > 0) { input.e = input.a = input.r = 0; input.nz = mouse() || cur.spec.fbw ? 1 : null; fireGun = false; }
     if (pad.brake) { holdBrake = false; input.brake = 1; }
+    if (fireMissile && FS.combat.missiles < before) fireMissile = false;             // one click, one bomb
     input.gun = fireGun || keys.has('KeyQ') || pad.gun; input.missile = fireMissile || keys.has('KeyE') || pad.missile; input.flare = keys.has('KeyX') || pad.flare; input.cobra = (keys.has('KeyU') || pad.cobra) && cur.dim < 0.9;
     if (cur.cob > 0) { input.nz = null; input.e = input.a = 0; }
   }
@@ -92837,6 +93197,31 @@ void main() {
     calm.h1 += (aim.h - calm.h1) * k; calm.p1 += (aim.p - calm.p1) * k; calm.h += (calm.h1 - calm.h) * k; calm.p += (calm.p1 - calm.p) * k;
   }
   // Turns the aim point into stick: bank until it is above the nose, then pull. Close to it, level the wings.
+  // ---------- autopilot: flies the route of the map, or straight on. It moves the aim point the way a calm hand would ----------
+  let auto = null; const hop = { x: 0, z: 0 };
+  function autopilot(on, why) {
+    if (!on) { if (auto) { auto = null; aimAtNose(); trimE = 0; note('Autopilot off', why || '', 3); } return; }
+    if (cur.onGround || cur.hov > 0 || cur.agl < 60) { note('Not now', 'The autopilot takes over in the air, from 60 m up', 3); return; }
+    const K = cur.spec, R = FS.map.route; if (R.at >= R.list.length) R.at = 0; aimAtNose();
+    auto = { h: cur.hdg / DEG, y: cur.p.y, v: clamp(cur.ias, K.Vs1 * 1.35, Math.min(K.Vno, K.Vs1 * 3.2)), climb: 0 };
+    note('Autopilot', R.list.length ? `Flies your route of ${R.list.length} point${R.list.length > 1 ? 's' : ''}. ${keyName('Digit3')} or the stick takes it back` : `Holds course and height. Set a route on the map (${keyName('KeyM')})`, 5);
+  }
+  function fly2(dt, pull, bank) {
+    const c = cur, K = c.spec, R = FS.map.route;
+    if (pull || bank || pad.used || c.onGround || c.out > 0 || c.cob > 0 || input.vtol) { autopilot(false, c.onGround ? '' : 'You have the controls'); return 0; }
+    if (FS.map.follow(c)) { const n = R.list.length; FS.sound.beep(880, 0.08); if (R.at >= n) { auto.h = c.hdg / DEG; auto.y = c.p.y; note('Route flown', `Holding course. ${target.name} is ${km(Math.hypot(target.x - c.p.x, target.z - c.p.z))} km away`, 5); } else note(`Point ${R.at} of ${n}`, '', 2); }
+    const p = R.list[R.at], v = Math.max(30, Math.hypot(c.v.x, c.v.z)); let h = auto.h, y = auto.y, d = v * 20;
+    if (p) {                                                    // come back to the line between the points, not only to its end
+      const a = R.list[R.at - 1], dx = p.x - c.p.x, dz = p.z - c.p.z; d = Math.hypot(dx, dz); y = p.h; hop.x = p.x; hop.z = p.z;
+      if (a) { const lx = p.x - a.x, lz = p.z - a.z, l = Math.hypot(lx, lz) || 1, at = ((c.p.x - a.x) * lx + (c.p.z - a.z) * lz) / l + v * 12; if (at > 0 && at < l) { hop.x = a.x + lx / l * at; hop.z = a.z + lz / l * at; } }
+      h = Math.atan2(hop.x - c.p.x, -(hop.z - c.p.z));
+    }
+    let need = -1e9; for (let i = 1; i <= 7; i++) { const s = v * i * 3; need = Math.max(need, world.H(c.p.x + c.v.x / v * s, c.p.z + c.v.z / v * s) + 180 + s * 0.02); }           // hills ahead
+    y = Math.max(y, need); const up = clamp((y - c.p.y) / Math.max(v * 9, 500), -0.2, 0.32) * (c.ias < K.Vs1 * 1.25 && y > c.p.y ? 0.2 : 1); auto.climb += (up - auto.climb) * (1 - Math.exp(-dt * 1.2));
+    const off = ((h - c.hdg / DEG + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; aim.h = c.hdg / DEG + clamp(off, -0.32, 0.32); aim.p = auto.climb;
+    const power = clamp(input.thr + ((auto.v - c.ias) * 0.03 - (c.ias - (auto.was ?? c.ias)) / Math.max(dt, 1e-3) * 0.02) * dt * 2, 0.05, K.TAB ? 0.8 : 1); auto.was = c.ias; input.thr = power;
+    if (!mouse()) camAim.h = aim.h; input.e = 0; return steer(dt, 0);
+  }
   function steer(dt, rud) {
     const c = cur, fast = c.spec.fbw;
     aimQ.set(c.q.x, c.q.y, c.q.z, c.q.w);
@@ -92933,10 +93318,10 @@ void main() {
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     const cockpit = view === 1 && mode !== 'menu';
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
-    if (hands() && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
-    const base = cockpit ? 68 : 58, fov = zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
+    if (hands() && !auto && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
+    const base = cockpit ? 68 : 58, fov = !cockpit && zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== zn) { camera.fov = fov; camera.near = zn; camera.updateProjectionMatrix(); }
-    if (cockpit && zoomTo < 1) zoom = zoomTo = 1;
+    if (cockpit && zoomTo < 0.42) zoom = zoomTo = 1;
     const out = mode === 'menu' ? 1 : 1 / Math.min(1, zoom), far = S.spec.CAM[0] * out, high = S.spec.CAM[1] * out, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu' && view !== 2;
     if (steering) {
       const k = camSnap ? 1 : 1 - Math.exp(-dt * 9);
@@ -93010,7 +93395,7 @@ void main() {
   const ui = {
     spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
     hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
-    rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
+    inv: $('inv'), vt: $('vt'), vtT: $('vtT'), rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
   };
   let hudT = 0, nearT = 0, noteUntil = 0, clock = 0, fps = 60;
 
@@ -93082,26 +93467,48 @@ void main() {
     const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
     const k = keyName;
     add(k('KeyI'), 'hide this list');
-    add('Mouse', 'steer', cfg.control !== 'keys');
+    add('Mouse', 'steer', cfg.control !== 'keys'); add('Left click', 'fire the chosen weapon', cfg.control !== 'keys' && C.armed); add('Right click', 'look around (hold)', cfg.control !== 'keys');
     add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'throttle'); add(`${k('ArrowLeft')} / ${k('ArrowRight')}`, cfg.control === 'mouse' ? 'turn' : 'rudder');
     add(cfg.invert ? `${k('KeyW')} / ${k('KeyS')}` : `${k('KeyS')} / ${k('KeyW')}`, 'nose up / down'); add(`${k('KeyA')} / ${k('KeyD')}`, 'bank');
     add(k('KeyG'), 'landing gear', !!K.RETRACT); add(`${k('KeyF')} / ${k('KeyV')}`, 'flaps down / up'); add(k('Space'), S.onGround ? 'wheel brakes' : K.AB ? 'air brake' : 'wheel brakes');
-    const W = C.store, drop = W && W.K.drop, can = !!FS.arms.of(startOpts.type, true); add(k('KeyQ'), 'gun', C.armed && !!(C.plan && C.plan.gun)); add(k('KeyE'), drop ? 'drop bomb' : 'missile', C.armed && C.missiles > 0); add(k('Tab'), 'next weapon', C.armed && C.stores.filter(s => s.left).length > 1);
+    const W = C.store, drop = W && W.K.drop, can = !!FS.arms.of(startOpts.type, true); add(k('KeyQ'), 'gun', C.armed && !!(C.plan && C.plan.gun)); add(k('KeyE'), drop ? 'drop bomb' : 'missile', C.armed && C.missiles > 0); add(k('Tab'), 'choose weapon', C.armed && C.stores.filter(s => s.left).length + (gunIn() ? 1 : 0) > 1);
     add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && (C.flares > 0 || !!(C.plan && C.plan.jam))); add(k('KeyJ'), 'call enemies', can && !C.on && !startOpts.mission || C.armed && !C.on); add(k('Digit0'), C.fight ? 'fighting off' : 'fighting on', C.free && can);
+    add(k('Digit2'), S.hov > 0 ? 'back to normal flight' : 'hover', !!K.VTOL); if (K.VTOL && S.hov > 0.2) { add(`${k('KeyW')} / ${k('KeyS')}`, 'hover: faster / slower'); add(`${k('KeyA')} / ${k('KeyD')}`, 'hover: step aside'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('Space'), 'hover: stop'); }
     add(k('Digit1'), 'reverse thrust (hold)', !!K.REV && S.onGround);
     add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner);
-    add(k('KeyC'), 'change view'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('KeyM'), 'map'); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
+    add(k('KeyC'), 'change view'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('KeyM'), 'map and route'); add(k('Digit3'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
   }
 
-  // What is on board: the chosen weapon first, then the rest
-  function weaponLine(C) {
-    const W = C.store, p = C.plan, l = []; if (!p) return '';
-    if (W && W.left) l.push(`${W.name}: ${W.left}`); for (const s of C.stores) if (s !== W && s.left) l.push(`${s.name} ${s.left}`);
-    if (p.gun) l.push(S.spec.arcade ? 'gun' : C.ammo); if (p.jam) l.push(C.jamming ? 'JAMMING' : C.jamReady ? `jammer ready (${keyName('KeyX')})` : 'jammer cooling'); if (C.flares) l.push(`flares ${C.flares}`);
-    return l.join('   ');
+  // ---------- inventory: one box per weapon with its outline, what is left, and a frame round the chosen one ----------
+  const SHAPES = {                                              // outlines, 86 x 26, nose to the right
+    gun: 'M2 9h24v-3h10v3h6v2h38v4H42v2h-6v5h-7l-2-5H14l-4 7H3l3-9H2z',
+    gatling: 'M2 8h26v-2h8v1h44v2H38v1h42v2H38v1h42v2H38v1h42v2H36v1h-8v-2H18l-4 6H6l3-6H2z',
+    heat: 'M2 5h8l6 6h42l5-5h3l-2 5h9q6 0 9 2q-3 2-9 2h-9l2 5h-3l-5-5H16l-6 6H2l4-6v-4z',
+    radar: 'M2 4h8l7 6h17l7-6h4l-2 6h25q9 0 14 3q-5 3-14 3H43l2 6h-4l-7-6H17l-7 6H2l4-6v-6z',
+    long: 'M2 2h9l5 6h12l10-6h9l-2 6h22q11 0 15 5q-4 5-15 5H45l2 6h-9l-10-6H16l-5 6H2l3-6V8z',
+    ground: 'M6 2h9l22 6h26q13 0 13 5t-13 5H37l-22 6H6l3-6V8z',
+    laser: 'M2 3h11l6 5h9l5-3h26l6 4h5l3-4h4l-2 5h5v6h-5l2 5h-4l-3-4h-5l-6 4H33l-5-3h-9l-6 5H2l5-6v-8z',
+    bomb: 'M3 3h11l5 5q9-4 27-4q25 0 36 9q-11 9-36 9q-18 0-27-4l-5 5H3l5-6v-8z',
+    flare: 'M43 1l3 8 9-5-5 9 11 1-11 3 5 8-9-5-3 6-3-6-9 5 5-8-11-3 11-1-5-9 9 5z',
+    jam: 'M40 26V14a3 3 0 1 1 6 0v12zM33 6l3 2q-4 5 0 11l-3 2q-6-8 0-15zM53 6l-3 2q4 5 0 11l3 2q6-8 0-15zM25 2l3 2q-7 9 0 19l-3 2q-9-12 0-23zM61 2l-3 2q7 9 0 19l3 2q9-12 0-23z',
+  };
+  let invFor = null, invBox = [];
+  function inventory(C) {
+    const p = C.plan, el = ui.inv; if (!p) return;
+    if (invFor !== C.stores || invBox.plan !== p) {
+      invFor = C.stores; invBox = []; invBox.plan = p; el.replaceChildren();
+      const box = (shape, name) => { const d = document.createElement('div'), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), q = document.createElementNS('http://www.w3.org/2000/svg', 'path'), n = document.createElement('b'), t = document.createElement('span'); s.setAttribute('viewBox', '0 0 86 26'); q.setAttribute('d', SHAPES[shape]); s.append(q); t.textContent = name; d.append(s, n, t); el.append(d); const e = { d, n, t, key: '' }; invBox.push(e); return e; };
+      invBox.gun = p.gun ? box(C.barrels.some(b => b.q.spin) ? 'gatling' : 'gun', p.gun.name) : null; invBox.stores = C.stores.map(s => box(s.k, s.name)); invBox.last = p.jam ? box('jam', 'Jammer') : p.flares === 0 ? null : box('flare', 'Flares');
+    }
+    if (gunUp && !gunIn() || !gunUp && !C.missiles && gunIn()) gunUp = !gunUp;                                 // nothing left there: the other one
+    const show = (e, n, sel, none) => { const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
+    if (invBox.gun) show(invBox.gun, S.spec.arcade ? '∞' : C.barrels.map(b => Math.ceil(b.left)).join('+'), gunUp, !S.spec.arcade && !C.rounds);
+    C.stores.forEach((s, i) => { const e = invBox.stores[i]; if (e) show(e, String(s.left), !gunUp && i === C.chosen, !s.left); });
+    if (invBox.last) show(invBox.last, p.jam ? C.jamming ? 'ON' : C.jamReady ? 'ready' : '...' : String(C.flares), false, !p.jam && !C.flares);
   }
+  const statusLine = C => { const p = C.plan, W = C.store; return !p ? '' : `${gunUp && p.gun ? p.gun.name : W ? W.name : ''}   `; };
   function hud(dt) {
     // The airport marker moves every frame; the rest updates 12 times a second.
     t1.set(target.x - FS.origin.x, target.y + 15, target.z - FS.origin.z);
@@ -93136,21 +93543,22 @@ void main() {
     put(ui.trim, String(Math.round(input.trim * 100)));
     const R = plane.rig; ui.ills.hidden = !R.broken;                       // what is wrong with the plane
     if (R.broken) put(ui.ills, [R.flames > 0 && 'FIRE: throttle to 0', ...R.inside.filter(q => q.h < 0.9).map(q => `${{ engine: 'Engine', fuel: 'Tank', controls: 'Controls', instruments: 'Instruments' }[q.kind]}${q.kind === 'engine' && R.inside.filter(x => x.kind === 'engine').length > 1 ? ' ' + (q.i + 1) : ''} ${Math.round(q.h * 100)}%`), R.tank < 0.98 && `Fuel ${Math.round(R.tank * 100)}%`, R.weak < 0.7 && 'Weak: do not pull hard'].filter(Boolean).join('\n'));
+    ui.vt.hidden = !(S.hov > 0.02); if (S.hov > 0.02) { put(ui.vtT, S.hov < 0.98 ? `${Math.round(S.hov * 100)}%` : `${Math.round(S.jv * KT)} kt`); ui.thr.style.transform = `scaleX(${clamp(S.lift, 0, 1).toFixed(2)})`; put(ui.thrT, Math.round(S.lift * 100) + '%'); }
     ui.rev.hidden = !(S.rev > 0.02); put(ui.revT, Math.round(S.rev * 100) + '%');
     ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
     ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
     const C = FS.combat;
-    ui.arms.hidden = !C.armed; const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
+    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) inventory(C); const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
-    if (C.armed) put(ui.arms, weaponLine(C) + (C.razed ? `, ${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `, health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `, health ${Math.round(C.hp)}, ${C.kills} shot down` : !C.fight ? `, fighting off (${keyName('Digit0')})` : `, press ${keyName('KeyJ')} for enemies`));
+    if (C.armed) put(ui.arms, statusLine(C) + (C.razed ? `${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}, ${C.kills} shot down` : !C.fight ? `  fighting off (${keyName('Digit0')})` : `  press ${keyName('KeyJ')} for enemies`));
     const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
     if (key !== goalsWas) {
       goalsWas = key; const g = $('goals'); g.textContent = ''; g.hidden = !key;
       if (key) { g.append(make('b', `${FS.missions.current.name}  ${clockText(FS.missions.time)}`)); for (const [t, c] of L) g.append(make('span', t, c)); }
     }
     maxG = Math.max(maxG, S.g); put(ui.gee, `${S.g.toFixed(1)} g, most ${maxG.toFixed(1)}`);
-    const warn = S.crashed ? '' : S.out > 0 ? 'BLACKOUT' : S.dim > 0.35 ? 'TOO MANY G: ease off' : plane.rig.weak < 0.35 && S.g > 2.5 ? 'WING DAMAGED: pull gently' : C.incoming < 9000 ? `MISSILE ${(C.incoming / 1000).toFixed(1)} km: turn hard, press ${keyName('KeyX')}` : S.stall > 0.5 && !S.onGround ? 'STALL: nose down, add power' : C.threat ? C.threat
+    const warn = S.crashed ? '' : S.out > 0 ? 'BLACKOUT' : S.hov > 0.9 && S.lift > 0.99 && S.vs < -1.5 ? 'AIR TOO THIN TO HOVER: speed up or go lower' : S.dim > 0.35 ? 'TOO MANY G: ease off' : plane.rig.weak < 0.35 && S.g > 2.5 ? 'WING DAMAGED: pull gently' : C.incoming < 9000 ? `MISSILE ${(C.incoming / 1000).toFixed(1)} km: turn hard, press ${keyName('KeyX')}` : S.stall > 0.5 && !S.onGround ? 'STALL: nose down, add power' : C.threat ? C.threat
       : S.ias > S.spec.Vne ? 'TOO FAST' : S.gearPos < 0.9 && !S.onGround && S.agl < 120 && S.vs < -1 && S.ias < S.spec.VGEAR ? `GEAR IS UP: press ${keyName('KeyG')}` : S.flapPos > 0.1 && S.ias > S.spec.Vfe ? 'Flaps up: too fast' : '';
     ui.warn.hidden = !warn; put(ui.warn, warn);
     if (!ui.stats.hidden) {
@@ -93170,6 +93578,8 @@ void main() {
   }
   function closeMap() { FS.map.close(); $('atlas').hidden = true; resume(); }
   $('atlasX').onclick = closeMap; $('atlasMe').onclick = () => FS.map.centre(S);
+  $('atlasLo').onclick = () => FS.map.lift(-150); $('atlasHi').onclick = () => FS.map.lift(150); $('atlasDel').onclick = () => FS.map.clearRoute();
+  $('atlasGo').onclick = () => { closeMap(); FS.map.route.at = 0; autopilot(true); };
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
 
   // ---------- logbook: medals and totals, kept in the browser ----------

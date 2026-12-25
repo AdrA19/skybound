@@ -146,13 +146,35 @@
     const k = big ? 1.25 : 1; g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11 * k); g.lineTo(8 * k, 9 * k); g.lineTo(0, 5 * k); g.lineTo(-8 * k, 9 * k); g.closePath(); g.stroke(); g.fill(); g.restore();
   }
 
+  // ---------- route: points the player set on the big map. h = metres above the sea. at = the one to fly to next ----------
+  const route = { list: [], at: 0, pick: -1 }, rough = { h: 0 };
+  const saveRoute = () => { try { localStorage.setItem(store + ':route', JSON.stringify(route.list.map(p => [Math.round(p.x), Math.round(p.z), Math.round(p.h)]))); } catch (e) { /* private mode */ } };
+  function loadRoute() { route.list = []; route.at = 0; try { const a = JSON.parse(localStorage.getItem(store + ':route') || '[]'); if (Array.isArray(a)) for (const p of a.slice(0, 40)) if (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && Math.abs(p[0]) < 1e7 && Math.abs(p[1]) < 1e7) route.list.push({ x: p[0], z: p[1], h: clamp(p[2], 100, 24000) }); } catch (e) { /* broken: no route */ } }
+  const lowest = (x, z) => { world.ground(x, z, rough); return Math.max(0, rough.h) + 300; };
+  function addPoint(x, z) { if (route.list.length >= 40) return; const l = route.list, h = l.length ? l[l.length - 1].h : last ? last.y : 1500; if (route.at >= l.length) route.at = l.length; l.push({ x, z, h: Math.max(Math.round(h / 100) * 100, Math.ceil(lowest(x, z) / 100) * 100) }); route.pick = l.length - 1; saveRoute(); }
+  function lift(d) { const p = route.list[route.pick]; if (p) { p.h = clamp(p.h + d, Math.ceil(lowest(p.x, p.z) / 100) * 100, 24000); saveRoute(); } }
+  function dropPoint(i) { route.list.splice(i, 1); if (route.at > i) route.at--; route.pick = Math.min(route.pick, route.list.length - 1); saveRoute(); }
+  const nearPoint = (x, z, r) => { let b = -1, d = r; route.list.forEach((p, i) => { const q = Math.hypot(p.x - x, p.z - z); if (q < d) { d = q; b = i; } }); return b; };
+  function drawRoute(g, S, cx, cz, s, big, turn, font) {
+    const l = route.list; if (!l.length) return; const X = p => (p.x - cx) * s, Z = p => (p.z - cz) * s;
+    g.lineJoin = 'round'; for (const [w, c] of [[big ? 6 : 4, 'rgba(19,28,27,.6)'], [big ? 2.5 : 2, '#6FD3E8']]) {
+      g.strokeStyle = c; g.lineWidth = w; g.beginPath(); if (route.at < l.length) { g.moveTo((S.p.x - cx) * s, (S.p.z - cz) * s); g.lineTo(X(l[route.at]), Z(l[route.at])); }
+      for (let i = route.at + 1; i < l.length; i++) { g.moveTo(X(l[i - 1]), Z(l[i - 1])); g.lineTo(X(l[i]), Z(l[i])); } g.stroke();
+    }
+    l.forEach((p, i) => {
+      const x = X(p), z = Z(p), done = i < route.at, r = big ? 11 : 5; g.beginPath(); g.arc(x, z, r, 0, 7); g.fillStyle = done ? 'rgba(90,105,108,.9)' : i === route.at ? '#6FD3E8' : '#20383F'; g.fill(); g.lineWidth = big && i === route.pick ? 3 : 1.5; g.strokeStyle = big && i === route.pick ? AMBER : '#DDF6FB'; g.stroke();
+      if (!big) return; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = i === route.at ? '#10262C' : INK; g.fillText(String(i + 1), x, z + 1);
+      const t = `${Math.round(p.h * 3.28084 / 100) * 100} ft`; g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(t, x + 17, z); g.fillStyle = '#CDEFF6'; g.fillText(t, x + 17, z);
+    });
+  }
+
   function mini(S, dt) {
     const c = o.mini, g = c.getContext('2d'), W = c.width, C = W / 2, R = C - 6;
     range += (clamp(S.tas * 45, 4500, 13000) - range) * Math.min(1, dt * 0.8);
     const s = R / range, h = -S.hdg * Math.PI / 180;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
     g.save(); g.beginPath(); g.arc(C, C, R, 0, 7); g.clip(); g.fillStyle = DARK; g.fillRect(0, 0, W, W);
-    g.translate(C, C); g.rotate(h); ground(g, S.p.x, S.p.z, s, range * 1.05); things(g, S, S.p.x, S.p.z, s, range * 1.05, h, false, ''); g.restore();
+    g.translate(C, C); g.rotate(h); ground(g, S.p.x, S.p.z, s, range * 1.05); things(g, S, S.p.x, S.p.z, s, range * 1.05, h, false, ''); drawRoute(g, S, S.p.x, S.p.z, s, false); g.restore();
     g.lineWidth = 3; g.strokeStyle = 'rgba(242,239,230,.85)'; g.beginPath(); g.arc(C, C, R, 0, 7); g.stroke();
     // north, and the way to the chosen airport when it lies outside
     const rim = (deg, draw) => { g.save(); g.translate(C, C); g.rotate(h + deg * Math.PI / 180); g.translate(0, -R); draw(); g.restore(); };
@@ -170,7 +192,7 @@
     const step = view.m < 40 ? 5000 : view.m < 130 ? 10000 : 50000;
     const lines = a => { g.strokeStyle = a; g.lineWidth = 1; g.beginPath(); for (let x = Math.ceil((view.x - R) / step) * step; x < view.x + R; x += step) { g.moveTo((x - view.x) * s, -h / 2); g.lineTo((x - view.x) * s, h / 2); } for (let z = Math.ceil((view.z - R) / step) * step; z < view.z + R; z += step) { g.moveTo(-w / 2, (z - view.z) * s); g.lineTo(w / 2, (z - view.z) * s); } g.stroke(); };
     lines('rgba(242,239,230,.07)'); ground(g, view.x, view.z, s, R); lines('rgba(19,28,27,.12)');
-    things(g, S, view.x, view.z, s, R, 0, true, `600 15px ${o.font()}`);
+    things(g, S, view.x, view.z, s, R, 0, true, `600 15px ${o.font()}`); drawRoute(g, S, view.x, view.z, s, true, 0, `600 14px ${o.font()}`);
     g.setTransform(1, 0, 0, 1, 0, 0);                    // scale bar
     const px = step * s; g.fillStyle = INK; g.fillRect(w - 32 - px, h - 34, px, 3); g.fillRect(w - 32 - px, h - 40, 2, 9); g.fillRect(w - 34, h - 40, 2, 9); g.font = `600 14px ${o.font()}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(`${step / 1000} km`, w - 32 - px / 2, h - 46);
   }
@@ -195,17 +217,19 @@
   }
 
   function hands() {                                      // moving, zooming and choosing on the big map
-    const c = o.big; let down = null, moved = 0;
-    c.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
-    c.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); view.x -= dx * view.m; view.z -= dy * view.m; down = { x: e.clientX, y: e.clientY }; });
+    const c = o.big; let down = null, moved = 0, hold = -1; const place = e => [view.x + (e.clientX - innerWidth / 2) * view.m, view.z + (e.clientY - innerHeight / 2) * view.m];
+    c.addEventListener('contextmenu', e => { e.preventDefault(); const [x, z] = place(e), i = nearPoint(x, z, 20 * view.m); if (i >= 0) dropPoint(i); });
+    c.addEventListener('pointerdown', e => { if (e.button) return; { const [x, z] = place(e); hold = nearPoint(x, z, 16 * view.m); if (hold >= 0) route.pick = hold; } down = { x: e.clientX, y: e.clientY }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
+    c.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); if (hold >= 0) { const p = route.list[hold]; if (p && moved > 5) { [p.x, p.z] = place(e); } down = { x: e.clientX, y: e.clientY }; return; } view.x -= dx * view.m; view.z -= dy * view.m; down = { x: e.clientX, y: e.clientY }; });
     c.addEventListener('pointercancel', () => { down = null; });
     c.addEventListener('pointerup', e => {
-      if (down && moved < 6) {
+      if (hold >= 0) { const p = route.list[hold]; if (p) { p.h = Math.max(p.h, Math.ceil(lowest(p.x, p.z) / 100) * 100); saveRoute(); } }
+      else if (down && moved < 6) {
         const x = view.x + (e.clientX - innerWidth / 2) * view.m, z = view.z + (e.clientY - innerHeight / 2) * view.m; let best = null, d = 26 * view.m;
         for (const t of tiles.values()) if (t.air) for (const a of t.air) { const q = Math.hypot(a.x - x, a.z - z); if (q < d && known(Math.floor(a.x / SQ), Math.floor(a.z / SQ))) { d = q; best = a; } }
-        if (best) o.setTarget(best);
+        if (best) o.setTarget(best); else addPoint(x, z);
       }
-      down = null;
+      down = null; hold = -1;
     });
     c.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -240, 240) * 0.0014), e.clientX, e.clientY); }, { passive: false });
   }
@@ -216,9 +240,12 @@
 
   FS.map = {
     // opts: {world, seed (text), mini, big (canvases), info (element), font(), target(), setTarget(airport)}
-    create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); hands(); addEventListener('pagehide', save); },
+    create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); loadRoute(); hands(); addEventListener('pagehide', save); },
     get isOpen() { return view.open; },
-    newFlight() { trail.length = 0; },
+    newFlight() { trail.length = 0; route.at = 0; },
+    route, lift, clearRoute() { route.list.length = 0; route.at = 0; route.pick = -1; saveRoute(); },
+    // close to the point, or already past it: on to the next one. Returns true when that happens
+    follow(S) { const p = route.list[route.at]; if (!p) return false; const dx = p.x - S.p.x, dz = p.z - S.p.z, d = Math.hypot(dx, dz), v = Math.hypot(S.v.x, S.v.z), near = clamp(v * 5, 350, 3000); if (d > near && !(d < near * 2 && dx * S.v.x + dz * S.v.z < 0)) return false; route.at++; return true; },
     // the real flight only: opens up the ground around the plane, further from higher up
     explore(dt, S) {
       last = S.p;

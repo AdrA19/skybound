@@ -624,6 +624,7 @@ void main() {
     const shell = enemy ? mat : lit({ vertexColors: true, map: m.map }, d.skin === 'liner' ? 0.34 : 0.5, p.cut);
     for (const q of m.parts) {
       if (q.k === 'leg' || q.k === 'wheel') continue;
+      if (name === 'f35' && q.k === 'body' && !q.cut) { q.cut = true; q.geo = bare(q.geo); }
       const glass = q.k === 'glass', o = add(group, q.geo, glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
@@ -633,8 +634,56 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
-    engines(p, d, group);
+    engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
+  }
+  // ---------- F-35B ----------
+  // The model's own nozzle has a slanted disc inside that cuts the fire in half: its triangles go, a jointed one takes its place
+  function bare(geo) {
+    const P = geo.attributes.position.array, I = geo.index.array, keep = [], inside = i => Math.hypot(P[i * 3], P[i * 3 + 1]) < 0.525 && P[i * 3 + 2] > 4.1, out = new THREE.BufferGeometry();
+    for (let t = 0; t < I.length; t += 3) if (!(inside(I[t]) && inside(I[t + 1]) && inside(I[t + 2]))) keep.push(I[t], I[t + 1], I[t + 2]);
+    for (const n in geo.attributes) out.setAttribute(n, geo.attributes[n]); out.setIndex(new THREE.BufferAttribute(new I.constructor(keep), 1)); out.boundingSphere = geo.boundingSphere; out.boundingBox = geo.boundingBox;
+    const turned = [], back = i => P[i * 3 + 2] > 3.3 && Math.abs(P[i * 3]) < 1.15; for (let t = 0; t < keep.length; t += 3) if (back(keep[t]) && back(keep[t + 1]) && back(keep[t + 2])) turned.push(keep[t], keep[t + 2], keep[t + 1]);
+    const g = out.userData.inner = new THREE.BufferGeometry(), N = geo.attributes.normal, n = new Float32Array(N.count * 3); for (let i = 0; i < N.count; i++) { n[i * 3] = -N.getX(i); n[i * 3 + 1] = -N.getY(i); n[i * 3 + 2] = -N.getZ(i); } g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setIndex(new THREE.BufferAttribute(new I.constructor(turned), 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+    return out;
+  }
+  const ringZ = (z, r, n = 30, dz) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, z + (dz ? dz(i) : 0)]); } return a; };
+  function nozzle(p) {
+    const J = p.joints = [], tube = (g, z0, r0, z1, r1, out, inn) => g.color(out).loft([ringZ(z0, r0), ringZ(z1, r1)], {}).color(inn).loft([ringZ(z1, r1 - 0.025), ringZ(z0, r0 - 0.025)], {});
+    // With the nozzle turned down you look into the tail: the hull gets an inner side, and a plate in its own shape closes it further in
+    const hull = p.group.children.find(m => m.isMesh && m.geometry.userData.inner); if (hull) add(p.group, hull.geometry.userData.inner, M.dark || (M.dark = lit({ color: 0x1a1d1f }, 0.8)), { cast: false });
+    add(p.group, build(g => { const z = 3.72, d = p.d, n = 16; g.color('#0E1011'); for (let i = 0; i < n; i++) { const a = -0.95 + 1.9 * i / n, b = a + 1.9 / n, l0 = d.low(a, z), h0 = d.high(a, z), l1 = d.low(b, z), h1 = d.high(b, z); if (Math.max(Math.abs(l0), Math.abs(l1), Math.abs(h0), Math.abs(h1)) < 5) g.poly([[a, l0, z], [b, l1, z], [b, h1, z], [a, h0, z]]); }
+      g.color('#33383A'); for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2; g.rod([Math.cos(t) * 0.52, Math.sin(t) * 0.52, 3.74], [Math.cos(t) * 0.52, Math.sin(t) * 0.52, 4.4], 0.02, 0.02, 5); } }), M.parts, { cast: false });
+    let at = p.group; for (const [z, len, r0, r1, c] of [[4.12, 0.42, 0.5, 0.495, '#3C4144'], [0.4, 0.32, 0.49, 0.48, '#474C4F'], [0.3, 0, 0, 0, '']]) {
+      at = node(at, [0, 0, z]); J.push(at);
+      if (len) add(at, build(g => { tube(g, -0.06, r0, len, r1, c, '#17191A'); g.color('#2A2E30').loft([ringZ(len - 0.05, r1 + 0.012), ringZ(len, r1 + 0.012)], {}); }), M.parts);
+      else add(at, build(g => {                                    // fifteen petals with pointed ends
+        const n = 30, saw = i => i & 1 ? 0.09 : 0; g.color('#565B5E').loft([ringZ(-0.05, 0.478), ringZ(0.28, 0.462)], {}).color('#6B6863').loft([ringZ(0.28, 0.462), ringZ(0.6, 0.4, n, saw)], {});
+        g.color('#1B1A19').loft([ringZ(0.6, 0.385, n, saw), ringZ(0.28, 0.44)], {}).color('#121314').loft([ringZ(0.28, 0.44), ringZ(-0.05, 0.45)], {}).color('#0B0B0C').loft([ringZ(0.0, 0.45), ringZ(-0.001, 0.02)], {});
+      }), M.parts);
+    }
+    for (const f of p.flames) { J[2].add(f); f.position.set(0, 0, 0.06); f.userData.r = 0.41; }
+  }
+  // A piece of skin that opens. at: a point on its hinge
+  function lid(P, x0, x1, z0, z1, at) {
+    const n = 4, m = 5, spots = [], d = P.d, y = (x, z) => { const h = d.high(x, z); return h > -8 ? h : at[1]; };
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) spots.push([mix(x0, x1, i / n), mix(z0, z1, j / m)]);
+    const o = add(P.group, build(g => { g.color('#D9DBD6'); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = [spots[j * 5 + i], spots[j * 5 + i + 1], spots[j * 5 + i + 6], spots[j * 5 + i + 5]].map(([x, z]) => [x - at[0], y(x, z) + 0.012 - at[1], z - at[2]]); for (const t of [[0, 1, 2], [0, 2, 3]]) { const c = t.map(k => q[k]); g.poly(c); g.poly(c.slice().reverse()); } } }), M.parts, { at, cast: false });
+    o.add(new THREE.Mesh(skinSheet(P, spots, n, true, at, 0.022), M['real' + P.name])); return o;
+  }
+  // Lift fan behind the pilot, its lid, the two small air doors, the doors in the belly
+  function liftFan(P, paint) {
+    const d = P.d, z = d.eye[2] + 2.55, R = 0.62, y = (x, q) => d.high(x, q) + 0.008, zb = z + R + 0.06;
+    const fan = add(P.group, build(g => { const n = 28; for (let i = 0; i < n; i++) for (const [a, b, c] of [[0, 0.2, '#8C9194'], [0.2, 0.52, i & 1 ? '#4A4F52' : '#1C1F20'], [0.52, 0.86, i & 1 ? '#3A3F41' : '#141617'], [0.86, 1, '#23272A']]) { const at = (r, t) => { const x = Math.cos(t) * r * R, q = z + Math.sin(t) * r * R; return [x, y(x, q), q]; }, t0 = i / n * Math.PI * 2, t1 = (i + 1) / n * Math.PI * 2, q = [at(a, t0), at(a, t1), at(b, t1), at(b, t0)]; g.color(c); if (a) g.poly([q[0], q[1], q[2]]); g.poly([q[0], q[2], q[3]]); } }), M.parts, { cast: false });
+    const top = lid(P, -0.66, 0.66, z - R - 0.06, zb, [0, d.high(0, zb), zb]), side = [-1, 1].map(s => ({ s, m: lid(P, s < 0 ? -0.5 : 0.02, s < 0 ? -0.02 : 0.5, zb + 0.12, zb + 0.95, [s * 0.5, d.high(s * 0.5, zb + 0.5), zb + 0.5]) }));
+    const hole = add(P.group, build(g => { g.color('#0B0D0E'); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const q = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([a, b]) => { const x = -0.46 + a * 0.23, k = zb + 0.16 + b * 0.19; return [x, y(x, k), k]; }); g.poly(q); } }), M.parts, { cast: false });
+    return { fan, top, side, hole, belly: doors(P, d, -0.55, 0.55, z - R, z + R, paint), tail: doors(P, d, -0.42, 0.42, 3.0, 4.05, paint), a: 0 };
+  }
+  function moveFan(P, S, dt, cockpit) {
+    const F = P.vt, h = S.hov || 0, open = ease(h / 0.45), turn = 1.62 * ease((h - 0.25) / 0.75); F.a += (turn - F.a) * (1 - Math.exp(-dt * 5));
+    for (const j of P.joints) j.rotation.x = F.a / 3;
+    F.top.rotation.x = 1.15 * open; for (const q of F.side) q.m.rotation.z = -q.s * 1.35 * open; for (const m of [F.fan, F.hole, F.top, ...F.side.map(q => q.m)]) m.visible = h > 0.003;
+    swing(F.belly, open); swing(F.tail, open);
   }
   // Four strips of skin that lift: air brakes and spoilers of the real models, cut to their shape
   // [x0, x1, z0, z1, under]: panels in metres, both sides when x0 > 0. Planes that are not listed have none
@@ -804,6 +853,7 @@ void main() {
     }) : [];
     // Weapons: hung under the wings, or kept inside behind doors when the plane has a bay
     if (d.jets && !(d.racks || []).length) { const z = d.wing.a[2] + (d.wing.a[3] - d.wing.a[2]) * 0.22; P.store = doors(P, d, -0.62, 0.62, z - 1.9, z + 1.9, paint); P.storeAt = z; }
+    if (K.VTOL && P.real) P.vt = liftFan(P, paint);
     // One pair of places for every two things on board (arms.js), from the outside in; in a bay they are out of sight
     const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], pairs = load.reduce((n, l) => n + (l[4] ? 0 : Math.ceil(l[1] / 2)), 0), root = Math.max(0.27 * tip, 1.15), most = Math.min((load.some(l => l[4] === 'tip') ? 0.74 : 0.84) * tip, root + pairs * 1.6); let pair = 0;
     for (const [kind, n, , kg, where] of load) for (let q = 0; q < n; q++) {
@@ -855,6 +905,7 @@ void main() {
     }
     P.sweep = 20 + 48 * ease(((S.mach || 0) - 0.65) / 0.3) * (S.onGround ? 0 : 1); P.sweep = P.sweepWas = (P.sweepWas ?? 20) + clamp(P.sweep - (P.sweepWas ?? 20), -dt * 7.5, dt * 7.5);       // 7.5 degrees a second
     pose(P, N.e, N.a, N.r, N.f, S.crashed || !K.TAB ? 0 : clamp((S.eng - 0.8) / 0.2, 0, 1), t);
+    if (P.vt) moveFan(P, S, dt, cockpit);
     P.legs.forEach((l, i) => {
       // the nose leg leads, all ease in and out
       const g = S.gearPos, bay = P.bays[i];

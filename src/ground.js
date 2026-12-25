@@ -601,7 +601,7 @@ void main() {
   function heal() {                                      // a new flight: everything stands again
     for (const r of st.scarred.values()) { const tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); if (!tc) continue; for (let i = 0; i < r.h.length; i += 3) sizeHouse(tc, r.h[i], r.h[i + 1], r.h[i + 2]); for (let i = 0; i < r.t.length; i += 3) { const k = findTree(tc, r.t[i], r.t[i + 1]); if (k >= 0) sizeTree(tc, k, r.t[i + 2]); } }
     const S = Q(); for (const [k, c] of st.cells) if (!c.wait && (c.hp || c.houses.some((h, q) => st.scarred.has(keyOf(c.i * 4 + (q & 3), c.j * 4 + (q >> 2)))))) { dropCell(c); st.cells.delete(k); }
-    st.scarred.clear(); st.gone.clear(); st.heaps.length = st.burns.length = st.later.length = 0; for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
+    st.scarred.clear(); st.gone.clear(); st.heaps.length = st.burns.length = st.later.length = st.slow.length = 0; FS.rubble.clear(); for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
     for (const c of st.extra) dropCell(c); st.extra.length = 0; st.asks.length = 0;
     for (const [k, s] of st.sites) { if (s.asked) { st.sites.delete(k); continue; } s.aware = 0; s.seen = false; s.wait = 0; s.left = s.units.length; for (const u of s.units) { u.alive = true; u.hp = u.full; u.heat = u.shots = 0; } }
     for (const r of st.roads.values()) r.cut = false; st.broken = 0; st.near = 0;
@@ -620,16 +620,27 @@ void main() {
   function burn(x, y, z, size, secs) { let f = st.fires[0]; for (const e of st.fires) { if (e.left <= 0) { f = e; break; } if (e.left < f.left) f = e; } f.x = x; f.y = y; f.z = z; f.size = size; f.left = secs; f.t = 0; }
   function scorch(x, z, r) { st.world.ground(x, z, gnd); if (gnd.water) return; st.burns.unshift({ x, y: gnd.h + 0.08, z, r, nx: gnd.nx, ny: gnd.ny, nz: gnd.nz }); if (st.burns.length > 200) st.burns.pop(); st.near = Math.min(st.near, 0.05); }
   function heap(o, tone) { st.heaps.push({ x: o.x, y: o.y, z: o.z, rot: o.rot, w: Math.min(o.w, 60) * 1.05, d: Math.min(o.d, 60) * 1.05, h: clamp(o.h * 0.22, 0.6, 7), tone }); if (st.heaps.length > 500) st.heaps.shift(); st.near = Math.min(st.near, 0.05); }
-  function topple(c, k, o, dx, dz) {                     // the corners of this one part become a mesh of their own that tips over its foot
-    if (!c.mesh) return;
-    const g = c.mesh.geometry, a = c.first[k], n = c.first[k + 1] - a, I = g.index.array; if (!n) return;
+  // The triangles of one part, round its foot
+  function pieceOf(c, k, o) {
+    if (!c.mesh) return null;
+    const g = c.mesh.geometry, a = c.first[k], n = c.first[k + 1] - a, I = g.index.array; if (!n) return null;
     const cut = (name, s) => g.attributes[name].array.slice(a * s, (a + n) * s), P = cut('position', 3); for (let i = 0; i < n * 3; i += 3) { P[i] += c.x0 - o.x; P[i + 1] -= o.y; P[i + 2] += c.z0 - o.z; }
     const idx = []; let lo = 0, hi = I.length / 3; while (lo < hi) { const m = (lo + hi) >> 1; if (I[m * 3] < a) lo = m + 1; else hi = m; } for (let i = lo * 3; i < I.length && I[i] < a + n; i++) idx.push(I[i] - a);
-    const geo = toGeometry({ P, N: cut('normal', 4), K: cut('color', 4), T: cut('aT', 3), F: cut('aF', 4), I: new Uint16Array(idx), lo: [-o.h, -o.h, -o.h], hi: [o.h, o.h, o.h] }), mesh = new THREE.Mesh(geo, st.stuff); mesh.receiveShadow = true; st.group.add(mesh);
-    const l = Math.hypot(dx, dz) || 1; st.falling.push({ mesh, x: o.x, y: o.y + 0.5, z: o.z, ax: dz / l, az: -dx / l, dx: dx / l, dz: dz / l, h: o.h, w: 0.12, t: 0.02, done: false }); if (st.falling.length > 14) drop(st.falling.shift());
+    return { P, N: cut('normal', 4), K: cut('color', 4), T: cut('aT', 3), F: cut('aF', 4), I: new Uint16Array(idx), lo: [-o.h, -o.h, -o.h], hi: [o.h, o.h, o.h] };
+  }
+  // The farms are drawn by terrain.js: a plain house of the same size stands in for them
+  function farmPiece(o) {
+    const g = new st.M.Shape(), w = o.w / 2, d = o.d / 2, e = o.h * 0.62; g.place(0, 0, 0, o.rot); g.color(o.matter === 'steel' ? '#9AA0A2' : o.matter === 'wood' ? '#7A3B2C' : '#CFC6B4').box(-w, -0.3, -d, w, e, d);
+    g.color('#6E4236').poly([[-w, e, d], [w, e, d], [w, o.h, 0], [-w, o.h, 0]]).poly([[w, e, -d], [-w, e, -d], [-w, o.h, 0], [w, o.h, 0]]); g.color('#BDB4A2').poly([[w, e, d], [w, e, -d], [w, o.h, 0]]).poly([[-w, e, -d], [-w, e, d], [-w, o.h, 0]]); return g.out();
+  }
+  function topple(c, k, o, dx, dz) {                     // the corners of this one part become a mesh of their own that tips over its foot
+    const piece = pieceOf(c, k, o); if (!piece) return;
+    const mesh = new THREE.Mesh(toGeometry(piece), st.stuff); mesh.receiveShadow = true; st.group.add(mesh);
+    const l = Math.hypot(dx, dz) || 1; st.falling.push({ mesh, x: o.x, y: o.y + 0.5, z: o.z, ax: dz / l, az: -dx / l, dx: dx / l, dz: dz / l, h: o.h, w: 0.12, t: 0.02, done: false, piece: o.matter === 'tall' ? piece : null }); if (st.falling.length > 14) drop(st.falling.shift());
   }
 
   // Takes away strength; at zero the thing breaks. o: what probe() gave
+  let bang = null;                                         // the explosion that is doing its work right now
   function hurt(o, dmg, dx, dz) {
     const M = MATTER[o.matter], full = M.hp * sizeOf(o);
     if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const left = (h === h ? h : full) - dmg; c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
@@ -639,29 +650,30 @@ void main() {
     breakIt(o, dx || rnd(-1, 1), dz || rnd(-1, 1)); return true;
   }
   function breakIt(o, dx, dz) {
-    const M = MATTER[o.matter], s = sizeOf(o), x = o.x, y = o.y, z = o.z; if (o.type !== 3 && o.matter !== 'part') { st.broken++; }
+    let fell = false; const M = MATTER[o.matter], s = sizeOf(o), x = o.x, y = o.y, z = o.z; if (o.type !== 3 && o.matter !== 'part') { st.broken++; }
     if (o.type === 3) {                                  // a tree: falls away from the blow
       const T = o.c.trees, v = T[o.k * 4 + 3], r = record(Math.round(o.c.x / 1024), Math.round(o.c.z / 1024)); r.t.push(T[o.k * 4], T[o.k * 4 + 1], v); r.on = o.c; sizeTree(o.c, o.k, Math.floor(v)); st.trees++;
       const f = st.felled[st.felledAt]; st.felledAt = (st.felledAt + 1) % st.felled.length; const l = Math.hypot(dx, dz) || 1; f.on = true; f.x = x; f.y = y; f.z = z; f.h = o.h; f.ax = dz / l; f.az = -dx / l; f.dx = dx / l; f.dz = dz / l; f.t = 0.05; f.w = 0.5; f.done = false; f.burnt = Math.random() < 0.4; dust(x, y + o.h * 0.5, z, 2, 3, 0.16, 0.2, 0.1); return;
     }
     if (o.type === 1) {
-      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (M.fall === 'topple') topple(c, k, o, dx, dz);
+      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz);
       goneIn(keyOf(c.i, c.j)).add(k); hidePart(c, k);
       if (me === kind.turbine && c.parts[(k + 1) * 9 + 7] === kind.blades) { c.hp[k + 1] = 0; goneIn(keyOf(c.i, c.j)).add(k + 1); scatter({ x, y: y + o.h, z, w: 40, d: 4, h: 8 }, [0.7, 0.71, 0.71], 6, 7); }
       if (me === kind.deck) { for (const r of st.traffic) if (x > r.x0 - 20 && x < r.x1 + 20 && z > r.z0 - 20 && z < r.z1 + 20) for (let i = 0; i < r.n; i++) if (Math.abs(r.x[i] - x) < 12 && Math.abs(r.z[i] - z) < 12) r.cut = true; st.near = 0; }
     } else {
+      if (M.fall === 'crumble') fell = FS.rubble.collapse(o, farmPiece(o), bang, dx, dz);
       const h = o.a, r = record(o.c.i * 4 + (o.q & 3), o.c.j * 4 + (o.q >> 2)), k = o.k * 6, tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); r.h.push(h[k], h[k + 1], h[k + 5]); h[k + 5] = 0; if (tc) { r.on = r.on || tc; sizeHouse(tc, h[k], h[k + 1], 0); }
     }
     const big = Math.min(s, 3.5), grey = 0.34;
-    scatter(o, M.tint, Math.round(M.junk * (0.6 + 0.3 * big)), M.fall === 'burst' ? 13 : 5 + big * 2); dust(x, y + Math.min(o.h * 0.3, 20), z, Math.round(4 + 3 * big), 5 + 5 * big, grey, grey * 0.94, grey * 0.86);
-    if (M.fall === 'crumble') heap(o, 0.8); else if (M.fall === 'burst') heap(o, 0.25);
+    scatter(o, M.tint, Math.round(M.junk * (0.6 + 0.3 * big) * (fell ? 0.5 : 1)), M.fall === 'burst' ? 13 : 5 + big * 2); dust(x, y + Math.min(o.h * 0.3, 20), z, Math.round(4 + 3 * big), 5 + 5 * big, grey, grey * 0.94, grey * 0.86);
+    if (M.fall === 'crumble') { if (fell) st.slow.push({ t: 1.6, o: Object.assign({}, o, { a: null, c: null, h: o.h * 0.35 }) }); else heap(o, 0.8); } else if (M.fall === 'burst') heap(o, 0.25);
     if (M.fall === 'burst') { va.set(x, y + o.h * 0.4, z); FS.combat.boom(va, 0.7 + 0.75 * s); scorch(x, z, 5 + 7 * s); later(0.18, x, y + 2, z, 12 + 13 * s, 16 + 20 * s); }
     if (Math.random() < M.fire) burn(x, y + Math.min(o.h * 0.15, 3), z, clamp(1 + s, 1.2, 5), rnd(40, 90));
   }
   function later(t, x, y, z, r, dmg) { if (st.later.length < 40) st.later.push({ t, x, y, z, r, dmg }); }
   // Everything within r of a point; the nearer the worse. Works through the squares it touches.
-  function blast(x, y, z, r, dmg) {
-    if (!st) return;
+  function blast(x, y, z, r, dmg) { if (!st) return; const was = bang; bang = { x, y, z, r, dmg }; bangAt(x, y, z, r, dmg); bang = was; }
+  function bangAt(x, y, z, r, dmg) {
     for (const s of st.around) if (Math.abs(s.x - x) < 700 && Math.abs(s.z - z) < 700) for (const u of s.units) if (u.alive) { const d = Math.hypot(u.p.x - x, u.p.y - y, u.p.z - z) - u.reach * 0.6; if (d < r) hitUnit(u, dmg * (1 - Math.max(0, d) / r)); }
     const S = Q(); let seen = 0;
     for (let j = Math.floor((z - r) / S); j <= Math.floor((z + r) / S); j++) for (let i = Math.floor((x - r) / S); i <= Math.floor((x + r) / S); i++) {
@@ -736,7 +748,7 @@ void main() {
       tipOver(f, dt); if (Math.abs(f.x - cam.x) > 2500 || Math.abs(f.z - cam.z) > 2500) continue;
       qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); mt.compose(va.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z), qt, vb.set(f.h, f.h, f.h)); if (f.burnt) putMatrix(T, 0.035, 0.03, 0.025); else putMatrix(T, 0.05, 0.08, 0.03);
     }
-    for (const f of st.falling) { if (!f.done && tipOver(f, dt) && f.done) { dust(tip.x, tip.y + 2, tip.z, 8, 9, 0.36, 0.33, 0.28); FS.sound.thud(); later(0, tip.x, tip.y + 1, tip.z, 8, 14); } qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.mesh.position.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z); f.mesh.quaternion.copy(qt); f.mesh.visible = Math.abs(f.x - cam.x) < 7000 && Math.abs(f.z - cam.z) < 7000; }
+    for (const f of st.falling) { if (!f.done && tipOver(f, dt) && f.done) { dust(tip.x, tip.y + 2, tip.z, 8, 9, 0.36, 0.33, 0.28); FS.sound.thud(); later(0, tip.x, tip.y + 1, tip.z, 8, 14); if (f.piece) { qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.gone = FS.rubble.collapse({ x: f.x, y: f.y, z: f.z, rot: 0 }, f.piece, null, f.dx, f.dz, { q: qt.clone(), w: new V3(f.ax, 0, f.az).multiplyScalar(f.w * 0.5), v: new V3() }); f.piece = null; } } qt.setFromAxisAngle(axis.set(f.ax, 0, f.az), f.t); f.mesh.position.set(f.x - FS.origin.x, f.y, f.z - FS.origin.z); f.mesh.quaternion.copy(qt); f.mesh.visible = !f.gone && Math.abs(f.x - cam.x) < 7000 && Math.abs(f.z - cam.z) < 7000; }
   }
   function smoke(cam, dt) {
     st.smokeT -= dt; if (st.smokeT > 0) return; st.smokeT = 0.4; let n = 0; const wind = 2.5;
@@ -759,12 +771,13 @@ void main() {
     create(scene, world) {
       const q = QUALITY[FS.quality] || QUALITY.medium;
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), around: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
-        gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
+        gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;
       for (let i = 0; i < q.junk; i++) st.junk.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, wa: 0, wb: 0, sx: 1, sy: 1, sz: 1, left: 0, y0: NaN, r: 1, g: 1, bl: 1 });
       for (let i = 0; i < 64; i++) st.felled.push({ on: false, x: 0, y: 0, z: 0, h: 1, ax: 0, az: 0, dx: 0, dz: 0, t: 0, w: 0, done: true, burnt: false });
       for (let i = 0; i < 24; i++) st.fires.push({ x: 0, y: 0, z: 0, size: 1, left: 0, t: 0 });
       makeMovers(st.M, FS.surfaces.WALL, q); scene.add(st.group);
+      FS.rubble.create({ world, group: st.group, stuff: st.stuff, Shape: st.M.Shape, toGeometry, dust });
       const buf = (n, s) => new THREE.BufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage), LN = FS.quality === 'potato' ? 1200 : 5000, WN = 12000;
       st.lampGeo = new THREE.BufferGeometry(); st.lampGeo.setAttribute('position', buf(LN, 3)); st.lampGeo.setAttribute('aP', buf(LN, 2)); st.lamps = new THREE.Points(st.lampGeo, lampMaterial()); st.lamps.frustumCulled = false; st.lamps.renderOrder = 4;
       st.wireGeo = new THREE.BufferGeometry(); st.wireGeo.setAttribute('position', buf(WN, 3)); const wm = FS.sky.patchLit(new THREE.LineBasicMaterial({ color: 0x25282a, transparent: true }), { key: 'wire', fragOut: 'gl_FragColor.a *= 0.75 * (1.0 - smoothstep(500.0, 1700.0, length(vRel)));' }); st.wires = new THREE.LineSegments(st.wireGeo, wm); st.wires.frustumCulled = false; st.wires.renderOrder = 3; st.wires.visible = FS.quality !== 'potato';
@@ -791,11 +804,13 @@ void main() {
       else if (st.run && (!st.full || st.asks.length)) { const job = nextJob(cam); if (job) st.inbox.push(st.run(job)); }
       if (st.lampsOld) lamps(cam);
       st.lamps.visible = st.lampGeo.drawRange.count > 0; st.wires.visible = FS.quality !== 'potato' && cam.y < 3500 && st.wireGeo.drawRange.count > 0;
-      moveThings(cam, dt);
+      moveThings(cam, dt); FS.rubble.update(cam, dt);
+      for (let i = st.slow.length - 1; i >= 0; i--) if ((st.slow[i].t -= dt) <= 0) heap(st.slow.splice(i, 1)[0].o, 0.7);          // small stuff under the big blocks
       if (dt > 0 && FS.combat) { smoke(cam, dt); flames(cam, dt); for (let i = st.later.length - 1; i >= 0; i--) { const l = st.later[i]; if ((l.t -= dt) <= 0) { st.later.splice(i, 1); blast(l.x, l.y, l.z, l.r, l.dmg); break; } } }
     },
 
     reset() { if (st) { heal(); st.razed = st.trees = 0; } },
+    crater(x, z, r) { FS.rubble.crater(x, z, r); },
     probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
     strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) hurt(o, o.type === 3 ? 99 : 6, 0, 0); },

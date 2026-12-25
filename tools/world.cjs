@@ -12,7 +12,7 @@ module.exports = function (root, o = {}) {
     g.Worker = class { constructor(u) { const w = this, c = { performance, console }; c.self = c; c.postMessage = d => waiting.push(() => w.onmessage && w.onmessage({ data: structuredClone(d) })); vm.createContext(c); vm.runInContext(blobs[+u.slice(1)], c); this.c = c; G.workers.push(this); } postMessage(d) { const m = structuredClone(d); waiting.push(() => { const t = performance.now(); this.c.onmessage({ data: m }); this.ms = (this.ms || 0) + performance.now() - t; }); } terminate() {} };
   }
   const G = { workers: [], waiting, pump(n = 1e9) { while (waiting.length && n-- > 0) waiting.shift()(); } };
-  vm.runInContext(js + ['core', 'flight', 'surfaces', 'terrain', 'airport', 'ground', 'plane', 'cockpit', 'cockpits', 'craft', 'hangar', 'arms', 'damage'].map(f => rd('src/' + f + '.js')).join('\n') + `
+  vm.runInContext(js + ['core', 'flight', 'surfaces', 'terrain', 'airport', 'ground', 'rubble', 'plane', 'cockpit', 'cockpits', 'craft', 'hangar', 'arms', 'damage'].map(f => rd('src/' + f + '.js')).join('\n') + `
 FS.quality=${JSON.stringify(o.quality || 'medium')};FS.fx=true;FS.origin={x:0,z:0};{const U=new Proxy({},{get:()=>({value:0})});FS.sky={patchLit:m=>m,env:null,night:0,hour:12,U,HAZE_UNIFORMS:[],GLSL_HAZE:'',makeTerrainMaterial:()=>new THREE.MeshLambertMaterial(),makeAirportLights:()=>new THREE.Group()}}FS.sound=new Proxy({},{get:()=>()=>{}});
 ` + rd('src/combat.js') + '\nglobalThis.FS=FS;globalThis.THREE=THREE;', g);
   const { FS, THREE } = g, W = FS.C.makeWorld(FS.C.hashStr(o.seed || 'heron-maple-123')), scene = new THREE.Scene(); Object.assign(G, { FS, THREE, W, scene });

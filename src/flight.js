@@ -127,6 +127,7 @@ const B747 = make(LINER, {
 
 function arcade(o) {
   const c = Object.assign({}, o, { arcade: true, fbw: true, SPOOL: [1.2, 1.2], KH: 0, Vfe: 1000, Vne: 1000, VBREAK: 1e9 });
+  if (o.VTOL) c.VTOL = o.VTOL * 1.45;
   if (o.fighter && o.jet) Object.assign(c, { TMIL: o.TMIL * 1.5, TAB: o.TAB * 1.5, COBRA: o.COBRA || 1.75, GMAX: o.GMAX + 4, GMIN: 5, PMAX: 4.5, WMAX: 1.5, SINK_MAX: 9, SINK_MAX_ROUGH: 7 });
   else if (o.liner) Object.assign(c, { TMIL: o.TMIL * 2, TAB: (o.TAB || 0) * 2, TS: o.TS * 2, GMAX: 5, GMIN: 2, PMAX: 1.3, WMAX: 0.5, SINK_MAX: 6, SINK_MAX_ROUGH: 6 });
   else Object.assign(c, { TS: o.TS * 2.4, VZ: o.VZ * 1.45, GMAX: 7, GMIN: 3, AMAX: 0.225, AMIN: 0.17, PMAX: 3.2, WMAX: 2, VCTL: o.Vs1 * 1.03, ROT: 0.2 + (o.PITCH0 || 0), AB: 0.06, SINK_MAX: 7, SINK_MAX_ROUGH: 6, VAIR: o.VAIR * 1.35 });
@@ -146,8 +147,8 @@ const wrap180 = d => { d = (d + 540) % 360; return (d < 0 ? d + 360 : d) - 180; 
 
 // ---------- state ----------
 const SHOWN = ['ias', 'tas', 'alt', 'agl', 'vs', 'pitch', 'alpha', 'beta', 'g', 'stall', 'rpm', 'thr', 'eng', 'flapPos', 'trim',
-  'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev'];
-const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT'];
+  'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev', 'hov', 'lift', 'jv'];
+const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'hold'];
 const REFS = ['onGround', 'crashed', 'landing', 'pA', 'spec', 'dmg'];
 
 // What is left of the plane, worked out from its real shape by damage.js. lift: share of the wing left; x, z: how far the middle of the
@@ -400,6 +401,34 @@ function gradeLanding(S) {
   S.pend = 0; S.pA = null;
 }
 
+// ---------- F-35B: standing on its jets ----------
+// S.hov: 0 = flies on the wing, 1 = doors open, nozzle down, lift fan runs. S.jv: the forward speed the computer holds, S.hold: the height, S.lift: share of the lifting thrust in use.
+// Returns how much the jets have taken over from the wing
+function vtol(S, input, ias, agl) {
+  const dt = K.DT, want = !!input.vtol && S.dmg.eng > 0.3, on = want ? (S.hov > 0 || ias < 130 ? 1 : 0) : S.onGround ? 0 : 1 - ss(50, 80, ias);      // back to the wing only as fast as the wing can carry
+  if (!(S.hov > 0)) { if (!on || !want) { S.hov = S.lift = 0; return 0; } S.jv = Math.max(0, -(S.v.x * m02 + S.v.z * m22)); S.hold = 0; }
+  S.hov = slide(S.hov || 0, on, dt / 4.5);
+  const l = Math.hypot(m02, m22) || 1, now = -(S.v.x * m02 + S.v.z * m22) / l, f = num(input.vf, -1, 1, 0);
+  if (!want) S.jv = slide(S.jv, 125, 9 * dt); else if (S.brake > 0.5) S.jv = slide(S.jv, 0, 7 * dt); else if (f) S.jv += f * 6 * dt; else if (Math.abs(S.jv) < 2) S.jv = slide(S.jv, 0, 1.5 * dt);
+  S.jv = clamp(clamp(S.jv, now - 14, now + 14), -9, 125);
+  const h = ss(0.1, 1, S.hov); S.thr = mix(S.thr, 0.3 + 0.45 * S.lift, h); return h;
+}
+// The forces of nozzle, lift fan and the two small jets in the wings, and the computer that balances on them
+function jets(S, input, h, sigma) {
+  const M = K.M, dt = K.DT, l = Math.hypot(m02, m22) || 1, fx = -m02 / l, fz = -m22 / l, rx = -fz, rz = fx, v = S.v, along = v.x * fx + v.z * fz, side = v.x * rx + v.z * rz, up = num(input.vy, -1, 1, 0), high = Math.max(0, S.agl - K.GEAR_H), down = S.load > 0;
+  let vy = up > 0 ? 7 * up : up < 0 ? up * Math.min(7, 0.8 + 0.22 * high) : 0;              // slower and slower toward the ground
+  if (up || down) S.hold = 0; else if (!S.hold && Math.abs(v.y) < 0.8) S.hold = S.p.y; if (S.hold) vy = clamp((S.hold - S.p.y) * 0.7, -1.5, 1.5);
+  const most = K.VTOL * sigma * S.dmg.eng, need = down && up <= 0 ? 0.25 * M * K.G * ss(8, 40, along) : clamp((M * (K.G + 2.2 * (vy - v.y)) - FY) / Math.max(0.6, m11), 0, most);
+  S.lift = slide(S.lift || 0, most > 0 ? need / most : 0, 1.6 * dt); const J = S.lift * most * h;
+  const push = clamp(M * 1.3 * (S.jv - along) - (FX * fx + FZ * fz), -3.6 * M, 4.5 * M), room = Math.max(0.15 * most, Math.sqrt(Math.max(0, most * most - J * J))), a = clamp(push, -Math.min(room, 3.6 * M), room) * h * (down && up <= 0 && Math.abs(S.jv) < 1 ? 0 : 1);
+  FX += m01 * J + fx * a; FY += m11 * J; FZ += m21 * J + fz * a;
+  // hold the nose a little up and lean into turns and side steps
+  const fast = ss(12, 60, Math.abs(along)), turn = num(input.vr, -1, 1, 0) * Math.min(0.6, 5 / Math.max(1, Math.abs(along))), lean = clamp(Math.atan(along * turn / K.G) + 0.055 * (num(input.vs, -1, 1, 0) * 9 * (1 - fast) - side), -mix(0.26, 0.7, fast), mix(0.26, 0.7, fast)) * (down ? 0 : 1);
+  const pitch = Math.asin(clamp(-m12, -1, 1)), bank = Math.atan2(-m10, m11), k = down ? 0.25 : 1;
+  MX = MX * (1 - h) + h * k * K.IX * (5 * (mix(0.035, 0.12, fast) - pitch) - 4 * w3(S.w.x)); MY = MY * (1 - h) + h * K.IY * 3 * (-turn - w3(S.w.y)); MZ = MZ * (1 - h) + h * k * K.IZ * (-6 * (lean - bank) - 4.5 * w3(S.w.z));
+}
+const w3 = x => clamp(x, -3, 3);
+
 // ---------- one step of 1/120 s ----------
 let good = null, goodIn = 0;                               // last sound state, in case a number breaks
 function step(S, input, world) {
@@ -407,7 +436,7 @@ function step(S, input, world) {
   K = S.spec;
   // Pugachev's cobra. cob 1: limiter off, the nose swings up past vertical while the plane flies on and brakes hard; 2: the nose drops back
   if (S.cobT > 0) S.cobT -= K.DT;
-  if (S.cob === 0 && input.cobra && K.COBRA && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) S.cob = 1;
+  if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) S.cob = 1;
   else if (S.cob === 1 && (!input.cobra && S.alpha > 0.5 || S.alpha > K.COBRA || S.tas < 14)) S.cob = 2;
   else if (S.cob === 2 && S.alpha < 0.3) { S.cob = 0; S.cobT = 2.5; }
   const dt = K.DT, p = S.p, v = S.v, w = S.w, q = S.q;
@@ -446,6 +475,7 @@ function step(S, input, world) {
   const T = S.dmg.eng * (S.rev > 0.01 ? -K.REV * K.TMIL * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
      thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
+  const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
   if (S.dmg.hurt) {                                        // lift and thrust pull where the remaining wing and engines are
     const L = QS * CL, D = S.dmg;
     MX -= D.z * L; MZ += D.x * L; MY += D.engX * T;
@@ -453,7 +483,7 @@ function step(S, input, world) {
     MZ += push * K.IZ * Math.min(1, (K.PMAX || 2.5) / 2.5) * (4 * D.pull + 9 * D.shake); MX += push * K.IX * (1.6 * D.shake - 0.3 * Math.abs(D.pull));
   }
 
-  let fbx = 0, fby = 0, fbz = -T;
+  let fbx = 0, fby = 0, fbz = -T * (1 - hover);
   if (V > 0.1) {
     const nx = bx / V, ny = by / V, nz = bz / V, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1), d = QS * CD;
     fbx = -nx * d - QS * K.CYB * sb;
@@ -465,6 +495,7 @@ function step(S, input, world) {
   if (K.fbw) {
     S.e = num(input.e, -1, 1, 0); S.a = num(input.a, -1, 1, 0); S.r = num(input.r, -1, 1, 0);
     fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -K.GMIN, K.GMAX, 1));
+    if (hover > 0) jets(S, input, hover, sigma);
   } else {
   // controls lose travel with speed, so a held key cannot overload the plane
   const vi = Math.max(ias, 1), eLim = Math.min(1, (K.VE / vi) * (K.VE / vi)), rLim = Math.min(1, 0.9 * (K.VE / vi) * (K.VE / vi));
@@ -597,7 +628,7 @@ function step(S, input, world) {
   S.dim = clamp(S.dim + (pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
-  S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) : 0;            // rises a little before the wing lets go: horn from 0.05
+  S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05
   S.rpm += (600 + 1750 * Math.pow(S.eng, 0.7) + 6 * fwd - S.rpm) * Math.min(1, 3 * dt);
   S.wheelSpin += S.spinV * dt;
   show(S, world);

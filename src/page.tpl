@@ -29,10 +29,12 @@ button,input,select{font:inherit;color:inherit}
 #eng b{display:block;font-size:20px;font-weight:600}
 #thr{width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
 #thr div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}
-#arms{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
+#inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:104px;padding:7px 8px 5px;background:rgba(14,21,21,.55);border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv svg{display:block;width:86px;height:26px;margin:0 auto 3px;fill:var(--paper);stroke:none}#inv span{display:block;overflow:hidden;text-overflow:ellipsis}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);background:rgba(227,154,53,.24);box-shadow:0 0 0 1px var(--amber)}#inv .sel svg{fill:var(--amber)}#inv .none{opacity:.38}
+@media (max-width:900px){#inv div{width:76px}#inv svg{width:62px}#inv span{font-size:11px}}
+#arms{position:absolute;left:50%;bottom:184px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
-#ills{position:absolute;left:32px;bottom:154px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
+#ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
 #lids{position:fixed;inset:0;pointer-events:none;background:#000}
 #dim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent var(--hole,60%),rgba(0,0,0,.99) calc(var(--hole,60%) + 28%))}
 #nav{position:absolute;top:22px;left:50%;transform:translateX(-50%);text-align:center}
@@ -147,12 +149,14 @@ button,input,select{font:inherit;color:inherit}
   <div id="gee"></div>
   <div id="ills" hidden></div>
   <div id="arms" hidden></div>
+  <div id="inv" hidden></div>
   <div id="heat" hidden><i></i>gun heat</div>
   <div id="eng">
     <div><div id="thr"><div></div></div>throttle <span id="thrT">0%</span></div>
     <div><b id="flap">0</b>flaps</div>
     <div><b id="trim">0</b>trim</div>
     <div id="gearBox" hidden><b id="gear">down</b>gear (G)</div>
+    <div id="vt" hidden><b id="vtT">0%</b>hover</div>
     <div id="rev" hidden><b id="revT">0%</b>reverse</div>
     <div id="brk" hidden><b id="brkT">on</b>brakes</div>
   </div>
@@ -162,8 +166,8 @@ button,input,select{font:inherit;color:inherit}
 <canvas id="mini" width="330" height="330" hidden></canvas>
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
-  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p></header>
-  <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button></footer>
+  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p id="atlasR"></p></header>
+  <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
 </section>
 
 <section class="shell" id="menu" aria-label="Main menu">
@@ -211,7 +215,7 @@ button,input,select{font:inherit;color:inherit}
     <p id="credit" hidden></p>
   </div>
   <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one. <button id="keysBack">Back to the standard keys</button></p>
-    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Wheel</dt><dd>zoom</dd><dt>Left / right click</dt><dd>gun / missile or bomb</dd><dt>Middle button</dt><dd>look around (hold)</dd></dl>
+    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd><dt>Wheel</dt><dd>zoom in and out</dd></dl>
     <div id="binds"></div>
     <h2>Gamepad</h2><dl class="keys"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
   <footer class="foot" id="foot"></footer>
