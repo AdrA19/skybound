@@ -17,7 +17,7 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -25,7 +25,7 @@
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -47,7 +47,7 @@
   function loadSeed(s) { location.hash = encodeURIComponent(s); location.reload(); }
 
   // ---------- renderer ----------
-  FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight;
+  FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays;
   FS.origin = { x: 0, z: 0 };
   const canvas = $('view'), LOAD = window.LOAD || (() => {});
   let renderer;
@@ -584,6 +584,16 @@
     sAcc.copy(aimV).addScaledVector(sF, -aimV.dot(sF));
     if (sAcc.lengthSq() < 1e-8) { if (off > 1) sAcc.copy(sU); else sAcc.set(0, 0, 0); } else sAcc.normalize();
     sAcc.multiplyScalar(Math.min(off * quick * Math.max(c.tas, 30), side * G));
+    // From the seat a point below the nose is reached by pushing, all the way round if the hand keeps on: past 60 degrees down the rules for the
+    // outside view (which way is up, which way round is shorter) would throw the wings from side to side
+    let bunt = 0, buntN = 0, buntA = 0;
+    if (view === 1 && !K.liner) {
+      const x = aimV.dot(sR), y = aimV.dot(sU), beside = Math.atan2(Math.abs(x), -y), ahead = -aimV.dot(sTmp.set(0, 0, 1).applyQuaternion(aimQ)), low = Math.atan2(-y, ahead), steepOr = Math.max(clamp((Math.max(Math.abs(led.p), Math.abs(c.pitch) / DEG) - 0.75) / 0.2, 0, 1), clamp((off - 0.25) / 0.15, 0, 1));
+      bunt = clamp((1.15 - beside) / 0.4, 0, 1) * steepOr * clamp((low - 0.004) / 0.02, 0, 1);
+      // Steers the nose itself, not the path: the wings push at a steep angle, and the nose would spring back by that angle once it lets go
+      const fall = (c.g - sU.y) * G / Math.max(c.tas, 40), bend = K.fbw && c.ias > 40 ? 0.6125 * c.ias * c.ias * K.S * K.CLA / (K.M * G) : 0, rate = -Math.min(2.2 * low, 0.7);
+      buntN = clamp(bend ? c.g + bend * (rate - fall) / 4 : sAcc.dot(sU) / G + sU.y, -(K.GPUSH || K.GMIN || 1), 2); buntA = clamp(-Math.atan2(x, -y) * 1.6 / K.PMAX, -0.45, 0.45);
+    }
     // Small sideways corrections get a gentle bank and some rudder, or every twitch of the hand would throw the wings over.
     const soft = off / (off + 0.03 + 0.3 * calm.busy);
     sAcc.x *= soft; sAcc.z *= soft;
@@ -610,6 +620,7 @@
     input.a += (clamp(turn / K.PMAX, -0.7 - 0.3 * still, 0.7 + 0.3 * still) - input.a) * (1 - Math.exp(-dt * (10 + 8 * still)));      // eases into and out of a roll
     input.a = upright(c, input.a, off);
     input.nz = push / G;
+    if (bunt > 0) { input.nz += (buntN - input.nz) * bunt; input.a += (buntA - input.a) * bunt; }
     input.e = clamp((input.nz - 1) / (K.GMAX - 1), -1, 1);
   }
 
@@ -929,7 +940,7 @@
     ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
     ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
     const C = FS.combat;
-    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) { inventory(C); const up = 106 + (ui.inv.offsetHeight || 84) + 16; if (up !== armsUp) { armsUp = up; ui.arms.style.bottom = `${up}px`; } } const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
+    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) { inventory(C); const up = 106 + (ui.inv.offsetHeight || 84) + 34; if (up !== armsUp) { armsUp = up; ui.arms.style.bottom = `${up}px`; } } const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
     if (C.armed) put(ui.arms, statusLine(C) + (C.razed ? `${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}, ${C.kills} shot down` : !C.fight ? `  fighting off (${keyName('Comma')})` : `  press ${keyName('KeyJ')} for enemies`));
@@ -1123,6 +1134,7 @@
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
   $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
+  $('rays').value = String(cfg.rays); $('rays').onchange = e => { cfg.rays = FS.rays = +e.target.value; save(); };
   $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
 
   // ---------- flights, missions, pause ----------

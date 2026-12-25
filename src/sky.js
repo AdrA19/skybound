@@ -943,13 +943,14 @@ void main() {
     tv.copy(U.uGlowDir.value).transformDirection(camera.matrixWorldInverse);
     // With the sun beside or above you the light comes in from that edge of the picture; only with the sun right behind you it fades away
     let ray = 0;
-    if (tv.z < 0.93) {
+    const kind = FS.rays === undefined ? 2 : FS.rays;                 // 2 from the side too, 1 only with the sun in or near the picture, 0 none
+    if (kind && tv.z < (kind > 1 ? 0.93 : -0.05)) {
       const side = tv.z < -0.3 ? 1 : 0.954 / Math.max(0.001, Math.hypot(tv.x, tv.y)), z = Math.max(0.3, -tv.z), x = 0.5 + 0.5 * tv.x * side * e[0] / z, y = 0.5 + 0.5 * tv.y * side * e[5] / z;
       const out = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
       p.shaft.uniforms.uSunUv.value.set(x, y);
       p.shaft.uniforms.uAspect.value = p.w / p.h;
-      const off = Math.min(1, out / 0.5); p.shaft.uniforms.uOut.value = off;
-      ray = (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
+      const off = kind > 1 ? Math.min(1, out / 0.5) : 0; p.shaft.uniforms.uOut.value = off;
+      ray = (kind > 1 ? (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) : Math.max(0, 1 - out / 0.55)) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
     }
     p.last.uniforms.uShade.value = 0.62 * ray; p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(ray * (0.24 + 0.22 * Math.max(0, Math.min(1, (28 - sky.elevation) / 24))));          // strongest while the sun is low
 

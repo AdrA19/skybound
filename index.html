@@ -153,6 +153,11 @@ button,input,select{font:inherit;color:inherit}
 @keyframes drift{from{transform:translateX(110vw)}to{transform:translateX(-60vw)}}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-2.2vmin) rotate(-5deg)}}
 #fail{z-index:60}
+#load.px{background:#0d1c26}#load.px canvas{display:block;image-rendering:pixelated}#load.px>canvas{position:absolute;left:0;top:0;width:100%!important;height:100%!important}
+#load.px .sun,#load.px .land{display:none}#load.px .cl{background:none;border-radius:0;opacity:.3}
+#load.px .fly{transition-timing-function:steps(14)}#load.px .fly canvas{margin-left:4%;animation:bobpx 4.5s steps(6) infinite alternate}
+#load.px .bar2{height:var(--u2)}#load.px .bar2 i{transition-timing-function:steps(8)}
+@keyframes bobpx{from{transform:translateY(0)}to{transform:translateY(calc(var(--u) * -6))}}
 @media (prefers-reduced-motion:reduce){#load *{animation:none!important}.shell{transition:none}}
 #fail{position:fixed;inset:auto 0 0 0;max-height:60%;overflow:auto;background:#3a1410;padding:18px 24px;font-size:14px;z-index:9}
 #fail pre{white-space:pre-wrap;margin-top:8px;font:12px/1.4 Consolas,monospace;user-select:text}
@@ -172,7 +177,37 @@ button,input,select{font:inherit;color:inherit}
 // Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
 (function () {
   var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Space} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 3,000 metres, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
-  var own = {}; try { own = JSON.parse(localStorage.getItem('flight-sim') || '{}').binds || {}; } catch (e) { /* no storage */ }
+  var own = {}, big = 0; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; big = [2, 3, 4, 5, 6, 8].indexOf(o.pixel) < 0 ? 0 : o.pixel; } catch (e) { /* no storage */ }
+  // Pixel mode: the same picture painted small and enlarged without smoothing. u = one big pixel in page pixels, as large as in the game but at least 3
+  function pixels(u) {
+    var L = el('load'), W = Math.ceil(innerWidth / u), H = Math.ceil(innerHeight / u), vm = Math.min(innerWidth, innerHeight) / 100 / u, all = function (q) { return [].slice.call(L.querySelectorAll(q)); };
+    document.body.classList.add('pixel'); L.classList.add('px'); L.style.setProperty('--u', u + 'px'); L.style.setProperty('--u2', 2 * u + 'px');
+    function pic(w, h, draw) {
+      var c = document.createElement('canvas'), g, d, i; c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); c.style.width = c.width * u + 'px'; c.style.height = c.height * u + 'px'; g = c.getContext('2d'); draw(g, c.width, c.height);
+      d = g.getImageData(0, 0, c.width, c.height); for (i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 127 ? 255 : 0; g.putImageData(d, 0, 0); return c;          // hard edges
+    }
+    var stops = [[0, 13, 28, 38], [0.38, 29, 70, 82], [0.58, 93, 133, 128], [0.74, 224, 167, 101], [0.79, 240, 199, 140], [1.01, 240, 199, 140]], grid = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    L.insertBefore(pic(W, H, function (g) {
+      var d = g.createImageData(W, H), sx = W * 0.68 + 7.5 * vm, sy = H * 0.66 + 7.5 * vm;
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var n = (grid[(y & 3) * 4 + (x & 3)] + 0.5) / 16, t = Math.min(1, Math.floor(y / H * 26 + n) / 26), k = 1, i = (y * W + x) * 4, r = Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy)) / vm, sun = r < 7.5;
+        while (t > stops[k][0]) k++; var a = stops[k - 1], b = stops[k], m = (t - a[0]) / (b[0] - a[0]), glow = 0.6 * Math.floor(Math.max(0, 1 - (r - 7.5) / 15) * 5 + n) / 5, to = [255, 214, 150], sc = [255, 230, 184];
+        for (var j = 0; j < 3; j++) { var v = a[j + 1] + (b[j + 1] - a[j + 1]) * m; d.data[i + j] = sun ? sc[j] : v + (to[j] - v) * glow; } d.data[i + 3] = 255;
+      }
+      g.putImageData(d, 0, 0);
+      all('.land path').forEach(function (p) { g.drawImage(pic(W, H, function (q) { q.translate(0, H * 0.64); q.scale(W / 1000, H * 0.36 / 200); q.fillStyle = p.getAttribute('fill'); q.fill(new Path2D(p.getAttribute('d'))); }), 0, 0); });
+    }), L.firstChild);
+    all('.cl').forEach(function (c) {
+      c.style.animationTimingFunction = 'steps(' + Math.round(1.7 * W) + ')';
+      c.appendChild(pic(c.offsetWidth / u, 3.6 * vm, function (g, w, h) { g.fillStyle = '#ffeed6'; g.fillRect(w * 0.08, h * 0.5, w * 0.84, h); g.fillRect(0, h * 0.75, w, h); g.fillRect(w * 0.25, 0, w * 0.4, h); }));
+    });
+    var fly = el('loadF'), svg = fly.firstElementChild; svg.style.display = 'none';
+    fly.appendChild(pic(23 * vm, 10 * vm, function (g) { var k = 21 * vm / 200; g.translate(vm, 2 * vm); g.rotate(-0.06); g.scale(k, k); all('#loadF path').forEach(function (p) { g.fillStyle = p.getAttribute('fill'); g.fill(new Path2D(p.getAttribute('d'))); }); }));
+    var h = L.querySelector('h1'), size = parseFloat(getComputedStyle(h).fontSize) / u, name = h.textContent, font = '600 ' + size + 'px "JetBrains Mono",Consolas,monospace';
+    function title() { h.textContent = ''; h.setAttribute('aria-label', name); h.appendChild(pic(size * 5.4, size * 1.25, function (g) { g.font = font; g.fillStyle = '#f2efe6'; g.textBaseline = 'top'; g.fillText(name, 0, size * 0.1); })); }
+    title(); if (document.fonts && document.fonts.load) document.fonts.load(font, name).then(title, function () { /* the first one stays */ });
+  }
+  if (big) try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { el('load').classList.remove('px'); }
   function key(m, a) { var c = String(own[a] || a); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys
   function tip() { var h = el('loadH'); if (h) h.textContent = tips[n++ % tips.length].replace(/\{(\w+)\}/g, key); else clearInterval(clock); } var clock = setInterval(tip, 5000); tip();
   window.LOAD = function (p, text) {
@@ -260,7 +295,8 @@ button,input,select{font:inherit;color:inherit}
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
-      <label class="check"><input type="checkbox" id="fx"> Shaders</label></div>
+      <label class="check"><input type="checkbox" id="fx"> Shaders</label>
+      <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
     <p id="reloadNote" hidden>Quality, Render distance and Shaders reload the world and end this flight.</p>
     <h2>Steering</h2><div class="row">
       <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>
@@ -83238,7 +83274,7 @@ const JET = Object.assign({}, PROP, {
 });
 // WM: Mach numbers where the sound barrier's drag starts and peaks, WD: how much; KH: extra drag when the nose is far above the path;
 // SPOOL: how fast the engine answers near idle and above (share per second); DISC: propeller area
-Object.assign(JET, { fighter: true, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
+Object.assign(JET, { fighter: true, GPUSH: 5, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
 Object.assign(PROP, { SPOOL: [1.2, 1.2], DISC: 2.84, VE: 42, VR: 28, CAM: [12.5, 2.6], KIND: 'prop' });
 
 // Legs from the static weight: h = tyre bottom below the centre of gravity with free legs, xs = how far they sink in when parked
@@ -83289,7 +83325,7 @@ const TYPHOON = make(JET, {
 
 const LINER = Object.assign({}, JET, {
   REV: 0.36,                                               // reverse thrust as a share of full power
-  fighter: false, liner: true, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
+  fighter: false, liner: true, GPUSH: 0, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
   GMAX: 2.5, GMIN: 0.5, PMAX: 0.35, WMAX: 0.15, VCTL: 62, AB: 0.065, WM: [0.79, 0.9], WD: 0.05, KH: 0, SPOOL: [0.09, 0.28], MU_BRAKE: 0.3, VGEAR: 110, Vfe: 120, Vno: 175, Vne: 188, VBREAK: 300, VAIR: 140, FLAP_START: 1
 });
 const A320 = make(LINER, {
@@ -83432,8 +83468,8 @@ function fbw(S, V, QS, alpha, sb, ias, CL, onWheels, load) {
   const cp = Math.sqrt(m10 * m10 + m11 * m11), cb = cp > 0.01 ? m11 / cp : 1, t = ss(0, 0.5, cb);
   const hold = cp * (t / Math.max(cb, 0.4) + (1 - t) * cb);     // load that keeps the path level across the bank
   const gMax = K.GMAX * (1 - 0.45 * ss(0.85, 1, S.dim));        // a pilot about to pass out lets go
-  const nz = load != null ? clamp(load, -K.GMIN, gMax) : S.e > 0 ? hold + S.e * Math.max(0, gMax - hold) : hold + S.e * (hold + K.GMIN);
-  const want = clamp((nz * W / Math.max(QS, 1) - K.CL0 - flapAt(K.FL, S.flapPos)) / K.CLA, -K.AMIN, K.AMAX);
+  const nz = load != null ? clamp(load, -(K.GPUSH || K.GMIN), gMax) : S.e > 0 ? hold + S.e * Math.max(0, gMax - hold) : hold + S.e * (hold + K.GMIN);
+  const want = clamp((nz * W / Math.max(QS, 1) - K.CL0 - flapAt(K.FL, S.flapPos)) / K.CLA, load < -K.GMIN * 0.5 && K.GPUSH ? -0.3 : -K.AMIN, K.AMAX);
   let wx = clamp(4 * (want - alpha) + (QS * CL / W - m11) * K.G / Vs, -K.WMAX, K.WMAX);
   const up = S.agl - K.GEAR_H;                                  // just off the runway: keep the tail out of the ground
   if (up < 8) wx = Math.min(wx, 3 * (K.ROT + up * 0.045 - Math.asin(clamp(-m12, -1, 1))));
@@ -83670,7 +83706,7 @@ function step(S, input, world) {
 
   if (K.fbw) {
     S.e = num(input.e, -1, 1, 0); S.a = num(input.a, -1, 1, 0); S.r = num(input.r, -1, 1, 0);
-    fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -K.GMIN, K.GMAX, 1));
+    fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -(K.GPUSH || K.GMIN), K.GMAX, 1));
     if (hover > 0) jets(S, input, hover, sigma);
   } else {
   // controls lose travel with speed, so a held key cannot overload the plane
@@ -83801,7 +83837,8 @@ function step(S, input, world) {
   // Blood leaves the head: at 9 g the view greys within 2 seconds and is gone after 5; then the pilot is out until it comes back.
   // The same in Arcade, only later: the plane may pull more there
   const pull = S.g - (K.arcade ? (K.fighter ? 8.5 : 5.5) : K.fighter ? 5.6 : 4.2);
-  S.dim = clamp(S.dim + (pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
+  const flick = pull > 0 && (S.cob > 0 || S.cobT > 1.2);        // a cobra is over before the blood has left the head: it never blacks out
+  S.dim = clamp(S.dim + (flick ? 0 : pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
   S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05
@@ -84846,13 +84883,14 @@ void main() {
     tv.copy(U.uGlowDir.value).transformDirection(camera.matrixWorldInverse);
     // With the sun beside or above you the light comes in from that edge of the picture; only with the sun right behind you it fades away
     let ray = 0;
-    if (tv.z < 0.93) {
+    const kind = FS.rays === undefined ? 2 : FS.rays;                 // 2 from the side too, 1 only with the sun in or near the picture, 0 none
+    if (kind && tv.z < (kind > 1 ? 0.93 : -0.05)) {
       const side = tv.z < -0.3 ? 1 : 0.954 / Math.max(0.001, Math.hypot(tv.x, tv.y)), z = Math.max(0.3, -tv.z), x = 0.5 + 0.5 * tv.x * side * e[0] / z, y = 0.5 + 0.5 * tv.y * side * e[5] / z;
       const out = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
       p.shaft.uniforms.uSunUv.value.set(x, y);
       p.shaft.uniforms.uAspect.value = p.w / p.h;
-      const off = Math.min(1, out / 0.5); p.shaft.uniforms.uOut.value = off;
-      ray = (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
+      const off = kind > 1 ? Math.min(1, out / 0.5) : 0; p.shaft.uniforms.uOut.value = off;
+      ray = (kind > 1 ? (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) : Math.max(0, 1 - out / 0.55)) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
     }
     p.last.uniforms.uShade.value = 0.62 * ray; p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(ray * (0.24 + 0.22 * Math.max(0, Math.min(1, (28 - sky.elevation) / 24))));          // strongest while the sun is low
 
@@ -93855,7 +93893,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -93863,7 +93901,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -93885,7 +93923,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function loadSeed(s) { location.hash = encodeURIComponent(s); location.reload(); }
 
   // ---------- renderer ----------
-  FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight;
+  FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays;
   FS.origin = { x: 0, z: 0 };
   const canvas = $('view'), LOAD = window.LOAD || (() => {});
   let renderer;
@@ -94422,6 +94460,16 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     sAcc.copy(aimV).addScaledVector(sF, -aimV.dot(sF));
     if (sAcc.lengthSq() < 1e-8) { if (off > 1) sAcc.copy(sU); else sAcc.set(0, 0, 0); } else sAcc.normalize();
     sAcc.multiplyScalar(Math.min(off * quick * Math.max(c.tas, 30), side * G));
+    // From the seat a point below the nose is reached by pushing, all the way round if the hand keeps on: past 60 degrees down the rules for the
+    // outside view (which way is up, which way round is shorter) would throw the wings from side to side
+    let bunt = 0, buntN = 0, buntA = 0;
+    if (view === 1 && !K.liner) {
+      const x = aimV.dot(sR), y = aimV.dot(sU), beside = Math.atan2(Math.abs(x), -y), ahead = -aimV.dot(sTmp.set(0, 0, 1).applyQuaternion(aimQ)), low = Math.atan2(-y, ahead), steepOr = Math.max(clamp((Math.max(Math.abs(led.p), Math.abs(c.pitch) / DEG) - 0.75) / 0.2, 0, 1), clamp((off - 0.25) / 0.15, 0, 1));
+      bunt = clamp((1.15 - beside) / 0.4, 0, 1) * steepOr * clamp((low - 0.004) / 0.02, 0, 1);
+      // Steers the nose itself, not the path: the wings push at a steep angle, and the nose would spring back by that angle once it lets go
+      const fall = (c.g - sU.y) * G / Math.max(c.tas, 40), bend = K.fbw && c.ias > 40 ? 0.6125 * c.ias * c.ias * K.S * K.CLA / (K.M * G) : 0, rate = -Math.min(2.2 * low, 0.7);
+      buntN = clamp(bend ? c.g + bend * (rate - fall) / 4 : sAcc.dot(sU) / G + sU.y, -(K.GPUSH || K.GMIN || 1), 2); buntA = clamp(-Math.atan2(x, -y) * 1.6 / K.PMAX, -0.45, 0.45);
+    }
     // Small sideways corrections get a gentle bank and some rudder, or every twitch of the hand would throw the wings over.
     const soft = off / (off + 0.03 + 0.3 * calm.busy);
     sAcc.x *= soft; sAcc.z *= soft;
@@ -94448,6 +94496,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     input.a += (clamp(turn / K.PMAX, -0.7 - 0.3 * still, 0.7 + 0.3 * still) - input.a) * (1 - Math.exp(-dt * (10 + 8 * still)));      // eases into and out of a roll
     input.a = upright(c, input.a, off);
     input.nz = push / G;
+    if (bunt > 0) { input.nz += (buntN - input.nz) * bunt; input.a += (buntA - input.a) * bunt; }
     input.e = clamp((input.nz - 1) / (K.GMAX - 1), -1, 1);
   }
 
@@ -94767,7 +94816,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
     ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
     const C = FS.combat;
-    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) { inventory(C); const up = 106 + (ui.inv.offsetHeight || 84) + 16; if (up !== armsUp) { armsUp = up; ui.arms.style.bottom = `${up}px`; } } const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
+    ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) { inventory(C); const up = 106 + (ui.inv.offsetHeight || 84) + 34; if (up !== armsUp) { armsUp = up; ui.arms.style.bottom = `${up}px`; } } const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
     if (C.armed) put(ui.arms, statusLine(C) + (C.razed ? `${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}, ${C.kills} shot down` : !C.fight ? `  fighting off (${keyName('Comma')})` : `  press ${keyName('KeyJ')} for enemies`));
@@ -94961,6 +95010,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
   $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
+  $('rays').value = String(cfg.rays); $('rays').onchange = e => { cfg.rays = FS.rays = +e.target.value; save(); };
   $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
 
   // ---------- flights, missions, pause ----------

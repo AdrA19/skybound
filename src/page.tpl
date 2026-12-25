@@ -152,6 +152,11 @@ button,input,select{font:inherit;color:inherit}
 @keyframes drift{from{transform:translateX(110vw)}to{transform:translateX(-60vw)}}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-2.2vmin) rotate(-5deg)}}
 #fail{z-index:60}
+#load.px{background:#0d1c26}#load.px canvas{display:block;image-rendering:pixelated}#load.px>canvas{position:absolute;left:0;top:0;width:100%!important;height:100%!important}
+#load.px .sun,#load.px .land{display:none}#load.px .cl{background:none;border-radius:0;opacity:.3}
+#load.px .fly{transition-timing-function:steps(14)}#load.px .fly canvas{margin-left:4%;animation:bobpx 4.5s steps(6) infinite alternate}
+#load.px .bar2{height:var(--u2)}#load.px .bar2 i{transition-timing-function:steps(8)}
+@keyframes bobpx{from{transform:translateY(0)}to{transform:translateY(calc(var(--u) * -6))}}
 @media (prefers-reduced-motion:reduce){#load *{animation:none!important}.shell{transition:none}}
 #fail{position:fixed;inset:auto 0 0 0;max-height:60%;overflow:auto;background:#3a1410;padding:18px 24px;font-size:14px;z-index:9}
 #fail pre{white-space:pre-wrap;margin-top:8px;font:12px/1.4 Consolas,monospace;user-select:text}
@@ -171,7 +176,37 @@ button,input,select{font:inherit;color:inherit}
 // Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
 (function () {
   var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Space} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 3,000 metres, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
-  var own = {}; try { own = JSON.parse(localStorage.getItem('flight-sim') || '{}').binds || {}; } catch (e) { /* no storage */ }
+  var own = {}, big = 0; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; big = [2, 3, 4, 5, 6, 8].indexOf(o.pixel) < 0 ? 0 : o.pixel; } catch (e) { /* no storage */ }
+  // Pixel mode: the same picture painted small and enlarged without smoothing. u = one big pixel in page pixels, as large as in the game but at least 3
+  function pixels(u) {
+    var L = el('load'), W = Math.ceil(innerWidth / u), H = Math.ceil(innerHeight / u), vm = Math.min(innerWidth, innerHeight) / 100 / u, all = function (q) { return [].slice.call(L.querySelectorAll(q)); };
+    document.body.classList.add('pixel'); L.classList.add('px'); L.style.setProperty('--u', u + 'px'); L.style.setProperty('--u2', 2 * u + 'px');
+    function pic(w, h, draw) {
+      var c = document.createElement('canvas'), g, d, i; c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); c.style.width = c.width * u + 'px'; c.style.height = c.height * u + 'px'; g = c.getContext('2d'); draw(g, c.width, c.height);
+      d = g.getImageData(0, 0, c.width, c.height); for (i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 127 ? 255 : 0; g.putImageData(d, 0, 0); return c;          // hard edges
+    }
+    var stops = [[0, 13, 28, 38], [0.38, 29, 70, 82], [0.58, 93, 133, 128], [0.74, 224, 167, 101], [0.79, 240, 199, 140], [1.01, 240, 199, 140]], grid = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    L.insertBefore(pic(W, H, function (g) {
+      var d = g.createImageData(W, H), sx = W * 0.68 + 7.5 * vm, sy = H * 0.66 + 7.5 * vm;
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var n = (grid[(y & 3) * 4 + (x & 3)] + 0.5) / 16, t = Math.min(1, Math.floor(y / H * 26 + n) / 26), k = 1, i = (y * W + x) * 4, r = Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy)) / vm, sun = r < 7.5;
+        while (t > stops[k][0]) k++; var a = stops[k - 1], b = stops[k], m = (t - a[0]) / (b[0] - a[0]), glow = 0.6 * Math.floor(Math.max(0, 1 - (r - 7.5) / 15) * 5 + n) / 5, to = [255, 214, 150], sc = [255, 230, 184];
+        for (var j = 0; j < 3; j++) { var v = a[j + 1] + (b[j + 1] - a[j + 1]) * m; d.data[i + j] = sun ? sc[j] : v + (to[j] - v) * glow; } d.data[i + 3] = 255;
+      }
+      g.putImageData(d, 0, 0);
+      all('.land path').forEach(function (p) { g.drawImage(pic(W, H, function (q) { q.translate(0, H * 0.64); q.scale(W / 1000, H * 0.36 / 200); q.fillStyle = p.getAttribute('fill'); q.fill(new Path2D(p.getAttribute('d'))); }), 0, 0); });
+    }), L.firstChild);
+    all('.cl').forEach(function (c) {
+      c.style.animationTimingFunction = 'steps(' + Math.round(1.7 * W) + ')';
+      c.appendChild(pic(c.offsetWidth / u, 3.6 * vm, function (g, w, h) { g.fillStyle = '#ffeed6'; g.fillRect(w * 0.08, h * 0.5, w * 0.84, h); g.fillRect(0, h * 0.75, w, h); g.fillRect(w * 0.25, 0, w * 0.4, h); }));
+    });
+    var fly = el('loadF'), svg = fly.firstElementChild; svg.style.display = 'none';
+    fly.appendChild(pic(23 * vm, 10 * vm, function (g) { var k = 21 * vm / 200; g.translate(vm, 2 * vm); g.rotate(-0.06); g.scale(k, k); all('#loadF path').forEach(function (p) { g.fillStyle = p.getAttribute('fill'); g.fill(new Path2D(p.getAttribute('d'))); }); }));
+    var h = L.querySelector('h1'), size = parseFloat(getComputedStyle(h).fontSize) / u, name = h.textContent, font = '600 ' + size + 'px "JetBrains Mono",Consolas,monospace';
+    function title() { h.textContent = ''; h.setAttribute('aria-label', name); h.appendChild(pic(size * 5.4, size * 1.25, function (g) { g.font = font; g.fillStyle = '#f2efe6'; g.textBaseline = 'top'; g.fillText(name, 0, size * 0.1); })); }
+    title(); if (document.fonts && document.fonts.load) document.fonts.load(font, name).then(title, function () { /* the first one stays */ });
+  }
+  if (big) try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { el('load').classList.remove('px'); }
   function key(m, a) { var c = String(own[a] || a); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys
   function tip() { var h = el('loadH'); if (h) h.textContent = tips[n++ % tips.length].replace(/\{(\w+)\}/g, key); else clearInterval(clock); } var clock = setInterval(tip, 5000); tip();
   window.LOAD = function (p, text) {
@@ -259,7 +294,8 @@ button,input,select{font:inherit;color:inherit}
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
-      <label class="check"><input type="checkbox" id="fx"> Shaders</label></div>
+      <label class="check"><input type="checkbox" id="fx"> Shaders</label>
+      <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
     <p id="reloadNote" hidden>Quality, Render distance and Shaders reload the world and end this flight.</p>
     <h2>Steering</h2><div class="row">
       <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>

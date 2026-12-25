@@ -62,7 +62,7 @@ const JET = Object.assign({}, PROP, {
 });
 // WM: Mach numbers where the sound barrier's drag starts and peaks, WD: how much; KH: extra drag when the nose is far above the path;
 // SPOOL: how fast the engine answers near idle and above (share per second); DISC: propeller area
-Object.assign(JET, { fighter: true, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
+Object.assign(JET, { fighter: true, GPUSH: 5, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
 Object.assign(PROP, { SPOOL: [1.2, 1.2], DISC: 2.84, VE: 42, VR: 28, CAM: [12.5, 2.6], KIND: 'prop' });
 
 // Legs from the static weight: h = tyre bottom below the centre of gravity with free legs, xs = how far they sink in when parked
@@ -113,7 +113,7 @@ const TYPHOON = make(JET, {
 
 const LINER = Object.assign({}, JET, {
   REV: 0.36,                                               // reverse thrust as a share of full power
-  fighter: false, liner: true, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
+  fighter: false, liner: true, GPUSH: 0, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
   GMAX: 2.5, GMIN: 0.5, PMAX: 0.35, WMAX: 0.15, VCTL: 62, AB: 0.065, WM: [0.79, 0.9], WD: 0.05, KH: 0, SPOOL: [0.09, 0.28], MU_BRAKE: 0.3, VGEAR: 110, Vfe: 120, Vno: 175, Vne: 188, VBREAK: 300, VAIR: 140, FLAP_START: 1
 });
 const A320 = make(LINER, {
@@ -256,8 +256,8 @@ function fbw(S, V, QS, alpha, sb, ias, CL, onWheels, load) {
   const cp = Math.sqrt(m10 * m10 + m11 * m11), cb = cp > 0.01 ? m11 / cp : 1, t = ss(0, 0.5, cb);
   const hold = cp * (t / Math.max(cb, 0.4) + (1 - t) * cb);     // load that keeps the path level across the bank
   const gMax = K.GMAX * (1 - 0.45 * ss(0.85, 1, S.dim));        // a pilot about to pass out lets go
-  const nz = load != null ? clamp(load, -K.GMIN, gMax) : S.e > 0 ? hold + S.e * Math.max(0, gMax - hold) : hold + S.e * (hold + K.GMIN);
-  const want = clamp((nz * W / Math.max(QS, 1) - K.CL0 - flapAt(K.FL, S.flapPos)) / K.CLA, -K.AMIN, K.AMAX);
+  const nz = load != null ? clamp(load, -(K.GPUSH || K.GMIN), gMax) : S.e > 0 ? hold + S.e * Math.max(0, gMax - hold) : hold + S.e * (hold + K.GMIN);
+  const want = clamp((nz * W / Math.max(QS, 1) - K.CL0 - flapAt(K.FL, S.flapPos)) / K.CLA, load < -K.GMIN * 0.5 && K.GPUSH ? -0.3 : -K.AMIN, K.AMAX);
   let wx = clamp(4 * (want - alpha) + (QS * CL / W - m11) * K.G / Vs, -K.WMAX, K.WMAX);
   const up = S.agl - K.GEAR_H;                                  // just off the runway: keep the tail out of the ground
   if (up < 8) wx = Math.min(wx, 3 * (K.ROT + up * 0.045 - Math.asin(clamp(-m12, -1, 1))));
@@ -494,7 +494,7 @@ function step(S, input, world) {
 
   if (K.fbw) {
     S.e = num(input.e, -1, 1, 0); S.a = num(input.a, -1, 1, 0); S.r = num(input.r, -1, 1, 0);
-    fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -K.GMIN, K.GMAX, 1));
+    fbw(S, V, QS, alpha, sb, ias, CL, S.load > 0, input.nz == null ? null : num(input.nz, -(K.GPUSH || K.GMIN), K.GMAX, 1));
     if (hover > 0) jets(S, input, hover, sigma);
   } else {
   // controls lose travel with speed, so a held key cannot overload the plane
@@ -625,7 +625,8 @@ function step(S, input, world) {
   // Blood leaves the head: at 9 g the view greys within 2 seconds and is gone after 5; then the pilot is out until it comes back.
   // The same in Arcade, only later: the plane may pull more there
   const pull = S.g - (K.arcade ? (K.fighter ? 8.5 : 5.5) : K.fighter ? 5.6 : 4.2);
-  S.dim = clamp(S.dim + (pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
+  const flick = pull > 0 && (S.cob > 0 || S.cobT > 1.2);        // a cobra is over before the blood has left the head: it never blacks out
+  S.dim = clamp(S.dim + (flick ? 0 : pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
   S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05
