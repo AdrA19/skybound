@@ -218,10 +218,10 @@ button,input,select{font:inherit;color:inherit}
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
-      <label>View distance <select id="sight"><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far</option></select></label>
+      <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label></div>
-    <p id="reloadNote" hidden>Quality and Shaders reload the world and end this flight.</p>
+    <p id="reloadNote" hidden>Quality, Render distance and Shaders reload the world and end this flight.</p>
     <h2>Steering</h2><div class="row">
       <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>
       <label>Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
@@ -84366,7 +84366,7 @@ void main() {
     }
     inCloud += (Math.min(1, want * 2.5) - inCloud) * Math.min(1, dt * 4);
     U.uInCloud.value = inCloud < 0.002 ? 0 : inCloud * 0.92;
-    U.uBeta.value = 1.1e-4 + inCloud * inCloud * 0.012;
+    U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * 0.012;
   }
 
   // ---------- sky, stars, plane reflections ----------
@@ -84658,7 +84658,7 @@ void main() {
     U.uOrigin.value.set(mod(FS.origin.x, TILE), mod(FS.origin.z, TILE));
     U.uResY.value = renderer.getDrawingBufferSize(buf).y || 1080;
     const r = FS.terrain && FS.terrain.viewRadius;
-    if (r > 0) U.uViewR.value += (Math.min(r, 28500) - U.uViewR.value) * Math.min(1, dt * 0.7);
+    if (r > 0) U.uViewR.value += (r - U.uViewR.value) * Math.min(1, dt * 0.7);
     updateHour(dt);
     updateClouds(dt, cam, S);
     if (S) { updateShadow(S, camera); updateLanding(S); }
@@ -85865,10 +85865,10 @@ varying vec3 vT;
   const NEAR = 9000;                                          // most full tree models of one kind in one cell
   const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
   // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
-  let wide = null;
+  let wide = null; const landOf = k => k < 1 ? k : 1 + (k - 1) * 0.45;
   const settings = () => {
-    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = QUALITY[FS.quality] || QUALITY.medium, k = FS.sight || 1, land = 1 + (k - 1) * 0.45;
-    wide = { of: FS.quality, k: FS.sight, q: k === 1 ? q : Object.assign({}, q, { view: q.view * land, tiles: Math.round(q.tiles * land * 1.1), far: q.far * k, bush: q.bush * Math.min(k, 1.5), house: q.house * k }) }; return wide.q;
+    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = QUALITY[FS.quality] || QUALITY.medium, s = FS.sight || 1, k = Math.min(s, 2.2), land = landOf(s);          // trees and houses stop at 2.2: beyond that they only cost speed
+    wide = { of: FS.quality, k: FS.sight, q: s === 1 ? q : Object.assign({}, q, { view: q.view * land, tiles: Math.round(q.tiles * Math.max(1, land * 1.1)), far: q.far * k, bush: q.bush * Math.min(k, 1.5), house: q.house * k }) }; return wide.q;
   };
 
   // Self-contained: its text is also sent to the workers. Turns a job into buffers, in slices if asked.
@@ -86406,6 +86406,8 @@ varying vec3 vT;
   const api = {
     ready: 0,
     get viewRadius() { return settings().view; },
+    // metres of land and of trees at render distance k, for the options
+    reach(k) { const q = QUALITY[FS.quality] || QUALITY.medium; return [q.view * landOf(k), q.far * Math.min(k, 2.2)]; },
     get morph() { return settings().morph; },
     // The trees that are really drawn in a cell (x, z, y, kind + scale / 10), or null while it is not loaded.
     treesIn(ix, iz) { const c = st && st.cells.get(cellKey(ix, iz)); return c && c.state === READY ? c.trees : null; },
@@ -87338,7 +87340,7 @@ uniform vec4 uRect[${RECTS}];
     const first = base.onBeforeCompile, key = base.customProgramCacheKey;
     m.onBeforeCompile = (s, r) => {
       if (first) first.call(m, s, r);
-      s.vertexShader = s.vertexShader.replace('void main() {', () => 'attribute vec4 aF;\nvarying float vGone;\nvoid main() {').replace('#include <project_vertex>', () => '#include <project_vertex>\n{ float goneAt = aF.x * ' + (100 * (FS.sight || 1)).toFixed(1) + '; vGone = smoothstep(goneAt * 0.86, goneAt, length(mvPosition.xyz)); if (vGone >= 1.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }');
+      s.vertexShader = s.vertexShader.replace('void main() {', () => 'attribute vec4 aF;\nvarying float vGone;\nvoid main() {').replace('#include <project_vertex>', () => '#include <project_vertex>\n{ float goneAt = aF.x * ' + (100 * Math.min(FS.sight || 1, 2.2)).toFixed(1) + '; vGone = smoothstep(goneAt * 0.86, goneAt, length(mvPosition.xyz)); if (vGone >= 1.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }');
       s.fragmentShader = s.fragmentShader.replace('void main() {', () => 'varying float vGone;\nvoid main() {\nif (vGone > 0.0 && 0.01 + 0.98 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vGone) discard;');
     };
     m.customProgramCacheKey = () => 'ground|' + (key ? key.call(base) : '');
@@ -87857,7 +87859,7 @@ void main() {
     get sites() { return st ? st.around : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {
-      const k = FS.sight || 1, q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
+      const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), around: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
         gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;
@@ -92080,7 +92082,7 @@ void main() {
   function launch(p, dir, v, mine, tgt, down, type, site, S) {
     const m = ms.find(x => !x.on);
     if (!m) return false;
-    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.S = S || null; m.no = ++shotNo; m.name = S && store() ? store().name : 'Missile'; m.aim = (m.aim || new V3()).copy(dir);
+    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.S = S || null; m.no = ++shotNo; m.now = false; m.name = S && store() ? store().name : 'Missile'; m.aim = (m.aim || new V3()).copy(dir);
     if (!down) ignite(m); else if (mine) FS.sound.release();
     return true;
   }
@@ -92143,8 +92145,8 @@ void main() {
       }
       m.v.copy(dir).multiplyScalar(sp);
       const dx = m.v.x * dt, dy = m.v.y * dt, dz = m.v.z * dt;
-      let hit = false;
-      if (m.t > (m.type ? 0.35 : 0.12)) {
+      let hit = m.now; if (hit) near(m.p, 30);
+      if (!hit && m.t > (m.type ? 0.35 : 0.12)) {
         for (const o of m.mine ? enemies : me.rig ? [me] : []) {
           if (!o.alive || passes(m.p.x, m.p.y, m.p.z, dx - o.v.x * dt, dy - o.v.y * dt, dz - o.v.z * dt, o.p) > o.reach + 9) continue;
           const at = shotOn(o, m.p.x, m.p.y, m.p.z, dx, dy, dz, dt, m.mine ? (arcade ? 9 : 6) : 5); if (!at) continue;
@@ -92198,7 +92200,7 @@ void main() {
   }
   function release(s) {
     const b = bombs.find(x => !x.on); if (!b) return false;
-    b.on = true; b.t = 0; b.no = ++shotNo; b.name = s.name; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
+    b.on = true; b.t = 0; b.now = false; b.no = ++shotNo; b.name = s.name; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
     rackOf(s, b.p, b.v); if (b.target) b.spot.copy(b.target.p); else fallTo(b.p, b.v, b.spot);
     FS.sound.release(); return true;
   }
@@ -92211,7 +92213,7 @@ void main() {
         const dy = b.p.y - b.spot.y, T = Math.max(0.35, (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(dy, 1)))) / G), k = 2 / (T * T), ax = clamp((b.spot.x - b.p.x - b.v.x * T) * k, -14, 14), az = clamp((b.spot.z - b.p.z - b.v.z * T) * k, -14, 14); b.v.x += ax * dt; b.v.z += az * dt;
       }
       b.p.addScaledVector(b.v, dt); b.p.y -= 0.5 * G * dt * dt; b.v.y -= G * dt; world.ground(b.p.x, b.p.z, gnd);
-      let met = false; if (b.t > 0.4 && b.p.y < gnd.h + 220 && FS.ground) for (let q = 1, n = Math.ceil(b.v.length() * dt / 1.5); q <= n && !met; q++) { a4.set(x0, y0, z0).lerp(a5.copy(b.p), q / n); if (FS.ground.probe(a4.x, a4.y, a4.z, 0.6, false)) { met = true; b.p.copy(a4); } }      // no wall is skipped between two frames
+      let met = b.now; if (!met && b.t > 0.4 && b.p.y < gnd.h + 220 && FS.ground) for (let q = 1, n = Math.ceil(b.v.length() * dt / 1.5); q <= n && !met; q++) { a4.set(x0, y0, z0).lerp(a5.copy(b.p), q / n); if (FS.ground.probe(a4.x, a4.y, a4.z, 0.6, false)) { met = true; b.p.copy(a4); } }      // no wall is skipped between two frames
       if (!met && b.p.y < gnd.h && y0 > b.p.y) { let lo = 0, hi = 1; for (let q = 0; q < 6; q++) { const m = (lo + hi) / 2, x = x0 + (b.p.x - x0) * m, z = z0 + (b.p.z - z0) * m; world.ground(x, z, gnd); if (y0 + (b.p.y - y0) * m < gnd.h) hi = m; else lo = m; } b.p.set(x0 + (b.p.x - x0) * hi, y0 + (b.p.y - y0) * hi, z0 + (b.p.z - z0) * hi); world.ground(b.p.x, b.p.z, gnd); b.p.y = Math.min(b.p.y, gnd.h - 0.01); }
       if (b.p.y < gnd.h || met || b.target && b.target.alive && b.p.distanceTo(b.target.p) < b.target.reach) { b.on = false; if (b.p.y < gnd.h) b.p.y = gnd.h + 0.5; explode(b); mt.makeScale(0, 0, 0); bMesh.setMatrixAt(i, mt); continue; }
       const s = Math.cbrt(b.kg / 227); qt.setFromUnitVectors(NOSE, a4.copy(b.v).normalize()); mt.compose(a4.set(b.p.x - FS.origin.x, b.p.y, b.p.z - FS.origin.z), qt, a5.set(s, s, s)); bMesh.setMatrixAt(i, mt);
@@ -92219,11 +92221,15 @@ void main() {
     bMesh.instanceMatrix.needsUpdate = true;
   }
   const reachOf = (k, kg) => k === 'nuke' ? FS.nuke.FLAT : 26 * Math.cbrt((kg || 227) / 227);
+  // Self-destruct in the air takes the enemies around with it
+  function near(p, r) { for (const e of enemies) if (e.alive && e.p.distanceTo(p) < r) down(e); }
+  // A nuclear bomb blown up high above the land: only its ordinary explosive goes off
   function explode(b) {
-    if (b.k === 'nuke') { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
+    world.ground(b.p.x, b.p.z, gnd); const high = b.p.y - gnd.h;
+    if (b.k === 'nuke' && !(b.now && high > 700)) { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
     const s = Math.cbrt(b.kg / 227), r = 26 * s, d = b.p.distanceTo(me.p); boom(b.p, 1.5 * s);
-    world.ground(b.p.x, b.p.z, gnd); if (!gnd.water) for (let i = 0; i < 40 * RICH; i++) { const a = Math.random() * 6.28, q = rnd(4, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 58) * s, Math.sin(a) * q, rnd(1.6, 4.4), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
-    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
+    world.ground(b.p.x, b.p.z, gnd); if (!gnd.water && high < 40) for (let i = 0; i < 40 * RICH; i++) { const a = Math.random() * 6.28, q = rnd(4, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 58) * s, Math.sin(a) * q, rnd(1.6, 4.4), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
+    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); if (high < 40) FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
     for (const e of enemies) if (e.alive && e.p.distanceTo(b.p) < r) down(e);
     if (me.alive && me.rig && d < r * 1.7) { b1.copy(b.p).sub(me.p).applyQuaternion(qi.copy(me.q).invert()); if (me.rig.nearest(b1, b3)) me.rig.hit(b3.clone(), 1.4, 2.6 * (1 - d / (r * 1.7)), me.v, me.w, true); events.push(['Hit by your own bomb', 'Drop from higher up']); }
   }
@@ -92540,6 +92546,7 @@ void main() {
   const combat = {
     enemies, events,
     get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, equip(i) { if (stores[i] && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get mine() { let b = null; for (const m of ms) if (m.on && m.mine && (!b || m.t < b.t)) b = m; for (const m of bombs) if (m.on && (!b || m.t < b.t)) b = m; return b; }, get stores() { return stores; },
+    destroy(m) { if (m.on) m.now = true; },
     // only a missile without a target listens to the pilot; bombs never do
     steers(m) { return !!(m && m.on && m.aim && m.mine && !m.target); },
     // everything of yours in the air, oldest first
@@ -92780,6 +92787,22 @@ void main() {
         const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, reachOf(b.k, b.kg), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
       }
       combat.radar(g, S, h);
+    },
+    // In the missile camera, distances from the missile: its own target (or the one your plane has chosen) in a frame, with an arrow when it is out of the picture;
+    // every other plane in the air, however far, and near ground targets with small marks
+    marks(g, w, h, project, m, font) {
+      const o = { x: 0, y: 0, front: false }, hot = '#FF6A4D', amber = '#FFC163', own = m.target && !m.target.isFlare && m.target.alive ? m.target : null, main = own || (target && target.alive ? target : null);
+      const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; }, far = d => d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
+      g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2;
+      const mark = (e, up, flies) => {
+        const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && !flies && d > 9000) return;
+        project(e.p.x, e.p.y + up, e.p.z, o); const inside = o.front && o.x > 24 && o.x < w - 24 && o.y > 24 && o.y < h - 24;
+        if (inside) { const r = sel ? clamp((e.reach || 8) * 1300 / Math.max(d, 1), 14, 90) : 8; g.strokeStyle = c; g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r); text(sel || flies ? `${e.name || 'Target'} ${far(d)}` : far(d), o.x, o.y + r + 14, c); if (sel && own) text('LOCKED', o.x, o.y - r - 14, hot); }
+        else if (sel || flies) { let ax = o.x - w / 2, ay = o.y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.hypot(ax, ay) || 1, R = Math.min(w, h) * 0.38, x = w / 2 + ax / l * R, y = h / 2 + ay / l * R; g.save(); g.translate(x, y); g.rotate(Math.atan2(ay, ax)); g.fillStyle = c; g.beginPath(); g.moveTo(16, 0); g.lineTo(-6, -9); g.lineTo(-6, 9); g.closePath(); g.fill(); g.restore(); text(`${own ? 'LOCKED ' : ''}${far(d)}`, x - ax / l * 40, y - ay / l * 24, c); }
+      };
+      for (const e of enemies) if (e.alive) mark(e, 0, true);
+      if (FS.ground) for (const q of FS.ground.sites) if (q.left && (q.known || main && main.site === q)) for (const u of q.units) if (u.alive) mark(u, u.h * 0.5);
+      g.textBaseline = 'alphabetic';
     },
     // round radar at the lower left: always there while flying
     // seen: the missile the camera follows, drawn with a ring; everything else of yours in the air is a small light dot
@@ -93601,7 +93624,7 @@ void main() {
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if ([1, 1.5, 2.2].includes(o.sight)) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && FS.craft.LIVERIES[o.paint[k]]) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && FS.craft.LIVERIES[o.paint[k]]) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -93646,7 +93669,7 @@ void main() {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); pause(); fail('The graphics card dropped the picture. Reload the page.'); });
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, 1, 1, 30000 * (1 + (FS.sight - 1) * 0.45));
+  const camera = new THREE.PerspectiveCamera(60, 1, 1, Math.max(30000, FS.terrain.reach(FS.sight)[0] * 1.25));
   scene.add(camera);
 
   // ---------- world ----------
@@ -93754,7 +93777,7 @@ void main() {
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
-    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold). Missile camera: self-destruct'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
@@ -93775,6 +93798,7 @@ void main() {
     if (typing(e) || (e.ctrlKey || e.metaKey || e.altKey) && !action[e.code]) return;
     const code = action[e.code] || (e.code === 'Escape' ? 'Escape' : '');
     if ((mode === 'fly' || mode === 'ejected') && code && code !== 'Escape') e.preventDefault();
+    if (code === 'Space' && watching()) { if (!e.repeat && shotCam.m) FS.combat.destroy(shotCam.m); return; }           // in the missile camera: blow it up
     if ((mode === 'fly' || mode === 'ejected') && HELD.includes(code)) keys.add(code);
     if (e.repeat) return;
     if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(code === 'Escape'); return; }
@@ -94163,6 +94187,13 @@ void main() {
     sAcc.x += follow * (calm.vh * ch * cp - calm.vp * sh * sp); sAcc.y += follow * calm.vp * cp; sAcc.z += follow * (calm.vh * sh * cp + calm.vp * ch * sp);
     if (sAcc.length() > side * G) sAcc.setLength(side * G);
     sAcc.y += G;
+    // A point below the nose is reached by pushing the nose down with level wings, not by rolling over to pull: for the bank, the lift always
+    // counts as upward. Only a very steep dive or a loop may turn the plane over
+    const steep = Math.max(clamp((Math.abs(led.p) - 1.2) / 0.2, 0, 1), clamp((Math.abs(c.pitch) - 62) / 14, 0, 1)), push = Math.max(sAcc.dot(sU), -0.8 * G * (1 - steep) - 3 * G * steep);
+    if (sAcc.y < G) {                                          // and only as much bank as the point really lies to the side
+      const aside = Math.abs(nearTo(led.h - Math.atan2(sF.x, -sF.z), 0)) * Math.cos(led.p), k = 1 - (1 - clamp(aside / 0.35, 0, 1)) * clamp((G - sAcc.y) / G, 0, 1) * (1 - steep);
+      sAcc.x *= k; sAcc.z *= k; sAcc.y += (G - sAcc.y) * (1 - steep);
+    }
     const u = sAcc.dot(sU), r = sAcc.dot(sR);
     // Bank: near the aim point only the sideways part decides, against at least 1 g of lift. Otherwise a point slightly below the
     // nose leaves almost no lift to steer with and the wings swing wildly. Far away the whole lift is rolled to the target.
@@ -94170,7 +94201,7 @@ void main() {
     const turn = Math.atan2(r, up) * clamp(K.PMAX * (0.85 + 0.45 * still), 1.2, 3.2 + 1.7 * still) * Math.min(1, Math.hypot(up, r) / (0.7 * G));
     input.a += (clamp(turn / K.PMAX, -0.7 - 0.3 * still, 0.7 + 0.3 * still) - input.a) * (1 - Math.exp(-dt * (10 + 8 * still)));      // eases into and out of a roll
     input.a = upright(c, input.a, off);
-    input.nz = u / G;
+    input.nz = push / G;
     input.e = clamp((input.nz - 1) / (K.GMAX - 1), -1, 1);
   }
 
@@ -94194,7 +94225,7 @@ void main() {
   function shotMarks() {
     const m = shotCam.m; if (!m) return; const L = FS.combat.flying, w = innerWidth / 2;
     ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center';
-    world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground`, w, innerHeight - 40);
+    world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground   ${keyName('Space')}: self-destruct`, w, innerHeight - 40);
     if (!steered()) return; const ahead = (v, k) => project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark);
     if (ahead(t2.copy(m.v).normalize(), 1500).front) { ovX.beginPath(); ovX.moveTo(mark.x - 16, mark.y); ovX.lineTo(mark.x - 5, mark.y); ovX.moveTo(mark.x + 5, mark.y); ovX.lineTo(mark.x + 16, mark.y); ovX.moveTo(mark.x, mark.y - 16); ovX.lineTo(mark.x, mark.y - 5); ovX.moveTo(mark.x, mark.y + 5); ovX.lineTo(mark.x, mark.y + 16); ovX.stroke(); }       // where it flies
     if (ahead(m.aim, 1500).front) { ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(mark.x, mark.y, 22, 0, 7); ovX.stroke(); }                  // where you steer it
@@ -94333,7 +94364,7 @@ void main() {
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
+    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     if (view !== 2) {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
@@ -94372,18 +94403,20 @@ void main() {
     el.hidden = !cfg.help; el.className = cfg.mini ? 'low' : '';
     if (!cfg.help) return;
     const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
-    const k = keyName;
-    add(k('KeyI'), 'hide this list');
-    add('Mouse', 'steer', cfg.control !== 'keys'); add('Left click', 'fire the chosen weapon', cfg.control !== 'keys' && C.armed); add('Right click', 'look around (hold)', cfg.control !== 'keys');
-    add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'throttle'); add(`${k('ArrowLeft')} / ${k('ArrowRight')}`, cfg.control === 'mouse' ? 'turn' : 'rudder');
-    add(cfg.invert ? `${k('KeyW')} / ${k('KeyS')}` : `${k('KeyS')} / ${k('KeyW')}`, 'nose up / down'); add(`${k('KeyA')} / ${k('KeyD')}`, 'bank');
-    add(k('KeyG'), 'landing gear', !!K.RETRACT); add(`${k('KeyF')} / ${k('KeyV')}`, 'flaps down / up'); add(k('Space'), S.onGround ? 'wheel brakes' : K.AB ? 'air brake' : 'wheel brakes');
-    const W = C.store, drop = W && W.K.drop, can = !!FS.arms.of(startOpts.type, true); add(k('KeyQ'), 'gun', C.armed && !!(C.plan && C.plan.gun)); add(k('KeyE'), drop ? 'drop bomb' : 'missile', C.armed && C.missiles > 0); add(`${k('Digit1')} - ${k('Digit' + Math.min(6, Math.max(1, C.stores.length + (gunIn() ? 1 : 0))))}, ${k('Tab')}`, 'choose weapon', C.armed && C.stores.filter(s => s.left).length + (gunIn() ? 1 : 0) > 1);
-    add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && (C.flares > 0 || !!(C.plan && C.plan.jam))); add(k('KeyJ'), 'call enemies', can && !C.on && !startOpts.mission || C.armed && !C.on); add(k('Comma'), C.fight ? 'fighting off' : 'fighting on', C.free && can);
-    add(k('KeyH'), S.hov > 0 ? 'back to normal flight' : 'hover', !!K.VTOL); if (K.VTOL && S.hov > 0.2) { add(`${k('KeyW')} / ${k('KeyS')}`, 'hover: faster / slower'); add(`${k('KeyA')} / ${k('KeyD')}`, 'hover: step aside'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('Space'), 'hover: stop'); }
-    add(k('ShiftLeft'), 'reverse thrust (hold)', !!K.REV && S.onGround);
-    add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner || K.bomber);
-    add(k('KeyC'), 'change view'); add(k('KeyO'), shotCam.on ? 'missile camera off' : 'missile camera', C.armed); add(steerKeys(), 'steer the missile', watching() && steered()); add(k('BracketLeft'), 'next missile in the air', C.flying.length > 0); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
+    // Short: only what counts at this moment. Everything else stands on the Controls page
+    const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys';
+    if (watching()) {
+      if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m); add('Right click', 'look around (hold)', mice && steered());
+      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(k('KeyO'), 'back to the plane');
+    } else if (spy.on) { add('Left click', 'take a picture'); add(k('Enter'), 'close the camera'); }
+    else {
+      if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
+      else { add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
+      add(mice ? 'Left click' : `${k('KeyQ')} / ${k('KeyE')}`, 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
+      add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(`${k('KeyF')} / ${k('KeyV')}`, 'flaps', low); add(k('Space'), 'brakes', low);
+      add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
+    }
+    add(k('KeyP'), 'pause, all controls'); add(k('KeyI'), 'hide this');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
   }
@@ -94623,7 +94656,8 @@ void main() {
 
   // Options
   $('seed').value = seedText; $('hour').value = String(cfg.hour); if ($('hour').selectedIndex < 0) $('hour').value = '16.5'; $('where').textContent = `World: ${seedText}`;
-  $('sight').value = String(cfg.sight); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); location.reload(); };
+  const far = k => { const [land, trees] = FS.terrain.reach(k); $('sightKm').textContent = `${Math.round(land / 1000)} km, trees ${(trees / 1000).toFixed(1)} km`; };
+  $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); location.reload(); };
   $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
   $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };

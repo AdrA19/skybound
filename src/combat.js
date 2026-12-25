@@ -282,7 +282,7 @@ void main() {
   function launch(p, dir, v, mine, tgt, down, type, site, S) {
     const m = ms.find(x => !x.on);
     if (!m) return false;
-    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.S = S || null; m.no = ++shotNo; m.name = S && store() ? store().name : 'Missile'; m.aim = (m.aim || new V3()).copy(dir);
+    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.S = S || null; m.no = ++shotNo; m.now = false; m.name = S && store() ? store().name : 'Missile'; m.aim = (m.aim || new V3()).copy(dir);
     if (!down) ignite(m); else if (mine) FS.sound.release();
     return true;
   }
@@ -345,8 +345,8 @@ void main() {
       }
       m.v.copy(dir).multiplyScalar(sp);
       const dx = m.v.x * dt, dy = m.v.y * dt, dz = m.v.z * dt;
-      let hit = false;
-      if (m.t > (m.type ? 0.35 : 0.12)) {
+      let hit = m.now; if (hit) near(m.p, 30);
+      if (!hit && m.t > (m.type ? 0.35 : 0.12)) {
         for (const o of m.mine ? enemies : me.rig ? [me] : []) {
           if (!o.alive || passes(m.p.x, m.p.y, m.p.z, dx - o.v.x * dt, dy - o.v.y * dt, dz - o.v.z * dt, o.p) > o.reach + 9) continue;
           const at = shotOn(o, m.p.x, m.p.y, m.p.z, dx, dy, dz, dt, m.mine ? (arcade ? 9 : 6) : 5); if (!at) continue;
@@ -400,7 +400,7 @@ void main() {
   }
   function release(s) {
     const b = bombs.find(x => !x.on); if (!b) return false;
-    b.on = true; b.t = 0; b.no = ++shotNo; b.name = s.name; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
+    b.on = true; b.t = 0; b.now = false; b.no = ++shotNo; b.name = s.name; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
     rackOf(s, b.p, b.v); if (b.target) b.spot.copy(b.target.p); else fallTo(b.p, b.v, b.spot);
     FS.sound.release(); return true;
   }
@@ -413,7 +413,7 @@ void main() {
         const dy = b.p.y - b.spot.y, T = Math.max(0.35, (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(dy, 1)))) / G), k = 2 / (T * T), ax = clamp((b.spot.x - b.p.x - b.v.x * T) * k, -14, 14), az = clamp((b.spot.z - b.p.z - b.v.z * T) * k, -14, 14); b.v.x += ax * dt; b.v.z += az * dt;
       }
       b.p.addScaledVector(b.v, dt); b.p.y -= 0.5 * G * dt * dt; b.v.y -= G * dt; world.ground(b.p.x, b.p.z, gnd);
-      let met = false; if (b.t > 0.4 && b.p.y < gnd.h + 220 && FS.ground) for (let q = 1, n = Math.ceil(b.v.length() * dt / 1.5); q <= n && !met; q++) { a4.set(x0, y0, z0).lerp(a5.copy(b.p), q / n); if (FS.ground.probe(a4.x, a4.y, a4.z, 0.6, false)) { met = true; b.p.copy(a4); } }      // no wall is skipped between two frames
+      let met = b.now; if (!met && b.t > 0.4 && b.p.y < gnd.h + 220 && FS.ground) for (let q = 1, n = Math.ceil(b.v.length() * dt / 1.5); q <= n && !met; q++) { a4.set(x0, y0, z0).lerp(a5.copy(b.p), q / n); if (FS.ground.probe(a4.x, a4.y, a4.z, 0.6, false)) { met = true; b.p.copy(a4); } }      // no wall is skipped between two frames
       if (!met && b.p.y < gnd.h && y0 > b.p.y) { let lo = 0, hi = 1; for (let q = 0; q < 6; q++) { const m = (lo + hi) / 2, x = x0 + (b.p.x - x0) * m, z = z0 + (b.p.z - z0) * m; world.ground(x, z, gnd); if (y0 + (b.p.y - y0) * m < gnd.h) hi = m; else lo = m; } b.p.set(x0 + (b.p.x - x0) * hi, y0 + (b.p.y - y0) * hi, z0 + (b.p.z - z0) * hi); world.ground(b.p.x, b.p.z, gnd); b.p.y = Math.min(b.p.y, gnd.h - 0.01); }
       if (b.p.y < gnd.h || met || b.target && b.target.alive && b.p.distanceTo(b.target.p) < b.target.reach) { b.on = false; if (b.p.y < gnd.h) b.p.y = gnd.h + 0.5; explode(b); mt.makeScale(0, 0, 0); bMesh.setMatrixAt(i, mt); continue; }
       const s = Math.cbrt(b.kg / 227); qt.setFromUnitVectors(NOSE, a4.copy(b.v).normalize()); mt.compose(a4.set(b.p.x - FS.origin.x, b.p.y, b.p.z - FS.origin.z), qt, a5.set(s, s, s)); bMesh.setMatrixAt(i, mt);
@@ -421,11 +421,15 @@ void main() {
     bMesh.instanceMatrix.needsUpdate = true;
   }
   const reachOf = (k, kg) => k === 'nuke' ? FS.nuke.FLAT : 26 * Math.cbrt((kg || 227) / 227);
+  // Self-destruct in the air takes the enemies around with it
+  function near(p, r) { for (const e of enemies) if (e.alive && e.p.distanceTo(p) < r) down(e); }
+  // A nuclear bomb blown up high above the land: only its ordinary explosive goes off
   function explode(b) {
-    if (b.k === 'nuke') { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
+    world.ground(b.p.x, b.p.z, gnd); const high = b.p.y - gnd.h;
+    if (b.k === 'nuke' && !(b.now && high > 700)) { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
     const s = Math.cbrt(b.kg / 227), r = 26 * s, d = b.p.distanceTo(me.p); boom(b.p, 1.5 * s);
-    world.ground(b.p.x, b.p.z, gnd); if (!gnd.water) for (let i = 0; i < 40 * RICH; i++) { const a = Math.random() * 6.28, q = rnd(4, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 58) * s, Math.sin(a) * q, rnd(1.6, 4.4), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
-    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
+    world.ground(b.p.x, b.p.z, gnd); if (!gnd.water && high < 40) for (let i = 0; i < 40 * RICH; i++) { const a = Math.random() * 6.28, q = rnd(4, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 58) * s, Math.sin(a) * q, rnd(1.6, 4.4), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
+    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); if (high < 40) FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
     for (const e of enemies) if (e.alive && e.p.distanceTo(b.p) < r) down(e);
     if (me.alive && me.rig && d < r * 1.7) { b1.copy(b.p).sub(me.p).applyQuaternion(qi.copy(me.q).invert()); if (me.rig.nearest(b1, b3)) me.rig.hit(b3.clone(), 1.4, 2.6 * (1 - d / (r * 1.7)), me.v, me.w, true); events.push(['Hit by your own bomb', 'Drop from higher up']); }
   }
@@ -742,6 +746,7 @@ void main() {
   const combat = {
     enemies, events,
     get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, equip(i) { if (stores[i] && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get mine() { let b = null; for (const m of ms) if (m.on && m.mine && (!b || m.t < b.t)) b = m; for (const m of bombs) if (m.on && (!b || m.t < b.t)) b = m; return b; }, get stores() { return stores; },
+    destroy(m) { if (m.on) m.now = true; },
     // only a missile without a target listens to the pilot; bombs never do
     steers(m) { return !!(m && m.on && m.aim && m.mine && !m.target); },
     // everything of yours in the air, oldest first
@@ -982,6 +987,22 @@ void main() {
         const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, reachOf(b.k, b.kg), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
       }
       combat.radar(g, S, h);
+    },
+    // In the missile camera, distances from the missile: its own target (or the one your plane has chosen) in a frame, with an arrow when it is out of the picture;
+    // every other plane in the air, however far, and near ground targets with small marks
+    marks(g, w, h, project, m, font) {
+      const o = { x: 0, y: 0, front: false }, hot = '#FF6A4D', amber = '#FFC163', own = m.target && !m.target.isFlare && m.target.alive ? m.target : null, main = own || (target && target.alive ? target : null);
+      const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; }, far = d => d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
+      g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2;
+      const mark = (e, up, flies) => {
+        const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && !flies && d > 9000) return;
+        project(e.p.x, e.p.y + up, e.p.z, o); const inside = o.front && o.x > 24 && o.x < w - 24 && o.y > 24 && o.y < h - 24;
+        if (inside) { const r = sel ? clamp((e.reach || 8) * 1300 / Math.max(d, 1), 14, 90) : 8; g.strokeStyle = c; g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r); text(sel || flies ? `${e.name || 'Target'} ${far(d)}` : far(d), o.x, o.y + r + 14, c); if (sel && own) text('LOCKED', o.x, o.y - r - 14, hot); }
+        else if (sel || flies) { let ax = o.x - w / 2, ay = o.y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.hypot(ax, ay) || 1, R = Math.min(w, h) * 0.38, x = w / 2 + ax / l * R, y = h / 2 + ay / l * R; g.save(); g.translate(x, y); g.rotate(Math.atan2(ay, ax)); g.fillStyle = c; g.beginPath(); g.moveTo(16, 0); g.lineTo(-6, -9); g.lineTo(-6, 9); g.closePath(); g.fill(); g.restore(); text(`${own ? 'LOCKED ' : ''}${far(d)}`, x - ax / l * 40, y - ay / l * 24, c); }
+      };
+      for (const e of enemies) if (e.alive) mark(e, 0, true);
+      if (FS.ground) for (const q of FS.ground.sites) if (q.left && (q.known || main && main.site === q)) for (const u of q.units) if (u.alive) mark(u, u.h * 0.5);
+      g.textBaseline = 'alphabetic';
     },
     // round radar at the lower left: always there while flying
     // seen: the missile the camera follows, drawn with a ring; everything else of yours in the air is a small light dot

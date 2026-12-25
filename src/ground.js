@@ -272,7 +272,7 @@
     const first = base.onBeforeCompile, key = base.customProgramCacheKey;
     m.onBeforeCompile = (s, r) => {
       if (first) first.call(m, s, r);
-      s.vertexShader = s.vertexShader.replace('void main() {', () => 'attribute vec4 aF;\nvarying float vGone;\nvoid main() {').replace('#include <project_vertex>', () => '#include <project_vertex>\n{ float goneAt = aF.x * ' + (100 * (FS.sight || 1)).toFixed(1) + '; vGone = smoothstep(goneAt * 0.86, goneAt, length(mvPosition.xyz)); if (vGone >= 1.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }');
+      s.vertexShader = s.vertexShader.replace('void main() {', () => 'attribute vec4 aF;\nvarying float vGone;\nvoid main() {').replace('#include <project_vertex>', () => '#include <project_vertex>\n{ float goneAt = aF.x * ' + (100 * Math.min(FS.sight || 1, 2.2)).toFixed(1) + '; vGone = smoothstep(goneAt * 0.86, goneAt, length(mvPosition.xyz)); if (vGone >= 1.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }');
       s.fragmentShader = s.fragmentShader.replace('void main() {', () => 'varying float vGone;\nvoid main() {\nif (vGone > 0.0 && 0.01 + 0.98 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vGone) discard;');
     };
     m.customProgramCacheKey = () => 'ground|' + (key ? key.call(base) : '');
@@ -791,7 +791,7 @@ void main() {
     get sites() { return st ? st.around : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {
-      const k = FS.sight || 1, q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
+      const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), around: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
         gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;

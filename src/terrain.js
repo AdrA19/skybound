@@ -17,10 +17,10 @@
   const NEAR = 9000;                                          // most full tree models of one kind in one cell
   const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
   // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
-  let wide = null;
+  let wide = null; const landOf = k => k < 1 ? k : 1 + (k - 1) * 0.45;
   const settings = () => {
-    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = QUALITY[FS.quality] || QUALITY.medium, k = FS.sight || 1, land = 1 + (k - 1) * 0.45;
-    wide = { of: FS.quality, k: FS.sight, q: k === 1 ? q : Object.assign({}, q, { view: q.view * land, tiles: Math.round(q.tiles * land * 1.1), far: q.far * k, bush: q.bush * Math.min(k, 1.5), house: q.house * k }) }; return wide.q;
+    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = QUALITY[FS.quality] || QUALITY.medium, s = FS.sight || 1, k = Math.min(s, 2.2), land = landOf(s);          // trees and houses stop at 2.2: beyond that they only cost speed
+    wide = { of: FS.quality, k: FS.sight, q: s === 1 ? q : Object.assign({}, q, { view: q.view * land, tiles: Math.round(q.tiles * Math.max(1, land * 1.1)), far: q.far * k, bush: q.bush * Math.min(k, 1.5), house: q.house * k }) }; return wide.q;
   };
 
   // Self-contained: its text is also sent to the workers. Turns a job into buffers, in slices if asked.
@@ -558,6 +558,8 @@
   const api = {
     ready: 0,
     get viewRadius() { return settings().view; },
+    // metres of land and of trees at render distance k, for the options
+    reach(k) { const q = QUALITY[FS.quality] || QUALITY.medium; return [q.view * landOf(k), q.far * Math.min(k, 2.2)]; },
     get morph() { return settings().morph; },
     // The trees that are really drawn in a cell (x, z, y, kind + scale / 10), or null while it is not loaded.
     treesIn(ix, iz) { const c = st && st.cells.get(cellKey(ix, iz)); return c && c.state === READY ? c.trees : null; },

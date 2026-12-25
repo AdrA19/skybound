@@ -497,7 +497,7 @@ void main() {
     }
     inCloud += (Math.min(1, want * 2.5) - inCloud) * Math.min(1, dt * 4);
     U.uInCloud.value = inCloud < 0.002 ? 0 : inCloud * 0.92;
-    U.uBeta.value = 1.1e-4 + inCloud * inCloud * 0.012;
+    U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * 0.012;
   }
 
   // ---------- sky, stars, plane reflections ----------
@@ -789,7 +789,7 @@ void main() {
     U.uOrigin.value.set(mod(FS.origin.x, TILE), mod(FS.origin.z, TILE));
     U.uResY.value = renderer.getDrawingBufferSize(buf).y || 1080;
     const r = FS.terrain && FS.terrain.viewRadius;
-    if (r > 0) U.uViewR.value += (Math.min(r, 28500) - U.uViewR.value) * Math.min(1, dt * 0.7);
+    if (r > 0) U.uViewR.value += (r - U.uViewR.value) * Math.min(1, dt * 0.7);
     updateHour(dt);
     updateClouds(dt, cam, S);
     if (S) { updateShadow(S, camera); updateLanding(S); }

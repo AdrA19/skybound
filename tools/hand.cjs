@@ -7,7 +7,7 @@ const ri0=m.indexOf('  const ramp = '),ri1=s0;
 vm.runInContext(js+'\n'+rd('src/core.js')+rd('src/flight.js')+rd('src/craft.js')+rd('src/hangar.js')+`
 FS.terrain={treesIn:()=>null};
 'use strict';const DEG=180/Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const cfg={invert:false,control:'mouse'};const keys=new Set();
-let cur,trimE=0,holdBrake=false,fireGun=false,fireMissile=false;const mouse=()=>cfg.control==='mouse',stickMode=()=>cfg.control==='stick',hands=()=>cfg.control!=='keys',vs={x:0,y:0};const navigator={};let mode='fly';
+const nearTo=(a,b)=>b+((a-b+3*Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,shotCam={},watching=()=>false,steered=()=>false;let cur,trimE=0,holdBrake=false,fireGun=false,fireMissile=false;const mouse=()=>cfg.control==='mouse',stickMode=()=>cfg.control==='stick',hands=()=>cfg.control!=='keys',vs={x:0,y:0};const navigator={};let mode='fly';
 const aim={h:0,p:0},camAim={h:0,p:0},aimV=new THREE.Vector3(),aimL=new THREE.Vector3(),aimQ=new THREE.Quaternion();
 const input={e:0,a:0,r:0,thr:.7,brake:0,flap:0,trim:0,nz:null,gear:0};
 function aimAtNose(){aim.h=camAim.h=cur.hdg/DEG;aim.p=camAim.p=clamp(cur.pitch,-80,80)/DEG}
