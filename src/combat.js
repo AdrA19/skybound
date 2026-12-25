@@ -903,13 +903,13 @@ void main() {
     scale(v) { if (pts) pts.material.uniforms.uScale.value = v; if (bMat) bMat.uniforms.uScale.value = v; },
 
     // Radar: x right, y ahead, both -1..1
-    blips(S, draw) {
+    blips(S, draw, shots) {
       const R = kind === 'jet' ? 8000 : 3500, h = S.hdg * Math.PI / 180, c = Math.cos(h), s = Math.sin(h);
-      for (const e of enemies) if (e.alive) {
+      for (const e of shots ? combat.flying : enemies) if (shots || e.alive) {
         const dx = e.p.x - S.p.x, dz = e.p.z - S.p.z;
         let x = (dx * c + dz * s) / R, y = (dx * s - dz * c) / R;
         const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-        draw(x, y, e === target);
+        draw(x, y, shots ? e : e === target);
       }
     },
 
@@ -984,12 +984,14 @@ void main() {
       combat.radar(g, S, h);
     },
     // round radar at the lower left: always there while flying
-    radar(g, S, h) {
+    // seen: the missile the camera follows, drawn with a ring; everything else of yours in the air is a small light dot
+    radar(g, S, h, seen) {
       const hot = '#E5533D', amber = '#E39A35', ink = '#F2EFE6', R = 62, x = 32 + R, y = h - 250;
       g.fillStyle = 'rgba(20,32,31,.45)'; g.strokeStyle = 'rgba(242,239,230,.5)'; g.lineWidth = 1.5;
       g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y, R / 2, 0, 7); g.stroke();
       g.fillStyle = ink; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 4, y + 5); g.lineTo(x - 4, y + 5); g.fill();
       combat.blips(S, (bx, by, sel) => { g.fillStyle = sel ? hot : amber; g.fillRect(x + bx * R - 3, y - by * R - 3, 6, 6); });
+      combat.blips(S, (bx, by, m) => { g.fillStyle = ink; g.beginPath(); g.arc(x + bx * R, y - by * R, 2, 0, 7); g.fill(); if (m === seen) { g.strokeStyle = ink; g.beginPath(); g.arc(x + bx * R, y - by * R, 6, 0, 7); g.stroke(); } }, true);
     },
   };
   FS.combat = combat;

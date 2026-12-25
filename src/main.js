@@ -153,7 +153,7 @@
     input.e = input.a = input.r = 0; input.nz = null; input.gear = 0; input.vtol = false;
     input.thr = cur.thr || 0; input.trim = cur.trim || 0; input.flap = Math.round(cur.flapPos || 0);
     holdBrake = o.mode === 'runway'; input.brake = holdBrake ? 1 : 0;
-    auto = null; shotCam.m = null; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
+    auto = null; shotCam.m = null; shotCam.hand = false; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
     if (!respawn) { target = startOpts.airport; targetPinned = false; }
     camSnap = true; noteUntil = 0; settle = 6;
@@ -395,8 +395,10 @@
     pad.was = g.buttons.map(b => b.pressed);
   }
   function readInput(dt) {
-    const pull = axis('KeyS', 'KeyW') * (cfg.invert ? -1 : 1), bank = axis('KeyD', 'KeyA');
-    let rud = axis('ArrowRight', 'ArrowLeft') || pad.r;
+    let pull = axis('KeyS', 'KeyW') * (cfg.invert ? -1 : 1), bank = axis('KeyD', 'KeyA'), rud = axis('ArrowRight', 'ArrowLeft') || pad.r;
+    // While you steer a missile the same keys (or the left stick) belong to it. The plane gets them back after the hit, once they were let go
+    const C = shotCam, mine = watching() && steered(); if (mine) C.hand = true; else if (!(C.on && C.hold > 0) && !pull && !bank && !rud && !pad.used) C.hand = false;
+    if (C.hand) { if (mine) { const k = 0.8 * dt * grip; FS.combat.steer(C.m, clamp(bank + rud + pad.x, -1, 1) * k, -clamp(pull + pad.y, -1, 1) * k); } pull = bank = rud = pad.x = pad.y = pad.r = 0; pad.used = false; }
     input.nz = null;
     if (auto) rud = fly2(dt, pull, bank);
     else if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
@@ -421,9 +423,9 @@
     input.rev = keys.has('ShiftLeft') && !!cur.spec.REV; if (input.rev && cur.onGround) input.thr = Math.max(0, input.thr - 2.5 * dt);      // the levers come back first
     if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
       const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
-      input.vf = on ? clamp(axis('KeyW', 'KeyS') - pad.y, -1, 1) : 0; input.vs = on ? clamp(bank + pad.x, -1, 1) : 0; input.vy = on ? clamp(axis('ArrowUp', 'ArrowDown') + pad.up, -1, 1) : 0;
-      const off = mouse() ? ((aim.h - cur.hdg / DEG + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI : 0; input.vr = on ? clamp((axis('ArrowRight', 'ArrowLeft') || pad.r) + off * 1.6, -1, 1) : 0;
-      if (on && mouse() && axis('ArrowRight', 'ArrowLeft')) aim.h = cur.hdg / DEG;
+      input.vf = on ? clamp((C.hand ? 0 : axis('KeyW', 'KeyS')) - pad.y, -1, 1) : 0; input.vs = on ? clamp(bank + pad.x, -1, 1) : 0; input.vy = on ? clamp(axis('ArrowUp', 'ArrowDown') + pad.up, -1, 1) : 0;
+      const off = mouse() ? ((aim.h - cur.hdg / DEG + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI : 0; input.vr = on ? clamp((C.hand ? 0 : axis('ArrowRight', 'ArrowLeft') || pad.r) + off * 1.6, -1, 1) : 0;
+      if (on && mouse() && !C.hand && axis('ArrowRight', 'ArrowLeft')) aim.h = cur.hdg / DEG;
     }
     // The darker it gets, the weaker and later the hands (only weaker with the mouse: a delay inside that steering would make it swing and roll over); out cold there is nothing. Afterwards the strength comes back in about three seconds
     const able = cur.out > 0 ? 0 : 1 - clamp((cur.dim - 0.25) / 0.7, 0, 1); grip = able < grip ? able : Math.min(able, grip + dt * 0.33);
@@ -604,14 +606,15 @@
   const gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
 
   // ---------- missile camera: rides behind the last missile or bomb, then stays a moment to watch the hit ----------
-  const shotCam = { on: false, auto: false, no: 0, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
+  const shotCam = { on: false, auto: false, hand: false, no: 0, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
   const steered = () => FS.combat.steers(shotCam.m);
   function watch(m) { const C = shotCam; C.m = m; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); look.x = look.y = 0; }
   // The next of all your missiles and bombs in the air; also switches the camera on
   function nextShot() {
     const C = shotCam, L = FS.combat.flying; if (!L.length) { note('Nothing in the air', 'Fire a missile or drop a bomb first', 2.5); return; }
-    C.on = true; const i = (L.indexOf(C.m) + 1) % L.length; watch(L[i]); note(`${L[i].name || 'Missile'}, ${i + 1} of ${L.length}`, steered() ? 'The mouse steers it' : '', 2.5);
+    C.on = true; const i = (L.indexOf(C.m) + 1) % L.length; watch(L[i]); note(`${L[i].name || 'Missile'}, ${i + 1} of ${L.length}`, steered() ? `Mouse or ${steerKeys()} steer it` : '', 2.5);
   }
+  const steerKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join(' ');
   function shotMarks() {
     const m = shotCam.m; if (!m) return; const L = FS.combat.flying, w = innerWidth / 2;
     ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center';
@@ -631,7 +634,7 @@
     if (Math.abs(camera.fov - 58) > 0.01 || camera.near !== 1) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); } return true;
   }
   function updateCamera(dt) {
-    if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, 'The mouse steers it. Hold the right button to look round', 4); } } }      // one you steer always gets the camera
+    if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, `Mouse or ${steerKeys()} steer it. Hold the right button to look round`, 4); } } }      // one you steer always gets the camera
     if (shotCam.on && mode === 'fly' && (shotCam.hold > 0 || shotCam.m || FS.combat.mine)) { if (shotView(dt)) return false; }
     if (spy.on) { if (mode === 'fly' || mode === 'paused' || mode === 'map') return spyView(); spy.on = false; canvas.classList.remove('film'); }
     if (mode === 'ejected') {                                    // behind and a little above the pilot
@@ -754,7 +757,7 @@
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); return; }
+    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (watching()) { shotMarks(); if (cur.dmg.eyes >= 0.8 || Math.random() < cur.dmg.eyes + 0.15) C.radar(ovX, S, innerHeight, shotCam.m); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     if (view !== 2) {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
@@ -804,7 +807,7 @@
     add(k('KeyH'), S.hov > 0 ? 'back to normal flight' : 'hover', !!K.VTOL); if (K.VTOL && S.hov > 0.2) { add(`${k('KeyW')} / ${k('KeyS')}`, 'hover: faster / slower'); add(`${k('KeyA')} / ${k('KeyD')}`, 'hover: step aside'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('Space'), 'hover: stop'); }
     add(k('ShiftLeft'), 'reverse thrust (hold)', !!K.REV && S.onGround);
     add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner || K.bomber);
-    add(k('KeyC'), 'change view'); add(k('KeyO'), shotCam.on ? 'missile camera off' : 'missile camera', C.armed); add(k('BracketLeft'), 'next missile in the air', C.flying.length > 0); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
+    add(k('KeyC'), 'change view'); add(k('KeyO'), shotCam.on ? 'missile camera off' : 'missile camera', C.armed); add(steerKeys(), 'steer the missile', watching() && steered()); add(k('BracketLeft'), 'next missile in the air', C.flying.length > 0); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('Enter'), spy.on ? 'close the camera' : 'spy camera', startOpts.type === 'sr71'); add(k('KeyM'), 'map and route'); add(k('Slash'), auto ? 'autopilot off' : 'autopilot', !S.onGround); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
   }
