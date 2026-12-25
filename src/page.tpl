@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <style>
 /*__FONTS__*/
 :root{--ink:#14201f;--paper:#f2efe6;--teal:#1f5560;--amber:#e39a35;--red:#e5533d;--line:rgba(242,239,230,.22)}
