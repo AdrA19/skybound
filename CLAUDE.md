@@ -69,6 +69,7 @@
 - Missiles (2026-12-26): fired without a lock the mouse, WASD or the left stick steers them (`shotCam.hand`: keys belong to the missile until let go; `steers`, `steer`, `m.aim` in combat.js; camera comes on by itself), with a lock they home. `tv` in `STORE` = slow, long-lived ones made for it. `[` = next missile or bomb in the air (`nextShot`, `C.flying`). Looking round is 360 degrees everywhere (`turnLook`).
 - Effects: `boom`, `debris`, `smoulder`, `flash` (one lamp for all explosions), `jolt` (camera shake), `effects` (contrails, sound barrier, spray) in combat.js; `storm`, `dome` in nuke.js. `BOOM=170 T=0.4` with shaders.cjs draws a blast.
 - The radar also shows in the missile camera (`radar(..., seen)`), with your own shots as light dots.
+- Missiles never blow up by themselves (user's wish): after `life` they coast and fall (`old`, `weak` in `moveMissiles`).
 - Space in the missile camera = self-destruct (`destroy`). User found the controls list too long: `helpList` shows only what counts now (about 8 rows).
 - Banking 90 degrees when the mouse points down (user report 2026-12-26): in `steerFast` lift for the bank always counts as upward (`steep`, `push`, `aside`). `smoke.cjs . sway-f16` must show under 35 degrees for the points straight down.
 - `marks` in combat.js: locked target and others in the missile camera.

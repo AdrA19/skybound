@@ -92125,7 +92125,11 @@ void main() {
       // A radar site must keep seeing you: hide behind a hill or break the radar and its missile flies on blind
       if (K === AIR.long && m.target) { m.blind = m.site.eyes.sight && radarOf(m.site) ? 0 : m.blind + dt; if (m.blind > 1.2) m.target = null; }
       if (T && (T.player ? !me.alive : T.isFlare ? !T.ref.on : !T.alive)) m.target = null;
-      if (m.mine && !m.target) { const a = Math.acos(clamp(dir.dot(m.aim), -1, 1)); if (a > 0.0005) dir.lerp(m.aim, Math.min(1, clamp((K ? K.g : 30) * G / Math.max(sp, 1), 0.3, 0.8) * dt / a)).normalize(); } else if (m.mine) m.aim.copy(dir);                 // without a lock the pilot steers it: it turns up to 45 degrees a second toward where they point. With a lock it finds its own way
+      // No missile blows itself up. With the motor out and no target (or its time over) it coasts, slows down and falls until it hits something
+      const old = m.t > (K ? K.life : 11); if (old && !m.mine) m.target = null;
+      const weak = m.t > motor && (old || !m.target) ? clamp(1 - sp * sp / 48000, 0, 1) : 0;
+      if (m.t > motor && (old || !m.target)) { sp = Math.max(30, sp - G * dir.y * dt); const sag = G * dt / sp; dir.y -= sag; dir.normalize(); if (m.aim && !m.target) { m.aim.y -= sag; m.aim.normalize(); } }
+      if (m.mine && !m.target) { const a = Math.acos(clamp(dir.dot(m.aim), -1, 1)); if (a > 0.0005) dir.lerp(m.aim, Math.min(1, clamp((K ? K.g : 30) * G / Math.max(sp, 1), 0.3, 0.8) * (1 - weak) * dt / a)).normalize(); } else if (m.mine) m.aim.copy(dir);                 // without a lock the pilot steers it: it turns up to 45 degrees a second toward where they point. With a lock it finds its own way
       if (m.target && m.t > 0.25) {
         const tp = T.isFlare ? T.ref.p : T.p, tv = T.isFlare ? T.ref.v : T.v, dist = a2.subVectors(tp, m.p).length();
         // Proportional navigation, as in real missiles: turn as fast as the line to the target turns. Fins need speed to grip.
@@ -92160,7 +92164,8 @@ void main() {
       m.p.x += dx; m.p.y += dy; m.p.z += dz;
       world.ground(m.p.x, m.p.z, gnd);
       if (!hit && FS.ground && m.t > 0.5 && m.p.y < gnd.h + 150 && (FS.ground.probe(m.p.x, m.p.y, m.p.z, 0.8, false) || FS.ground.probe(m.p.x - dx / 2, m.p.y - dy / 2, m.p.z - dz / 2, 0.8, false))) hit = true;
-      if (hit || m.p.y < gnd.h || m.t > (K ? K.life : 11)) {
+      if (m.t > 240) { m.on = false; mt.makeScale(0, 0, 0); mMesh.setMatrixAt(i, mt); continue; }                        // safety net only: by then it has long come down
+      if (hit || m.p.y < gnd.h) {
         m.on = false; boom(m.p, hit ? 0.9 : 0.6);
         if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); if (!gnd.water) for (let i = 0; i < (big ? 34 : 16) * RICH; i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
       }
