@@ -43,5 +43,5 @@
   const line = key => { const a = PLANES[key]; if (!a) return ''; const l = a.load.map(([, n, name]) => `${n} × ${name}`); if (a.gun) l.unshift(`${a.gun.name} (${a.gun.rounds.toLocaleString('en')} rounds)`); if (a.jam) l.push('cameras, electronic jammer'); return l.join(', '); };
   // The guns of a plan, each kind apart. A plan without parts (test tools) counts as one Vulcan-like gun
   const parts = g => !g ? [] : g.parts || [Object.assign({}, SHELL.m61, { rounds: g.rounds, rate: g.rate, at: g.at, spin: 0 })];
-  FS.arms = { PLANES, of, line, parts };
+  FS.arms = { PLANES, SHELL, gun, of, line, parts };
 })();

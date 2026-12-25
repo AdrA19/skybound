@@ -113,7 +113,7 @@
       controls: ['Controls hit', 'The plane pulls and answers slowly', 'Controls nearly gone', 'Gentle moves only'], instruments: ['Instruments hit', 'The displays flicker', 'Instruments out', 'Fly by looking outside'] };
     group.position.copy(keep.p); group.quaternion.copy(keep.q);
     const R = {
-      inside: parts2(), tank: 1, side: 1, news: [], throttle: 1, clock: 0, burnT: 0, limp: 0,
+      key, inside: parts2(), tank: 1, side: 1, news: [], throttle: 1, clock: 0, burnT: 0, limp: 0,
       group, vs, dim, list, broken: false, state: FS.flight.WHOLE, whole: 1, weak: 9, hangers,
       // Where does the path from a to b (body axes) first touch the plane?
       touch(a, b, out) {
@@ -297,5 +297,5 @@
     }
   }
   // prepare: does the slow part ahead of time, while a loading screen is up
-  FS.damage = { rig, update, pieces, create(s, w) { scene = s; world = w; }, clear() { while (pieces.length) drop(0); } };
+  FS.damage = { rig, forget: R => shared.delete(R.key), update, pieces, create(s, w) { scene = s; world = w; }, clear() { while (pieces.length) drop(0); } };
 })();

@@ -78,6 +78,11 @@ button,input,select{font:inherit;color:inherit}
 .page h1{font-size:34px;line-height:1.1;font-weight:600;margin-bottom:6px;text-wrap:balance}
 .page>p{max-width:62ch;opacity:.85;margin-bottom:18px}
 .page h2{font-size:18px;font-weight:600;margin:24px 0 10px}
+#p-build{max-width:720px;background:rgba(12,17,19,.8);color-scheme:dark;accent-color:var(--amber)}@media (min-width:861px) and (min-height:700px){.sum{position:sticky;top:-26px;z-index:1;background:#0d1315;padding:8px 0;border-bottom:1px solid var(--line)}}#p-build .stats{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;margin:6px 0 12px}#p-build .stats b{font-size:21px}
+.tell p{font-size:15px;margin:3px 0;max-width:62ch}.tell .bad{color:var(--amber);font-weight:600}
+.build{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px 24px;align-items:end}.build .top{display:flex;justify-content:space-between;gap:10px}.build b{font-weight:600}
+.build select{width:100%}.build input[type=range]{width:100%;min-width:0}.build input[type=color]{width:100%;height:42px;padding:4px;background:#1b2426;border:1px solid var(--line);cursor:pointer}
+.page .alt{background:rgba(12,17,19,.85);color:var(--paper)}.page .alt:hover{background:#2a3836}
 .foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 30px;padding:12px 28px;background:rgba(8,12,13,.92);border-top:1px solid var(--line);font-size:14px}
 .foot b{font-size:17px;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
@@ -175,6 +180,7 @@ button,input,select{font:inherit;color:inherit}
     <button data-page="missions">Missions</button>
     <button data-page="free">Free flight</button>
     <button data-page="hangar">Hangar</button>
+    <button data-page="build">Plane builder</button>
     <hr>
     <button data-page="log">Logbook</button>
     <button data-page="options">Options</button>
@@ -196,6 +202,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button></div>
   </div>
   <div class="page" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page" id="p-build" hidden></div>
   <div class="page" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">

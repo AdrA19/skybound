@@ -262,7 +262,9 @@ void main() {
     return M;
   }
   const CAMO = { f16: [[0.3, -5.2, 1.6], [-2.6, 1.2, 1.9], [2.8, 2.0, 1.6], [0.4, 3.6, 1.5]], f15: [[-0.3, -6, 1.8], [3.6, 2.6, 2.2], [-3.2, 1.6, 2.0], [-0.6, 0.2, 1.7], [1, 6.2, 1.8]] };
-  const skin = (name, enemy) => D[name].skin ? M[name] || (M[name] = lit({ vertexColors: true, map: sideSheet(D[name]) }, 0.32))
+  // The paint of an own plane is drawn again when it was changed; the material stays, so nothing has to be compiled anew
+  function ownSkin(name) { const d = D[name], m = M[name]; if (m && m.userData.d !== d) { m.map.dispose(); m.map = sideSheet(d); } const n = m || (M[name] = lit({ vertexColors: true, map: sideSheet(d) }, 0.32)); n.userData.d = d; return n; }
+  const skin = (name, enemy) => D[name].skin && D[name].own ? ownSkin(name) : D[name].skin ? M[name] || (M[name] = lit({ vertexColors: true, map: sideSheet(D[name]) }, 0.32))
     : CAMO[name] && !enemy ? M['camo' + name] || (M['camo' + name] = lit({ vertexColors: true, map: panelSheet(small() ? 512 : 1024, CAMO[name]) }, 0.5)) : M.panel;
   const build = (...fns) => { const g = new FS.surfaces.Mesher(); for (const f of fns) f(g); return g.build(); };
   const shared = {};
@@ -517,7 +519,9 @@ void main() {
   }
 
   // ---------- markings: one picture, cut into fields, laid on the skin. Text reads the right way round on both sides ----------
-  const REG = i => 'N' + (100 + FS.C.hash2i(i, 5, 77) % 900) + 'FS', names = () => markNames || (markNames = Object.keys(D).concat('prop')), MH = 1024;
+  const REG = i => 'N' + (100 + FS.C.hash2i(i, 5, 77) % 900) + 'FS', names = () => markNames || (markNames = Object.keys(D).filter(k => !D[k].own).concat('prop', OWN)), MH = 1024;
+  // Planes from the builder come and go, the picture is drawn once: they share three marks, a registration and a tail code in dark or light
+  const OWN = ['own', 'ownwar', 'owndark'];
   let markNames = null;
   function markSheet() {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = MH; const g = cv.getContext('2d');
@@ -531,12 +535,12 @@ void main() {
     // rows of text: airline names, registrations, tail codes
     const line = (s, x, y, w, h, col) => { g.fillStyle = col; g.font = font(h); g.fillText(s, x + w / 2, y + h * 0.56, w - 8); };
     line('JUNIPER AIR', 0, 128, 512, 84, '#24525B'); line('SAFFRON WORLD', 512, 128, 512, 84, '#8B2F2A');
-    names().forEach((n, i) => { const x = (i % 4) * 256, y = 224 + Math.floor(i / 4) * 64, war = D[n] && !D[n].skin, L = 'ABCDEFGHJKLMNPRSTUVW', q = FS.C.hash2i(i, 9, 78), dark = D[n] && D[n].look && parseInt(D[n].look[0].slice(1, 3), 16) < 70; line(war ? `${L[q % 20]}${L[(q >> 6) % 20]} ${String(q % 997).padStart(3, '0')}` : REG(i), x, y, 256, 60, dark ? '#8E979B' : war ? '#33393D' : '#1F2A33'); });
+    names().forEach((n, i) => { const x = (i % 4) * 256, y = 224 + Math.floor(i / 4) * 64, war = D[n] ? !D[n].skin : n === 'ownwar' || n === 'owndark', L = 'ABCDEFGHJKLMNPRSTUVW', q = FS.C.hash2i(i, 9, 78) >>> 0, dark = n === 'owndark' || D[n] && D[n].look && parseInt(D[n].look[0].slice(1, 3), 16) < 70; line(war ? `${L[q % 20]}${L[(q >>> 6) % 20]} ${String(q % 997).padStart(3, '0')}` : REG(i), x, y, 256, 60, dark ? '#8E979B' : war ? '#33393D' : '#1F2A33'); });
     g.fillStyle = 'rgba(40,44,47,.9)'; g.font = font(26); g.fillText('NO STEP', 600, 64); g.fillText('NO STEP', 760, 64);
     return tex(cv, true);
   }
   const FIELD = { badge: [0, 0, 128, 128], dim: [128, 0, 128, 128], danger: [256, 0, 128, 128], rescue: [384, 0, 128, 128], step: [540, 44, 120, 40], line0: [0, 128, 512, 92], line1: [512, 128, 512, 92] };
-  const codeOf = name => { const i = names().indexOf(name); return [(i % 4) * 256, 224 + Math.floor(i / 4) * 64, 256, 62]; };
+  const codeOf = name => { const d = D[name], i = names().indexOf(d && d.own ? OWN[!d.skin ? parseInt(d.look[0].slice(1, 3), 16) < 70 ? 2 : 1 : 0] : name); return [(i % 4) * 256, 224 + Math.floor(i / 4) * 64, 256, 62]; };
   function stick(g, f, nu, at, flip) {                                          // at(u, v): u 0..1 left to right for the reader, v 0..1 up
     const U = u => (f[0] + f[2] * u) / 1024, V = v => 1 - (f[1] + f[3] * (1 - v)) / MH;
     for (let i = 0; i < nu; i++) for (let j = 0; j < 2; j++) {
@@ -772,7 +776,8 @@ void main() {
   }
   let t = 0;
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), AX = new THREE.Vector3(1, 0, 0);
-  function create(scene, name) {
+  // bare = for a look from outside only: without the cockpit, which takes most of the time
+  function create(scene, name, bare) {
     const P = body(name), K = FS.flight.SPECS[name][0], d = P.d, G = P.group;
     P.legs = P.real ? K.WHEELS.map((w, i) => {                     // legs and wheels of the model; every axle turns by itself
       const m = d.model, l = m.parts.find(q => q.k === 'leg' && q.leg === i), W = m.parts.filter(q => q.k === 'wheel' && q.leg === i), at = l ? l.at : W.length ? [W[0].at[0], W[0].at[1] + 1, W[0].at[2]] : [w.x, w.y + 1, w.z], n = node(G, at);
@@ -811,10 +816,10 @@ void main() {
       let x = s * (rail ? tip : Array.isArray(own) ? own[0] : pairs < 2 ? 0.45 * tip : mix(most, root, (pair + k) / (pairs - 1))), z = 0;
       const t = P.real ? null : span(d.wing)(Math.min(Math.abs(x), d.wing.b[0])), c = t ? [t[2], t[3]] : d.chord(rail ? x * 0.97 : x) || [-1, 1];
       if (Array.isArray(own)) { z = own[1]; if (!own[0]) x = 0; if (!own[0]) z = s < 0 ? -3.2 : 1.6; } else if (rail) z = (P.real ? d.model.tip[2] : c[0]) + 0.2; else z = mix(c[0], c[1], 0.3) + 0.3;
-      const y0 = rail ? (P.real ? d.model.tip[1] : 0) : under(d, x, z), y = y0 > 8 ? -0.6 : y0, big = kind === 'bomb' || kind === 'laser', deep = rail ? 0.02 : big ? 0.24 + 0.2 * Math.cbrt((kg || 227) / 227) : Array.isArray(own) && Math.abs(x) < 1.6 ? 0.16 : kind === 'heat' ? 0.3 : 0.38;
+      const y0 = rail ? (P.real ? d.model.tip[1] : t[1]) : under(d, x, z), y = y0 > 8 ? -0.6 : y0, big = kind === 'bomb' || kind === 'laser', deep = rail ? 0.02 : big ? 0.24 + 0.2 * Math.cbrt((kg || 227) / 227) : Array.isArray(own) && Math.abs(x) < 1.6 ? 0.16 : kind === 'heat' ? 0.3 : 0.38;
       const m = add(G, big ? once('bomb', bombShape) : once('missile', missileShape), M.parts, { at: [x + (rail ? s * 0.13 : 0), y - deep, z] }); if (big) m.scale.setScalar(Math.cbrt((kg || 227) / 227)); else m.scale.fromArray(SIZE[kind] || [1, 1, 1]);
       if (own === 'own') m.userData.own = true;
-      if (d.jets && !rail && deep > 0.2 && own !== 'own') add(m, once('pylon', g => g.color('#7D868B').box(-0.03, 0.05, -0.55, 0.03, 0.34, 0.5)), M.parts, {}); if (q === n - 1 && !where) pair += Math.ceil(n / 2);
+      if ((d.jets || d.own) && !rail && deep > 0.2 && own !== 'own') add(m, once('pylon', g => g.color('#7D868B').box(-0.03, 0.05, -0.55, 0.03, 0.34, 0.5)), M.parts, {}); if (q === n - 1 && !where) pair += Math.ceil(n / 2);
       spots.push(m);
     }
     if (A && A.gun && A.gun.pod) { const [x, y, z] = A.gun.at[0]; add(G, build(g => { g.color('#8A9196').rod([0, 0, 0.35], [0, 0, 3.6], 0.27, 0.27, 16).rod([0, 0, 0], [0, 0, 0.35], 0.14, 0.27, 16).rod([0, 0, 3.6], [0, 0, 4.4], 0.27, 0.06, 16); g.color('#2B2E30').rod([0, 0, -0.25], [0, 0, 0.05], 0.09, 0.09, 12); g.color('#7D868B').box(-0.05, 0.2, 1.2, 0.05, 0.75, 2.6); }), M.parts, { at: [x, y, z] }); }
@@ -825,7 +830,7 @@ void main() {
     P.brakes = brakePanels(P, d, (d.look ? d.look[0] : '#6B757B').slice(1));
     P.now = { e: 0, a: 0, r: 0, f: 0, b: 0, open: 1, hy: 0, hp: 0 };                  // what the moving parts show; they chase the controls
     P.dash = node(G, d.eye); P.dash.name = 'cockpit';
-    P.inside = FS.cockpit.create(name, P.dash);
+    P.inside = bare ? { update() {} } : FS.cockpit.create(name, P.dash);
     G.visible = false;
     scene.add(G);
     P.update = (S, dt, cockpit) => update(P, S, dt, cockpit);
@@ -885,5 +890,12 @@ void main() {
     if (cockpit) P.inside.update(S, dt);
   }
 
-  FS.craft = { D, create, body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  // Throws a plane from the builder away, with everything kept for the next one of that name. (own1 is not own10)
+  function drop(P, name) {
+    const mine = new RegExp('^' + name + '(?!\\d)'), keep = new Set([flameGeo, glowGeo, bulbs]);
+    for (const k in shared) if (mine.test(k)) delete shared[k]; else keep.add(shared[k]);
+    P.group.removeFromParent(); P.group.traverse(o => { if (o.isMesh && !keep.has(o.geometry)) o.geometry.dispose(); });
+  }
+
+  FS.craft = { D, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();

@@ -87,7 +87,10 @@
   FS.ground.create(scene, world);
   // One plane at a time is built and kept; a second visit is free
   const crafts = { prop: FS.plane.create(scene) };
-  const craft = type => crafts[type] || (crafts[type] = FS.craft.create(scene, type)); // built when first chosen
+  const craft = type => {                                   // built when first chosen
+    const P = crafts[type], d = FS.craft.D[type]; if (P && d && d.own && P.d !== d) { if (P.rig) { P.rig.repair(); FS.damage.forget(P.rig); } FS.craft.drop(P, type); delete crafts[type]; }       // an own plane that was changed
+    return crafts[type] || (crafts[type] = FS.craft.create(scene, type, type === 'own0'));
+  };
   FS.damage.create(scene, world);
   FS.combat.create(scene, world);
   FS.eject.create(scene, world);
@@ -156,6 +159,14 @@
     FS.sound.reset(cur);
     if (!respawn) FS.map.newFlight();
     wasDown = cur.onGround; upFor = 0; maxG = 1;
+  }
+
+  // The plane on the drawing board, standing behind the menu: nothing to fly, so without what takes long
+  function onBoard(type) {
+    const o = { arcade: false, type, mode: 'runway', airport: fieldFor(F.SPECS[type][0].liner ? 'b747' : 'prop') };
+    cur = F.create(world, o); prev = F.create(world, o); S = F.create(world, o); plane = craft(type); FS.combat.use(null, null);
+    for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
+    camSnap = true;
   }
 
   // ---------- input ----------
@@ -693,9 +704,9 @@
   const { GROUPS, ABOUT } = FS.hangar, nameOf = k => F.SPECS[k][0].name;
   let group = '', page = 'home', mission = FS.missions.LIST[0], cat = mission.cat;
   function show(p) {
-    page = p; for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
+    const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
   function drawKeys() {
@@ -708,7 +719,7 @@
   $('keysBack').onclick = () => { cfg.binds = {}; rebind(); save(); drawKeys(); };
   const kts = v => Math.round(v * KT / 5) * 5;
   function foot() {
-    const k = cur ? startOpts.type : cfg.plane, K = F.SPECS[k][0], e = $('foot'); e.textContent = '';
+    const k = cur ? startOpts.type : cfg.plane, K = page === 'build' && FS.builder.drawing || F.SPECS[k][0], e = $('foot'); e.textContent = '';
     e.append(make('b', K.name)); for (const t of [`${K.M.toLocaleString('en')} kg`, `span ${K.B} m`, `lifts off at ${kts(K.VR)} kt`, `stalls at ${kts(K.Vs1)} kt`, `up to ${K.fbw ? K.GMAX : 4} g`]) e.append(make('span', t));
   }
   const canFly = () => compiled;
@@ -764,12 +775,18 @@
     const T = $('hTabs'); T.textContent = ''; if (!GROUPS.some(x => x[0] === group)) group = GROUPS.find(x => x[1].includes(cfg.plane))[0];
     for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; drawHangar(); }; T.append(b); }
     for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
+    if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
     const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane]))); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));
     const push = K.jet ? (K.TAB || K.TMIL) / (K.M * 9.81) : K.TS / (K.M * 9.81), rows = [['Power for its weight', push / 1.5, push.toFixed(2)], ['Speed limit', K.Vne / 470, `${kts(K.Vne)} kt`], ['Slowest speed', K.Vs0 / 80, `${kts(K.Vs0)} kt`], ['Load limit', (K.fbw ? K.GMAX : 4) / 9, `${K.fbw ? K.GMAX : 4} g`], ['Wingspan', K.B / 80, `${K.B} m`], ['Weight', Math.cbrt(K.M) / Math.cbrt(450000), `${K.M.toLocaleString('en')} kg`]];
     const g = make('div', undefined, 'spec'); for (const [n, v, t] of rows) { const bar = make('div'), i = make('i'); i.style.width = `${clamp(v, 0.02, 1) * 100}%`; bar.append(i); g.append(make('span', n), bar, make('span', t)); } B.append(g);
+    if (group === FS.builder.GROUP) B.append(FS.builder.buttons(cfg.plane, ownPlane));
     if (started) B.append(make('p', 'Your current flight keeps its plane. The next one uses this.'));
     const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => fly(withPlane(runwayStart())); B.append(b);
   }
+
+  // Plane builder (builder.js)
+  function ownPlane(what) { if (what === 'gone') { group = FS.builder.LIST.length ? FS.builder.GROUP : ''; setPlane(FS.builder.LIST[0] || 'prop'); } else show('build'); }
+  FS.builder.page($('p-build'), { look: k => { onBoard(k); foot(); }, waiting: () => started, ready: canFly, changed(k) { cfg.plane = k; save(); group = FS.builder.GROUP; drawQuick(); }, fly: () => fly(withPlane(runwayStart())) });
 
   // Logbook
   function drawLog() {
