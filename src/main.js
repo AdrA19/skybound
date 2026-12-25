@@ -281,6 +281,17 @@
     }
     dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
   });
+  // The mouse moves the aim point. Outside the camera stays level, so right and up are heading and height. In the cockpit the picture leans with
+  // the plane: there the point goes right and up on the screen, whatever the bank, and stays in front of the pilot
+  const mR = new THREE.Vector3(), mU = new THREE.Vector3(), mV = new THREE.Vector3(), mN = new THREE.Vector3();
+  function moveAim(dx, dy) {
+    const k = 0.0011 * cfg.sens / Math.sqrt(Math.max(1, zoom)) * (0.08 + 0.92 * grip);
+    if (view !== 1) { aim.h += dx * k; aim.p = clamp(aim.p - dy * k, -1.5, 1.5); return; }
+    mR.set(1, 0, 0).applyQuaternion(camera.quaternion); mU.set(0, 1, 0).applyQuaternion(camera.quaternion); aimDir(aim, mV).addScaledVector(mR, dx * k).addScaledVector(mU, -dy * k).normalize();
+    mN.set(0, 0, -1).applyQuaternion(mQ.set(S.q.x, S.q.y, S.q.z, S.q.w)); const off = Math.acos(clamp(mV.dot(mN), -1, 1)), most = 0.95; if (off > most) mV.lerp(mN, 1 - most / off).normalize();
+    const h = Math.atan2(mV.x, -mV.z), turn = 2 * Math.PI; if (Math.abs(mV.y) < 0.995) aim.h += ((h - aim.h + Math.PI) % turn + turn) % turn - Math.PI; aim.p = clamp(Math.asin(clamp(mV.y, -1, 1)), -1.5, 1.5);
+  }
+  const mQ = new THREE.Quaternion();
   // Left button: the weapon chosen in the inventory. The gun fires as long as the button is down, a missile or bomb once per click. Right button: look around
   let gunUp = true, before = 0; const gunIn = () => { const p = FS.combat.plan; return !!(p && p.gun); };
   const press = (b, down) => {
@@ -326,8 +337,7 @@
     if (auto && hands() && mode === 'fly') { look.x = clamp(look.x - e.movementX * 0.003, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.003, -1.2, 1.3); return; }       // the plane flies itself: the mouse only looks
     if (stickMode() && mode === 'fly' && view !== 2) { const k = 0.0042 * cfg.sens; vs.x = clamp(vs.x + e.movementX * k, -1, 1); vs.y = clamp(vs.y + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }
     if (mouse() && mode === 'fly' && view !== 2) {
-      const k = 0.0011 * cfg.sens / Math.sqrt(Math.max(1, zoom)) * (0.08 + 0.92 * grip);
-      aim.h += e.movementX * k; aim.p = clamp(aim.p - e.movementY * k * (cfg.invert ? -1 : 1), -1.5, 1.5);
+      moveAim(e.movementX, e.movementY * (cfg.invert ? -1 : 1));
       return;
     }
     if (!dragging && !(hands() && (mode === 'fly' || mode === 'ejected'))) return;
