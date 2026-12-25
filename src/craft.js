@@ -970,6 +970,13 @@ void main() {
       if (q === n - 1 && !where) pair += Math.ceil(n / 2);
       spots.push(m);
     }
+    // The models show no guns on many jets: barrels in a small housing, exactly where the shells come out
+    if (A && A.gun && !A.gun.pod && (d.jets || d.pods) && name !== 'a10') for (const q of FS.arms.parts(A.gun)) for (const [x, y, z] of q.at) add(G, build(g => {
+      const k = q.mm / 20, R = 0.085 * Math.sqrt(k) + 0.03, rg = (zz, r) => { const a = []; for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, zz]); } return a; };
+      g.color('#4A5054').loft([rg(0.1, R * 0.86), rg(0.16, R), rg(0.7, R), rg(1.5, 0.01)], {}).color('#0A0B0C').loft([rg(0.12, R * 0.85), rg(0.121, R * 0.85)], { capA: true });
+      if (q.spin) for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2, X = Math.cos(t) * 0.052, Y = Math.sin(t) * 0.052; g.color('#8A9194').rod([X, Y, 0], [X, Y, 0.3], 0.018, 0.018, 7).color('#060707').rod([X, Y, -0.003], [X, Y, 0.002], 0.011, 0.011, 7); }
+      else g.color('#8A9194').rod([0, 0, -0.12], [0, 0, 0.3], 0.03 * k, 0.036 * k, 12).color('#060707').rod([0, 0, -0.124], [0, 0, -0.118], 0.018 * k, 0.018 * k, 10);
+    }), M.parts, { at: [x, y, z], cast: false });
     if (A && A.gun && A.gun.pod) { const [x, y, z] = A.gun.at[0]; add(G, build(g => { g.color('#8A9196').rod([0, 0, 0.35], [0, 0, 3.6], 0.27, 0.27, 16).rod([0, 0, 0], [0, 0, 0.35], 0.14, 0.27, 16).rod([0, 0, 3.6], [0, 0, 4.4], 0.27, 0.06, 16); g.color('#2B2E30').rod([0, 0, -0.25], [0, 0, 0.05], 0.09, 0.09, 12); g.color('#7D868B').box(-0.05, 0.2, 1.2, 0.05, 0.75, 2.6); }), M.parts, { at: [x, y, z] }); }
     P.racks = spots;
     // where things hang, for combat.js: number i, counted through the whole load
