@@ -80,6 +80,9 @@
 - Bomb landing marks (`falling`, `ringOn`, `secs` in combat.js) also show in the missile camera.
 - God rays: `shaft` pass in sky.js (r = light, g = shade in the streaks; strength in `drawPost`), High and Medium only. `SUN=1 HOUR=17.3` with shaders.cjs looks toward the sun.
 - After a hit the missile camera returns to the plane at once (0.7 s, nuclear 5 s). The plate on the A-10's left side below the cockpit is part of the downloaded model (probably the ladder door).
+- Hills block radar and seekers (`openLine`, `lookAt`, `onRadar` in combat.js), both ways: hiding behind a mountain shakes off missiles.
+- Special liveries: `src/paints.js`, one line each, drawn by `livSpecial` in craft.js (`LIV=sp1 PLANES=a10` with shaders.cjs). Parts cut out of a downloaded model: `CUT` in models.js.
+- When a plane is destroyed the missiles it fired blow up too (`orphans`, `m.by`).
 - Pylons: every hung weapon has one; `node tools/gaps.cjs .` must say "nothing floats".
 - Trees: `NT` (density) and `scale` in `treesInCell` (core.js); 18 to 50 m high. If slow: `far` and `keep` in terrain.js.
 - A click that only catches the mouse again must not shoot (`skip`, `fails` in main.js).

@@ -53,6 +53,15 @@
   const me = { player: true, p: new V3(), v: new V3(), f: new V3(0, 0, -1), q: new THREE.Quaternion(), w: new V3(), alive: false, size: 6, rig: null, reach: 6 };
   const b1 = new V3(), b2 = new V3(), b3 = new V3(), qi = new THREE.Quaternion();
   const RADAR = () => kind === 'prop' ? 8000 : 20000;             // metres: what is further away is off the radar, no mark, no target
+  // Hills block radar and seekers: is the straight line between two points clear? Looked at every 120 m or so, 10 m of leeway
+  function openLine(p, q) {
+    const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dz), n = Math.min(170, Math.ceil(d / 120));
+    for (let i = 1; i < n; i++) { const t = i / n, y = p.y + dy * t; if (y < 2200 && world.H(p.x + dx * t, p.z + dz * t) > y + 10) return false; }
+    return true;
+  }
+  // Keeps o.open up to date, looking about three times a second; one missed look does not lose a target yet
+  function lookAt(o, p, dt) { if ((o.eyeT = (o.eyeT || 0) - dt) > 0) return; o.eyeT = 0.3 + Math.random() * 0.1; const see = openLine(me.p, p); o.open = see || o.open !== false && !o.missed; o.missed = !see; }
+  const onRadar = e => e.alive && e.open !== false && e.p.distanceTo(me.p) <= RADAR();
   let custom = false, trailT = 0, machWas = 0;
 
   // ---------- smoke and fire ----------
@@ -290,11 +299,13 @@ void main() {
   for (let i = 0; i < MN; i++) ms.push({ on: false, p: new V3(), v: new V3(), t: 0, nose: new V3(), target: null, mine: false, smoke: 0, look: 0, type: null, site: null, blind: 0, S: null });
   for (let i = 0; i < 40; i++) fl.push({ on: false, p: new V3(), v: new V3(), t: 0, smoke: 0 });
   // down: the plane's own down axis; missing for launchers on the ground, whose motor burns at once
-  let shotNo = 0; const flying = [];
+  let shotNo = 0, lastShot = null, lived = false; const flying = [];
+  // A plane that blows up takes the missiles it has in the air with it
+  function orphans(by) { for (const m of ms) if (m.on && m.by === by) m.now = true; }
   function launch(p, dir, v, mine, tgt, down, type, site, S) {
     const m = ms.find(x => !x.on);
     if (!m) return false;
-    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.S = S || null; m.no = ++shotNo; m.now = false; m.name = S && store() ? store().name : 'Missile'; m.k = S && store() ? store().k : ''; m.aim = (m.aim || new V3()).copy(dir);
+    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.eyeT = 0; m.lost = false; m.S = S || null; m.no = ++shotNo; m.now = false; m.by = mine ? me : null; lastShot = m; m.name = S && store() ? store().name : 'Missile'; m.k = S && store() ? store().k : ''; m.aim = (m.aim || new V3()).copy(dir);
     if (!down) ignite(m); else if (mine) FS.sound.release();
     return true;
   }
@@ -342,6 +353,9 @@ void main() {
       const weak = m.t > motor && (old || !m.target) ? clamp(1 - sp * sp / 48000, 0, 1) : 0;
       if (m.t > motor && (old || !m.target)) { sp = Math.max(30, sp - G * dir.y * dt); const sag = G * dt / sp; dir.y -= sag; dir.normalize(); if (m.aim && !m.target) { m.aim.y -= sag; m.aim.normalize(); } }
       if (m.mine && !m.target) { const a = Math.acos(clamp(dir.dot(m.aim), -1, 1)); if (a > 0.0005) dir.lerp(m.aim, Math.min(1, clamp((K ? K.g : 30) * G / Math.max(sp, 1), 0.3, 0.8) * (1 - weak) * dt / a)).normalize(); } else if (m.mine) m.aim.copy(dir);                 // without a lock the pilot steers it: it turns up to 45 degrees a second toward where they point. With a lock it finds its own way
+      if (m.target && m.t > 0.25 && !T.isFlare && !T.ground && K !== AIR.long) {                  // a mountain in between: after a second the seeker has lost it
+        if ((m.eyeT -= dt) <= 0) { m.eyeT = 0.25; m.lost = !openLine(m.p, T.p); } m.blind = m.lost ? m.blind + dt : 0; if (m.blind > 1) m.target = null;
+      }
       if (m.target && m.t > 0.25) {
         const tp = T.isFlare ? T.ref.p : T.p, tv = T.isFlare ? T.ref.v : T.v, dist = a2.subVectors(tp, m.p).length();
         // Proportional navigation, as in real missiles: turn as fast as the line to the target turns. Fins need speed to grip.
@@ -361,7 +375,7 @@ void main() {
       }
       m.v.copy(dir).multiplyScalar(sp);
       const dx = m.v.x * dt, dy = m.v.y * dt, dz = m.v.z * dt;
-      let hit = m.now; if (hit) near(m.p, 30);
+      let hit = m.now; if (hit && m.mine) near(m.p, 30);
       if (!hit && m.t > (m.type ? 0.35 : 0.12)) {
         for (const o of m.mine ? enemies : me.rig ? [me] : []) {
           if (!o.alive || passes(m.p.x, m.p.y, m.p.z, dx - o.v.x * dt, dy - o.v.y * dt, dz - o.v.z * dt, o.p) > o.reach + 9) continue;
@@ -463,7 +477,7 @@ void main() {
   // ---------- damage ----------
   function down(e) {                                          // out of the fight: burns and falls
     if (!e.alive) return;
-    e.alive = false; e.fall = rnd(1.5, 5); boom(e.p, 1.1);
+    e.alive = false; e.fall = rnd(1.5, 5); boom(e.p, 1.1); orphans(e);
     if (target === e) { target = null; lock = 0; }
     kills++; events.push(['Enemy down', `${kills} shot down`]);
   }
@@ -495,7 +509,7 @@ void main() {
     if (how === 'pass') e.way.set(me.p.x + me.v.x * 14 + rnd(-250, 250), me.p.y + rnd(30, 140), me.p.z + me.v.z * 14 + rnd(-250, 250));
     e.f.set(me.p.x - e.p.x, 0, me.p.z - e.p.z).normalize(); e.u.set(0, 1, 0); e.r.crossVectors(e.f, e.u);
     e.sp = T.vMax * 0.75; e.v.copy(e.f).multiplyScalar(e.sp);
-    e.alive = true; e.fall = 0; e.heat = 0; e.hot = false; e.mind = 'attack'; e.mindT = 0; e.gun = 0; e.msl = rnd(7, 13); e.flare = 0; e.size = T.size; e.turn = Math.random() < 0.5 ? -1 : 1; e.show = true;
+    e.alive = true; e.open = undefined; e.eyeT = 0; e.missed = false; e.fall = 0; e.heat = 0; e.hot = false; e.mind = 'attack'; e.mindT = 0; e.gun = 0; e.msl = rnd(7, 13); e.flare = 0; e.size = T.size; e.turn = Math.random() < 0.5 ? -1 : 1; e.show = true;
     e.skill = how ? (kind !== 'prop' ? 0.6 : 0.3) : clamp(0.35 + wave * 0.1, 0.4, 1); e.climb = 0; e.look = Math.random() * 0.2; e.smoke = 0; e.pull = 1; e.rollIn = 0;
   }
   // An enemy fires from the muzzles of its own guns, too. Its harm stays the same for every type: that part is balance, not physics
@@ -589,7 +603,7 @@ void main() {
       if (!warm(e, firing, dt, HOT())) e.gun = Math.max(e.gun, 0.75);
       if (firing && !e.hot) { if (e.gun <= 0) { e.gun = 0.09; e.burst = (e.burst || 0) + 1; foeShot(e); if (e.burst > 9) { e.burst = 0; e.gun = rnd(0.71, 1.6); } } }
       else if (e.gun < 0) e.gun = 0;
-      if (e.msl <= 0 && T.jet && (wave > 1 || e.how && e.skill > 0.5) && s.off > 0.95 && s.dist > T.near && s.dist < T.far * 0.75 * Math.sqrt(seen())) { e.msl = rnd(14, 24) - 5 * e.skill; launch(a4.copy(e.p).addScaledVector(e.u, -1.6), e.f, e.v, false, me, a5.copy(e.u).negate()); }
+      if (e.msl <= 0 && T.jet && e.open !== false && (wave > 1 || e.how && e.skill > 0.5) && s.off > 0.95 && s.dist > T.near && s.dist < T.far * 0.75 * Math.sqrt(seen())) { e.msl = rnd(14, 24) - 5 * e.skill; if (launch(a4.copy(e.p).addScaledVector(e.u, -1.6), e.f, e.v, false, me, a5.copy(e.u).negate())) lastShot.by = e; }
     } else { warm(e, false, dt, 1); if (e.gun > 0) e.gun -= dt; }
     world.ground(e.p.x, e.p.z, gnd);
     if (e.p.y < gnd.h + 2) { down(e); e.fall = 0.01; }
@@ -624,17 +638,18 @@ void main() {
     if (target && !target.alive) { target = null; lock = 0; }
     // the enemy closest to the nose, holding on to the old one unless another is clearly better
     let best = null, score = 1e9;
-    for (const e of enemies) if (e.alive) {
-      const d = a1.subVectors(e.p, me.p).length(); if (d > RADAR()) continue; const c = a1.dot(me.f) / d, s = (1 - c) * 4 + d / 9000 - (e === target ? 0.25 : 0) + (wantsGround ? 0.6 : 0);
+    for (const e of enemies) if (e.alive) lookAt(e, e.p, dt);
+    for (const e of enemies) if (onRadar(e)) {
+      const d = a1.subVectors(e.p, me.p).length(), c = a1.dot(me.f) / d, s = (1 - c) * 4 + d / 9000 - (e === target ? 0.25 : 0) + (wantsGround ? 0.6 : 0);
       if (s < score) { score = s; best = e; }
     }
     // things on the ground only close to the nose, and planes win when it is even
     const reach = wantsGround ? Math.max(7000, K.far) : 7000, wide = K && K.drop ? 0.45 : 0.93;
-    if (FS.ground) for (const q of FS.ground.sites) if (q.left && Math.abs(q.x - me.p.x) < reach && Math.abs(q.z - me.p.z) < reach) for (const u of q.units) if (u.alive) {
+    if (FS.ground) for (const q of FS.ground.sites) if (q.left && Math.abs(q.x - me.p.x) < reach && Math.abs(q.z - me.p.z) < reach) { lookAt(q, b2.set(q.x, q.y + 12, q.z), dt); if (q.open !== false) for (const u of q.units) if (u.alive) {
       const d = a1.subVectors(u.p, me.p).length(), c = a1.dot(me.f) / d; if (c < wide || d > reach) continue;
       const s = Math.acos(Math.min(1, c)) * (K && K.drop ? 0.4 : 1.5) + d / 9000 + (K && !wantsGround ? 0.35 : 0) + (AIR[u.k] || u.k === 'radar' ? 0.02 : 0.032) - (u === target ? 0.02 : 0);
       if (s < score) { score = s; best = u; }
-    }
+    } }
     if (best !== target) { target = best; lock = 0; }
     if (K && K.far && target && (target.ground ? K.ground : K.air)) {
       const d = a1.subVectors(target.p, me.p).length(), c = a1.dot(me.f) / d, before = lock;
@@ -886,6 +901,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           if (n && n.t < 8) for (const e of enemies) if (e.alive) { const d = e.p.distanceTo(a4.set(n.x, n.y, n.z)); if (d < FS.nuke.front(n.t) && d < 1600) down(e); }
         }
         threat = ''; if (FS.ground && armed && me.alive && !airliner && (custom ? forced : flak && !peace)) antiAir(dt, S);
+        if (lived && !me.alive) orphans(me); lived = me.alive;
         moveMissiles(dt); moveBombs(dt); moveBullets(dt); moveFlares(dt);
         if (me.rig && me.rig.broken && health() < 80 && (tick & 3) === 0) puff(me.p.x, me.p.y, me.p.z, 0, 1, 0, 1.8, 2, 6, 0.13, 0.13, 0.13, 0.5);
       }
@@ -936,8 +952,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // Radar: x right, y ahead, both -1..1
     blips(S, draw, shots) {
       const R = kind === 'jet' ? 8000 : 3500, h = S.hdg * Math.PI / 180, c = Math.cos(h), s = Math.sin(h);
-      for (const e of shots ? combat.flying : enemies) if (shots || e.alive) {
-        const dx = e.p.x - S.p.x, dz = e.p.z - S.p.z; if (!shots && dx * dx + dz * dz > RADAR() * RADAR()) continue;
+      for (const e of shots ? combat.flying : enemies) if (shots || onRadar(e)) {
+        const dx = e.p.x - S.p.x, dz = e.p.z - S.p.z; 
         let x = (dx * c + dz * s) / R, y = (dx * s - dz * c) / R;
         const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
         draw(x, y, shots ? e : e === target);
@@ -949,8 +965,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       const o = { x: 0, y: 0, front: false }, ink = '#F2EFE6', hot = '#FF6A4D', amber = '#FFC163';
       g.lineWidth = 2; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
       const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; };
-      for (const e of enemies) if (e.alive) {
-        const d = e.p.distanceTo(me.p); if (d > RADAR()) continue; const sel = e === target, col = sel ? (lock >= 1 ? hot : amber) : ink;
+      for (const e of enemies) if (onRadar(e)) {
+        const d = e.p.distanceTo(me.p), sel = e === target, col = sel ? (lock >= 1 ? hot : amber) : ink;
         project(e.p.x, e.p.y, e.p.z, o);
         const inside = o.front && o.x > 20 && o.x < w - 20 && o.y > 20 && o.y < h - 20;
         g.strokeStyle = col;
@@ -1014,7 +1030,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; }, far = d => d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
       g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2;
       const mark = (e, up, flies) => {
-        const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && (flies ? d > RADAR() && e.p.distanceTo(me.p) > RADAR() : d > 9000)) return;
+        const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && (flies ? !onRadar(e) && (d > RADAR() || !(e.near = tick % 20 ? e.near : openLine(m.p, e.p))) : d > 9000)) return;
         project(e.p.x, e.p.y + up, e.p.z, o); const inside = o.front && o.x > 24 && o.x < w - 24 && o.y > 24 && o.y < h - 24;
         if (inside) { const r = sel ? clamp((e.reach || 8) * 1300 / Math.max(d, 1), 14, 90) : 8; g.strokeStyle = c; g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r); text(sel || flies ? `${e.name || 'Target'} ${far(d)}` : far(d), o.x, o.y + r + 14, c); if (sel && own) text('LOCKED', o.x, o.y - r - 14, hot); }
         else if (sel || flies) { let ax = o.x - w / 2, ay = o.y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.hypot(ax, ay) || 1, R = Math.min(w, h) * 0.38, x = w / 2 + ax / l * R, y = h / 2 + ay / l * R; g.save(); g.translate(x, y); g.rotate(Math.atan2(ay, ax)); g.fillStyle = c; g.beginPath(); g.moveTo(16, 0); g.lineTo(-6, -9); g.lineTo(-6, 9); g.closePath(); g.fill(); g.restore(); text(`${own ? 'LOCKED ' : ''}${far(d)}`, x - ax / l * 40, y - ay / l * 24, c); }

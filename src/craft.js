@@ -197,9 +197,9 @@
   // cut: { lo, hi } a box in the plane's own axes where the skin is left out, so that it does not stand in the cabin
   function lit(o, rough, cut) {
     const env = FS.sky.env, m = env ? new THREE.MeshStandardMaterial(Object.assign({ envMap: env, roughness: rough, metalness: 0 }, o)) : new THREE.MeshLambertMaterial(o);
-    const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 } }, vert = '\n  vLp = position; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
-    return FS.sky.patchLit(m, { key: cut ? 'jetcut' : 'jet', uniforms: Object.assign({}, L, cut ? { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } } : {}), vertexPars: pars, vertexMain: vert,
-      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC;\nuniform float uLivM;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
+    const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 }, uLivD: { value: new THREE.Color() }, uLivP: { value: new THREE.Vector4() }, uLivQ: { value: new THREE.Vector4() }, uLivE: { value: new THREE.Vector4() }, uLivN: { value: new THREE.Vector4() } }, vert = '\n  vLp = position + aOff; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
+    return FS.sky.patchLit(m, { key: cut ? 'jetcut' : 'jet', uniforms: Object.assign({}, L, cut ? { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } } : {}), vertexPars: pars + 'attribute vec3 aOff;\n', vertexMain: vert,
+      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC, uLivD;\nuniform float uLivM;\nuniform vec4 uLivP, uLivQ, uLivE, uLivN;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
   if (uLivM > 0.5) {                              // new colours, but panel lines, rivets, dirt and everything black stay
     vec3 lw = vec3(0.2126, 0.7152, 0.0722); float lum = dot(diffuseColor.rgb, lw), mean = lum;
     #ifdef USE_MAP
@@ -209,17 +209,51 @@
       #endif
     #endif
     float detail = clamp(lum / max(mean, 0.01), 0.6, 1.25), up = smoothstep(-0.45, 0.05, vLn); vec3 paint = mix(uLivB, uLivA, up);
-    if (uLivM > 2.5) paint = mix(paint, uLivC, smoothstep(0.0, 0.03, sin(vLp.z * 1.5 + abs(vLp.x) * 1.1) - 0.45));
+    float bite = 0.0; vec3 jaw = vec3(0.0);
+    if (uLivM > 3.5) livSpecial(vLp, up, paint, bite, jaw);
+    else if (uLivM > 2.5) paint = mix(paint, uLivC, smoothstep(0.0, 0.03, sin(vLp.z * 1.5 + abs(vLp.x) * 1.1) - 0.45));
     else if (uLivM > 1.5) paint = mix(paint, uLivC, up * smoothstep(0.49, 0.52, livN(vLp * 0.62)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, paint * detail, smoothstep(0.012, 0.045, lum));
+    diffuseColor.rgb = mix(diffuseColor.rgb, paint * detail, max(smoothstep(0.012, 0.045, lum), uLivM > 3.5 ? smoothstep(0.3, 0.7, lum / max(mean, 0.002)) : 0.0)); diffuseColor.rgb = mix(diffuseColor.rgb, jaw, bite);
   }
 ` });
   }
-  const LIVERY = 'float livH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat livN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(livH(i), livH(i + vec3(1, 0, 0)), f.x), mix(livH(i + vec3(0, 1, 0)), livH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(livH(i + vec3(0, 0, 1)), livH(i + vec3(1, 0, 1)), f.x), mix(livH(i + vec3(0, 1, 1)), livH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n';
+  const LIVERY = 'float livH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat livN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(livH(i), livH(i + vec3(1, 0, 0)), f.x), mix(livH(i + vec3(0, 1, 0)), livH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(livH(i + vec3(0, 0, 1)), livH(i + vec3(1, 0, 1)), f.x), mix(livH(i + vec3(0, 1, 1)), livH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n' + `
+// P: wing tips, tail height, stripe height, stripe half width. N: stripe reach, nose, back (all behind it), kind. Q: mouth, or the D-Day bands. E: eye
+void livSpecial(vec3 p, float up, inout vec3 paint, inout float bite, inout vec3 jaw) {
+  float ax = abs(p.x), k = uLivN.w;
+  if (k > 0.5 && k < 1.5) paint = mix(paint, uLivC, up * smoothstep(0.49, 0.52, livN(p * 0.62)));
+  else if (k > 1.5 && k < 2.5) { float w = sin(p.z * 3.4 + (livN(p * vec3(0.7, 1.4, 0.9)) - 0.5) * 7.0 + ax * 0.8); paint = mix(paint, uLivD, smoothstep(0.42, 0.52, w)); }
+  else if (k > 3.5 && k < 4.5) { vec3 bar = mix(uLivC, uLivD, step(0.5, fract(p.z * 0.42))); if (p.z < -2.5) bar = vec3(0.012, 0.03, 0.1); paint = mix(bar, paint, smoothstep(0.0, 0.05, up)); }
+  else if (k > 4.5 && k < 5.5) { float w = uLivQ.y, f = ax < 0.62 ? (p.z - uLivQ.z) / w : (ax - uLivQ.x) / w; if (f > 0.0 && f < 5.0) paint = mod(floor(f), 2.0) < 0.5 ? uLivC : uLivD; }
+  if (abs(p.y - uLivP.z) < uLivP.w && ax < uLivN.x) paint = uLivC;
+  if (ax > uLivP.x) paint = uLivC;
+  if (p.y > uLivP.y) {
+    if (k > 2.5 && k < 3.5) paint = mix(uLivC, uLivD, mod(floor(p.y * 3.2) + floor(p.z * 3.2), 2.0));
+    else if (k > 5.5) { float f = mod(p.z * 0.9 + p.y * 0.6, 3.0); paint = f < 1.0 ? uLivA : f < 2.0 ? uLivC : uLivD; }
+    else paint = uLivD;
+  }
+  if (p.z < uLivN.y || p.z > uLivN.z) paint = uLivD;
+  if (uLivE.w > 0.5) {                          // shark: red mouth, white teeth, black edge, and an eye
+    float t = (p.z - uLivQ.x) / (uLivQ.y - uLivQ.x);
+    if (t > -0.3 && t < 1.0) {
+      float s = clamp(t, 0.0, 1.0), h = uLivQ.w * pow(1.0 - s, 0.55), d = (p.y - uLivQ.z - uLivQ.w * 1.1 * s * s) / max(h, 0.001), e = abs(d);
+      if (e < 1.12) { float tooth = 1.0 - abs(fract(s * 8.0) - 0.5) * 2.0; bite = 1.0; jaw = e > 1.0 ? vec3(0.008) : e > 1.0 - 0.62 * tooth ? vec3(0.82, 0.82, 0.78) : mix(vec3(0.03, 0.002, 0.002), vec3(0.42, 0.012, 0.012), smoothstep(0.0, 0.35, e)); }
+    }
+    vec2 q = vec2(p.z - uLivE.x, p.y - uLivE.y) / uLivE.z; float r = length(q * vec2(0.72, 1.0)), brow = q.y + q.x * 0.35;
+    if (r < 1.15 && brow < 0.62) { bite = 1.0; jaw = r > 0.95 || brow > 0.5 ? vec3(0.008) : length(q - vec2(-0.25, 0.0)) < 0.45 ? vec3(0.008) : vec3(0.85, 0.85, 0.8); }
+  }
+}
+`;
   // [name, top, underside, second colour, 1 = plain | 2 = camouflage | 3 = stripes]
   const LIVERIES = { own: ['Standard'], white: ['White', '#E9EBEA', '#DDE1E1', '#E9EBEA', 1], winter: ['Winter camouflage', '#E4E8E8', '#C7CFD2', '#8E9BA1', 2], desert: ['Desert', '#C3A376', '#C9CCC6', '#8A6844', 2], jungle: ['Jungle', '#4F6138', '#A9AFA6', '#2E3A24', 2], night: ['Night black', '#17191B', '#141617', '#17191B', 1], navy: ['Navy blue', '#1F3A5F', '#C9CED0', '#1F3A5F', 1], aggressor: ['Blue aggressor', '#5F8FB8', '#A8BBC7', '#27415E', 2], display: ['Red display team', '#B3201C', '#B3201C', '#F1EFE8', 3], gold: ['Gold', '#C99A2E', '#B98A26', '#C99A2E', 1] };
   function livery(P, id) {
-    const l = LIVERIES[id] || LIVERIES.own; P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } });
+    const own = P.d && P.name !== undefined ? P.name : '', sp = ((FS.paints || {})[own] || {})[id], l = sp ? [sp.name, sp.A, sp.B, sp.C, 4] : LIVERIES[id] || LIVERIES.own;
+    let v = null; if (sp) {
+      const d = P.d, m = d.model, top = Math.max(...d.body.map(q => q[3])), low = Math.min(...d.body.map(q => q[2])), high = m ? m.hi[1] : top + (d.fin ? 2 : 1.5), half = (top - low) / 2, far = 1e6;
+      const band = sp.band || (sp.liner ? [mix(low, top, 0.42), half * 0.09, 9] : sp.small ? [mix(low, top, 0.45), half * 0.13, 1.4] : [-far, 0, 0]), tail = sp.tail || (sp.liner || sp.small ? top + (high - top) * 0.12 : far);
+      v = { P: [sp.tip || (sp.small ? d.wing.b[0] * 0.86 : far), tail, band[0], band[1]], N: [band[2], sp.nose || -far, sp.back || far, sp.kind ? 1 + ['camo', 'tiger', 'check', 'flag', 'dday', 'tail3'].indexOf(sp.kind) : 0], Q: sp.mouth || (sp.dday || [0, 1, 0]).concat(0), E: (sp.eye || [0, 0, 1]).concat(sp.mouth ? 1 : 0) };
+    }
+    P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } if (v) { u.uLivD.value.set(sp.D); for (const k of 'PNQE') u['uLiv' + k].value.fromArray(v[k]); } });
   }
   // Afterburner: three thin shells of glowing gas, one in the other. Blue and bright at the exhaust, orange further out, with the bright
   // knots of a supersonic jet in the middle. It has no end faces: it starts inside the exhaust and fades to nothing
@@ -649,6 +683,7 @@ void main() {
     const shell = enemy ? mat : lit({ vertexColors: true, map: m.map }, d.skin === 'liner' ? 0.34 : 0.5, p.cut);
     for (const q of m.parts) {
       if (q.k === 'leg' || q.k === 'wheel') continue;
+      if (q.at && !q.geo.attributes.aOff) { const n = q.geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) a[i] = q.at[i % 3]; q.geo.setAttribute('aOff', new THREE.BufferAttribute(a, 3)); }       // moving parts take part in the pattern of the whole plane
       if (name === 'f35' && q.k === 'body' && !q.cut) { q.cut = true; q.geo = bare(q.geo); }
       const glass = q.k === 'glass', o = add(group, q.geo, glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
@@ -909,7 +944,7 @@ void main() {
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), AX = new THREE.Vector3(1, 0, 0);
   // bare = for a look from outside only: without the cockpit, which takes most of the time
   function create(scene, name, bare) {
-    const P = body(name), K = FS.flight.SPECS[name][0], d = P.d, G = P.group;
+    const P = body(name), K = FS.flight.SPECS[name][0], d = P.d, G = P.group; P.name = name;
     P.legs = P.real ? K.WHEELS.map((w, i) => {                     // legs and wheels of the model; every axle turns by itself
       const m = d.model, l = m.parts.find(q => q.k === 'leg' && q.leg === i), W = m.parts.filter(q => q.k === 'wheel' && q.leg === i), at = l ? l.at : W.length ? [W[0].at[0], W[0].at[1] + 1, W[0].at[2]] : [w.x, w.y + 1, w.z], n = node(G, at);
       if (l) add(n, l.geo, M['real' + name]); const wheels = W.map(q => add(n, q.geo, M['real' + name], { at: q.at.map((v, c) => v - at[c]) }));
