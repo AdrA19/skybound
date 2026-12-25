@@ -182,9 +182,9 @@ button,input,select{font:inherit;color:inherit}
     <button class="main" id="bGo" disabled>Loading</button>
     <button id="bAgain" hidden>Restart flight</button>
     <button data-page="home">Home</button>
+    <button data-page="free">Free flight</button>
     <button data-page="quick">Quick start</button>
     <button data-page="missions">Missions</button>
-    <button data-page="free">Free flight</button>
     <button data-page="hangar">Hangar</button>
     <button data-page="build">Plane builder</button>
     <hr>
