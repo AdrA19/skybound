@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skybound</title>
+<style>
+/*__FONTS__*/
+:root{--ink:#14201f;--paper:#f2efe6;--teal:#1f5560;--amber:#e39a35;--red:#e5533d;--line:rgba(242,239,230,.22)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);
+ font:16px/1.4 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums lining-nums}
+body.pixel{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
+body.pixel canvas#view,body.pixel #mini,body.pixel #atlas canvas{image-rendering:pixelated}
+body.pixel h1{letter-spacing:-.05em}
+canvas#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+[hidden]{display:none!important}
+
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.75);user-select:none}
+.read{position:absolute;bottom:28px}
+.read b{display:block;font-size:46px;line-height:1;font-weight:600}
+.read span{font-size:14px;opacity:.85}
+.read i{display:block;font-style:normal;font-size:16px;margin-top:8px}
+#spd{left:32px}#alt{right:32px;text-align:right}
+#eng{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:26px;align-items:flex-end;font-size:14px;text-align:center}
+#eng b{display:block;font-size:20px;font-weight:600}
+#thr{width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
+#thr div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}
+#arms{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);white-space:nowrap;font-size:16px}
+#gee{position:absolute;left:32px;bottom:126px;font-size:16px}
+#hud.out>*:not(#note){visibility:hidden}
+#ills{position:absolute;left:32px;bottom:154px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
+#lids{position:fixed;inset:0;pointer-events:none;background:#000}
+#dim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent var(--hole,60%),rgba(0,0,0,.99) calc(var(--hole,60%) + 28%))}
+#nav{position:absolute;top:22px;left:50%;transform:translateX(-50%);text-align:center}
+#nav b{display:block;font-size:30px;line-height:1.1;font-weight:600}
+#nav span{font-size:16px}
+#heat{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:150px;height:6px;background:rgba(242,239,230,.2);font-size:0}#heat i{display:block;height:100%;background:rgba(242,239,230,.75)}#heat.warm i{background:var(--amber)}#heat.hot i{background:var(--red)}
+#warn{position:absolute;top:32%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:600;color:var(--red)}
+#mark{position:absolute;left:0;top:0;font-size:14px;white-space:nowrap;padding-left:10px;border-left:2px solid var(--amber)}
+#note{position:absolute;top:110px;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;background:rgba(20,32,31,.78);padding:12px 20px;text-shadow:none}
+#note b{display:block;font-size:26px;font-weight:600}
+#stats{position:absolute;left:32px;top:22px;font-size:14px;white-space:pre}
+#help{position:absolute;right:32px;top:24px;bottom:136px;margin:0;overflow:hidden;font-size:13px;line-height:1.45;display:grid;grid-template-columns:auto auto;gap:0 12px;align-content:start}
+#help.low{top:calc(min(220px,30vw) + 34px)}
+@media (max-height:790px){#help.low{top:24px;right:calc(min(220px,30vw) + 44px)}}
+#help dt{font-weight:600}#help dd{margin:0;opacity:.9}
+#mini{position:fixed;right:24px;top:20px;width:min(220px,30vw);height:min(220px,30vw);pointer-events:none}
+#atlas{position:fixed;inset:0;background:#131c1b;user-select:none}
+#atlas canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#atlas canvas:active{cursor:grabbing}
+#atlas header{position:absolute;left:0;top:0;padding:22px 32px;pointer-events:none;text-shadow:0 1px 4px #131c1b,0 0 14px #131c1b}
+#atlas h2{font-size:34px;line-height:1.1;font-weight:600}
+#atlas footer{position:absolute;left:32px;bottom:26px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#atlas button{height:42px;padding:0 16px;background:rgba(19,28,27,.85);border:1px solid var(--line);cursor:pointer}
+#atlas button:hover{background:#2a3836}
+
+.shell{position:fixed;inset:0;display:grid;grid-template:auto 1fr auto / 236px minmax(0,1fr);background:linear-gradient(90deg,rgba(12,17,19,.97) 0,rgba(12,17,19,.9) 46%,rgba(12,17,19,.25) 74%,rgba(12,17,19,0) 100%);transition:opacity .25s}
+.shell button,.shell select,.shell input{color:inherit}
+.shell .bar{grid-column:1/-1;display:flex;align-items:center;gap:28px;padding:14px 28px;background:rgba(8,12,13,.92);border-bottom:1px solid var(--line)}
+.brand{font-size:22px;font-weight:600}
+.bar span{font-size:14px;opacity:.75}
+.bar .push{margin-left:auto}
+.nav{display:flex;flex-direction:column;padding:22px 0;gap:2px;border-right:1px solid var(--line);overflow:auto}
+.nav button{all:unset;box-sizing:border-box;cursor:pointer;padding:11px 28px;font-size:19px;border-left:3px solid transparent}
+.nav button:hover{background:rgba(242,239,230,.07)}
+.nav button[aria-current=page]{border-color:var(--amber);background:rgba(227,154,53,.13)}
+.nav button:focus-visible{outline:2px solid var(--amber);outline-offset:-3px}
+.nav button.main{background:var(--amber);color:var(--ink);font-weight:600;margin:0 20px 12px;padding:12px 18px;border:0}
+.nav button.main:hover{background:#f0ad4e}
+.nav button:disabled{opacity:.55;cursor:default}
+.nav hr{border:0;border-top:1px solid var(--line);margin:12px 20px}
+.page{min-width:0;overflow:auto;padding:26px 34px 34px;max-width:900px}
+.page[hidden]{display:none}
+.page h1{font-size:34px;line-height:1.1;font-weight:600;margin-bottom:6px;text-wrap:balance}
+.page>p{max-width:62ch;opacity:.85;margin-bottom:18px}
+.page h2{font-size:18px;font-weight:600;margin:24px 0 10px}
+.foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 30px;padding:12px 28px;background:rgba(8,12,13,.92);border-top:1px solid var(--line);font-size:14px}
+.foot b{font-size:17px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;padding:16px 18px;min-height:112px;display:grid;align-content:space-between;gap:10px;background:rgba(242,239,230,.06);border:1px solid var(--line)}
+.tile:hover,.tile[aria-pressed=true]{background:rgba(227,154,53,.16);border-color:var(--amber)}
+.tile:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.tile:disabled{opacity:.55;cursor:default}
+.tile b{font-size:20px;font-weight:600}
+.tile span{font-size:14px;line-height:1.35;opacity:.85}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{all:unset;cursor:pointer;padding:7px 14px;border:1px solid var(--line)}
+.tabs button:hover{background:rgba(242,239,230,.08)}
+.tabs button[aria-selected=true]{border-color:var(--amber);background:rgba(227,154,53,.16)}
+.tabs button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.split{display:grid;grid-template-columns:minmax(230px,330px) minmax(0,1fr);gap:26px;align-items:start}
+.list{display:grid;border-top:1px solid var(--line)}
+.list button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.list button:hover{background:rgba(242,239,230,.07)}
+.list button[aria-current=true]{background:rgba(227,154,53,.18)}
+.list button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+.list i{font-style:normal;font-size:14px;opacity:.8}
+.brief h2{margin-top:0;font-size:26px}
+.brief p{margin:8px 0 14px;max-width:52ch}
+.brief ol{padding-left:20px;margin-bottom:16px;display:grid;gap:3px}
+.go{height:46px;padding:0 24px;background:var(--amber)!important;border:0;color:var(--ink)!important;font-weight:600;cursor:pointer}
+.go:hover{background:#f0ad4e!important}.go:disabled{opacity:.5;cursor:default}
+.alt{height:42px;padding:0 16px;background:transparent;border:1px solid var(--line);cursor:pointer}
+.alt:hover{background:rgba(242,239,230,.1)}
+.row{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0;align-items:end}
+.page label{display:grid;gap:4px;font-size:14px}
+.page input[type=text],.page select{height:42px;padding:0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);min-width:160px;font:inherit}
+.page option,.page optgroup{background:#0c1113}
+.check{display:flex!important;align-items:center;gap:8px!important;min-height:42px;font-size:16px!important}
+.spec{display:grid;grid-template-columns:auto 1fr auto;gap:7px 14px;align-items:center;margin:16px 0;max-width:560px;font-size:15px}
+.spec div{height:6px;background:rgba(242,239,230,.14)}.spec div i{display:block;height:100%;background:var(--amber)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-bottom:8px}
+.stats b{display:block;font-size:30px;font-weight:600;line-height:1.1}
+.stats span{font-size:14px;opacity:.8}
+.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 18px;max-width:680px}
+.keys dt{font-weight:600}.keys dt button{min-width:92px;padding:4px 10px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
+#credit{font-size:13px;opacity:.75;margin-top:18px}
+#goals{position:absolute;left:32px;top:22px;font-size:16px;display:grid;gap:3px;max-width:340px}
+#goals b{font-size:18px;font-weight:600}
+#goals .done{opacity:.6;text-decoration:line-through}#goals .later{opacity:.6}#goals .now{color:var(--amber)}
+#stats{top:auto!important;bottom:190px}
+@media (max-width:860px){.shell{grid-template:auto auto 1fr auto / minmax(0,1fr)}.nav{flex-direction:row;padding:0;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}.nav button{white-space:nowrap;padding:12px 16px;border-left:0}.nav button.main{margin:6px}.nav hr{display:none}.page{padding:18px}.split{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}.bar{flex-wrap:wrap;gap:8px 18px;padding:10px 16px}}
+@media (prefers-reduced-motion:reduce){.shell{transition:none}}
+#fail{position:fixed;inset:auto 0 0 0;max-height:60%;overflow:auto;background:#3a1410;padding:18px 24px;font-size:14px;z-index:9}
+#fail pre{white-space:pre-wrap;margin-top:8px;font:12px/1.4 Consolas,monospace;user-select:text}
+@media (max-width:760px){#help{display:none}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="-1"></canvas>
+<canvas id="ov" hidden></canvas>
+
+<div id="dim" hidden></div>
+<div id="lids" hidden></div>
+<div id="hud" hidden>
+  <div id="stats" hidden></div>
+  <div id="goals" hidden></div>
+  <div id="nav"><b id="hdg">000°</b><span id="target"></span></div>
+  <div id="warn" hidden></div>
+  <div id="note" role="status" hidden></div>
+  <div id="mark" hidden></div>
+  <div id="spd" class="read"><b>0</b><span>knots</span><i></i></div>
+  <div id="gee"></div>
+  <div id="ills" hidden></div>
+  <div id="arms" hidden></div>
+  <div id="heat" hidden><i></i>gun heat</div>
+  <div id="eng">
+    <div><div id="thr"><div></div></div>throttle <span id="thrT">0%</span></div>
+    <div><b id="flap">0</b>flaps</div>
+    <div><b id="trim">0</b>trim</div>
+    <div id="gearBox" hidden><b id="gear">down</b>gear (G)</div>
+    <div id="brk" hidden><b id="brkT">on</b>brakes</div>
+  </div>
+  <dl id="help" hidden></dl>
+  <div id="alt" class="read"><b>0</b><span>feet</span><i></i></div>
+</div>
+<canvas id="mini" width="330" height="330" hidden></canvas>
+<section id="atlas" aria-label="Map" hidden>
+  <canvas id="atlasC"></canvas>
+  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p></header>
+  <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button></footer>
+</section>
+
+<section class="shell" id="menu" aria-label="Main menu">
+  <header class="bar"><div class="brand">Skybound</div><span id="where"></span><span id="state" class="push" role="status">Loading</span></header>
+  <nav class="nav" aria-label="Menu">
+    <button class="main" id="bGo" disabled>Loading</button>
+    <button id="bAgain" hidden>Restart flight</button>
+    <button data-page="home">Instant action</button>
+    <button data-page="missions">Missions</button>
+    <button data-page="free">Free flight</button>
+    <button data-page="hangar">Hangar</button>
+    <hr>
+    <button data-page="log">Logbook</button>
+    <button data-page="options">Options</button>
+    <button data-page="keys">Controls</button>
+    <button id="bQuit" hidden>Main menu</button>
+  </nav>
+  <div class="page" id="p-home"><h1 id="homeT">Instant action</h1><p id="homeP">Pick one and you are flying a moment later.</p><div class="tiles" id="quick"></div></div>
+  <div class="page" id="p-missions" hidden><h1>Missions</h1><div class="tabs" id="cats" role="tablist"></div><div class="split"><div class="list" id="mList"></div><div class="brief" id="mBrief"></div></div></div>
+  <div class="page" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
+    <div class="row">
+      <label>Start <select id="from"><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
+      <label>Airport <select id="port"></select></label>
+      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label>
+      <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
+    </div>
+    <div class="row"><label class="check"><input type="checkbox" id="roam"> Fighter jets turn up now and then</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label></div>
+    <div class="row"><button class="go" id="bFree" disabled>Fly</button></div>
+    <h2>World</h2><p>Every seed is its own world, with its own airports and its own map.</p>
+    <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button></div>
+  </div>
+  <div class="page" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
+  <div class="page" id="p-options" hidden><h1>Options</h1>
+    <h2>Graphics</h2><div class="row">
+      <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
+      <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
+      <label class="check"><input type="checkbox" id="fx"> Shaders</label></div>
+    <p id="reloadNote" hidden>Quality and Shaders reload the world and end this flight.</p>
+    <h2>Steering</h2><div class="row">
+      <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>
+      <label>Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
+      <label class="check"><input type="checkbox" id="invert"> Reverse up and down</label></div>
+    <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label></div>
+    <p id="credit" hidden></p>
+  </div>
+  <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one. <button id="keysBack">Back to the standard keys</button></p>
+    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Wheel</dt><dd>zoom</dd><dt>Left / right click</dt><dd>gun / missile or bomb</dd><dt>Middle button</dt><dd>look around (hold)</dd></dl>
+    <div id="binds"></div>
+    <h2>Gamepad</h2><dl class="keys"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
+  <footer class="foot" id="foot"></footer>
+</section>
+
+<div id="fail" role="alert" hidden>Something broke. Copy this text to report it:<pre></pre></div>
+<!--__SONGS__-->
+<script>
+// Runs before the game, so an error while it loads shows too.
+addEventListener('error', function (e) {
+  var f = document.getElementById('fail');
+  if (!f.hidden) return;
+  f.hidden = false; f.querySelector('pre').textContent = (e.error && e.error.stack) || e.message;
+});
+</script>
+<!--AUDIO-->
+<script>
+/*__SCRIPT__*/
+</script>
+</body>
+</html>

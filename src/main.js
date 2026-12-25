@@ -1,0 +1,998 @@
+// Loop, input, cameras, HUD, map and menu.
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const KT = 1.943844, FT = 3.28084, DEG = 180 / Math.PI;
+
+  // ---------- errors are shown on the page, since shaders can fail on one GPU only ----------
+  let failed = false;
+  function fail(text) {
+    if (failed) return;
+    failed = true;
+    $('fail').hidden = false;
+    $('fail').querySelector('pre').textContent = String(text).slice(0, 4000);
+  }
+  addEventListener('error', e => fail((e.error && e.error.stack) || e.message));
+  addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
+
+  // ---------- settings and seed ----------
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, sens: 1, binds: {} };
+  try {
+    const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
+    if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
+    if (Number.isFinite(o.hour)) cfg.hour = clamp(o.hour, 0, 24);
+    if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
+    cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
+    if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false;
+    if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
+    if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
+    if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
+    if (o.mode === 'arcade') cfg.mode = 'arcade';
+    if (o.control === 'keys' || o.control === 'stick') cfg.control = o.control;
+    if ([2, 3, 4, 5, 6, 8].includes(o.pixel)) cfg.pixel = o.pixel;
+  } catch (e) { /* no storage or broken value: defaults */ }
+  const save = () => { try { localStorage.setItem('flight-sim', JSON.stringify(cfg)); } catch (e) { /* private mode */ } };
+
+  const WORDS = ['heron', 'maple', 'cobalt', 'juniper', 'falcon', 'amber', 'willow', 'granite', 'osprey', 'saffron', 'cedar', 'harbor', 'linden', 'plover', 'quartz', 'meadow'];
+  const pick = () => WORDS[Math.floor(Math.random() * WORDS.length)];
+  const randomSeed = () => `${pick()}-${pick()}-${Math.floor(Math.random() * 900 + 100)}`;
+  let seedText = '';
+  try { seedText = decodeURIComponent(location.hash.slice(1)).trim().slice(0, 40); } catch (e) { /* bad hash */ }
+  if (!seedText) seedText = randomSeed();
+  const setHash = s => history.replaceState(null, '', '#' + encodeURIComponent(s));
+  try { setHash(seedText); } catch (e) { /* some hosts block it */ }
+  // A new world reloads the page, so nothing from the old one can leak into it.
+  function loadSeed(s) { location.hash = encodeURIComponent(s); location.reload(); }
+
+  // ---------- renderer ----------
+  FS.quality = cfg.quality; FS.fx = cfg.fx;
+  FS.origin = { x: 0, z: 0 };
+  const canvas = $('view');
+  let renderer;
+  try {
+    // With shaders, High and Medium smooth their edges in the HDR step instead.
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: cfg.quality !== 'potato' && !cfg.pixel && !(cfg.fx && (cfg.quality === 'high' || cfg.quality === 'medium')), powerPreference: 'high-performance' });
+  } catch (e) { fail('This browser could not start WebGL 2.\n' + e.message); return; }
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = cfg.fx && cfg.quality !== 'potato';
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.debug.onShaderError = (gl, program, vs, fs) => {
+    const part = (sh, name) => {
+      const log = gl.getShaderInfoLog(sh);
+      if (!log) return '';
+      const m = /ERROR: \d+:(\d+)/.exec(log), src = gl.getShaderSource(sh).split('\n'), n = m ? +m[1] : 0;
+      return `${name}: ${log}\n${n ? src.slice(Math.max(0, n - 3), n + 2).join('\n') : ''}\n`;
+    };
+    fail('Shader error\n' + part(vs, 'vertex') + part(fs, 'fragment') + (gl.getProgramInfoLog(program) || ''));
+  };
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); pause(); fail('The graphics card dropped the picture. Reload the page.'); });
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 1, 30000);
+  scene.add(camera);
+
+  // ---------- world ----------
+  const seed = FS.C.hashStr(seedText);
+  const world = FS.C.makeWorld(seed);
+  const home = world.firstAirport();
+  if (!home) { loadSeed(randomSeed()); return; }
+
+  FS.sky.create(scene, renderer);
+  FS.sky.setHour(cfg.hour);
+  FS.surfaces.create(renderer);
+  FS.terrain.create(scene, world, seed);
+  FS.airports.create(scene, world);
+  FS.ground.create(scene, world);
+  // One plane at a time is built and kept; a second visit is free
+  const crafts = { prop: FS.plane.create(scene) };
+  const craft = type => crafts[type] || (crafts[type] = FS.craft.create(scene, type)); // built when first chosen
+  FS.damage.create(scene, world);
+  FS.combat.create(scene, world);
+  FS.eject.create(scene, world);
+
+  // ---------- state ----------
+  const F = FS.flight, H = F.K.DT;
+  let newRatio = 0;
+  let mode = 'menu';               // menu | fly | paused | crashed
+  let started = false, compiled = false;
+  // Airliners and transports have no weapons: a dogfight then takes the F-16
+  const withPlane = o => {
+    const arcade = cfg.mode === 'arcade';
+    return Object.assign({}, o, { arcade, type: o.type || (o.dogfight && !FS.arms.of(cfg.plane, true) ? 'f16' : cfg.plane) });
+  };
+  let longField = null;
+  const field = () => fieldFor(cfg.plane);
+  function fieldFor(type) {                                 // airliners need a long runway
+    const K = FS.flight.SPECS[type][0], need = clamp(K.VR * K.VR / (2 * (K.TAB || K.jet && K.TMIL || K.TS) / K.M * 0.5) * 1.15, K.liner ? 1700 : 0, 2750);
+    if (home.L >= need) return home;
+    if (!longField || longField.L < need) { const l = []; world.airportsNear(home.x, home.z, 45000, l); longField = l.find(a => a.paved && a.L >= need) || l.sort((a, b) => b.L - a.L)[0] || home; }
+    return longField;
+  }
+  const runwayStart = () => ({ airport: field(), mode: 'runway' }), dogStart = { airport: home, mode: 'air', dogfight: true };
+  let startOpts = withPlane(runwayStart()), plane = crafts.prop, back = 0;
+  let cur, prev, S;
+  let killsWas = 0, razedWas = 0, brokenWas = 0;
+  const speedWas = { x: 0, y: 0, z: 0 };
+  let wasDown = true, upFor = 0, maxG = 1;
+  let settle = 0, waited = 0;                  // seconds left to wait for ground after a jump
+  let acc = 0, last = 0, landingSeen = 0;
+  const input = { e: 0, a: 0, r: 0, thr: 0, brake: 1, flap: 0, trim: 0 };
+  let holdBrake = true, light = false, target = home, targetPinned = false;
+  const near = [];
+  // A tree, a building or the ground touched the plane at body point b. Outer parts break off and the flight goes on.
+  F.onStrike = (s, b) => {
+    const R = plane.rig; if (s !== cur || !R) return false;
+    const p = new THREE.Vector3(b.x, b.y, b.z);
+    if (!R.has(p, R.vs * 1.7)) return true;                    // that part is already gone
+    if (!R.outer(p)) return false;
+    if (s.tas > 6) {
+      R.hit(p, Math.max(0.7, R.vs * 1.2), 3, { x: s.v.x * 0.7, y: s.v.y + 2, z: s.v.z * 0.7 }, null, true); s.dmg = R.state;
+      const k = Math.min(1, 12 / Math.max(12, s.spec.B)); s.v.x *= 1 - 0.012 * k; s.v.z *= 1 - 0.012 * k; s.w.y -= Math.sign(p.x) * 0.25 * k;
+      f.copy(p).applyQuaternion(q.set(s.q.x, s.q.y, s.q.z, s.q.w)); FS.combat.spark(s.p.x + f.x, s.p.y + f.y, s.p.z + f.z); FS.ground.strike(s.p.x + f.x, s.p.y + f.y, s.p.z + f.z); FS.sound.crunch();
+    }
+    return R.core > 0.4 || !R.broken;
+  };
+
+  function resetFlight(opts, respawn) {                 // respawn: back into the air, the fight goes on
+    if (opts && !respawn) startOpts = opts;
+    const o = respawn ? opts : startOpts;
+    cur = F.create(world, o); prev = F.create(world, o); S = F.create(world, o);
+    plane = craft(o.type);
+    if (!plane.rig) plane.rig = FS.damage.rig(plane.group, plane.rigInfo());
+    plane.rig.repair(); FS.combat.use(plane.rig, plane.arms); if (!respawn) FS.damage.clear();
+    for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
+    if (respawn) FS.combat.heal();
+    else FS.combat.reset({ kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner });
+    aimAtNose(); trimE = 0;
+    acc = 0; landingSeen = cur.landing ? cur.landing.id : 0;
+    input.e = input.a = input.r = 0; input.nz = null; input.gear = 0;
+    input.thr = cur.thr || 0; input.trim = cur.trim || 0; input.flap = Math.round(cur.flapPos || 0);
+    holdBrake = o.mode === 'runway'; input.brake = holdBrake ? 1 : 0;
+    keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
+    if (!respawn) { target = startOpts.airport; targetPinned = false; }
+    camSnap = true; noteUntil = 0; settle = 6;
+    FS.sound.reset(cur);
+    if (!respawn) FS.map.newFlight();
+    wasDown = cur.onGround; upFor = 0; maxG = 1;
+  }
+
+  // ---------- input ----------
+  const keys = new Set();
+  const look = { x: 0, y: 0 }, head = { x: 0, y: 0 };      // look: turned by hand; head: turned by itself toward the aim point, cockpit only
+  let dragging = false, view = 0;  // 0 chase, 1 cockpit, 2 circling
+  const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && t.type === 'text' || t.tagName === 'SELECT'); };
+  const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace'];
+  // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
+  const ACTIONS = [
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call enemies']]],
+    ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['KeyM', 'Map'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'Landing light'], ['KeyH', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
+  ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
+  const phys = a => cfg.binds[a] || a, NAMES = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
+  const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
+  const words = t => t.replace(/\{(\w+)\}/g, (m, a) => ALL.includes(a) ? keyName(a) : m);         // {KeyU} in a text becomes the key in use
+  FS.keyName = keyName;
+  let action = {}; const rebind = () => { action = {}; for (const a of ALL) action[phys(a)] = a; }; rebind();
+  let asking = null;                                          // the action that waits for a new key
+  function setKey(a, code) {
+    const was = phys(a), other = action[code]; if (other && other !== a) cfg.binds[other] = was;                // taken: the two swap
+    cfg.binds[a] = code; for (const k in cfg.binds) if (cfg.binds[k] === k) delete cfg.binds[k]; rebind(); save();
+  }
+
+  addEventListener('keydown', e => {
+    if (asking) { e.preventDefault(); const a = asking; asking = null; if (e.code !== 'Escape' && e.code) setKey(a, e.code); drawKeys(); return; }
+    if (typing(e) || (e.ctrlKey || e.metaKey || e.altKey) && !action[e.code]) return;
+    const code = action[e.code] || (e.code === 'Escape' ? 'Escape' : '');
+    if ((mode === 'fly' || mode === 'ejected') && code && code !== 'Escape') e.preventDefault();
+    if ((mode === 'fly' || mode === 'ejected') && HELD.includes(code)) keys.add(code);
+    if (e.repeat) return;
+    if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(); return; }
+    if (code === 'KeyP' || code === 'Escape') {
+      if (mode === 'fly') pause(); else if (mode === 'paused' && performance.now() - pausedAt > 400) resume(); // Esc also ends the mouse lock
+      return;
+    }
+    if (code === 'KeyR' && started && mode !== 'menu') { again(); return; }
+    if (mode !== 'fly') return;
+    switch (code) {
+      case 'KeyF': input.flap = Math.min(2, input.flap + 1); break;
+      case 'KeyV': input.flap = Math.max(0, input.flap - 1); break;
+      case 'KeyC': view = (view + 1) % 3; look.x = look.y = 0; camSnap = true; break;
+      case 'KeyM': openMap(); break;
+      case 'Tab': if (FS.combat.armed) FS.combat.next(); break;
+      case 'KeyZ': cfg.mini = !cfg.mini; save(); break;
+      case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
+      case 'KeyN': nextTarget(); break;
+      case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
+      case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
+        if (FS.combat.armed) FS.combat.begin(); else note('No weapons', 'Airliners and transports have none. Choose another plane in the menu.', 4); break;
+      case 'KeyG':
+        if (!S.spec.RETRACT) note('Fixed gear', 'The wheels of this plane always stay down.', 3);
+        else if (S.onGround) note('On the ground', 'The gear stays down until you are flying.', 3);
+        else { input.gear = cur.gearPos > 0.5 ? -1 : 1; note(input.gear > 0 ? 'Gear down' : 'Gear up', '', 2); }
+        break;
+      case 'KeyU':
+        if (!S.spec.COBRA) note('No cobra', 'Only fighter jets can do it.', 4);
+        break;
+      case 'KeyL': light = !light; break;
+      case 'KeyH': cfg.hour = (cfg.hour + 1.5) % 24; FS.sky.setHour(cfg.hour); break;
+      case 'KeyO': $('stats').hidden = !$('stats').hidden; break;
+    }
+  });
+  addEventListener('keyup', e => keys.delete(action[e.code]));
+  addEventListener('blur', () => { if (mode === 'fly') pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'fly') pause(); });
+  // Mouse steering: the mouse moves a point in the world and the plane flies toward it.
+  // 'mouse' = fly to the point, 'stick' = the mouse is the control stick, 'keys' = keyboard only
+  const mouse = () => cfg.control === 'mouse', stickMode = () => cfg.control === 'stick', hands = () => cfg.control !== 'keys';
+  const vs = { x: 0, y: 0 };                                 // the mouse as a stick, -1..1
+  let zoom = 1, zoomTo = 1, freeLook = false;
+  let locked = false, noLock = false, fireGun = false, fireMissile = false, pausedAt = 0, trimE = 0;
+  const aim = { h: 0, p: 0 }, aimV = new THREE.Vector3(), aimL = new THREE.Vector3(), aimQ = new THREE.Quaternion(), camAim = { h: 0, p: 0 };
+  function aimAtNose() {
+    vs.x = vs.y = 0;
+    aim.h = camAim.h = cur.hdg / DEG; aim.p = camAim.p = clamp(cur.pitch, -80, 80) / DEG;
+  }
+  function grab() {
+    if (!hands() || locked || !canvas.requestPointerLock) { noLock = !canvas.requestPointerLock; return; }
+    // Raw movement, without the acceleration Windows adds; plain lock where the browser cannot do that
+    const plain = () => { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { noLock = true; }); } catch (x) { noLock = true; } };
+    try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(e => { if (e && e.name === 'NotSupportedError') plain(); else noLock = true; }); } catch (x) { plain(); }
+  }
+  document.addEventListener('pointerlockerror', () => { noLock = true; });
+  document.addEventListener('pointerlockchange', () => {
+    const was = locked; locked = document.pointerLockElement === canvas;
+    if (locked) noLock = false; else if (was && mode === 'fly') pause();
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    if (hands()) {
+      if (mode !== 'fly') return;
+      e.preventDefault();
+      if (!locked) grab();
+      if (locked || noLock) press(e.button, true);
+      return;
+    }
+    dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
+  });
+  const press = (b, down) => { if (b === 0) fireGun = down; if (b === 2) fireMissile = down; if (b === 1) freeLook = down; };
+  canvas.addEventListener('wheel', e => { if (mode !== 'fly') return; e.preventDefault(); zoomTo = clamp(zoomTo * Math.exp(-clamp(e.deltaY, -200, 200) * 0.0016), 1, 5); }, { passive: false });
+  addEventListener('mousedown', e => { if (locked) press(e.button, true); });   // a second button while the first is held
+  addEventListener('mouseup', e => press(e.button, false));
+  const dragEnd = () => { dragging = false; };
+  canvas.addEventListener('pointerup', dragEnd);
+  canvas.addEventListener('pointercancel', dragEnd);
+  canvas.addEventListener('pointermove', e => {
+    if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
+    if (hands() && mode === 'fly' && (freeLook || keys.has('KeyB'))) {      // look around while the plane keeps its course
+      look.x = clamp(look.x - e.movementX * 0.0035, -2.9, 2.9); look.y = clamp(look.y - e.movementY * 0.0035, -1.2, 1.3); return;
+    }
+    if (stickMode() && mode === 'fly' && view !== 2) { const k = 0.0042 * cfg.sens; vs.x = clamp(vs.x + e.movementX * k, -1, 1); vs.y = clamp(vs.y + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }
+    if (mouse() && mode === 'fly' && view !== 2) {
+      const k = 0.0011 * cfg.sens / Math.sqrt(zoom);
+      aim.h += e.movementX * k; aim.p = clamp(aim.p - e.movementY * k * (cfg.invert ? -1 : 1), -1.5, 1.5);
+      return;
+    }
+    if (!dragging && !(hands() && (mode === 'fly' || mode === 'ejected'))) return;
+    look.x -= e.movementX * 0.005;
+    look.y = clamp(look.y - e.movementY * 0.005, -1.3, 1.3);
+  });
+
+  const ramp = (v, to, dt) => { const s = (to === 0 || v * to < 0 ? 4 : 2.5) * dt; return v + clamp(to - v, -s, s); };
+  const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
+  const kb = { a: 0 };
+  // Gamepad: left stick flies, right stick looks, triggers are the throttle. It takes over as soon as a stick or button moves.
+  const pad = { x: 0, y: 0, r: 0, used: false, gun: false, missile: false, flare: false, cobra: false, brake: false, was: [] };
+  function readPad(dt) {
+    pad.used = false; let g = null; try { for (const p of (navigator.getGamepads && navigator.getGamepads()) || []) if (p && p.connected && p.mapping === 'standard') { g = p; break; } } catch (e) { /* not allowed here */ }
+    if (!g) return;
+    const ax = i => { const v = g.axes[i] || 0, d = 0.09; return Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d); }, down = i => !!g.buttons[i] && g.buttons[i].pressed, hit = i => down(i) && !pad.was[i], curve = v => v * (0.4 + 0.6 * Math.abs(v));
+    if (hit(9)) { if (mode === 'fly') pause(); else if (mode === 'paused') resume(); else if (mode === 'map') closeMap(); }
+    if (mode === 'fly') {
+      pad.x = curve(ax(0)); pad.y = curve(ax(1)) * (cfg.invert ? -1 : 1); pad.r = (down(5) ? 1 : 0) - (down(4) ? 1 : 0); pad.used = !!(pad.x || pad.y);
+      input.thr = clamp(input.thr + ((g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0)) * 0.7 * dt, 0, 1);
+      const lx = ax(2), ly = ax(3); if (lx || ly) { look.x = clamp(-lx * 2.4, -2.9, 2.9); look.y = clamp(-ly * 1.1, -1.2, 1.3); }
+      pad.gun = down(0); pad.missile = down(1); pad.flare = down(2); pad.brake = down(13); pad.cobra = down(10);
+      if (hit(3)) { view = (view + 1) % 3; camSnap = true; } if (hit(12)) input.flap = (input.flap + 1) % 3; if (hit(14)) nextTarget(); if (hit(15) && S.spec.RETRACT && !S.onGround) input.gear = cur.gearPos > 0.5 ? -1 : 1; if (hit(8)) openMap();
+    }
+    pad.was = g.buttons.map(b => b.pressed);
+  }
+  function readInput(dt) {
+    const pull = axis('KeyS', 'KeyW') * (cfg.invert ? -1 : 1), bank = axis('KeyD', 'KeyA');
+    let rud = axis('ArrowRight', 'ArrowLeft') || pad.r;
+    input.nz = null;
+    if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
+    else if (mouse()) {                                        // the mouse keeps the plane; keys only push while they are held
+      const c = cur.pitch / DEG; if (pull && Math.abs(aim.p + pull * 0.05 - c) < 0.5) aim.p = clamp(aim.p + pull * 0.8 * dt, -1.5, 1.5);
+      rud = steer(dt, rud); kb.a = ramp(kb.a, bank, dt * 1.4); const w = Math.abs(kb.a); if (w > 0.01) input.a = input.a * (1 - w) + kb.a * w * 0.8;
+    }
+    else {
+      input.e = ramp(input.e, pull, dt);
+      kb.a = ramp(kb.a, bank, dt * (cur.spec.fbw ? 0.8 : 1));
+      input.a = cur.spec.fbw ? kb.a * Math.abs(kb.a) * 0.85 : kb.a;     // a tap is a small bank, holding the key a fast roll
+      if (stickMode() && !pull && !bank) {                       // soft in the middle, full travel at the edge
+        const curve = v => v * (0.35 + 0.65 * Math.abs(v)); input.e = curve(vs.y); input.a = curve(vs.x);
+      } else if (stickMode()) { vs.x = input.a; vs.y = input.e; }
+    }
+    if (rud === 0 && !cur.onGround && !cur.spec.fbw) rud = clamp((cur.beta || 0) * 2, -0.4, 0.4); // feet that keep the ball centred
+    input.r = ramp(input.r, rud, dt);
+    input.thr = clamp(input.thr + axis('ArrowUp', 'ArrowDown') * 0.5 * dt, 0, 1);
+    input.trim = clamp(input.trim + axis('KeyT', 'KeyY') * 0.25 * dt, -1, 1);
+    if (holdBrake && (input.thr > 0.08 || keys.has('Space'))) holdBrake = false; // parking brake lets go with power
+    input.brake = holdBrake || keys.has('Space') ? 1 : 0;
+    if (cur.out > 0) { input.e = input.a = input.r = 0; input.nz = mouse() || cur.spec.fbw ? 1 : null; fireGun = false; }
+    if (pad.brake) { holdBrake = false; input.brake = 1; }
+    input.gun = fireGun || keys.has('KeyQ') || pad.gun; input.missile = fireMissile || keys.has('KeyE') || pad.missile; input.flare = keys.has('KeyX') || pad.flare; input.cobra = (keys.has('KeyU') || pad.cobra) && cur.dim < 0.9;
+    if (cur.cob > 0) { input.nz = null; input.e = input.a = 0; }
+  }
+  const aimDir = (a, out) => out.set(Math.sin(a.h) * Math.cos(a.p), Math.sin(a.p), -Math.cos(a.h) * Math.cos(a.p));
+  // The hand trembles; the plane should not. Two soft steps take the tremble out of the aim point before the plane follows it.
+  const calm = { h: 0, p: 0, h1: 0, p1: 0, of: null, busy: 0, lh: 0, lp: 0, vh: 0, vp: 0, uh: 0, up: 0 };
+  const led = { h: 0, p: 0 };
+  function settleAim(c, dt) {
+    if (calm.of !== c || Math.abs(aim.h - calm.h) > 3.5) { calm.of = c; calm.h = calm.h1 = calm.lh = aim.h; calm.p = calm.p1 = calm.lp = aim.p; calm.vh = calm.vp = calm.uh = calm.up = calm.busy = 0; }
+    // vh, vp: how the point really moves (following a target). busy: only the tremble on top of that. Following stays exact, tremble is ignored.
+    const mh = (aim.h - calm.lh) / Math.max(dt, 1e-3), mp = (aim.p - calm.lp) / Math.max(dt, 1e-3); calm.lh = aim.h; calm.lp = aim.p;
+    const s1 = 1 - Math.exp(-dt * 4), s2 = 1 - Math.exp(-dt * 2.6);
+    calm.uh += (clamp(mh, -1.2, 1.2) - calm.uh) * s1; calm.up += (clamp(mp, -1.2, 1.2) - calm.up) * s1; calm.vh += (calm.uh - calm.vh) * s2; calm.vp += (calm.up - calm.vp) * s2;
+    const shake = Math.min(1, (Math.abs(mh - calm.uh) + Math.abs(mp - calm.up)) / 0.12);
+    calm.busy += (shake - calm.busy) * (1 - Math.exp(-dt * (shake > calm.busy ? 10 : 1.5)));
+    const wait = (c.spec.fbw ? 0.12 : 0.08) * (0.45 + 0.55 * calm.busy), k = 1 - Math.exp(-dt / wait);
+    calm.h1 += (aim.h - calm.h1) * k; calm.p1 += (aim.p - calm.p1) * k; calm.h += (calm.h1 - calm.h) * k; calm.p += (calm.p1 - calm.p) * k;
+  }
+  // Turns the aim point into stick: bank until it is above the nose, then pull. Close to it, level the wings.
+  function steer(dt, rud) {
+    const c = cur, fast = c.spec.fbw;
+    aimQ.set(c.q.x, c.q.y, c.q.z, c.q.w);
+    const tilt = aimL.set(1, 0, 0).applyQuaternion(aimQ).y;    // + = right wing up
+    // In the air A and D move the aim point sideways, a little ahead of the nose, so the plane banks into the turn. As plain
+    // rudder they would push the nose away from the point and the steering would roll the other way to get back.
+    if (rud && !c.onGround) {
+      const ahead = ((aim.h - c.hdg / DEG + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      if (ahead * rud < 0.45) aim.h += rud * 1.2 * dt;
+      rud = 0;
+    }
+    settleAim(c, dt);
+    // the smoothing lags; add back what the point has moved meanwhile
+    const late = (c.spec.fbw ? 0.24 : 0.16) * (0.45 + 0.55 * calm.busy) * (1 - 0.8 * calm.busy); led.h = calm.h + calm.vh * late; led.p = clamp(calm.p + calm.vp * late, -1.5, 1.5);
+    aimDir(led, aimV);
+    aimL.copy(aimV).applyQuaternion(aimQ.invert());
+    const x = aimL.x, y = aimL.y, off = Math.acos(clamp(-aimL.z, -1, 1));
+    if (c.onGround) {
+      trimE = 0; input.a = 0;
+      input.e = c.ias > 0.7 * c.spec.Vs0 ? clamp(y * 5, 0, 1) : 0;
+      return rud || clamp(x * 3, -1, 1);
+    }
+    if (fast) { steerFast(c, dt); return rud || (c.spec.liner ? 0 : clamp(x * 7, -0.8, 0.8) * (1 - Math.min(1, off / 0.35))); }
+    let e = y * 3.5;
+    {                                                          // without a flight computer: slow trim, damping, stall guard
+      trimE = off < 0.3 ? clamp(trimE + y * 1.5 * dt, -0.7, 0.7) : trimE * (1 - dt);
+      e += trimE - c.w.x * 0.6;
+      if (c.stall > 0.1) e = Math.min(e, 0.15 - 0.5 * c.stall);
+    }
+    const near = 1 - Math.min(1, off / 0.27);
+    input.e = clamp(e, -1, 1);
+    const roll = clamp(clamp(x * (3.4 + 2.2 * (1 - calm.busy)), -1, 1) * (1 - near) + tilt * 1.2 * near + c.w.z * 0.35, -1, 1);
+    input.a += (roll - input.a) * (1 - Math.exp(-dt * 9));
+    return clamp(x * 4, -0.45, 0.45) * near + clamp((c.beta || 0) * 2, -0.4, 0.4) * (1 - near);   // feet: point the nose when close, else keep the ball centred
+  }
+  // Planes with a flight computer: work out which way and how hard the path must bend, roll the lift there, ask for that load.
+  // The turn never asks for more than the plane's roll rate can follow, so it settles without swinging.
+  const sAcc = new THREE.Vector3(), sF = new THREE.Vector3(), sU = new THREE.Vector3(), sR = new THREE.Vector3();
+  // It steers by the flight path, not the nose: the nose sits a little above the path (below it at high speed), so every roll
+  // swings it sideways, and chasing that swing makes the plane rock. sLag brings the nose onto the point slowly instead.
+  const sLag = new THREE.Vector3(), sTmp = new THREE.Vector3();
+  let sFor = null;
+  function steerFast(c, dt) {
+    const K = c.spec, G = 9.81;
+    aimQ.set(c.q.x, c.q.y, c.q.z, c.q.w);
+    sF.set(0, 0, -1).applyQuaternion(aimQ); sU.set(0, 1, 0).applyQuaternion(aimQ); sR.set(1, 0, 0).applyQuaternion(aimQ);
+    sTmp.set(c.v.x - c.wind.x, c.v.y, c.v.z - c.wind.z);
+    if (sTmp.lengthSq() > 100) {
+      sTmp.normalize();
+      if (sFor !== c) { sFor = c; sLag.subVectors(sF, sTmp); }
+      sAcc.subVectors(sF, sTmp); sLag.lerp(sAcc, 1 - Math.exp(-0.7 * dt));
+      sF.addVectors(sTmp, sLag).normalize();
+    }
+    const off = Math.acos(clamp(aimV.dot(sF), -1, 1));
+    const still = 1 - calm.busy, quick = clamp(K.PMAX * (0.36 + 0.24 * still), 0.25, 1.35 + 0.85 * still), side = K.liner && !K.arcade ? 0.7 : K.GMAX;
+    sAcc.copy(aimV).addScaledVector(sF, -aimV.dot(sF));
+    if (sAcc.lengthSq() < 1e-8) { if (off > 1) sAcc.copy(sU); else sAcc.set(0, 0, 0); } else sAcc.normalize();
+    sAcc.multiplyScalar(Math.min(off * quick * Math.max(c.tas, 30), side * G));
+    // Small sideways corrections get a gentle bank and some rudder, or every twitch of the hand would throw the wings over.
+    const soft = off / (off + 0.03 + 0.3 * calm.busy);
+    sAcc.x *= soft; sAcc.z *= soft;
+    // The shortest way to a point far to the side leads over the top; keep the turn at the height the point asks for instead
+    sAcc.y += clamp((led.p - Math.asin(clamp(sF.y, -1, 1))) * 2.5, -1, 1) * clamp((off - 0.4) / 0.6, 0, 1) * 4.5 * G;
+    // Turn along with a moving point instead of running after it
+    const follow = 0.75 * Math.max(c.tas, 30) * (1 - 0.9 * calm.busy), ch = Math.cos(led.h), sh = Math.sin(led.h), cp = Math.cos(led.p), sp = Math.sin(led.p);
+    sAcc.x += follow * (calm.vh * ch * cp - calm.vp * sh * sp); sAcc.y += follow * calm.vp * cp; sAcc.z += follow * (calm.vh * sh * cp + calm.vp * ch * sp);
+    if (sAcc.length() > side * G) sAcc.setLength(side * G);
+    sAcc.y += G;
+    const u = sAcc.dot(sU), r = sAcc.dot(sR);
+    // Bank: near the aim point only the sideways part decides, against at least 1 g of lift. Otherwise a point slightly below the
+    // nose leaves almost no lift to steer with and the wings swing wildly. Far away the whole lift is rolled to the target.
+    const wide = clamp((off - 0.25) / 0.4, 0, 1), up = Math.max(u, 0.9 * G) * (1 - wide) + u * wide;
+    const turn = Math.atan2(r, up) * clamp(K.PMAX * (0.85 + 0.45 * still), 1.2, 3.2 + 1.7 * still) * Math.min(1, Math.hypot(up, r) / (0.7 * G));
+    input.a += (clamp(turn / K.PMAX, -0.7 - 0.3 * still, 0.7 + 0.3 * still) - input.a) * (1 - Math.exp(-dt * (10 + 8 * still)));      // eases into and out of a roll
+    input.nz = u / G;
+    input.e = clamp((input.nz - 1) / (K.GMAX - 1), -1, 1);
+  }
+
+  // ---------- cameras ----------
+  const cam = { x: 0, y: 0, z: 0 };
+  let camSnap = true, circle = 0;
+  const q = new THREE.Quaternion(), qLook = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
+  const f = new THREE.Vector3(), fs = new THREE.Vector3(0, 0, -1), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
+  const gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
+
+  function updateCamera(dt) {
+    if (mode === 'ejected') {                                    // behind and a little above the pilot
+      const E = FS.eject, d = 7 + 10 * E.open, y = E.h - look.x, p = clamp(0.16 - look.y, -1.2, 1.3);
+      cam.x = E.p.x - Math.sin(y) * Math.cos(p) * d; cam.z = E.p.z + Math.cos(y) * Math.cos(p) * d; cam.y = E.p.y + 1.5 + 3 * E.open + Math.sin(p) * d;
+      world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 1); camera.quaternion.setFromEuler(eul.set(-p, -y, 0));
+      if (Math.abs(camera.fov - 58) > 0.01) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); }
+      camSnap = true; return false;
+    }
+    q.set(S.q.x, S.q.y, S.q.z, S.q.w);
+    const cockpit = view === 1 && mode !== 'menu';
+    zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 10));
+    if (hands() && !freeLook && !keys.has('KeyB') && mode === 'fly' && view !== 2) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
+    const base = cockpit ? 68 : 58, fov = zoom < 1.002 ? base : 2 * Math.atan(Math.tan(base / 2 / DEG) / zoom) * DEG, zn = cockpit ? 0.3 : 1;
+    if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== zn) { camera.fov = fov; camera.near = zn; camera.updateProjectionMatrix(); }
+    const [far, high] = S.spec.CAM, loops = S.spec.fbw && (!S.spec.liner || S.spec.arcade), steering = mouse() && mode !== 'menu' && view !== 2;
+    if (steering) {
+      const k = camSnap ? 1 : 1 - Math.exp(-dt * 9);
+      camAim.h += (aim.h - camAim.h) * k; camAim.p += (aim.p - camAim.p) * k;
+    }
+    if (cockpit) {
+      if (steering) {                                          // turn the head a little toward the aim point
+        aimDir(camAim, t2).applyQuaternion(qLook.copy(q).invert());
+        head.x = clamp(-Math.atan2(t2.x, Math.max(0.2, -t2.z)) * 0.5, -0.9, 0.9); head.y = clamp(Math.asin(clamp(t2.y, -1, 1)) * 0.5, -0.4, 0.9);
+      } else head.x = head.y = 0;
+      t1.copy(plane.eye).applyQuaternion(q);
+      cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y; cam.z = S.p.z + t1.z;
+      camera.quaternion.copy(q).multiply(qLook.setFromEuler(eul.set(clamp(head.y + look.y, -1.25, 1.35) - 0.11, clamp(head.x + look.x, -2.9, 2.9), 0)));   // eyes a little down, so the instruments are in view
+      camSnap = false;
+      return cockpit;
+    }
+    let yaw, pitch, dist;
+    if (view === 2 || mode === 'menu') {
+      circle += dt * (mode === 'menu' ? 0.06 : 0.12);
+      yaw = circle + 2.4 + look.x; pitch = 0.14 - look.y; dist = far * (mode === 'menu' ? 1.2 : 1.6);
+    } else if (steering || loops) {
+      // Looks along the aim point (mouse), or hangs behind the plane and rolls with it (keyboard, F-16 or Arcade)
+      if (steering) qCam.setFromEuler(eul.set(camAim.p + look.y, -camAim.h + look.x, 0));
+      else if (camSnap) qCam.copy(q); else qCam.slerp(q, 1 - Math.exp(-dt * 6));
+      camera.quaternion.copy(qCam);
+      if (!steering) camera.quaternion.multiply(qLook.setFromEuler(eul.set(look.y, look.x, 0)));
+      t1.set(0, high, far).applyQuaternion(camera.quaternion);
+      cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y; cam.z = S.p.z + t1.z;
+      world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 1.2);
+      camSnap = false;
+      return cockpit;
+    } else {
+      f.set(0, 0, -1).applyQuaternion(q);
+      if (camSnap) fs.copy(f); else fs.lerp(f, 1 - Math.exp(-dt * 3.5));
+      if (fs.lengthSq() < 1e-4) fs.copy(f);
+      fs.normalize();
+      yaw = Math.atan2(-fs.x, -fs.z) + look.x;
+      pitch = 0.2 - Math.asin(clamp(fs.y, -1, 1)) * 0.7 - look.y; dist = far * 1.04;
+    }
+    pitch = clamp(pitch, -1.4, 1.4);
+    // camera sits behind: yaw 0 looks north
+    t1.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
+    cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y + 0.6; cam.z = S.p.z + t1.z;
+    world.ground(cam.x, cam.z, gnd);
+    cam.y = Math.max(cam.y, gnd.h + 1.2);
+    // In the menu the plane stands right of the text.
+    const shift = mode === 'menu' || mode === 'paused' ? -far * 0.3 : 0;
+    t2.set(S.p.x - cam.x + Math.cos(yaw) * shift, S.p.y + 0.6 - cam.y, S.p.z - cam.z - Math.sin(yaw) * shift);
+    t1.set(0, 0, 0);
+    lookM.lookAt(t1, t2, UP);
+    camera.quaternion.setFromRotationMatrix(lookM);
+    camSnap = false;
+    return cockpit;
+  }
+  const qCam = new THREE.Quaternion(), lookM = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+
+  // ---------- navigation ----------
+  function nextTarget() {
+    world.airportsNear(S.p.x, S.p.z, 35000, near);
+    if (!near.length) return;
+    const i = near.findIndex(a => a.id === target.id);
+    target = near[(i + 1) % near.length]; targetPinned = true;
+  }
+  const two = n => String(n).padStart(2, '0');
+  const bearing = (dx, dz) => (Math.atan2(dx, -dz) * DEG + 360) % 360;
+  const km = m => m < 10000 ? (m / 1000).toFixed(1) : String(Math.round(m / 1000));
+
+  // ---------- HUD: text only changes when the shown value does ----------
+  const shown = new Map();
+  function put(el, text) { if (shown.get(el) !== text) { shown.set(el, text); el.textContent = text; } }
+  const ui = {
+    spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
+    hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
+    brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
+  };
+  let hudT = 0, nearT = 0, noteUntil = 0, clock = 0, fps = 60;
+
+  function note(title, text, secs) {
+    ui.note.textContent = '';
+    const b = document.createElement('b'); b.textContent = title;
+    ui.note.append(b, text);
+    ui.note.hidden = false; noteUntil = clock + secs;
+  }
+
+  // ---------- aiming marks, drawn over the picture ----------
+  const ov = $('ov'), ovX = ov.getContext('2d');
+  const mark = { x: 0, y: 0, front: false };
+  function project(x, y, z, o) {
+    t1.set(x - FS.origin.x, y, z - FS.origin.z).applyMatrix4(camera.matrixWorldInverse);
+    o.front = t1.z < -0.5;
+    if (Math.abs(t1.z) < 0.5) t1.z = -0.5;
+    t1.applyMatrix4(camera.projectionMatrix);
+    o.x = (t1.x + 1) * innerWidth / 2; o.y = (1 - t1.y) * innerHeight / 2;
+    return o;
+  }
+  const family = () => cfg.pixel ? '"JetBrains Mono", monospace' : '"Source Serif 4", serif';
+  let warned = 0, goalsWas = '';
+  function damagePicture() {                                    // the plane from above; what is gone is red
+    const R = plane.rig, k = 84 / Math.max(R.dim.x, R.dim.z), x0 = innerWidth - 90, y0 = innerHeight - 210;
+    R.plan((x, z, size, left) => { ovX.fillStyle = left > 0.95 ? 'rgba(242,239,230,.75)' : left > 0.05 ? 'rgba(255,193,99,.9)' : 'rgba(229,83,61,.9)'; ovX.fillRect(x0 + x * k, y0 + z * k, size * k + 0.5, size * k + 0.5); });
+  }
+  function overlay(dt) {
+    const C = FS.combat, use = mode === 'fly' && (hands() || C.armed || plane.rig.broken || !!FS.missions.mark);
+    if (ov.hidden === use) ov.hidden = !use;
+    if (!use) return;
+    ovX.clearRect(0, 0, ov.width, ov.height);
+    if (view !== 2) {
+      f.set(0, 0, -1).applyQuaternion(q);
+      project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
+      if (mark.front) {                                        // where the nose points
+        ovX.strokeStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.beginPath();
+        ovX.moveTo(mark.x - 14, mark.y); ovX.lineTo(mark.x - 4, mark.y); ovX.moveTo(mark.x + 4, mark.y); ovX.lineTo(mark.x + 14, mark.y);
+        ovX.moveTo(mark.x, mark.y - 10); ovX.lineTo(mark.x, mark.y - 4); ovX.stroke();
+      }
+      if (mouse()) {                                           // where the mouse points
+        aimDir(aim, aimV); project(S.p.x + aimV.x * 1000, S.p.y + aimV.y * 1000, S.p.z + aimV.z * 1000, mark);
+        if (mark.front) { ovX.strokeStyle = 'rgba(242,239,230,.85)'; ovX.lineWidth = 1.5; ovX.beginPath(); ovX.arc(mark.x, mark.y, 20, 0, 7); ovX.stroke(); }
+      }
+    }
+    const way = FS.missions.mark;
+    if (way && view !== 2) {                                   // the place the mission wants you to go
+      const o = project(way.x, way.y, way.z, mark), d = Math.hypot(way.x - S.p.x, way.y - S.p.y, way.z - S.p.z); let x = o.x, y = o.y; const w = innerWidth, h = innerHeight;
+      if (!o.front || x < 30 || x > w - 30 || y < 60 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 60), Math.abs(ay) / (h / 2 - 110)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; }
+      ovX.strokeStyle = ovX.fillStyle = '#FFC163'; ovX.lineWidth = 2; ovX.beginPath(); ovX.moveTo(x, y - 11); ovX.lineTo(x + 11, y); ovX.lineTo(x, y + 11); ovX.lineTo(x - 11, y); ovX.closePath(); ovX.stroke();
+      ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.fillText(d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`, x, y + 27);
+    }
+    if (stickMode() && view !== 2) {                             // where the stick is
+      const cx = innerWidth / 2, cy = innerHeight / 2, R = 90; ovX.strokeStyle = 'rgba(242,239,230,.35)'; ovX.lineWidth = 1.5; ovX.strokeRect(cx - R, cy - R, 2 * R, 2 * R);
+      ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(cx + vs.x * R, cy + vs.y * R, 7, 0, 7); ovX.stroke();
+    }
+    if (plane.rig.broken) damagePicture();
+    if (cur.dmg.eyes < 0.8 && Math.random() > cur.dmg.eyes + 0.15) { ovX.clearRect(0, 0, ov.width, ov.height); return; }    // the display cuts out
+    if (C.armed) C.draw(ovX, innerWidth, innerHeight, project, S, `600 14px ${family()}`);
+    if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); }
+  }
+
+  // The controls at the side: only the keys that do something in this plane. Rebuilt when that changes.
+  let helpWas = '';
+  function helpList() {
+    const el = $('help'), K = S.spec, C = FS.combat, rows = [];
+    el.hidden = !cfg.help; el.className = cfg.mini ? 'low' : '';
+    if (!cfg.help) return;
+    const add = (key, does, when = true) => { if (when) rows.push([key, does]); };
+    const k = keyName;
+    add(k('KeyI'), 'hide this list');
+    add('Mouse', 'steer', cfg.control !== 'keys');
+    add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'throttle'); add(`${k('ArrowLeft')} / ${k('ArrowRight')}`, cfg.control === 'mouse' ? 'turn' : 'rudder');
+    add(cfg.invert ? `${k('KeyW')} / ${k('KeyS')}` : `${k('KeyS')} / ${k('KeyW')}`, 'nose up / down'); add(`${k('KeyA')} / ${k('KeyD')}`, 'bank');
+    add(k('KeyG'), 'landing gear', !!K.RETRACT); add(`${k('KeyF')} / ${k('KeyV')}`, 'flaps down / up'); add(k('Space'), S.onGround ? 'wheel brakes' : K.AB ? 'air brake' : 'wheel brakes');
+    const W = C.store, drop = W && W.K.drop, can = !!FS.arms.of(startOpts.type, true); add(k('KeyQ'), 'gun', C.armed && !!(C.plan && C.plan.gun)); add(k('KeyE'), drop ? 'drop bomb' : 'missile', C.armed && C.missiles > 0); add(k('Tab'), 'next weapon', C.armed && C.stores.filter(s => s.left).length > 1);
+    add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && (C.flares > 0 || !!(C.plan && C.plan.jam))); add(k('KeyJ'), 'call enemies', can && !C.on && !startOpts.mission || C.armed && !C.on);
+    add(k('KeyU'), 'cobra (hold)', !!K.COBRA); add(k('Backspace'), 'eject (hold)', !K.liner);
+    add(k('KeyC'), 'change view'); add(k('KeyB'), 'look around (hold)'); add(k('KeyN'), 'next airport'); add(k('KeyM'), 'map'); add(k('KeyR'), 'restart'); add(k('KeyP'), 'pause');
+    const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
+    el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
+  }
+
+  // What is on board: the chosen weapon first, then the rest
+  function weaponLine(C) {
+    const W = C.store, p = C.plan, l = []; if (!p) return '';
+    if (W && W.left) l.push(`${W.name}: ${W.left}`); for (const s of C.stores) if (s !== W && s.left) l.push(`${s.name} ${s.left}`);
+    if (p.gun) l.push(S.spec.arcade ? 'gun' : `gun ${C.rounds}`); if (p.jam) l.push(C.jamming ? 'JAMMING' : C.jamReady ? `jammer ready (${keyName('KeyX')})` : 'jammer cooling'); if (C.flares) l.push(`flares ${C.flares}`);
+    return l.join('   ');
+  }
+  function hud(dt) {
+    // The airport marker moves every frame; the rest updates 12 times a second.
+    t1.set(target.x - FS.origin.x, target.y + 15, target.z - FS.origin.z);
+    const dx = target.x - S.p.x, dz = target.z - S.p.z, dist = Math.hypot(dx, dz);
+    t1.applyMatrix4(camera.matrixWorldInverse);
+    const inFront = t1.z < -1;
+    t1.applyMatrix4(camera.projectionMatrix);
+    const on = inFront && Math.abs(t1.x) < 0.98 && Math.abs(t1.y) < 0.98 && dist > 1500;
+    if (ui.mark.hidden === on) ui.mark.hidden = !on;
+    if (on) ui.mark.style.transform = `translate(${((t1.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - t1.y) * innerHeight / 2 - 20).toFixed(1)}px)`;
+    if (!ui.note.hidden && clock > noteUntil) ui.note.hidden = true;
+
+    if ((hudT -= dt) > 0) return;
+    hudT = 1 / 12;
+    if ((nearT -= 1 / 12) <= 0) {
+      nearT = 2;
+      if (!targetPinned) { world.airportsNear(S.p.x, S.p.z, 22000, near); if (near.length) target = near[0]; }
+    }
+    put(ui.spd, String(Math.round(S.ias * KT)));
+    put(ui.spdI, `${Math.round(S.vs * FT * 60 / 50) * 50} ft/min`);
+    put(ui.alt, String(Math.round(S.alt * FT / 10) * 10));
+    put(ui.altI, S.agl < 760 ? `${Math.max(0, Math.round((S.agl - S.spec.GEAR_H) * FT))} ft above ground` : '');
+    put(ui.hdg, String(Math.round(S.hdg) % 360).padStart(3, '0') + '°');
+    const brg = bearing(dx, dz), rel = ((brg - S.hdg + 540) % 360) - 180;
+    FS.nav = { name: target.name, dist, brg, run: target.hdg, rwy: `${two(target.numA)}/${two(target.numB)}` };   // for the cockpit displays
+    const arrow = Math.abs(rel) < 6 ? 'ahead' : Math.abs(rel) > 150 ? 'behind' : `${Math.round(Math.abs(rel))}° ${rel > 0 ? 'right' : 'left'}`;
+    put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}`);
+    put(ui.mark, `${target.name} ${km(dist)} km`);
+    ui.thr.style.transform = `scaleX(${input.thr.toFixed(2)})`;
+    put(ui.thrT, Math.round(input.thr * 100) + '%');
+    put(ui.flap, ['up', 'half', 'full'][input.flap]);
+    put(ui.trim, String(Math.round(input.trim * 100)));
+    const R = plane.rig; ui.ills.hidden = !R.broken;                       // what is wrong with the plane
+    if (R.broken) put(ui.ills, [R.flames > 0 && 'FIRE: throttle to 0', ...R.inside.filter(q => q.h < 0.9).map(q => `${{ engine: 'Engine', fuel: 'Tank', controls: 'Controls', instruments: 'Instruments' }[q.kind]}${q.kind === 'engine' && R.inside.filter(x => x.kind === 'engine').length > 1 ? ' ' + (q.i + 1) : ''} ${Math.round(q.h * 100)}%`), R.tank < 0.98 && `Fuel ${Math.round(R.tank * 100)}%`, R.weak < 0.7 && 'Weak: do not pull hard'].filter(Boolean).join('\n'));
+    ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
+    ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
+    const C = FS.combat;
+    ui.arms.hidden = !C.armed; const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
+    ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
+    helpList();
+    if (C.armed) put(ui.arms, weaponLine(C) + (C.razed ? `, ${C.razed} ground target${C.razed > 1 ? 's' : ''} destroyed` : '') + (C.on ? `, health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `, health ${Math.round(C.hp)}, ${C.kills} shot down` : `, press ${keyName('KeyJ')} for enemies`));
+    const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
+    if (key !== goalsWas) {
+      goalsWas = key; const g = $('goals'); g.textContent = ''; g.hidden = !key;
+      if (key) { g.append(make('b', `${FS.missions.current.name}  ${clockText(FS.missions.time)}`)); for (const [t, c] of L) g.append(make('span', t, c)); }
+    }
+    maxG = Math.max(maxG, S.g); put(ui.gee, `${S.g.toFixed(1)} g, most ${maxG.toFixed(1)}`);
+    const warn = S.crashed ? '' : S.out > 0 ? 'BLACKOUT' : S.dim > 0.35 ? 'TOO MANY G: ease off' : plane.rig.weak < 0.35 && S.g > 2.5 ? 'WING DAMAGED: pull gently' : C.incoming < 9000 ? `MISSILE ${(C.incoming / 1000).toFixed(1)} km: turn hard, press ${keyName('KeyX')}` : S.stall > 0.5 && !S.onGround ? 'STALL: nose down, add power' : C.threat ? C.threat
+      : S.ias > S.spec.Vne ? 'TOO FAST' : S.gearPos < 0.9 && !S.onGround && S.agl < 120 && S.vs < -1 && S.ias < S.spec.VGEAR ? `GEAR IS UP: press ${keyName('KeyG')}` : S.flapPos > 0.1 && S.ias > S.spec.Vfe ? 'Flaps up: too fast' : '';
+    ui.warn.hidden = !warn; put(ui.warn, warn);
+    if (!ui.stats.hidden) {
+      const i = renderer.info.render;
+      put(ui.stats, `${Math.round(fps)} fps, scale ${renderer.getPixelRatio().toFixed(2)}\n${i.calls} draws, ${(i.triangles / 1000).toFixed(0)}k triangles`);
+    }
+  }
+
+  // ---------- map ----------
+  FS.map.create({ world, seed: seedText, mini: $('mini'), big: $('atlasC'), info: $('atlasI'), font: () => family(), target: () => target, setTarget: a => { target = a; targetPinned = true; } });
+  $('atlasT').textContent = `Map of ${seedText}`;
+  function openMap() {                                     // the flight waits while you read the map
+    if (mode !== 'fly') return;
+    mode = 'map'; keys.clear(); dragging = fireGun = fireMissile = false;
+    if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend();
+    FS.map.open(S); $('atlas').hidden = false; $('hud').hidden = true;
+  }
+  function closeMap() { FS.map.close(); $('atlas').hidden = true; resume(); }
+  $('atlasX').onclick = closeMap; $('atlasMe').onclick = () => FS.map.centre(S);
+  $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
+
+  // ---------- logbook: medals and totals, kept in the browser ----------
+  const book = { medals: {}, flights: 0, seconds: 0, km: 0, landings: 0, best: 0, kills: 0, razed: 0, broken: 0, topG: 1 };
+  try { const b = JSON.parse(localStorage.getItem('flight-sim-log') || '{}'); for (const k in book) if (k === 'medals') { if (b.medals && typeof b.medals === 'object') for (const m of FS.missions.LIST) { const x = b.medals[m.id]; if (x && ['Gold', 'Silver', 'Bronze'].includes(x.medal)) book.medals[m.id] = { medal: x.medal, why: String(x.why || '').slice(0, 60) }; } } else if (Number.isFinite(b[k])) book[k] = b[k]; } catch (e) { /* broken: start a new one */ }
+  const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
+  addEventListener('pagehide', saveBook);
+
+  // ---------- menu ----------
+  const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const { GROUPS, ABOUT } = FS.hangar, nameOf = k => F.SPECS[k][0].name;
+  let group = '', page = 'home', mission = FS.missions.LIST[0], cat = mission.cat;
+  function show(p) {
+    page = p; for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
+    for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+  }
+  for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
+  function drawKeys() {
+    const B = $('binds'); B.textContent = '';
+    for (const [title, list] of ACTIONS) {
+      const d = make('dl'); d.className = 'keys'; B.append(make('h2', title), d);
+      for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press a key' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : does)); }
+    }
+  }
+  $('keysBack').onclick = () => { cfg.binds = {}; rebind(); save(); drawKeys(); };
+  const kts = v => Math.round(v * KT / 5) * 5;
+  function foot() {
+    const k = cur ? startOpts.type : cfg.plane, K = F.SPECS[k][0], e = $('foot'); e.textContent = '';
+    e.append(make('b', K.name)); for (const t of [`${K.M.toLocaleString('en')} kg`, `span ${K.B} m`, `lifts off at ${kts(K.VR)} kt`, `stalls at ${kts(K.Vs1)} kt`, `up to ${K.fbw ? K.GMAX : 4} g`]) e.append(make('span', t));
+  }
+  const canFly = () => compiled;
+  function ready() { for (const b of menu.querySelectorAll('.tile, .go')) b.disabled = !canFly(); $('bGo').disabled = !canFly(); }
+
+  // Instant action
+  const QUICK = [
+    ['Take off', () => `${nameOf(cfg.plane)}, lined up on the runway.`, () => fly(withPlane(runwayStart()))],
+    ['Land', () => `${nameOf(cfg.plane)}, three kilometres before the runway.`, () => fly(withPlane({ airport: started ? target : home, mode: 'final' }))],
+    ['Dogfight', () => `${nameOf(withPlane(dogStart).type)} against wave after wave of enemies.`, () => fly(withPlane(dogStart))],
+    ['Guns only', () => 'Eurofighter, one enemy at a time, no missiles.', () => flyMission(FS.missions.byId('f-duel'))],
+    ['Heavy arrival', () => 'Boeing 747 on approach at sunset.', () => flyMission(FS.missions.byId('a-heavy'))],
+    ['Ring race', () => 'Sport plane, twelve rings, one clock.', () => flyMission(FS.missions.byId('c-rings'))],
+    ['No engines', () => 'A320 at 9,000 feet, and it has gone quiet.', () => flyMission(FS.missions.byId('a-glide'))],
+    ['Radar hunt', () => 'F-16 against a radar missile site: go in low.', () => flyMission(FS.missions.byId('g-radar'))],
+    ['Under the radar', () => 'F-16, twelve kilometres just above the ground.', () => flyMission(FS.missions.byId('f-low'))],
+    ['Surprise me', () => 'Any mission from the library.', () => flyMission(FS.missions.LIST[Math.floor(Math.random() * FS.missions.LIST.length)])],
+  ];
+  function drawQuick() { const q = $('quick'); q.textContent = ''; for (const [t, d, go] of QUICK) { const b = make('button', undefined, 'tile'); b.append(make('b', t), make('span', d())); b.onclick = go; b.disabled = !canFly(); q.append(b); } }
+
+  // Missions
+  function drawMissions() {
+    const c = $('cats'), l = $('mList'); c.textContent = l.textContent = '';
+    for (const k of FS.missions.cats) { const b = make('button', k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === cat)); b.onclick = () => { cat = k; mission = FS.missions.LIST.find(m => m.cat === k); drawMissions(); }; c.append(b); }
+    for (const m of FS.missions.LIST) if (m.cat === cat) { const b = make('button'); b.append(make('span', m.name), make('i', book.medals[m.id] ? book.medals[m.id].medal : '')); if (m === mission) b.setAttribute('aria-current', 'true'); b.onclick = () => { mission = m; drawMissions(); }; l.append(b); }
+    const B = $('mBrief'), m = mission; B.textContent = '';
+    B.append(make('h2', m.name), make('p', `${nameOf(m.plane)}, ${m.hour < 9 ? 'early morning' : m.hour < 15 ? 'daytime' : m.hour < 18 ? 'afternoon' : m.hour < 20 ? 'sunset' : 'night'}. ${words(m.text)}`));
+    const medal = m.sink ? `Gold: touch down at under ${Math.round(m.sink[0] * FT * 60)} ft/min. Silver: under ${Math.round(m.sink[1] * FT * 60)}.` : m.par ? `Gold: under ${clockText(m.par[0])}. Silver: under ${clockText(m.par[1])}.` : 'Gold: bring the plane back without a scratch.';
+    B.append(make('p', medal)); const got = book.medals[m.id]; if (got) B.append(make('p', `Your best: ${got.medal}, ${got.why}.`));
+    const b = make('button', 'Fly this mission', 'go'); b.disabled = !canFly(); b.onclick = () => flyMission(m); B.append(b);
+  }
+  const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  // Free flight
+  const ports = [];
+  function drawFree() {
+    const K = F.SPECS[cfg.plane][0]; $('freeP').textContent = `You fly the ${K.name}. Choose another plane in the hangar. Lift off at ${kts(K.VR)} knots.`;
+    const sel = $('port'), was = sel.value; sel.textContent = ''; world.airportsNear(home.x, home.z, 40000, ports);
+    const list = ports.filter(a => !K.liner || a.paved && a.L >= 1000).slice(0, 14); if (!list.length) list.push(field());
+    for (const a of list) { const e = make('option', `${a.name}, ${a.L} m${a.paved ? '' : ' grass'}`); e.value = a.id; sel.append(e); }
+    const f0 = field(); sel.value = list.some(a => a.id === was) ? was : f0.id; if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+  }
+  $('bFree').onclick = () => { const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); };
+
+  // Hangar: choosing a plane shows it behind the menu at once
+  function setPlane(k) {
+    cfg.plane = k; save();
+    if (!started) resetFlight(withPlane(runwayStart()));
+    drawHangar(); drawQuick(); foot();
+  }
+  function drawHangar() {
+    const l = $('hList'), B = $('hSpec'), K = F.SPECS[cfg.plane][0]; l.textContent = B.textContent = '';
+    const T = $('hTabs'); T.textContent = ''; if (!GROUPS.some(x => x[0] === group)) group = GROUPS.find(x => x[1].includes(cfg.plane))[0];
+    for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; drawHangar(); }; T.append(b); }
+    for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
+    const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane]))); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));
+    const push = K.jet ? (K.TAB || K.TMIL) / (K.M * 9.81) : K.TS / (K.M * 9.81), rows = [['Power for its weight', push / 1.5, push.toFixed(2)], ['Speed limit', K.Vne / 470, `${kts(K.Vne)} kt`], ['Slowest speed', K.Vs0 / 80, `${kts(K.Vs0)} kt`], ['Load limit', (K.fbw ? K.GMAX : 4) / 9, `${K.fbw ? K.GMAX : 4} g`], ['Wingspan', K.B / 80, `${K.B} m`], ['Weight', Math.cbrt(K.M) / Math.cbrt(450000), `${K.M.toLocaleString('en')} kg`]];
+    const g = make('div', undefined, 'spec'); for (const [n, v, t] of rows) { const bar = make('div'), i = make('i'); i.style.width = `${clamp(v, 0.02, 1) * 100}%`; bar.append(i); g.append(make('span', n), bar, make('span', t)); } B.append(g);
+    if (started) B.append(make('p', 'Your current flight keeps its plane. The next one uses this.'));
+    const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => fly(withPlane(runwayStart())); B.append(b);
+  }
+
+  // Logbook
+  function drawLog() {
+    const s = $('logS'), l = $('logM'); s.textContent = l.textContent = '';
+    for (const [v, n] of [[`${(book.seconds / 3600).toFixed(1)} h`, 'in the air'], [book.flights, 'flights'], [`${Math.round(book.km).toLocaleString('en')} km`, 'flown'], [book.landings, 'landings'], [book.best ? `${Math.round(book.best * FT * 60)} ft/min` : 'none yet', 'softest landing'], [book.kills, 'enemies shot down'], [book.razed, 'ground targets destroyed'], [book.broken, 'buildings wrecked'], [`${book.topG.toFixed(1)} g`, 'highest load']]) { const d = make('div'); d.append(make('b', String(v)), make('span', n)); s.append(d); }
+    const won = FS.missions.LIST.filter(m => book.medals[m.id]);
+    if (!won.length) l.append(make('p', 'No medals yet. Finish a mission to earn your first one.'));
+    for (const m of won) { const b = make('button'); b.append(make('span', m.name), make('i', `${book.medals[m.id].medal}, ${book.medals[m.id].why}`)); b.onclick = () => { mission = m; cat = m.cat; show('missions'); }; l.append(b); }
+  }
+  let sure = false;
+  $('bClear').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Really clear everything?'; setTimeout(() => { sure = false; e.target.textContent = 'Clear the logbook'; }, 4000); return; } sure = false; e.target.textContent = 'Clear the logbook'; book.medals = {}; book.flights = book.seconds = book.km = book.landings = book.best = book.kills = book.razed = book.broken = 0; book.topG = 1; saveBook(); drawLog(); };
+
+  // Options
+  $('seed').value = seedText; $('hour').value = String(cfg.hour); if ($('hour').selectedIndex < 0) $('hour').value = '16.5'; $('where').textContent = `World: ${seedText}`;
+  $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
+  $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
+  $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };
+  // Music needs a click or key first, so the first one anywhere on the page starts it.
+  $('music').value = cfg.music; FS.music.volume(cfg.music); $('musicBox').hidden = !FS.music.has;
+  $('music').oninput = e => { cfg.music = +e.target.value; FS.music.volume(cfg.music); FS.music.begin(); save(); };
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => FS.music.begin());
+  document.addEventListener('visibilitychange', () => FS.music.hush(document.hidden));
+  menu.addEventListener('click', e => { if (e.target.closest('button')) FS.sound.click(); });
+  if (FS.music.has) { $('credit').hidden = false; $('credit').textContent = `Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons By Attribution 4.0, creativecommons.org/licenses/by/4.0: ${FS.music.titles.join(', ')}.`; }
+  $('sens').value = cfg.sens; $('sens').oninput = e => { cfg.sens = +e.target.value; save(); };
+  $('aa').checked = cfg.aa; FS.combat.flak = cfg.aa;
+  $('aa').onchange = e => { cfg.aa = FS.combat.flak = e.target.checked; save(); };
+  $('roam').checked = cfg.roam; FS.combat.roam = cfg.roam;
+  $('roam').onchange = e => { cfg.roam = FS.combat.roam = e.target.checked; save(); };
+  // Pixel mode: draw at 1/N of the screen's pixels and enlarge without smoothing.
+  const setPixel = () => {
+    document.body.classList.toggle('pixel', !!cfg.pixel);
+    newRatio = cfg.pixel ? (window.devicePixelRatio || 1) / cfg.pixel : FS.perf.ratio;
+  };
+  $('pixel').value = String(cfg.pixel);
+  $('pixel').onchange = e => { cfg.pixel = +e.target.value; save(); setPixel(); };
+  const seedGo = () => { const s = $('seed').value.trim(); if (s) loadSeed(s); };
+  $('bSeed').onclick = seedGo;
+  $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') seedGo(); });
+  $('bRand').onclick = () => loadSeed(randomSeed());
+  $('hour').onchange = e => { cfg.hour = +e.target.value; FS.sky.setHour(cfg.hour); save(); };
+  $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
+  $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
+  $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
+  $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
+
+  // ---------- flights, missions, pause ----------
+  function openMenu(state, title, text, go) {                 // over a flight: pause, or the result of a mission
+    menu.hidden = false; $('state').textContent = state; $('homeT').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
+    $('bAgain').hidden = $('bQuit').hidden = false; $('reloadNote').hidden = false; drawQuick(); show('home'); $('bGo').focus();
+  }
+  function freeze() { pausedAt = performance.now(); keys.clear(); dragging = fireGun = fireMissile = freeLook = false; if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend(); }
+  function pause() {
+    if (mode !== 'fly') return;
+    mode = 'paused'; freeze(); const m = FS.missions.current;
+    openMenu('Paused', 'Paused', m && FS.missions.on ? `Mission: ${m.name}. ${words(m.text)}` : 'Press P or Continue to go on.', 'Continue');
+  }
+  function resume() { mode = 'fly'; menu.hidden = true; $('hud').hidden = false; canvas.focus(); FS.sound.start(); grab(); }
+  function fly(opts) {
+    FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); FS.sky.setHour(m.hour); } else FS.sky.setHour(cfg.hour);
+    resetFlight(opts); started = true; book.flights++; saveBook(); doneAt = 0;
+    if (opts.mission) { const m = FS.missions.byId(opts.mission); FS.missions.begin(m, cur, opts.airport); prev.dmg = S.dmg = cur.dmg; note(m.name, words(m.text), 7); }
+    resume();
+  }
+  function flyMission(m) { mission = m; cat = m.cat; fly(Object.assign(FS.missions.opening(m, fieldFor), { arcade: cfg.mode === 'arcade' })); }
+  let doneAt = 0, result = null;
+  FS.missions.create({ world, scene, rig: () => plane.rig, setTarget: a => { target = a; targetPinned = true; }, say: note, ding: last => { FS.sound.beep(last ? 1320 : 990, 0.12); },
+    done(m, medal, why) {
+      const rank = { Gold: 3, Silver: 2, Bronze: 1 }, had = book.medals[m.id]; const better = !had || rank[medal] > rank[had.medal] || rank[medal] === rank[had.medal];
+      if (better) book.medals[m.id] = { medal, why }; saveBook(); FS.sound.beep(1568, 0.35); note(`${medal}: ${m.name}`, why, 6); result = { m, medal, why }; doneAt = clock + 5;
+    } });
+  function missionOver() {                                    // a few seconds after the last step
+    doneAt = 0; if (mode !== 'fly') return; mode = 'paused'; freeze(); const L = FS.missions.LIST, n = L[(L.indexOf(result.m) + 1) % L.length]; mission = n; cat = n.cat;
+    openMenu('Mission complete', `${result.medal} medal`, `${result.m.name}: ${result.why}. Next in the library: ${n.name}.`, 'Keep flying');
+  }
+  $('bGo').onclick = () => { if (mode === 'paused') resume(); else fly(withPlane(runwayStart())); };
+  $('bAgain').onclick = () => again();
+  function again() { const m = startOpts.mission; if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
+  $('bQuit').onclick = () => {
+    FS.missions.end(); started = false; mode = 'menu'; $('hud').hidden = $('mini').hidden = $('ov').hidden = true; FS.sky.setHour(cfg.hour); resetFlight(withPlane(runwayStart()));
+    $('state').textContent = 'Ready'; $('bGo').textContent = 'Take off'; $('bAgain').hidden = $('bQuit').hidden = $('reloadNote').hidden = true; $('homeT').textContent = 'Instant action'; $('homeP').textContent = 'Pick one and you are flying a moment later.'; drawQuick(); show('home');
+  };
+  drawQuick();
+
+  // ---------- size ----------
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    if (!w || !h) return; // minimised: a zero size gives a NaN camera
+    renderer.setSize(w, h, false);
+    ov.width = w; ov.height = h;
+    if (cfg.pixel) setPixel();
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize);
+
+  // ---------- loop ----------
+  function crashedNow() {
+    mode = 'crashed'; keys.clear(); fireGun = fireMissile = false;
+    const arcade = S.spec.arcade;
+    // At speed the plane goes to pieces; a gentle mishap leaves it standing
+    if (FS.combat.armed || Math.hypot(speedWas.x, speedWas.y, speedWas.z) > 18) {
+      plane.group.position.set(S.p.x - FS.origin.x, S.p.y, S.p.z - FS.origin.z); plane.group.quaternion.set(S.q.x, S.q.y, S.q.z, S.q.w);
+      plane.rig.shatter({ x: speedWas.x * 0.55, y: Math.abs(speedWas.y) * 0.25, z: speedWas.z * 0.55 }, null); FS.combat.crashAt(S.p, S.spec.M, Math.hypot(speedWas.x, speedWas.y, speedWas.z));
+    }
+    const failed = FS.missions.on; if (failed) FS.missions.failed();
+    back = !failed ? arcade ? 2.5 : 4 : 0; doneAt = 0; saveBook();
+    note(failed ? 'Mission failed' : 'Crashed', S.crashed + (back ? '. Back in the air in a moment.' : `. Press ${keyName('KeyR')} to try again.`), 1e9);
+  }
+  // ---------- leaving the plane ----------
+  let ejectT = 0; const alone = {};
+  function eject() {
+    const K = cur.spec, jet = !!K.jet && !K.liner;
+    if (K.liner) { note('No ejection seat', 'Airliners have none. Find a flat place to land.', 4); return; }
+    if (cur.onGround && !jet) { note('On the ground', 'Stop the plane first.', 3); return; }
+    const failed = FS.missions.on; if (failed) FS.missions.failed();
+    FS.eject.start(cur, plane, jet); plane.empty = true; mode = 'ejected'; doneAt = 0; keys.clear(); fireGun = fireMissile = freeLook = false; look.x = look.y = 0; $('hud').className = 'out'; ov.hidden = true;
+    input.e = input.r = 0; input.a = 0.05; input.nz = K.fbw ? 1 : null; input.gun = input.missile = input.flare = input.cobra = false; input.brake = 0;
+    FS.sound.whoosh(1); FS.sound.crunch(); note(jet ? 'Ejected' : 'Bailed out', failed ? 'Mission failed' : '', 3); saveBook();
+  }
+  function ejected(dt) {
+    if (!cur.crashed) {                                          // the plane flies on without you
+      acc += dt; let n = 0; speedWas.x = cur.v.x; speedWas.y = cur.v.y; speedWas.z = cur.v.z;
+      while (acc >= H && n++ < 14) { F.copy(cur, prev); F.step(cur, input, world); acc -= H; } if (acc >= H) acc = 0;
+      F.lerp(prev, cur, acc / H, S); plane.rig.trail(dt, FS.combat.puff, cur.v); plane.rig.news.length = 0;
+      if (cur.crashed) { F.copy(cur, S); plane.group.position.set(S.p.x - FS.origin.x, S.p.y, S.p.z - FS.origin.z); plane.rig.shatter({ x: speedWas.x * 0.5, y: Math.abs(speedWas.y) * 0.25, z: speedWas.z * 0.5 }, null); FS.combat.crashAt(S.p); }
+    }
+    FS.combat.update(dt, cur, input, true); clock += dt; if (clock > noteUntil) ui.note.hidden = true;
+    const e = FS.eject.update(dt, axis('KeyD', 'KeyA') || axis('ArrowRight', 'ArrowLeft'), axis('KeyW', 'KeyS') || axis('ArrowUp', 'ArrowDown'), FS.combat.puff);
+    if (e === 'chute') { FS.sound.thud(); note('Parachute open', 'A and D turn, W and S change the glide', 5); }
+    else if (e) note({ land: 'Safely down', water: 'Down in the water', fell: 'The parachute had no time to open' }[e], (e === 'fell' ? 'Eject earlier next time.' : 'The rescue team is on its way.') + ` Press ${keyName('KeyR')} to fly again.`, 1e9);
+  }
+
+  function landed(l) {
+    FS.missions.landed(l); book.landings++; if (l.airport && (!book.best || l.sink < book.best)) book.best = l.sink;
+    note(l.grade, `${Math.round(l.sink * FT * 60)} ft/min${Number.isFinite(l.centre) ? `, ${Math.abs(l.centre).toFixed(0)} m from the centreline` : ''}${l.airport ? `, ${l.airport.name || l.airport}` : ''}`, 8);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (failed) return;
+    if (newRatio) { renderer.setPixelRatio(newRatio); newRatio = 0; } // before drawing: a resize empties the canvas
+    const dt = Math.min(Math.max(0, (now - last) / 1000), 0.1);
+    last = now;
+    if (dt > 0) fps += (1 / dt - fps) * 0.05;
+    FS.perf.begin(now);
+    if (started) readPad(dt);
+    if (mode === 'fly' && settle > 0) { // hold the plane still until the ground under it is there
+      settle -= dt; waited++;
+      if (waited > 2 && FS.terrain.ready >= 1) settle = 0;
+    } else if (mode === 'fly') {
+      waited = 0;
+      clock += dt; acc += dt; speedWas.x = cur.v.x; speedWas.y = cur.v.y; speedWas.z = cur.v.z;
+      readInput(dt);
+      if (keys.has('Backspace')) { if ((ejectT += dt) > 0.6) { ejectT = -1e9; eject(); } } else ejectT = 0;
+      let n = 0;
+      while (acc >= H && n++ < 14) { F.copy(cur, prev); F.step(cur, input, world); acc -= H; }
+      if (acc >= H) acc = 0;
+      F.lerp(prev, cur, acc / H, S);
+      FS.map.explore(dt, cur);
+      FS.missions.update(dt, cur);
+      if (doneAt && clock > doneAt) missionOver();
+      if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
+      if (FS.combat.razed > razedWas) book.razed += FS.combat.razed - razedWas; razedWas = FS.combat.razed; if (FS.ground.broken > brokenWas) book.broken += FS.ground.broken - brokenWas; brokenWas = FS.ground.broken;
+      FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15);
+      upFor = cur.onGround ? 0 : upFor + dt; wasDown = cur.onGround;
+      plane.rig.throttle = input.thr; plane.rig.trail(dt, FS.combat.puff, cur.v); for (const e of FS.combat.enemies) if (e.alive && e.body) e.body.rig.trail(dt, FS.combat.puff, e.v);
+      while (plane.rig.news.length) { const n = plane.rig.news.shift(); note(n[0], n[1], n[2] ? 5 : 3.5); FS.sound.beep(n[2] ? 700 : 520, n[2] ? 0.5 : 0.2); }
+      const shot = FS.combat.update(dt, cur, input, true);
+      if (shot && !cur.crashed) { F.crash(cur, shot); F.copy(cur, S); }
+      if (cur.crashed) crashedNow();
+      else if (cur.landing && cur.landing.id !== landingSeen) { landingSeen = cur.landing.id; landed(cur.landing); }
+    }
+    if (mode === 'ejected') ejected(dt);
+    if (mode === 'crashed') {
+      FS.combat.update(dt, cur, input, true);
+      if (back > 0 && (back -= dt) <= 0) {
+        resetFlight(Object.assign({}, startOpts, { airport: null, mode: 'air', x: cur.p.x, z: cur.p.z, hdg: cur.hdg }), true);
+        mode = 'fly';
+      }
+    } else if (mode !== 'fly' && mode !== 'ejected' || settle > 0) FS.combat.update(0, cur, input, false);
+    while (FS.combat.events.length) { const e = FS.combat.events.shift(); note(e[0], e[1], 3); }
+    const shownDt = mode === 'paused' || mode === 'map' ? 0 : dt;
+    const cockpit = updateCamera(dt);
+    if (Math.abs(cam.x - FS.origin.x) > 4096 || Math.abs(cam.z - FS.origin.z) > 4096) {
+      FS.origin.x = Math.round(cam.x / 4096) * 4096; FS.origin.z = Math.round(cam.z / 4096) * 4096;
+    }
+    camera.position.set(cam.x - FS.origin.x, cam.y, cam.z - FS.origin.z);
+    camera.updateMatrixWorld();
+    FS.terrain.update(cam, S, camera);
+    FS.airports.update(cam, S, shownDt);
+    FS.ground.update(cam, S, shownDt, camera);
+    plane.update(S, shownDt, cockpit);
+    FS.combat.scale(renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
+    FS.sky.setLanding(light, S);
+    FS.sky.update(shownDt, cam, S, camera);
+    if (mode === 'ejected') FS.sound.update(Object.assign(alone, S, { eng: 0, thr: 0, rpm: 0, ias: FS.eject.v.length(), brake: 0, dim: 0, onGround: false, stall: 0, tas: 0 }), shownDt, false);
+    if (mode === 'fly' || mode === 'crashed') { FS.sound.update(S, shownDt, cockpit); if (mode === 'crashed') clock += dt; }
+    FS.music.update(dt, (mode === 'fly' || mode === 'crashed') && (FS.combat.on || FS.combat.foes) ? 'fight' : 'calm', mode === 'menu' || mode === 'paused' || mode === 'map');
+    // Out cold: all black. Then the eyes open, fall shut, open again, with ringing ears
+    const cold = mode === 'fly' && cur.out > 0; if (cold) wakeT = 2.6; else if (wasCold && mode === 'fly') FS.sound.ringing(); wasCold = cold; if (!cold && mode === 'fly') wakeT = Math.max(0, wakeT - dt); else if (mode !== 'fly' && mode !== 'paused') wakeT = 0;
+    const w = 2.6 - wakeT, shut = cold ? 1 : wakeT <= 0 ? 0 : clamp(w < 0.35 ? 1 - w * 2.2 : w < 0.6 ? 0.23 + (w - 0.35) * 3.1 : w < 1.05 ? 1 - (w - 0.6) * 1.9 : w < 1.25 ? 0.15 + (w - 1.05) * 4 : 0.95 - (w - 1.25) * 1.2, 0, 1), L = $('lids'); if (L.hidden !== shut <= 0) L.hidden = shut <= 0; if (shut > 0) L.style.opacity = shut.toFixed(2);
+    const dark = S.crashed || mode === 'menu' || mode === 'ejected' ? 0 : clamp((S.dim - 0.12) / 0.88, 0, 1);
+    if (dark !== dimWas) { dimWas = dark; canvas.style.filter = dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '';  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
+    if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed'); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
+    FS.sky.render(renderer, scene, camera);
+    FS.perf.end();
+
+    if (!compiled) loading(); else if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
+  }
+
+  let wakeT = 0, wasCold = false;
+  let dimWas = 0, warmDone = false, warmTick = 0;
+  let compiling = false;
+  function loading() {
+    const r = FS.terrain.ready;
+    if (r < 1) { put($('bGo'), `Loading ${Math.floor(r * 100)}%`); put($('state'), 'Building the world'); return; }
+    if (compiling) return;
+    compiling = true;
+    put($('bGo'), 'Preparing'); put($('state'), 'Preparing graphics');
+    const done = () => { compiled = true; $('bGo').textContent = 'Take off'; $('state').textContent = 'Ready'; ready(); if (page !== 'home') show(page); $('bGo').focus(); };
+    Promise.resolve().then(() => FS.sky.compile(renderer, scene, camera)).then(done, done);
+  }
+
+  // the real plane models are unpacked first, a fraction of a second
+  FS.models.load().then(() => {
+    show('home');
+    resetFlight(); foot();
+    FS.perf.apply = r => { if (!cfg.pixel) newRatio = r; };
+    setPixel();
+    renderer.setPixelRatio(newRatio);
+    resize();
+    requestAnimationFrame(t => { last = t; frame(t); });
+  }).catch(e => setTimeout(() => { throw e; }));                  // out of the promise, so that it shows in the red box
+})();

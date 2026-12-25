@@ -1,0 +1,11 @@
+{
+  "songs": [
+    { "file": "Carefree.mp3", "title": "Carefree", "mood": "calm" },
+    { "file": "Voxel Revolution.mp3", "title": "Voxel Revolution", "mood": "calm" },
+    { "file": "Floating Cities.mp3", "title": "Floating Cities", "mood": "calm" },
+    { "file": "Exhilarate.mp3", "title": "Exhilarate", "mood": "fight" },
+    { "file": "Movement Proposition.mp3", "title": "Movement Proposition", "mood": "fight" },
+    { "file": "Volatile Reaction.mp3", "title": "Volatile Reaction", "mood": "fight" }
+  ],
+  "sfx": { "boom": "Chunky Explosion.mp3", "far": "muffled distant explosion.ogg", "missile": "missile launch.ogg", "launch": "l.mp3", "gun": "ak47.ogg", "jet": "rocket_engine.001.wav" }
+}

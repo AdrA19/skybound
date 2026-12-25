@@ -1,0 +1,220 @@
+// Sound effects (recordings from vendor/audio, each with a made-in-code stand-in) and the music player.
+(function () {
+  'use strict';
+  let ctx = null, master, noise, volume = 0.6, wasCrashed = false, wasGround = true, air = 0, lastGear = 1, lastFlap = 0;
+  const N = {}, clips = {};                              // running loops, decoded recordings
+  const ok = (v, d) => Number.isFinite(v) ? v : d;       // AudioParam throws on NaN
+  const set = (p, v, tc) => p.setTargetAtTime(ok(v, 0), ctx.currentTime, tc || 0.05);
+  const ready = () => ctx && ctx.state === 'running';
+  const LIST = JSON.parse(document.getElementById('audio-list').textContent || '{"songs":[],"sfx":[]}');
+  function bytes(id) {                                   // recordings sit in the page as base64 text
+    const el = document.getElementById(id), s = atob(el.textContent), a = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    el.remove();
+    return a;
+  }
+
+  // ---------- set-up ----------
+  function osc(type, to, gain) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; g.gain.value = gain; o.connect(g).connect(to); o.start();
+    return { f: o.frequency, g: g.gain };
+  }
+  function hiss(type, freq, q) {
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noise; src.loop = true; f.type = type; f.frequency.value = freq; if (q) f.Q.value = q; g.gain.value = 0;
+    src.connect(f).connect(g).connect(master); src.start(0, Math.random());
+    return { f: f.frequency, g: g.gain, node: g };
+  }
+  function start() {                                     // only from a click or key press
+    if (ctx) { ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { ctx = new AC(); } catch (e) { ctx = null; return; }
+    const comp = ctx.createDynamicsCompressor();
+    master = ctx.createGain(); master.gain.value = volume;
+    N.ears = ctx.createBiquadFilter(); N.ears.type = 'lowpass'; N.ears.frequency.value = 20000;                    // hearing fades before sight does
+    master.connect(N.ears).connect(comp).connect(ctx.destination);
+    N.breath = null;
+    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    // Propeller: blade beat with overtones, a second engine slightly off, and air chopped by the blades
+    N.low = ctx.createBiquadFilter(); N.low.type = 'lowpass'; N.low.Q.value = 0.9;
+    N.eng = ctx.createGain(); N.eng.gain.value = 0; N.low.connect(N.eng).connect(master);
+    N.a = osc('sawtooth', N.low, 0.5); N.b = osc('sawtooth', N.low, 0.35); N.c = osc('triangle', N.low, 0.7);
+    N.chop = hiss('bandpass', 700, 0.7);
+    N.chopDepth = osc('sine', N.chop.node.gain, 0);
+    // Jet: rumble (replaced by the recording when there is one), turbine whine, afterburner
+    N.rumble = hiss('lowpass', 500); N.burn = hiss('lowpass', 180);
+    N.whine = osc('sine', master, 0); N.whine2 = osc('triangle', master, 0);
+    N.wind = hiss('bandpass', 500); N.roll = hiss('lowpass', 140); N.stall = hiss('lowpass', 60);
+    N.breath = hiss('bandpass', 850, 1.2);
+    N.motor = osc('sawtooth', master, 0); N.motor.f.value = 210;
+    const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 900; hf.connect(master);
+    N.horn = osc('square', hf, 0); N.horn.f.value = 430;
+
+    for (const name of LIST.sfx) {
+      ctx.decodeAudioData(bytes('sfx-' + name).buffer).then(b => {
+        clips[name] = { b, at: loudStart(b) };
+        if (name === 'jet') {
+          const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+          s.buffer = b; s.loop = true; f.type = 'lowpass'; g.gain.value = 0;
+          s.connect(f).connect(g).connect(master); s.start();
+          N.jet = { rate: s.playbackRate, f: f.frequency, g: g.gain };
+        }
+      }).catch(e => console.warn('sound ' + name + ' could not be read', e));
+    }
+  }
+  function loudStart(b) {                                // seconds of silence before the sound begins
+    const d = b.getChannelData(0); let max = 0;
+    for (let i = 0; i < d.length; i += 8) max = Math.max(max, Math.abs(d[i]));
+    for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > max * 0.25) return Math.max(0, i / b.sampleRate - 0.004);
+    return 0;
+  }
+
+  // ---------- one-off sounds ----------
+  function clip(name, vol, rate, len) {
+    const c = clips[name];
+    if (!c) return false;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+    s.buffer = c.b; s.playbackRate.value = rate || 1; g.gain.value = vol;
+    if (len) { g.gain.setValueAtTime(vol, t + len * 0.5); g.gain.linearRampToValueAtTime(0, t + len); }
+    s.connect(g).connect(master); s.start(t, c.at); if (len) s.stop(t + len);
+    return true;
+  }
+  function burst(freq, len, vol, type, to) {             // noise through a filter that can slide to another pitch
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    s.buffer = noise; s.loop = true; f.type = type || 'bandpass'; f.frequency.setValueAtTime(freq, t);
+    if (to) f.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + len);
+  }
+  function tone(type, f0, f1, len, vol, wait) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + (wait || 0);
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    o.connect(g).connect(master); o.start(t); o.stop(t + len + 0.02);
+  }
+  const wide = (a, b) => a + (b - a) * Math.random();
+  let shots = 0, clock = 0, pulse = 0, crunched = 0, thumped = 0;
+
+  // ---------- every frame ----------
+  function update(S, dt, cockpit) {
+    if (!ready()) return;
+    const K = S.spec, jet = K.jet, live = S.crashed ? 0 : 1, inside = cockpit ? 0.6 : 1, p = S.eng;
+    const burn = K.TAB ? Math.max(0, p - 0.8) * 5 : 0, blade = Math.max(8, ok(S.rpm, 700) / 30);
+    set(N.a.f, blade); set(N.b.f, blade * (K.KIND === 'prop' && K.RETRACT ? 1.013 : 1.004)); set(N.c.f, blade / 2);
+    set(N.low.frequency, (cockpit ? 240 : 480) + 1000 * p);
+    set(N.eng.gain, jet ? 0 : live * (0.13 + 0.2 * p));
+    set(N.chop.g, jet ? 0 : live * inside * (0.02 + 0.09 * p)); set(N.chopDepth.f, blade); set(N.chopDepth.g, jet ? 0 : live * inside * 0.07 * p);
+    const roar = jet ? live * inside * (0.12 + 0.4 * p) : 0;
+    if (N.jet) { set(N.jet.g, roar * 1.5); set(N.jet.rate, 0.7 + 0.5 * p + 0.15 * burn, 0.2); set(N.jet.f, 700 + 5000 * p); }
+    set(N.rumble.g, N.jet ? roar * 0.25 : roar); set(N.rumble.f, 300 + 900 * p);
+    set(N.burn.g, live * inside * 0.75 * burn); set(N.burn.f, 150 + 160 * burn);
+    const w = K.liner ? 900 : 1500;                      // big fans whine lower and louder
+    set(N.whine.f, w + 1900 * p, 0.15); set(N.whine2.f, (w + 1900 * p) * 0.5, 0.15);
+    set(N.whine.g, jet ? live * inside * 0.011 * (1 - 0.6 * burn) : 0); set(N.whine2.g, jet && K.liner ? live * inside * 0.02 : 0);
+    set(N.wind.f, Math.min(2400, 300 + S.ias * 8)); set(N.wind.g, live * inside * Math.min(0.32, S.ias * S.ias * (jet ? 6e-6 : 6e-5) * (1 + 1.5 * S.brake)));
+    set(N.stall.g, live * Math.min(0.9, 1.2 * S.stall + Math.max(0, S.g - 5) * 0.06) * (S.onGround ? 0 : 1));      // shaking near the stall and in hard turns
+    set(N.roll.g, S.onGround ? live * Math.min(0.5, Math.hypot(S.v.x, S.v.z) * 0.012) : 0);
+    set(N.horn.g, S.stall > 0.05 && !S.onGround ? live * 0.5 : 0, 0.02);
+
+    // the pilot under load: strained breathing, muffled ears, heartbeat
+    clock += dt; const load = K.arcade ? 0 : Math.min(1, Math.max(0, S.g - 4) / 4) * live, beat = clock % 2.1;
+    set(N.breath.g, load * (beat < 0.35 ? 0.5 : beat > 0.55 && beat < 1.0 ? 0.28 : 0)); set(N.breath.f, beat < 0.4 ? 1100 : 650);
+    set(N.ears.frequency, 250 + 19000 * Math.pow(1 - S.dim, 3), 0.1);
+    if (S.dim > 0.3 && (pulse -= dt) <= 0) { pulse = 0.75 - 0.3 * S.dim; tone('sine', 62, 40, 0.16, 0.7); tone('sine', 55, 36, 0.14, 0.45, 0.2); }
+
+    // gear and flap motors, and the clunk when the legs lock
+    const gear = S.gearPos, moving = gear !== lastGear, flaps = Math.abs(S.flapPos - lastFlap) > 1e-5;
+    set(N.motor.g, live * (moving ? 0.05 : flaps ? 0.022 : 0)); set(N.motor.f, moving ? 130 : 260);
+    if (moving && (gear === 0 || gear === 1)) { burst(160, 0.18, 0.7, 'lowpass'); burst(900, 0.05, 0.25); }
+    lastGear = gear; lastFlap = S.flapPos;
+
+    if (S.onGround && !wasGround && air > 0.6 && S.ias > 12) { burst(2600, 0.22, 0.4, 'bandpass', 1500); burst(1900, 0.16, 0.25); burst(80, 0.25, 0.7, 'lowpass'); }
+    air = S.onGround ? 0 : air + dt; wasGround = S.onGround;
+    if (S.crashed && !wasCrashed) {
+      if (!clip('boom', 1)) { burst(260, 1.8, 1, 'lowpass', 50); burst(2200, 0.5, 0.5); }
+      for (let i = 0; i < 4; i++) tone('triangle', wide(300, 1400), wide(150, 400), wide(0.2, 0.6), 0.12, 0.05 + i * 0.09);   // bits of metal
+    }
+    wasCrashed = !!S.crashed;
+  }
+
+  FS.sound = {
+    start, update,
+    ringing() { if (ready()) { tone('sine', 4100, 4000, 5.5, 0.09); tone('sine', 5230, 5180, 4, 0.045); } },
+    beep(freq, len) { if (ready()) { tone('square', freq, freq, len + 0.05, 0.07); tone('sine', freq * 2, freq * 2, len + 0.05, 0.05); } },
+    shot() {
+      if (!ready()) return;
+      if (clips.gun ? ++shots % 2 && clip('gun', 0.55, wide(1.1, 1.25), 0.16) : false) return;
+      if (clips.gun) return;
+      burst(1700, 0.05, 0.45, 'bandpass', 700); burst(190, 0.09, 0.7, 'lowpass', 60);
+    },
+    whoosh(v) {                                          // missile leaving
+      if (!ready() || v < 0.02) return;
+      const a = clip('missile', 0.8 * v), b = clip('launch', 0.5 * v);
+      if (!a && !b) { burst(400, 1.6, 0.8 * v, 'bandpass', 2600); burst(120, 0.5, 0.8 * v, 'lowpass'); }
+    },
+    flare() { if (ready()) for (let i = 0; i < 3; i++) setTimeout(() => { if (ready()) { burst(500, 0.07, 0.5, 'lowpass'); burst(3500, 0.5, 0.12, 'highpass'); } }, i * 90); },
+    boom(v) {
+      if (!ready()) return;
+      const near = v > 0.55;
+      if (!clip(near ? 'boom' : 'far', near ? v : Math.min(1, v * 1.6), wide(0.85, 1.1))) { burst(320, 1.9, 1.3 * v, 'lowpass', 45); if (near) burst(900, 0.5, 0.6 * v); }
+      if (near) tone('sine', 90, 28, 0.7, 0.6 * v);      // the punch
+    },
+    thud() { if (ready()) { burst(420, 0.14, 0.9, 'lowpass', 120); tone('triangle', wide(500, 900), 220, 0.18, 0.2); } },
+    crunch() { if (!ready() || ctx.currentTime - crunched < 0.09) return; crunched = ctx.currentTime; burst(520, 0.25, 0.9, 'lowpass', 90); tone('triangle', wide(300, 900), wide(120, 260), 0.22, 0.25); burst(2600, 0.12, 0.35); },
+    flak(v) { if (!ready() || ctx.currentTime - thumped < 0.05) return; thumped = ctx.currentTime; burst(wide(170, 260), 0.35, 0.8 * v, 'lowpass', 60); if (v > 0.5) burst(1500, 0.08, 0.35 * v); },
+    alarm() { if (ready()) for (let i = 0; i < 6; i++) tone('square', i & 1 ? 980 : 1480, i & 1 ? 980 : 1480, 0.09, 0.09, i * 0.11); },      // a missile has left the ground
+    release() { if (ready()) { tone('square', 240, 90, 0.05, 0.16); burst(300, 0.1, 0.6, 'lowpass', 90); } },                                       // the rack lets a missile go
+    steam() { if (ready()) { burst(5200, 0.9, 0.22, 'highpass'); tone('square', 380, 330, 0.2, 0.08); tone('square', 380, 330, 0.2, 0.08, 0.26); } },
+    click() { if (ready()) tone('sine', 700, 520, 0.05, 0.12); },
+    reset(S) { air = 0; wasGround = true; wasCrashed = false; if (S) { lastGear = S.gearPos; lastFlap = S.flapPos; } },
+    suspend() { if (ctx) ctx.suspend(); },
+    volume(v) { volume = v; if (ctx) set(master.gain, v); },
+  };
+
+  // ---------- music: calm songs while flying, fast ones in a fight, faded into each other ----------
+  const songs = LIST.songs.map((s, i) => ({ title: s.title, mood: s.mood, id: 'song-' + i, el: null, vol: 0 }));
+  const last = {};
+  let music = 0.4, now = null, on = false, broken = 0;
+  function play(s) {
+    if (!s) return;
+    if (!s.el) {
+      s.el = new Audio(URL.createObjectURL(new Blob([bytes(s.id)], { type: 'audio/mpeg' })));
+      s.el.addEventListener('ended', () => { if (now === s) FS.music.next(); });
+      s.el.addEventListener('error', () => { if (now === s && ++broken < songs.length) FS.music.next(); });
+    }
+    now = s; last[s.mood] = s;
+    s.el.volume = 0; s.vol = 0;
+    s.el.play().catch(() => { on = false; });            // the browser wants a click first: tried again on the next one
+  }
+  const pickNext = mood => { const l = songs.filter(s => s.mood === mood); return l.length ? l[(l.indexOf(last[mood]) + 1) % l.length] : songs[0]; };
+  FS.music = {
+    has: songs.length > 0, titles: songs.map(s => s.title),
+    get title() { return now ? now.title : ''; },
+    begin() {
+      if (on || !songs.length || music <= 0) return;
+      on = true;
+      if (!now) { const l = songs.filter(s => s.mood === 'calm'); last.calm = l[Math.floor(Math.random() * l.length)]; play(pickNext('calm')); }
+      else now.el.play().catch(() => { on = false; });
+    },
+    next() { if (on) { const m = now ? now.mood : 'calm'; play(pickNext(m)); } },
+    volume(v) { music = v; if (v <= 0) { on = false; for (const s of songs) if (s.el) s.el.pause(); } },
+    hush(yes) { if (now && now.el) { if (yes) now.el.pause(); else if (on) now.el.play().catch(() => { on = false; }); } },
+    // mood 'calm' | 'fight'; quiet = in the menu
+    update(dt, mood, quiet) {
+      if (!on) return;
+      if (now && now.mood !== mood && songs.some(s => s.mood === mood)) play(pickNext(mood));
+      for (const s of songs) if (s.el) {
+        const to = s === now ? music * (quiet ? 0.5 : 1) : 0;
+        if (s.vol === to) continue;
+        s.vol += Math.max(-0.5 * dt, Math.min(0.5 * dt, to - s.vol));
+        s.el.volume = Math.max(0, Math.min(1, s.vol));
+        if (s !== now && s.vol <= 0 && !s.el.paused) { s.el.pause(); s.el.currentTime = 0; }
+      }
+    },
+  };
+})();

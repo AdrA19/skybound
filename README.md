@@ -1,0 +1,27 @@
+# Skybound
+
+A flight simulator that is one single HTML file. No install, no internet: download `index.html` and open it in Chrome or Edge.
+
+- 41 planes, 29 of them real models: fighters, attack planes, warbirds, airliners and small planes, each with its own cockpit, weapons and flight data
+- An endless world made from a word: airports, cities, roads, forests, mountains, sea, weather and night
+- 46 missions, dogfights, bombing, anti-air sites that shoot back, planes and buildings that break apart
+- Mouse, keyboard (every key can be changed) and gamepad; Normal and Arcade; four graphics levels and a pixel mode
+
+## Building
+
+`index.html` is made from `src/` and `vendor/`. With [Node.js](https://nodejs.org) and no packages:
+
+    node build.mjs
+
+`tools/` holds the checks (`node tools/smoke.cjs . menu`, `node tools/figures.cjs . f16`, ...) and the converters for models and textures. `CLAUDE.md` explains the code.
+
+## Credits
+
+- Music: Carefree, Voxel Revolution, Floating Cities, Exhilarate, Movement Proposition, Volatile Reaction by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Plane models: mgg8 ([airmuseums.co.uk](https://airmuseums.co.uk)), CC0
+- Textures: [Poly Haven](https://polyhaven.com), CC0
+- Sound effects: [OpenGameArt](https://opengameart.org), CC0
+- Fonts: Source Serif 4 and JetBrains Mono, SIL Open Font License
+- 3D: [Three.js](https://threejs.org), MIT License
+
+The planes, airlines and air forces shown belong to their owners. This is a hobby project and not connected with any of them.
