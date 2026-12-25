@@ -978,10 +978,37 @@ void main() {
     rn.render(sc, camera);
   }
 
+  // A second, small picture on top of the finished one, seen by camera c, at x, y (from the lower left) with size w, h in page pixels.
+  // With the HDR step it is drawn into a target of its own, and only when fresh is set; otherwise straight onto the screen
+  let inset = null;
+  function small(rn, sc, c, x, y, w, h, fresh) {
+    const auto = rn.autoClear, sh = rn.shadowMap.autoUpdate, high = U.uCamH.value, look = () => { rn.shadowMap.autoUpdate = false; U.uCamH.value = Math.max(0, c.position.y); rn.render(sc, c); rn.shadowMap.autoUpdate = sh; U.uCamH.value = high; };
+    if (post) {
+      const k = rn.getPixelRatio(), W = Math.max(16, Math.round(w * k)), H = Math.max(16, Math.round(h * k));
+      if (!inset) {
+        inset = { t: new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: true }), sc: new THREE.Scene() };
+        inset.sc.add(new THREE.Mesh(post.quad.geometry, pass({ tSrc: { value: inset.t.texture } }, 'uniform sampler2D tSrc;\nvoid main() {\n  gl_FragColor = vec4(texture2D(tSrc, vUv).rgb, 1.0);\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}'))); inset.sc.children[0].frustumCulled = false;
+      }
+      if (inset.t.width !== W || inset.t.height !== H) { inset.t.setSize(W, H); fresh = true; }
+      if (fresh) { rn.setRenderTarget(inset.t); look(); rn.setRenderTarget(null); }
+    }
+    rn.autoClear = false; rn.setScissorTest(true); rn.setScissor(x, y, w, h); rn.setViewport(x, y, w, h);
+    if (post) rn.render(inset.sc, post.cam); else { rn.clear(true, true, false); look(); }
+    rn.setScissorTest(false); rn.getSize(buf); rn.setViewport(0, 0, buf.x, buf.y); rn.autoClear = auto;
+  }
+
   // Like renderer.compileAsync, but for the target that render() really draws to.
   function compile(rn, sc, camera) {
-    if (post) rn.setRenderTarget(post.main);
-    try { return rn.compileAsync(sc, camera); } finally { rn.setRenderTarget(null); }
+    const jobs = [], one = new THREE.BufferGeometry(), extra = mats => { const s = new THREE.Scene(); for (const m of mats) s.add(new THREE.Mesh(post ? post.quad.geometry : one, m)); return s; };
+    try {
+      if (post) rn.setRenderTarget(post.main);
+      jobs.push(rn.compileAsync(sc, camera));
+      if (post && !post.checked) {                             // the steps after the picture, and what throws shadows with its own shader
+        const depth = new Set(); sc.traverse(o => { if (o.customDepthMaterial) depth.add(o.customDepthMaterial); });
+        rn.setRenderTarget(post.glow[0]); jobs.push(rn.compileAsync(extra([post.pick, post.shaft, post.down, post.up, ...depth]), post.cam)); rn.setRenderTarget(null); jobs.push(rn.compileAsync(extra([post.last]), post.cam));
+      }
+    } finally { rn.setRenderTarget(null); }
+    return Promise.all(jobs);
   }
 
   // ---------- airport lights ----------
@@ -1115,7 +1142,7 @@ void main() {
   }
 
   const sky = {
-    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, small, compile, setHour, makeTerrainMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };

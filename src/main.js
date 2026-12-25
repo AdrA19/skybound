@@ -49,7 +49,7 @@
   // ---------- renderer ----------
   FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight;
   FS.origin = { x: 0, z: 0 };
-  const canvas = $('view');
+  const canvas = $('view'), LOAD = window.LOAD || (() => {});
   let renderer;
   try {
     // With shaders, High and Medium smooth their edges in the HDR step instead.
@@ -188,9 +188,9 @@
   FS.keyName = keyName;
   let action = {}; const rebind = () => { action = {}; for (const a of ALL) action[phys(a)] = a; }; rebind();
   function fighting(v) { cfg.fight = FS.combat.fight = v; $('fight').checked = v; save(); }
-  let asking = null;                                          // the action that waits for a new key
+  let asking = null, swapped = null;                                          // the action that waits for a new key
   function setKey(a, code) {
-    const was = phys(a), other = action[code]; if (other && other !== a) cfg.binds[other] = was;                // taken: the two swap
+    const was = phys(a), other = action[code]; swapped = null; if (other && other !== a) { cfg.binds[other] = was; swapped = { a, other, code }; }               // taken: the two swap, and the page says so
     cfg.binds[a] = code; for (const k in cfg.binds) if (cfg.binds[k] === k) delete cfg.binds[k]; rebind(); save();
   }
 
@@ -339,7 +339,7 @@
   function nextWeapon() {
     const first = gunIn() ? -1 : 0, n = FS.combat.stores.length - first; if (n > 1) take(first + (inHand() - first + 1) % n);
   }
-  const zoomBy = k => { if (spy.on) { spy.zoom = clamp(spy.zoom * k, 1, 60); return; } zoomTo = clamp(zoomTo * k, view === 1 ? 0.42 : 0.07, 5); };
+  const zoomBy = k => { if (watching()) { shotCam.zoomTo = clamp(shotCam.zoomTo * k, 0.12, 3); return; } if (spy.on) { spy.zoom = clamp(spy.zoom * k, 1, 60); return; } zoomTo = clamp(zoomTo * k, view === 1 ? 0.42 : 0.07, 5); };
   // The wheel counts as two keys, 'WheelUp' and 'WheelDown', so any action can sit on it. Zooming, its own job, stays smooth; everything else gets one press per notch
   let notch = 0; const letGo = {};
   addEventListener('wheel', e => {
@@ -614,7 +614,7 @@
   const gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
 
   // ---------- missile camera: rides behind the last missile or bomb, then stays a moment to watch the hit ----------
-  const shotCam = { on: false, auto: false, hand: false, no: 0, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
+  const shotCam = { on: false, auto: false, hand: false, no: 0, zoom: 1, zoomTo: 1, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
   const steered = () => FS.combat.steers(shotCam.m);
   function watch(m) { const C = shotCam; C.m = m; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); look.x = look.y = 0; }
   // The next of all your missiles and bombs in the air; also switches the camera on
@@ -624,19 +624,33 @@
   }
   const steerKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join(' ');
   function shotMarks() {
-    const m = shotCam.m; if (!m) return; const L = FS.combat.flying, w = innerWidth / 2;
-    ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center';
-    world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground   ${keyName('Space')}: self-destruct`, w, innerHeight - 40);
+    const b = box2; if (b.w) {
+      ovX.strokeStyle = 'rgba(242,239,230,.75)'; ovX.lineWidth = 1.5; ovX.strokeRect(b.x, b.y, b.w, b.h); ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left'; ovX.fillStyle = '#F2EFE6'; ovX.fillText(`Your plane   ${Math.round(S.ias * KT)} kt   ${Math.round(S.alt * FT)} ft`, b.x, b.y + b.h + 18);
+      ovX.beginPath(); ovX.moveTo(b.x + b.w / 2 - 9, b.y + b.h / 2); ovX.lineTo(b.x + b.w / 2 + 9, b.y + b.h / 2); ovX.stroke(); if (S.agl < 300 && S.vs < -3) { ovX.fillStyle = '#FF6A4D'; ovX.textAlign = 'center'; ovX.fillText('PULL UP', b.x + b.w / 2, b.y + 22); }
+    }
+    const m = shotCam.m; if (!m) return; const L = FS.combat.flying;
+    ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left';
+    world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground`, b.x, b.y + b.h + 38); ovX.textAlign = 'center';
     if (!steered()) return; const ahead = (v, k) => project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark);
     if (ahead(t2.copy(m.v).normalize(), 1500).front) { ovX.beginPath(); ovX.moveTo(mark.x - 16, mark.y); ovX.lineTo(mark.x - 5, mark.y); ovX.moveTo(mark.x + 5, mark.y); ovX.lineTo(mark.x + 16, mark.y); ovX.moveTo(mark.x, mark.y - 16); ovX.lineTo(mark.x, mark.y - 5); ovX.moveTo(mark.x, mark.y + 5); ovX.lineTo(mark.x, mark.y + 16); ovX.stroke(); }       // where it flies
     if (ahead(m.aim, 1500).front) { ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(mark.x, mark.y, 22, 0, 7); ovX.stroke(); }                  // where you steer it
+  }
+  // Small picture at the top left: what the pilot sees ahead while you watch the missile
+  const eye2 = new THREE.PerspectiveCamera(62, 16 / 9, 1, 30000), box2 = { x: 32, y: 24, w: 0, h: 0 }; let turn2 = 0;
+  function planeView() {
+    box2.w = Math.round(clamp(innerWidth * 0.24, 180, 400)); box2.h = Math.round(box2.w * 9 / 16); box2.y = $('goals').hidden ? 24 : 170; const was = plane.group.visible, fresh = turn2++ % 3 === 0;         // a new picture every third time is enough
+    q.set(S.q.x, S.q.y, S.q.z, S.q.w); t1.copy(plane.eye).applyQuaternion(q); eye2.position.set(S.p.x + t1.x - FS.origin.x, S.p.y + t1.y, S.p.z + t1.z - FS.origin.z); eye2.quaternion.copy(q);
+    if (eye2.far !== camera.far) { eye2.far = camera.far; eye2.updateProjectionMatrix(); } eye2.updateMatrixWorld();
+    plane.group.visible = false; FS.combat.scale(box2.h * renderer.getPixelRatio() * eye2.projectionMatrix.elements[5] / 2);
+    FS.sky.small(renderer, scene, eye2, box2.x, innerHeight - box2.y - box2.h, box2.w, box2.h, fresh); plane.group.visible = was;
   }
   function shotView(dt) {
     const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no) { C.no = n.no; watch(n); }               // a new shot takes the camera
     if (C.m && !freeLook && !keys.has('KeyB') && steered()) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
     if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 16 : 2.8; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0) { if (n) { watch(n); return shotView(0); } if (C.auto) C.on = C.auto = false; camSnap = true; look.x = look.y = 0; aimAtNose(); return false; } }
+    const zk = axis('Equal', 'Minus'); if (zk) zoomBy(Math.exp(zk * 1.6 * dt)); C.zoom += (C.zoomTo - C.zoom) * (1 - Math.exp(-dt * 10));
     // Circles all the way round the missile; after a hit it draws back, from a nuclear bomb by kilometres, to see the whole cloud
-    const s = C.m ? 0 : (C.big ? 16 : 2.8) - C.hold, far = 1 - Math.exp(-s / 2), back = C.big ? 11 + 4300 * far : 11 + s * 45, up = C.big ? 2.4 + 500 * far : 2.4 + s * 14, lift = C.big ? 900 * far : 0;
+    const s = C.m ? 0 : (C.big ? 16 : 2.8) - C.hold, far = 1 - Math.exp(-s / 2), near = 1 / C.zoom, back = near * (C.big ? 11 + 4300 * far : 11 + s * 45), up = near * (C.big ? 2.4 + 500 * far : 1.7 + s * 14), lift = C.big ? 900 * far : 0;
     const tilt = Math.asin(clamp(C.d.y, -1, 1)); camera.quaternion.setFromEuler(eul.set(clamp((C.big ? tilt + (-0.1 - tilt) * Math.min(1, s) : tilt) + look.y, -1.55, 1.55), Math.atan2(-C.d.x, -C.d.z) + look.x, 0));
     t1.set(0, up, back).applyQuaternion(camera.quaternion); cam.x = C.p.x + t1.x; cam.y = C.p.y + t1.y + lift; cam.z = C.p.z + t1.z; world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);
     if (Math.abs(camera.fov - 58) > 0.01 || camera.near !== 1) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); } return true;
@@ -808,7 +822,7 @@
     const k = keyName, W = C.store, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys';
     if (watching()) {
       if (steered()) add(mice ? `Mouse, ${steerKeys()}` : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m); add('Right click', 'look around (hold)', mice && steered());
-      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(k('KeyO'), 'back to the plane');
+      add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(`${k('WheelUp')} / ${k('WheelDown')}`, 'zoom'); add(k('KeyO'), 'back to the plane');
     } else if (spy.on) { add('Left click', 'take a picture'); add(k('Enter'), 'close the camera'); }
     else {
       if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(`${k('ArrowUp')} / ${k('ArrowDown')}`, 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
@@ -852,7 +866,7 @@
     if (invFor !== C.stores || invBox.plan !== p) {
       invFor = C.stores; invBox = []; invBox.plan = p; el.replaceChildren();
       const box = (geo, name, long) => { const d = document.createElement('div'), v = document.createElement('i'), n = document.createElement('b'), t = document.createElement('span'); t.textContent = name; const aid = name === 'Flares' || name === 'Jammer'; if (aid || invBox.length < 6) { const u = document.createElement('u'); u.textContent = keyName(aid ? 'KeyX' : 'Digit' + (invBox.length + 1)); if (aid) u.className = 'key'; d.append(u); } d.append(v, n, t); el.append(d); const e = { d, v, n, t, key: '', geo, long, sel: false, none: false }; invBox.push(e); return e; }, I = FS.craft.icon; shelf.at = 0;
-      invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
+      invBox.gun = p.gun ? box(I('gun', '', C.barrels[0].q.mm, !!C.barrels[0].q.spin), p.gun.name, true) : null; invBox.stores = C.stores.map(s => box(I(s.k, s.name), s.name, true)); const turn = C.stores.map(s => s.K.drop ? 0 : s.K.g), best = Math.max(0, ...turn); C.stores.forEach((s, i) => { if (!turn[i]) return; const e = make('em', `turns ${turn[i]} g`); if (turn[i] === best && turn.some(g => g && g < best)) { e.className = 'best'; e.textContent = `most agile, ${turn[i]} g`; } invBox.stores[i].d.append(e); }); invBox.last = p.jam ? box(I('jam'), 'Jammer', true) : p.flares === 0 ? null : box(I('flare'), 'Flares', false);
     }
     if (gunUp && !gunIn()) gunUp = false;
     const show = (e, n, sel, none) => { e.sel = sel; e.none = none; const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
@@ -951,13 +965,14 @@
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
   function drawKeys() {
-    const B = $('binds'); B.textContent = '';
+    const B = $('binds'); B.textContent = ''; const doing = a => { for (const [, l] of ACTIONS) for (const [k, t] of l) if (k === a) return t.replace(/ \(.*/, '').replace(/\. .*/, ''); return a; };
+    if (swapped) { const p = make('p', `${keyName(swapped.a)} was already used for "${doing(swapped.other)}". Now ${keyName(swapped.a)} is "${doing(swapped.a)}", and "${doing(swapped.other)}" moved to ${keyName(swapped.other)}.`); p.className = 'swap'; p.setAttribute('role', 'status'); B.append(p); }
     for (const [title, list] of ACTIONS) {
       const d = make('dl'); d.className = 'keys'; B.append(make('h2', title), d);
-      for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press or scroll' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : does)); }
+      for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press or scroll' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; else if (swapped && (a === swapped.a || a === swapped.other)) b.className = 'moved'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : swapped && a === swapped.other ? `${does} (moved, was ${NAMES[swapped.code] || swapped.code.replace(/^Key|^Digit/, '')})` : does)); }
     }
   }
-  $('keysBack').onclick = () => { cfg.binds = {}; rebind(); save(); drawKeys(); };
+  $('keysBack').onclick = () => { cfg.binds = {}; swapped = null; rebind(); save(); drawKeys(); };
   const kts = v => Math.round(v * KT / 5) * 5;
   function foot() {
     const k = cur ? startOpts.type : cfg.plane, K = page === 'build' && FS.builder.drawing || F.SPECS[k][0], e = $('foot'); e.textContent = '';
@@ -1188,7 +1203,7 @@
   }
 
   function frame(now) {
-    requestAnimationFrame(frame);
+    if (!compiled && document.hidden) setTimeout(() => frame(performance.now()), 16); else requestAnimationFrame(frame);          // loading goes on in a tab in the background
     if (failed) return;
     if (newRatio) { renderer.setPixelRatio(newRatio); newRatio = 0; } // before drawing: a resize empties the canvas
     const dt = Math.min(Math.max(0, (now - last) / 1000), 0.1);
@@ -1257,27 +1272,31 @@
     const seen = (1 - Math.max(shut, clamp((dark - 0.3) / 0.4, 0, 1))).toFixed(2); if (seen !== seenWas) { seenWas = seen; for (const id of ['hud', 'ov', 'mini']) $(id).style.opacity = seen; }
     if (dark !== dimWas) { dimWas = dark; canvas.style.filter = dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '';  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
     if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed'); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
-    FS.sky.render(renderer, scene, camera); if (spy.snap) spyShot(); drawShelf(dt);
+    if (!compiled) { loading(); return; }                       // nothing is drawn before all is ready: half a world costs as much time as a whole one
+    FS.sky.render(renderer, scene, camera); if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); drawShelf(dt);
     FS.perf.end();
 
-    if (!compiled) loading(); else if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
+    if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
   let wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
-  let compiling = false;
+  let compiling = false, shaders = false, finishing = false, loadTick = 0;
   function loading() {
     const r = FS.terrain.ready;
-    if (r < 1) { put($('bGo'), `Loading ${Math.floor(r * 100)}%`); put($('state'), 'Building the world'); return; }
-    if (compiling) return;
-    compiling = true;
-    put($('bGo'), 'Preparing'); put($('state'), 'Preparing graphics');
-    const done = () => { compiled = true; $('bGo').textContent = 'Take off'; $('state').textContent = 'Ready'; ready(); if (page !== 'home') show(page); $('bGo').focus(); };
+    // The graphics card translates the shaders on its own while the workers build the land
+    if (!compiling && ++loadTick > 2) { compiling = true; const go = () => { shaders = true; performance.mark('shaders ready'); }; Promise.resolve().then(() => FS.sky.compile(renderer, scene, camera)).then(go, go); performance.mark('shaders asked'); }
+    if (r < 1 || !shaders) { LOAD(0.5 + 0.42 * r, r < 1 ? 'Building the world' : 'Preparing the graphics'); return; }
+    if (finishing) return; performance.mark('world ready');
+    finishing = true; LOAD(0.95, 'Rolling out the plane');
+    const done = () => { FS.sky.render(renderer, scene, camera); compiled = true; LOAD(1, 'Ready'); $('bGo').textContent = 'Take off'; $('state').textContent = 'Ready'; ready(); if (page !== 'home') show(page); $('bGo').focus(); };
     Promise.resolve().then(() => FS.sky.compile(renderer, scene, camera)).then(done, done);
   }
 
   // the real plane models are unpacked first, a fraction of a second
+  LOAD(0.44, 'Unpacking the planes');
   FS.models.load().then(() => {
+    LOAD(0.5, 'Building the world');
     show('home');
     resetFlight(); foot();
     FS.perf.apply = r => { if (!cfg.pixel) newRatio = r; };

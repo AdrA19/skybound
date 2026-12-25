@@ -73,6 +73,10 @@
 - Space in the missile camera = self-destruct (`destroy`). User found the controls list too long: `helpList` shows only what counts now (about 8 rows).
 - Banking 90 degrees when the mouse points down (user report 2026-12-26): in `steerFast` lift for the bank always counts as upward (`steep`, `push`, `aside`). `smoke.cjs . sway-f16` must show under 35 degrees for the points straight down.
 - `marks` in combat.js: locked target and others in the missile camera.
+- Loading (2026-12-26, was 25 s, now about 10 s on the Iris Xe; user reported 5 min, never reproduced): nothing is drawn before `compiled`; shaders compile while workers build land; `st.full` in terrain.js = far land finished later, after the start; songs stand after the game script (`<!--SONGS-->`), so play starts before they have arrived. Loading screen `#load` + `LOAD(share, text)` in page.tpl. `node tools/load.cjs . medium 1.5` measures it in a hidden browser, `PROFILE=1` shows functions, `STILLS` takes pictures of the real page.
+- Radar range `RADAR()` in combat.js: 20 km jets, 8 km propeller planes; further away no mark and no target.
+- Missile view: small picture of the plane's view (`planeView`, `FS.sky.small`), zoom (`shotCam.zoom`). Own missiles and bombs fly as their real model (`own`, `bodies`).
+- `AGILE` in arms.js = turning ability in g (from memory, rounded), shown in the inventory. A key that was taken: `swapped` in main.js.
 - Pylons: every hung weapon has one; `node tools/gaps.cjs .` must say "nothing floats".
 - Trees: `NT` (density) and `scale` in `treesInCell` (core.js); 18 to 50 m high. If slow: `far` and `keep` in terrain.js.
 - A click that only catches the mouse again must not shoot (`skip`, `fails` in main.js).

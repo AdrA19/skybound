@@ -45,5 +45,7 @@
   const line = key => { const a = PLANES[key]; if (!a) return ''; const l = a.load.map(([, n, name]) => `${n} × ${name}`); if (a.gun) l.unshift(`${a.gun.name} (${a.gun.rounds.toLocaleString('en')} rounds)`); if (a.jam) l.push('cameras, electronic jammer'); return l.join(', '); };
   // The guns of a plan, each kind apart. A plan without parts (test tools) counts as one Vulcan-like gun
   const parts = g => !g ? [] : g.parts || [Object.assign({}, SHELL.m61, { rounds: g.rounds, rate: g.rate, at: g.at, spin: 0 })];
-  FS.arms = { PLANES, SHELL, gun, of, line, parts };
+  // How hard each missile can turn, in g. Rounded from memory of public figures, not looked up; combat.js flies them with these numbers
+  const AGILE = { 'IRIS-T': 60, 'MICA IR': 50, ASRAAM: 50, 'R-73': 40, 'AIM-9 Sidewinder': 38, 'Magic 2': 35, 'K-13': 18, 'AIM-120 AMRAAM': 32, Meteor: 34, 'AIM-7 Sparrow': 25, Skyflash: 26, 'R-27': 25, 'Super 530D': 28, 'AIM-54 Phoenix': 20 };
+  FS.arms = { AGILE, PLANES, SHELL, gun, of, line, parts };
 })();

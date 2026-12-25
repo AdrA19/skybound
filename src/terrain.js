@@ -200,7 +200,7 @@
   // ---------- jobs ----------
   function startWorkers() {
     const cores = navigator.hardwareConcurrency || 4;
-    const n = cores >= 8 ? 3 : cores >= 4 ? 2 : 1;
+    const n = Math.max(1, Math.min(6, cores - 2));               // all of them while loading, later only a few (dispatch)
     try {
       const src = `'use strict';(${workerCode})(${FS.coreFn},${jobCode},${st.q.quads});`;
       st.url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
@@ -257,10 +257,10 @@
 
   function dispatch() {
     if (!st.workers) return;
-    const most = api.ready < 1 ? 12 : 2;
+    const most = !st.full ? 6 : 2, cores = navigator.hardwareConcurrency || 4, team = !st.full ? st.workers : st.workers.slice(0, cores >= 8 ? 3 : cores >= 4 ? 2 : 1);
     for (;;) {
       let w = null;
-      for (const c of st.workers) if (c.busy < most && (!w || c.busy < w.busy)) w = c;
+      for (const c of team) if (c.busy < most && (!w || c.busy < w.busy)) w = c;
       const job = w && nextJob();
       if (!job) return;
       w.busy++;
@@ -269,7 +269,7 @@
   }
 
   function buildHere() {
-    const until = performance.now() + (api.ready < 1 ? 30 : 3);
+    const until = performance.now() + (api.ready < 1 ? 60 : 3);
     do {
       if (!st.task) {
         const job = nextJob();
@@ -366,6 +366,8 @@
     const flat = boxDist(x, z, size, st.px, st.pz);
     const up = ok ? Math.max(0, st.py - t.hi, t.lo - st.py) : Math.max(0, st.py - HIGHEST);
     if (level > 0 && flat * flat + up * up < st.q.split * st.q.split * size * size) {
+      // Until all is there the biggest tiles come first, so that there is land everywhere; only what is near must be fine before the start
+      if (!st.full && level === st.q.top) { st.total++; if (ok) st.have++; else if (!t) st.wants.push({ type: 0, key, level, ix, iz, x, z, size, root: true, prio: -1e6 }); }
       const from = st.draw.length;
       let full = true;
       for (let c = 0; c < 4; c++) if (!collect(level - 1, ix * 2 + (c & 1), iz * 2 + (c >> 1))) full = false;
@@ -374,8 +376,8 @@
       st.draw.push(t);
       return true;
     }
-    st.total++;
-    if (ok) { st.have++; st.draw.push(t); return true; }
+    const must = st.full || level === st.q.top || flat < 5000; if (must) st.total++; if (!ok) st.lacks++;
+    if (ok) { if (must) st.have++; st.draw.push(t); return true; }
     if (!t) {
       st.wants.push({ type: 0, key, level, ix, iz, x, z, size, root: level === st.q.top, prio: boxDist(x, z, size, st.ax, st.az) });
     }
@@ -390,7 +392,7 @@
     st.ax = cam.x + (S && S.v && S.v.x * 5 || 0);
     st.az = cam.z + (S && S.v && S.v.z * 5 || 0);
     st.wants.length = 0;
-    st.total = st.have = 0;
+    st.total = st.have = st.lacks = 0;
 
     const before = st.draw;
     st.draw = st.spare; st.spare = before;
@@ -406,7 +408,8 @@
 
     chooseCells(cam);
     // A jump to a far place counts as loading again.
-    if (api.ready === 1 && st.have < st.total * 0.5) api.ready = 0;
+    if (api.ready === 1 && st.have < st.total * 0.5) { api.ready = 0; st.full = false; }
+    if (api.ready === 1 && !st.lacks) st.full = true;
     if (api.ready < 1) {
       api.ready = st.have === st.total ? 1 : Math.min(0.99, st.have / st.total);
       if (api.ready === 1 && st.onReady) { const f = st.onReady; st.onReady = null; f(); }
@@ -423,7 +426,7 @@
           if (d >= r) continue;
           const key = cellKey(ix, iz), c = st.cells.get(key);
           if (d < 1500) { st.total++; if (c && c.state === READY) st.have++; }
-          if (!c) st.wants.push({ type: 1, key, ix, iz, keep: st.q.keep, prio: boxDist(x, z, CELL, st.ax, st.az) + 400 });
+          if (!c) st.wants.push({ type: 1, key, ix, iz, keep: st.q.keep, prio: boxDist(x, z, CELL, st.ax, st.az) + (api.ready < 1 && d >= 1500 ? 1e6 : 400) });      // far trees never hold up the start
         }
       }
     }
@@ -575,7 +578,7 @@
         q, world, seed, onReady, scene, group: new THREE.Group(), step: q.leaf / 16, grid: makeGrid(q.quads), material: FS.sky.makeTerrainMaterial(),
         tiles: new Map(), cells: new Map(), slots: 0, wants: [], inbox: [], uploading: [], draw: [], spare: [], near: [],
         workers: [], url: null, jobs: jobCode(q.quads), task: null, born: performance.now(), frames: 0,
-        pass: 0, dirty: true, nearDirty: true, total: 0, have: 0, px: 0, py: 0, pz: 0, ax: 0, az: 0, nx: 0, ny: 0, nz: 0,
+        pass: 0, full: false, lacks: 0, dirty: true, nearDirty: true, total: 0, have: 0, px: 0, py: 0, pz: 0, ax: 0, az: 0, nx: 0, ny: 0, nz: 0,
         ox: FS.origin.x, oz: FS.origin.z, tree: [], treeFar: [], house: [],
         farRange: [q.far, q.far, q.bush], cellRadius: Math.max(q.far, q.house),
       };
@@ -590,6 +593,7 @@
       makeNearSlots();
       // Never shown: main compiles every material in the scene before the flight, also those with no tree or house near.
       for (const model of [...st.treeFar, ...st.house]) addMesh(model.geometry, model.material);
+      newSlot(); st.slots--;                                     // the same for the land itself
       startWorkers();
     },
 
@@ -601,13 +605,14 @@
       // Counted in frames too: a long shader compile blocks the page, not the workers.
       if (st.workers && ++st.frames > 90 && performance.now() - st.born > 15000 && !st.workers.some(w => w.alive)) noWorkers('no answer');
 
-      for (let n = api.ready < 1 ? 60 : 2; n > 0 && st.inbox.length; n--) {
+      for (let n = api.ready < 1 ? 60 : st.full ? 2 : 6; n > 0 && st.inbox.length; n--) {
         const d = st.inbox.shift();
         if (d.type) { installCell(d); n--; } else installTile(d);
       }
 
       const dx = cam.x - st.px, dy = cam.y - st.py, dz = cam.z - st.pz;
-      if (st.dirty || dx * dx + dy * dy + dz * dz > st.step * st.step) choose(cam, S);
+      const t0 = performance.now(), soon = api.ready >= 1 || t0 - (st.chosen || 0) > 120; if (soon) st.chosen = t0;       // while loading not after every single tile
+      if (st.dirty && soon || dx * dx + dy * dy + dz * dz > st.step * st.step) choose(cam, S);
       if (st.workers) dispatch(); else buildHere();
 
       const nx = cam.x - st.nx, ny = cam.y - st.ny, nz = cam.z - st.nz;

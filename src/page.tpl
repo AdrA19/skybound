@@ -134,13 +134,51 @@ button,input,select{font:inherit;color:inherit}
 #goals .done{opacity:.6;text-decoration:line-through}#goals .later{opacity:.6}#goals .now{color:var(--amber)}
 #stats{top:auto!important;bottom:190px}
 @media (max-width:860px){.shell{grid-template:auto auto 1fr auto / minmax(0,1fr)}.nav{flex-direction:row;padding:0;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}.nav button{white-space:nowrap;padding:12px 16px;border-left:0}.nav button.main{margin:6px}.nav hr{display:none}.page{padding:18px}.split{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}.bar{flex-wrap:wrap;gap:8px 18px;padding:10px 16px}}
-@media (prefers-reduced-motion:reduce){.shell{transition:none}}
+#inv em{display:block;font-style:normal;font-size:11px;opacity:.8}#inv em.best{color:var(--amber);opacity:1;font-weight:600}.swap{position:sticky;top:0;z-index:2;background:#3b2c10;border-left:4px solid var(--amber);padding:10px 14px;margin:0 0 14px}.keys .moved{border-color:var(--amber);color:var(--amber)}
+#load{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(180deg,#0d1c26 0,#1d4652 38%,#5d8580 58%,#e0a765 74%,#f0c78c 79%);transition:opacity .7s;color:var(--paper)}
+#load.gone{opacity:0;pointer-events:none}
+#load .sun{position:absolute;left:68%;top:66%;width:15vmin;height:15vmin;border-radius:50%;background:#ffe6b8;box-shadow:0 0 9vmin 5vmin rgba(255,214,150,.5)}
+#load .cl{position:absolute;height:3.2vmin;border-radius:9vmin;background:rgba(255,238,214,.28);animation:drift 38s linear infinite}
+#load .land{position:absolute;left:0;bottom:0;width:100%;height:36%}
+#load .fly{position:absolute;left:0;top:39%;width:100%;transition:transform .9s cubic-bezier(.3,.7,.3,1)}
+#load .fly svg{display:block;width:21vmin;margin-left:4%;animation:bob 4.5s ease-in-out infinite;overflow:visible}
+#load .say{position:absolute;left:7%;right:7%;bottom:7%}
+#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
+#load .sub{position:absolute;left:7.3%;top:calc(9% + clamp(54px,10vw,132px));font-size:19px;opacity:.85}
+#load .row2{display:flex;justify-content:space-between;align-items:baseline;gap:24px;font-size:20px;font-weight:600}
+#load .tip{margin-top:12px;font-size:16px;opacity:.8;min-height:1.4em}
+#load .bar2{margin-top:12px;height:4px;background:rgba(242,239,230,.22);overflow:hidden}
+#load .bar2 i{display:block;height:100%;background:var(--amber);transform-origin:left;transform:scaleX(0);transition:transform .6s ease-out}
+@keyframes drift{from{transform:translateX(110vw)}to{transform:translateX(-60vw)}}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-2.2vmin) rotate(-5deg)}}
+#fail{z-index:60}
+@media (prefers-reduced-motion:reduce){#load *{animation:none!important}.shell{transition:none}}
 #fail{position:fixed;inset:auto 0 0 0;max-height:60%;overflow:auto;background:#3a1410;padding:18px 24px;font-size:14px;z-index:9}
 #fail pre{white-space:pre-wrap;margin-top:8px;font:12px/1.4 Consolas,monospace;user-select:text}
 @media (max-width:760px){#help{display:none}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}}
 </style>
 </head>
 <body>
+<div id="load" role="status" aria-label="Loading">
+  <div class="sun"></div>
+  <div class="cl" style="top:24%;width:34vmin;animation-duration:52s;animation-delay:-12s"></div><div class="cl" style="top:33%;width:52vmin;animation-delay:-27s"></div><div class="cl" style="top:51%;width:44vmin;animation-duration:29s;animation-delay:-6s"></div><div class="cl" style="top:46%;width:22vmin;animation-duration:33s;animation-delay:-21s"></div>
+  <svg class="land" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><path fill="#6f8478" d="M0 78 70 44 130 70 210 20 290 72 350 50 430 84 520 34 600 76 690 48 770 82 860 40 940 74 1000 52V200H0Z"/><path fill="#33565a" d="M0 112Q120 70 240 104T480 98T720 106T1000 88V200H0Z"/><path fill="#14282c" d="M0 142Q180 108 380 138T760 132T1000 126V200H0Z"/></svg>
+  <h1>Skybound</h1><p class="sub">Every flight, a new world</p>
+  <div class="fly" id="loadF"><svg viewBox="0 0 200 70" aria-hidden="true"><path fill="#f2efe6" d="M4 12 22 10 44 32 150 30Q184 31 197 40 186 48 150 49L52 49Q24 46 14 38Z"/><path fill="#c9d0cc" d="M78 42 132 42 74 66 58 66Z"/><path fill="#e39a35" d="M4 12 22 10 34 22 12 24Z"/><path fill="#1f5560" d="M150 33Q168 33 178 38L152 39Z"/></svg></div>
+  <div class="say"><div class="row2"><span id="loadT">Loading</span><span id="loadP">0%</span></div><div class="bar2"><i id="loadB"></i></div><p class="tip" id="loadH"></p></div>
+</div>
+<script>
+// Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
+(function () {
+  var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or W A S D.', 'Press [ to jump between all your missiles and bombs in the air.', 'Space blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 10,000 feet, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold U.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
+  function tip() { var h = el('loadH'); if (h) h.textContent = tips[n++ % tips.length]; else clearInterval(clock); } var clock = setInterval(tip, 5000); tip();
+  window.LOAD = function (p, text) {
+    var box = el('load'); if (!box) return; if (text && el('loadT').textContent !== text) el('loadT').textContent = text; if (p <= top) return; top = p;
+    el('loadP').textContent = Math.round(p * 100) + '%'; el('loadB').style.transform = 'scaleX(' + p + ')'; el('loadF').style.transform = 'translateX(' + (p * 72).toFixed(1) + '%)';
+    if (p >= 1) { box.classList.add('gone'); clearInterval(clock); setTimeout(function () { box.remove(); }, 800); }
+  };
+})();
+</script>
 <canvas id="view" tabindex="-1"></canvas>
 <div id="flash" hidden></div>
 <canvas id="ov" hidden></canvas>
@@ -249,5 +287,6 @@ addEventListener('error', function (e) {
 <script>
 /*__SCRIPT__*/
 </script>
+<!--SONGS-->
 </body>
 </html>

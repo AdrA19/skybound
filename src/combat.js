@@ -44,7 +44,7 @@
   let plan = null, stores = [], sel = 0, rounds = 0, jamT = 0, jamWait = 0, emptyT = 0, fallAt = null, fallS = 0, barrels = [];
   const store = () => stores[sel] || null, leftAll = () => stores.reduce((n, s) => n + s.left, 0);
   const count = () => { rounds = 0; for (const b of barrels) rounds += b.left; };
-  function fill() { let i = 0; stores = (plan ? plan.load : []).map(([k, n, name, kg]) => { const s = { k, K: STORE[k], n, left: n, name, kg: kg || 0, from: i }; i += n; return s; }); sel = 0; barrels = FS.arms.parts(plan && plan.gun).map(q => ({ q, left: q.rounds, due: 1, spin: 0, turn: 0, n: 0 })); count(); flares = plan && plan.flares === 0 ? 0 : arcade ? 30 : 20; }
+  function fill() { let i = 0; stores = (plan ? plan.load : []).map(([k, n, name, kg]) => { const s = { k, K: FS.arms.AGILE[name] ? Object.assign({}, STORE[k], { g: FS.arms.AGILE[name] }) : STORE[k], n, left: n, name, kg: kg || 0, from: i }; i += n; return s; }); sel = 0; barrels = FS.arms.parts(plan && plan.gun).map(q => ({ q, left: q.rounds, due: 1, spin: 0, turn: 0, n: 0 })); count(); flares = plan && plan.flares === 0 ? 0 : arcade ? 30 : 20; }
   function pick(d) { if (!stores.length) return; for (let i = 1; i <= stores.length; i++) { const j = (sel + d * i + stores.length * 9) % stores.length; if (stores[j].left > 0) { if (j !== sel) { sel = j; lock = 0; } return; } } }
   // Is the thing at place i (counted through all stores) still there? The last of each kind leaves first
   const hangs = i => { for (const s of stores) if (i >= s.from && i < s.from + s.n) return i - s.from < s.left; return false; };
@@ -52,6 +52,7 @@
   const events = [];                                          // short messages for main.js: [title, text]
   const me = { player: true, p: new V3(), v: new V3(), f: new V3(0, 0, -1), q: new THREE.Quaternion(), w: new V3(), alive: false, size: 6, rig: null, reach: 6 };
   const b1 = new V3(), b2 = new V3(), b3 = new V3(), qi = new THREE.Quaternion();
+  const RADAR = () => kind === 'prop' ? 8000 : 20000;             // metres: what is further away is off the radar, no mark, no target
   let custom = false, trailT = 0, machWas = 0;
 
   // ---------- smoke and fire ----------
@@ -275,6 +276,17 @@ void main() {
   // ---------- missiles and flares ----------
   const MN = 24, ms = [], fl = [], FALL = 0.35;                // a missile falls free of the plane this long before its motor lights
   let mMesh = null, tick = 0;
+  // What you fired flies as itself, the same shape and colours as under the wing; missiles of others share one plain shape
+  const bodies = [];
+  function own(j, k, name, p, q, s) {
+    const o = bodies[j], key = k + name; if (o.key !== key) { o.key = key; o.geometry = FS.craft.icon(k, name); }
+    o.visible = true; o.position.set(p.x - FS.origin.x, p.y, p.z - FS.origin.z); o.quaternion.copy(q); o.scale.setScalar(s);
+  }
+  function gone(i, missile) { bodies[missile ? i : i + MN].visible = false; if (missile) { mt.makeScale(0, 0, 0); mMesh.setMatrixAt(i, mt); } }
+  function show(i, m, q) {
+    if (m.S && m.k) { own(i, m.k, m.name, m.p, q, 1); mt.makeScale(0, 0, 0); } else { bodies[i].visible = false; mt.compose(a4.set(m.p.x - FS.origin.x, m.p.y, m.p.z - FS.origin.z), q, m.S ? a5.fromArray(m.S.size) : one); }
+    mMesh.setMatrixAt(i, mt);
+  }
   for (let i = 0; i < MN; i++) ms.push({ on: false, p: new V3(), v: new V3(), t: 0, nose: new V3(), target: null, mine: false, smoke: 0, look: 0, type: null, site: null, blind: 0, S: null });
   for (let i = 0; i < 40; i++) fl.push({ on: false, p: new V3(), v: new V3(), t: 0, smoke: 0 });
   // down: the plane's own down axis; missing for launchers on the ground, whose motor burns at once
@@ -282,7 +294,7 @@ void main() {
   function launch(p, dir, v, mine, tgt, down, type, site, S) {
     const m = ms.find(x => !x.on);
     if (!m) return false;
-    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.S = S || null; m.no = ++shotNo; m.now = false; m.name = S && store() ? store().name : 'Missile'; m.aim = (m.aim || new V3()).copy(dir);
+    m.on = true; m.p.copy(p); m.v.copy(v); m.nose.copy(dir); m.t = down ? -FALL : 0; if (down) m.v.addScaledVector(down, 5); else m.v.addScaledVector(dir, 25); m.mine = mine; m.target = tgt; m.smoke = 0; m.look = 0; m.type = type || null; m.site = site || null; m.blind = 0; m.S = S || null; m.no = ++shotNo; m.now = false; m.name = S && store() ? store().name : 'Missile'; m.k = S && store() ? store().k : ''; m.aim = (m.aim || new V3()).copy(dir);
     if (!down) ignite(m); else if (mine) FS.sound.release();
     return true;
   }
@@ -309,12 +321,12 @@ void main() {
     incoming = 1e9;
     for (let i = 0; i < MN; i++) {
       const m = ms[i];
-      if (!m.on) { mt.makeScale(0, 0, 0); mMesh.setMatrixAt(i, mt); continue; }
+      if (!m.on) { gone(i, true); continue; }
       const free = m.t < 0, fresh = m.t === -FALL; m.t += dt;
       if (m.t < 0) {                                           // still falling: no motor, no seeker, cannot hit
         if (!fresh) { m.v.y -= G * dt; m.p.addScaledVector(m.v, dt); }              // in its first frame it is still at the rack
          world.ground(m.p.x, m.p.z, gnd); if (m.p.y < gnd.h) { m.on = false; boom(m.p, 0.6); }
-        qt.setFromUnitVectors(a4.set(0, 0, -1), m.nose); mt.compose(a4.set(m.p.x - FS.origin.x, m.p.y, m.p.z - FS.origin.z), qt, m.S ? a5.fromArray(m.S.size) : one); mMesh.setMatrixAt(i, mt); if (T0(m)) incoming = Math.min(incoming, m.p.distanceTo(me.p)); continue;
+        qt.setFromUnitVectors(a4.set(0, 0, -1), m.nose); show(i, m, qt); if (T0(m)) incoming = Math.min(incoming, m.p.distanceTo(me.p)); continue;
       }
       if (free) { ignite(m); m.v.addScaledVector(m.nose, 25); }
       let sp = m.v.length();
@@ -364,29 +376,27 @@ void main() {
       m.p.x += dx; m.p.y += dy; m.p.z += dz;
       world.ground(m.p.x, m.p.z, gnd);
       if (!hit && FS.ground && m.t > 0.5 && m.p.y < gnd.h + 150 && (FS.ground.probe(m.p.x, m.p.y, m.p.z, 0.8, false) || FS.ground.probe(m.p.x - dx / 2, m.p.y - dy / 2, m.p.z - dz / 2, 0.8, false))) hit = true;
-      if (m.t > 240) { m.on = false; mt.makeScale(0, 0, 0); mMesh.setMatrixAt(i, mt); continue; }                        // safety net only: by then it has long come down
+      if (m.t > 240) { m.on = false; gone(i, true); continue; }                        // safety net only: by then it has long come down
       if (hit || m.p.y < gnd.h) {
         m.on = false; boom(m.p, hit ? 0.9 : 0.6);
         if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); if (!gnd.water) for (let i = 0; i < (big ? 34 : 16) * RICH; i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
       }
-      if (m.t < motor) for (let q = 0; q < 2; q++) {           // thick and white while it burns; it spreads and fades for seconds
+      if (m.t < motor && !(K && K.steer && tick & 1)) for (let q = 0; q < (K && K.steer ? 1 : 2); q++) {           // thick and white while it burns; it spreads and fades for seconds
         const b = q * 0.5 * dt; puff(m.p.x - dir.x * 3 - m.v.x * b, m.p.y - dir.y * 3 - m.v.y * b, m.p.z - dir.z * 3 - m.v.z * b, rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(3.5, 5.5), 1.3, 7.5, 0.93, 0.93, 0.94, 0.62);
       }
       if ((m.smoke -= dt) <= 0) {
         m.smoke = 0.025;
-        if (m.t < motor) puff(m.p.x - dir.x * 2, m.p.y - dir.y * 2, m.p.z - dir.z * 2, 0, 0, 0, 0.07, 1.6, 0, 8, 5, 2, 1);
+        if (m.t < motor) puff(m.p.x - dir.x * 2, m.p.y - dir.y * 2, m.p.z - dir.z * 2, 0, 0, 0, 0.07, K && K.steer ? 0.5 : 1.6, 0, 8, 5, 2, 1);
         else puff(m.p.x - dir.x * 3, m.p.y - dir.y * 3, m.p.z - dir.z * 3, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 0.9, 0.9, 3.5, 0.8, 0.8, 0.8, 0.4);
       }
       m.nose.lerp(dir, Math.min(1, dt * 7)).normalize(); qt.setFromUnitVectors(a4.set(0, 0, -1), m.nose);
-      mt.compose(a4.set(m.p.x - FS.origin.x, m.p.y, m.p.z - FS.origin.z), qt, m.S ? a5.fromArray(m.S.size) : one);
-      mMesh.setMatrixAt(i, mt);
+      show(i, m, qt);
     }
     mMesh.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- bombs ----------
   const NB = 16, bombs = [], NOSE = new V3(0, 0, -1), hitAt = new V3(), dropP = new V3(), dropV = new V3(), aimAt = new V3();
-  let bMesh = null;
   for (let i = 0; i < NB; i++) bombs.push({ on: false, p: new V3(), v: new V3(), t: 0, kg: 227, target: null, spot: new V3(), guided: false, k: 'bomb' });
   // Where a bomb let go now would land. Returns the seconds of fall
   function fallTo(p, v, out) {
@@ -411,7 +421,7 @@ void main() {
   }
   function moveBombs(dt) {
     for (let i = 0; i < NB; i++) {
-      const b = bombs[i]; if (!b.on) { mt.makeScale(0, 0, 0); bMesh.setMatrixAt(i, mt); continue; }
+      const b = bombs[i]; if (!b.on) { gone(i, false); continue; }
       b.t += dt; const x0 = b.p.x, y0 = b.p.y, z0 = b.p.z;
       if (b.guided && b.t > 0.8) {                              // small fins: it can only bend its fall a little
         if (b.target && b.target.alive) b.spot.copy(b.target.p);
@@ -420,10 +430,9 @@ void main() {
       b.p.addScaledVector(b.v, dt); b.p.y -= 0.5 * G * dt * dt; b.v.y -= G * dt; world.ground(b.p.x, b.p.z, gnd);
       let met = b.now; if (!met && b.t > 0.4 && b.p.y < gnd.h + 220 && FS.ground) for (let q = 1, n = Math.ceil(b.v.length() * dt / 1.5); q <= n && !met; q++) { a4.set(x0, y0, z0).lerp(a5.copy(b.p), q / n); if (FS.ground.probe(a4.x, a4.y, a4.z, 0.6, false)) { met = true; b.p.copy(a4); } }      // no wall is skipped between two frames
       if (!met && b.p.y < gnd.h && y0 > b.p.y) { let lo = 0, hi = 1; for (let q = 0; q < 6; q++) { const m = (lo + hi) / 2, x = x0 + (b.p.x - x0) * m, z = z0 + (b.p.z - z0) * m; world.ground(x, z, gnd); if (y0 + (b.p.y - y0) * m < gnd.h) hi = m; else lo = m; } b.p.set(x0 + (b.p.x - x0) * hi, y0 + (b.p.y - y0) * hi, z0 + (b.p.z - z0) * hi); world.ground(b.p.x, b.p.z, gnd); b.p.y = Math.min(b.p.y, gnd.h - 0.01); }
-      if (b.p.y < gnd.h || met || b.target && b.target.alive && b.p.distanceTo(b.target.p) < b.target.reach) { b.on = false; if (b.p.y < gnd.h) b.p.y = gnd.h + 0.5; explode(b); mt.makeScale(0, 0, 0); bMesh.setMatrixAt(i, mt); continue; }
-      const s = Math.cbrt(b.kg / 227); qt.setFromUnitVectors(NOSE, a4.copy(b.v).normalize()); mt.compose(a4.set(b.p.x - FS.origin.x, b.p.y, b.p.z - FS.origin.z), qt, a5.set(s, s, s)); bMesh.setMatrixAt(i, mt);
+      if (b.p.y < gnd.h || met || b.target && b.target.alive && b.p.distanceTo(b.target.p) < b.target.reach) { b.on = false; if (b.p.y < gnd.h) b.p.y = gnd.h + 0.5; explode(b); gone(i, false); continue; }
+      const s = Math.cbrt(b.kg / 227); qt.setFromUnitVectors(NOSE, a4.copy(b.v).normalize()); own(i + MN, b.k, b.name, b.p, qt, b.k === 'nuke' ? 1 : s);
     }
-    bMesh.instanceMatrix.needsUpdate = true;
   }
   const reachOf = (k, kg) => k === 'nuke' ? FS.nuke.FLAT : 26 * Math.cbrt((kg || 227) / 227);
   // Self-destruct in the air takes the enemies around with it
@@ -604,7 +613,7 @@ void main() {
     // the enemy closest to the nose, holding on to the old one unless another is clearly better
     let best = null, score = 1e9;
     for (const e of enemies) if (e.alive) {
-      const d = a1.subVectors(e.p, me.p).length(), c = a1.dot(me.f) / d, s = (1 - c) * 4 + d / 9000 - (e === target ? 0.25 : 0) + (wantsGround ? 0.6 : 0);
+      const d = a1.subVectors(e.p, me.p).length(); if (d > RADAR()) continue; const c = a1.dot(me.f) / d, s = (1 - c) * 4 + d / 9000 - (e === target ? 0.25 : 0) + (wantsGround ? 0.6 : 0);
       if (s < score) { score = s; best = e; }
     }
     // things on the ground only close to the nose, and planes win when it is even
@@ -795,7 +804,7 @@ void main() {
       mMesh = new THREE.InstancedMesh(m.geometry, m.material, MN);
       mMesh.frustumCulled = false; scene.add(mMesh);
       mt.makeScale(0, 0, 0); for (let i = 0; i < MN; i++) mMesh.setMatrixAt(i, mt);
-      const b = FS.craft.bomb(); bMesh = new THREE.InstancedMesh(b.geometry, b.material, NB); bMesh.frustumCulled = false; scene.add(bMesh); for (let i = 0; i < NB; i++) bMesh.setMatrixAt(i, mt);
+for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat', ''), m.material); o.visible = false; o.frustumCulled = false; bodies[i] = o; scene.add(o); }
     },
 
     // o: {kind 'jet'|'prop', arcade, armed, dogfight}
@@ -916,7 +925,7 @@ void main() {
     blips(S, draw, shots) {
       const R = kind === 'jet' ? 8000 : 3500, h = S.hdg * Math.PI / 180, c = Math.cos(h), s = Math.sin(h);
       for (const e of shots ? combat.flying : enemies) if (shots || e.alive) {
-        const dx = e.p.x - S.p.x, dz = e.p.z - S.p.z;
+        const dx = e.p.x - S.p.x, dz = e.p.z - S.p.z; if (!shots && dx * dx + dz * dz > RADAR() * RADAR()) continue;
         let x = (dx * c + dz * s) / R, y = (dx * s - dz * c) / R;
         const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
         draw(x, y, shots ? e : e === target);
@@ -929,7 +938,7 @@ void main() {
       g.lineWidth = 2; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
       const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; };
       for (const e of enemies) if (e.alive) {
-        const d = e.p.distanceTo(me.p), sel = e === target, col = sel ? (lock >= 1 ? hot : amber) : ink;
+        const d = e.p.distanceTo(me.p); if (d > RADAR()) continue; const sel = e === target, col = sel ? (lock >= 1 ? hot : amber) : ink;
         project(e.p.x, e.p.y, e.p.z, o);
         const inside = o.front && o.x > 20 && o.x < w - 20 && o.y > 20 && o.y < h - 20;
         g.strokeStyle = col;
@@ -994,13 +1003,13 @@ void main() {
       combat.radar(g, S, h);
     },
     // In the missile camera, distances from the missile: its own target (or the one your plane has chosen) in a frame, with an arrow when it is out of the picture;
-    // every other plane in the air, however far, and near ground targets with small marks
+    // every other plane on the radar of your plane or near the missile, and near ground targets with small marks
     marks(g, w, h, project, m, font) {
       const o = { x: 0, y: 0, front: false }, hot = '#FF6A4D', amber = '#FFC163', own = m.target && !m.target.isFlare && m.target.alive ? m.target : null, main = own || (target && target.alive ? target : null);
       const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; }, far = d => d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
       g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2;
       const mark = (e, up, flies) => {
-        const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && !flies && d > 9000) return;
+        const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && (flies ? d > RADAR() && e.p.distanceTo(me.p) > RADAR() : d > 9000)) return;
         project(e.p.x, e.p.y + up, e.p.z, o); const inside = o.front && o.x > 24 && o.x < w - 24 && o.y > 24 && o.y < h - 24;
         if (inside) { const r = sel ? clamp((e.reach || 8) * 1300 / Math.max(d, 1), 14, 90) : 8; g.strokeStyle = c; g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r); text(sel || flies ? `${e.name || 'Target'} ${far(d)}` : far(d), o.x, o.y + r + 14, c); if (sel && own) text('LOCKED', o.x, o.y - r - 14, hot); }
         else if (sel || flies) { let ax = o.x - w / 2, ay = o.y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.hypot(ax, ay) || 1, R = Math.min(w, h) * 0.38, x = w / 2 + ax / l * R, y = h / 2 + ay / l * R; g.save(); g.translate(x, y); g.rotate(Math.atan2(ay, ax)); g.fillStyle = c; g.beginPath(); g.moveTo(16, 0); g.lineTo(-6, -9); g.lineTo(-6, 9); g.closePath(); g.fill(); g.restore(); text(`${own ? 'LOCKED ' : ''}${far(d)}`, x - ax / l * 40, y - ay / l * 24, c); }

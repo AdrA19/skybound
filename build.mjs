@@ -38,11 +38,14 @@ const list = JSON.parse(read('vendor/audio/manifest.json')), at = f => join(root
 const songs = list.songs.filter(s => existsSync(at(s.file))), sfx = Object.entries(list.sfx).filter(([, f]) => existsSync(at(f)));
 const hold = (id, text) => `<script type="text/plain" id="${id}">${text}</script>`, b64 = f => readFileSync(at(f)).toString('base64');
 const audio = [hold('audio-list', JSON.stringify({ songs: songs.map(({ title, mood }) => ({ title, mood })), sfx: sfx.map(([k]) => k) })),
-  ...songs.map((s, i) => hold('song-' + i, b64(s.file))), ...sfx.map(([k, f]) => hold('sfx-' + k, b64(f)))].join('\n');
+  ...sfx.map(([k, f]) => hold('sfx-' + k, b64(f)))].join('\n');
 console.log(`audio: ${songs.length}/${list.songs.length} songs, ${sfx.length}/${Object.keys(list.sfx).length} effects`);
 const pics = JSON.parse(read('vendor/textures/layers.json')).flatMap(n => ['c', 'n'].map(k => [`tex-${n}-${k}`, readFileSync(join(root, 'vendor/textures', `${n}-${k}.webp`)).toString('base64')]));
 for (const f of existsSync(join(root, 'vendor/models')) ? readdirSync(join(root, 'vendor/models')) : []) { const [k, e] = f.split('.'); if (e === 'bin' || e === 'webp') pics.push([(e === 'bin' ? 'model-' : 'paint-') + k, readFileSync(join(root, 'vendor/models', f)).toString('base64')]); }
-const textures = pics.map(([id, d]) => hold(id, d)).join('\n');
-const html = read('src/page.tpl').replace('<!--AUDIO-->', () => audio + '\n' + textures).replace('/*__FONTS__*/', () => fonts).replace('/*__SCRIPT__*/', () => safe);
+// While the page still downloads, small scripts between the pieces move the bar of the loading screen. The songs come last, after the game: nothing waits for them
+const total = pics.reduce((n, p) => n + p[1].length, 0); let sent = 0, step = 0;
+const textures = pics.map(([id, d]) => { sent += d.length; const at = sent / total, tell = at - step > 0.04; if (tell) step = at; return hold(id, d) + (tell ? `<script>LOAD(${(0.02 + 0.38 * at).toFixed(3)})</script>` : ''); }).join('\n');
+const music = songs.map((s, i) => hold('song-' + i, b64(s.file))).join('\n') + '\n<i hidden></i>';
+const html = read('src/page.tpl').replace('<!--AUDIO-->', () => audio + '\n' + textures).replace('<!--SONGS-->', () => music).replace('/*__FONTS__*/', () => fonts).replace('/*__SCRIPT__*/', () => safe);
 writeFileSync(join(root, 'index.html'), html);
 console.log(`index.html ${(html.length / 1048576).toFixed(2)} MB, syntax ok`);

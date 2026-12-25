@@ -213,6 +213,8 @@
 
   // ---------- music: calm songs while flying, fast ones in a fight, faded into each other ----------
   const songs = LIST.songs.map((s, i) => ({ title: s.title, mood: s.mood, id: 'song-' + i, el: null, vol: 0 }));
+  // The songs stand at the very end of the page: the game already runs while they still arrive
+  const here = s => { if (s.el) return true; const e = document.getElementById(s.id); return !!e && (document.readyState !== 'loading' || !!e.nextElementSibling); };
   const last = {};
   let music = 0.4, now = null, on = false, broken = 0;
   function play(s) {
@@ -226,12 +228,12 @@
     s.el.volume = 0; s.vol = 0;
     s.el.play().catch(() => { on = false; });            // the browser wants a click first: tried again on the next one
   }
-  const pickNext = mood => { const l = songs.filter(s => s.mood === mood); return l.length ? l[(l.indexOf(last[mood]) + 1) % l.length] : songs[0]; };
+  const pickNext = mood => { const l = songs.filter(s => s.mood === mood && here(s)); return l.length ? l[(l.indexOf(last[mood]) + 1) % l.length] : songs.find(here); };
   FS.music = {
     has: songs.length > 0, titles: songs.map(s => s.title),
     get title() { return now ? now.title : ''; },
     begin() {
-      if (on || !songs.length || music <= 0) return;
+      if (on || !songs.some(here) || music <= 0) return;
       on = true;
       if (!now) { const l = songs.filter(s => s.mood === 'calm'); last.calm = l[Math.floor(Math.random() * l.length)]; play(pickNext('calm')); }
       else now.el.play().catch(() => { on = false; });
@@ -242,7 +244,7 @@
     // mood 'calm' | 'fight'; quiet = in the menu
     update(dt, mood, quiet) {
       if (!on) return;
-      if (now && now.mood !== mood && songs.some(s => s.mood === mood)) play(pickNext(mood));
+      if (now && now.mood !== mood && songs.some(s => s.mood === mood && here(s))) play(pickNext(mood));
       for (const s of songs) if (s.el) {
         const to = s === now ? music * (quiet ? 0.5 : 1) : 0;
         if (s.vol === to) continue;
