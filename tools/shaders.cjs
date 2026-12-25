@@ -2,6 +2,7 @@
 // Planes instead of ground: PLANES=f16,a320 node tools/shaders.cjs . medium out.png [turn] [height angle] [gear 0..1] [1 = flying, brakes out]
 // BURN=1 as well: hit and on fire
 // BOOM=200 T=0.5: a big missile blast 200 m ahead, half a second later
+// SUN=1 HOUR=17.5: looks toward the sun (god rays)
 // NUKE=4000 T=12 (without PLANES): a nuclear bomb 4 km ahead, T seconds later
 // PIT=80 (without PLANES): craters 80 m ahead of the camera, buildings round them broken; WIDE = how far, WAIT = frames until the picture
 // HOV=1: the F-35B on its jets
@@ -35,7 +36,7 @@ if(PL.length){const cols=3,cw=640,ch=360,sheet=document.createElement('canvas');
   sg.drawImage(renderer.domElement,n%cols*cw,Math.floor(n/cols)*ch,cw,ch);sg.fillStyle='#fff';sg.font='600 20px sans-serif';sg.fillText(name,n%cols*cw+10,Math.floor(n/cols)*ch+26);say(name+' '+Math.round(tri)+' triangles'+(P.real?' real, racks '+P.racks.length+', bays '+P.bays.length+', brakes '+P.brakes.length+', moving '+P.moving.length:''));P.group.visible=false}
  await fetch('/done',{method:'POST',body:log.join('\\n')+'\\n@@'+sheet.toDataURL('image/png')});return}
 const cam=new THREE.Vector3(home.x+${+east}*1000,0,home.z+${+south}*1000);cam.y=world.H(cam.x,cam.z)+${+height};const S=FS.flight.create(world,{airport:home,mode:'air',type:'f16',arcade:false});
-FS.origin.x=Math.round(cam.x/4096)*4096;FS.origin.z=Math.round(cam.z/4096)*4096;camera.position.set(cam.x-FS.origin.x,cam.y,cam.z-FS.origin.z);camera.rotation.set(${+pitch}*Math.PI/180,-0.6,0,'YXZ');camera.updateMatrixWorld();
+FS.origin.x=Math.round(cam.x/4096)*4096;FS.origin.z=Math.round(cam.z/4096)*4096;camera.position.set(cam.x-FS.origin.x,cam.y,cam.z-FS.origin.z);{const s=FS.sky.U.uSunDir.value;camera.rotation.set(${+pitch}*Math.PI/180,${process.env.SUN?1:0}?Math.atan2(-s.x,-s.z)+.25:-0.6,0,'YXZ')};camera.updateMatrixWorld();
 const step=()=>{FS.terrain.update(cam,S,camera);FS.airports.update(cam,S,0);if(FS.ground)FS.ground.update(cam,S,0.016,camera);FS.sky.update(0.016,cam,S,camera)};
 const t0=performance.now();while(FS.terrain.ready<1&&performance.now()-t0<40000){step();await new Promise(r=>setTimeout(r,8))}
 await FS.surfaces.pictures;say('world ready '+Math.round(performance.now()-t0)+' ms');

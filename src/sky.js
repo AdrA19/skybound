@@ -852,26 +852,32 @@ void main() {
   c += textureLod(tSrc, vUv + vec2(-1.0, 1.0) * uTexel, 0.0).rgb + textureLod(tSrc, vUv + vec2(1.0, 1.0) * uTexel, 0.0).rgb;
   gl_FragColor = vec4(c / 6.0, 1.0);
 }`, { transparent: true, blending: THREE.AdditiveBlending }),
-      // Walks from each pixel toward the sun and counts open sky on the way.
+      // God rays: walks from each pixel all the way to the sun and counts open sky on the way. What stands before the sun (clouds, hills,
+      // trees, planes) throws long dark streaks between them
       shaft: pass({ tSrc: tex(), uSunUv: vec2(), uAspect: { value: 1 } }, `
 uniform sampler2D tSrc;
 uniform vec2 uSunUv;
 uniform float uAspect;
 void main() {
-  vec2 stp = (uSunUv - vUv) * 0.045;
+  vec2 stp = (uSunUv - vUv) / 36.0;
   vec2 p = vUv + stp * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  float sum = 0.0;
-  for (int i = 0; i < 20; i++) {
+  float sum = 0.0, all = 0.0, fade = 1.0;
+  for (int i = 0; i < 36; i++) {
     vec2 r = (p - uSunUv) * vec2(uAspect, 1.0);
-    sum += textureLod(tSrc, p, 0.0).a * exp(-dot(r, r) * 12.0);
+    float w = exp(-dot(r, r) * 14.0) + 0.05;
+    vec2 inside = step(vec2(0.0), p) * step(p, vec2(1.0));
+    sum += mix(0.6, textureLod(tSrc, p, 0.0).a, inside.x * inside.y) * w; all += w;
     p += stp;
   }
-  gl_FragColor = vec4(vec3(sum / 20.0), 1.0);
+  vec2 far = (vUv - uSunUv) * vec2(uAspect, 1.0);
+  float open = sum / all, d = length(far);
+  gl_FragColor = vec4(open * open * open * (0.42 * exp(-d * 1.7) + 0.4 * exp(-d * d * 16.0)), (1.0 - open) * exp(-d * 1.2), 0.0, 1.0);       // r: light, g: shade in the streaks
 }`),
-      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() } }, `
+      last: pass({ tSrc: tex(), tGlow: tex(), tRays: tex(), uTexel: vec2(), uRayCol: { value: new V3() }, uShade: { value: 0 } }, `
 uniform sampler2D tSrc, tGlow, tRays;
 uniform vec2 uTexel;
 uniform vec3 uRayCol;
+uniform float uShade;
 void main() {
   vec3 c = max(textureLod(tSrc, vUv, 0.0).rgb, vec3(0.0));
   // Crisper edges: a little of the difference to the neighbours, never more than a quarter of their brightness.
@@ -879,9 +885,9 @@ void main() {
     + max(textureLod(tSrc, vUv + vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)) + max(textureLod(tSrc, vUv - vec2(0.0, uTexel.y), 0.0).rgb, vec3(0.0)));
   c = max(c + 0.45 * clamp(c - near, -0.25 * near, 0.25 * near), vec3(0.0));
   c += textureLod(tGlow, vUv, 0.0).rgb * 0.07;
-  float ray = textureLod(tRays, vUv + vec2(-0.75, -0.75) * uTexel, 0.0).r + textureLod(tRays, vUv + vec2(0.75, -0.75) * uTexel, 0.0).r
-    + textureLod(tRays, vUv + vec2(-0.75, 0.75) * uTexel, 0.0).r + textureLod(tRays, vUv + vec2(0.75, 0.75) * uTexel, 0.0).r;
-  c += uRayCol * (ray * 0.25);
+  vec2 ray = 0.25 * (textureLod(tRays, vUv + vec2(-1.5, -1.5) * uTexel, 0.0).rg + textureLod(tRays, vUv + vec2(1.5, -1.5) * uTexel, 0.0).rg
+    + textureLod(tRays, vUv + vec2(-1.5, 1.5) * uTexel, 0.0).rg + textureLod(tRays, vUv + vec2(1.5, 1.5) * uTexel, 0.0).rg);
+  c = c * (1.0 - uShade * ray.y) + uRayCol * ray.x;
   vec2 q = vUv - 0.5;
   c *= 1.0 - 0.22 * dot(q, q);
   gl_FragColor = vec4(c, 1.0);
@@ -937,9 +943,9 @@ void main() {
       const out = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
       p.shaft.uniforms.uSunUv.value.set(x, y);
       p.shaft.uniforms.uAspect.value = p.w / p.h;
-      ray = Math.max(0, 1 - out / 0.4) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
+      ray = Math.max(0, 1 - out / 0.55) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
     }
-    p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(0.12 * ray);
+    p.last.uniforms.uShade.value = 0.62 * ray; p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(ray * (0.24 + 0.22 * Math.max(0, Math.min(1, (28 - sky.elevation) / 24))));          // strongest while the sun is low
 
     let bad = false;
     try {

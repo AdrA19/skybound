@@ -407,6 +407,18 @@ void main() {
     for (let i = 0; i < 11; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m; }
     under(b); out.set(p.x + v.x * b, gnd.h, p.z + v.z * b); return b;
   }
+  // A ring on the ground as wide as the blast; o then holds its middle on the screen. false: behind the camera
+  function ringOn(g, project, o, p, R, col, fill) {
+    project(p.x, p.y, p.z, o); if (!o.front) return false; const cx = o.x, cy = o.y; let big = 0; g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, x = p.x + Math.cos(a) * R, z = p.z + Math.sin(a) * R; world.ground(x, z, gnd); project(x, gnd.h + 0.5, z, o); if (!o.front) return false; big = Math.max(big, Math.abs(o.x - cx)); if (i) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); }
+    if (big > 9) { if (fill) { g.globalAlpha = 0.16; g.fillStyle = col; g.fill(); g.globalAlpha = 1; } g.stroke(); } else { g.beginPath(); g.arc(cx, cy, 10, 0, 7); g.stroke(); }
+    g.fillStyle = col; g.fillRect(cx - 2, cy - 2, 4, 4); o.x = cx; o.y = cy; return true;
+  }
+  // Bombs on their way: the place each one will hit, with the seconds left
+  const secs = b => { const dy = b.p.y - b.spot.y; return (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; };
+  function falling(g, project, o, text) {
+    const hot = '#FF6A4D'; for (const b of bombs) if (b.on && ringOn(g, project, o, b.spot, reachOf(b.k, b.kg), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(secs(b).toFixed(0) + ' s', x, y + 22, hot); }
+  }
   // The next bomb of this store: where it hangs and how fast it leaves
   function rackOf(s, p, v) {
     a4.set(0, -1, 0).applyQuaternion(me.q); const i = s.from + s.left - 1;
@@ -979,12 +991,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       }
       const W = store();
       // Bomb sight: the whole way down, and on the ground a ring as wide as the blast. Everything inside it breaks
-      const ringAt = (p, R, col, fill) => {
-        project(p.x, p.y, p.z, o); if (!o.front) return false; const cx = o.x, cy = o.y; let big = 0; g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
-        for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, x = p.x + Math.cos(a) * R, z = p.z + Math.sin(a) * R; world.ground(x, z, gnd); project(x, gnd.h + 0.5, z, o); if (!o.front) return false; big = Math.max(big, Math.abs(o.x - cx)); if (i) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); }
-        if (big > 9) { if (fill) { g.globalAlpha = 0.16; g.fillStyle = col; g.fill(); g.globalAlpha = 1; } g.stroke(); } else { g.beginPath(); g.arc(cx, cy, 10, 0, 7); g.stroke(); }
-        g.fillStyle = col; g.fillRect(cx - 2, cy - 2, 4, 4); o.x = cx; o.y = cy; return true;
-      };
+      const ringAt = (p, R, col, fill) => ringOn(g, project, o, p, R, col, fill);
       if (W && W.left && W.K.drop && fallAt) {
         const onIt = W.k === 'laser' && target && target.ground && lock >= 1, off = onIt ? Math.hypot(target.p.x - fallAt.x, target.p.z - fallAt.z) : 1e9, near = onIt && off < 250 + (S.p.y - fallAt.y) * 0.32, col = near ? hot : amber, km = Math.hypot(fallAt.x - S.p.x, fallAt.z - S.p.z) / 1000;
         g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); let pen = false;
@@ -997,9 +1004,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           g.save(); g.translate(x, y); g.rotate(an); g.fillStyle = col; g.beginPath(); g.moveTo(18, 0); g.lineTo(-6, -11); g.lineTo(-6, 11); g.closePath(); g.fill(); g.restore(); text(`Impact out of view, ${km.toFixed(1)} km, ${fallS.toFixed(0)} s`, x, y - 26, col);
         }
       }
-      for (const b of bombs) if (b.on) {                          // on their way: the place each one will hit, with the seconds left
-        const dy = b.p.y - b.spot.y, t = (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 2 * G * Math.max(0, dy)))) / G; if (ringAt(b.spot, reachOf(b.k, b.kg), hot, false)) { const x = o.x, y = o.y; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); text(t.toFixed(0) + ' s', x, y + 22, hot); }
-      }
+      falling(g, project, o, text);
       combat.radar(g, S, h);
     },
     // In the missile camera, distances from the missile: its own target (or the one your plane has chosen) in a frame, with an arrow when it is out of the picture;
@@ -1016,6 +1021,12 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       };
       for (const e of enemies) if (e.alive) mark(e, 0, true);
       if (FS.ground) for (const q of FS.ground.sites) if (q.left && (q.known || main && main.site === q)) for (const u of q.units) if (u.alive) mark(u, u.h * 0.5);
+      falling(g, project, o, text);
+      if (m.spot) {                                            // the bomb you watch: its landing place, or an arrow toward it
+        const p = m.spot, d = Math.hypot(p.x - m.p.x, p.y - m.p.y, p.z - m.p.z); project(p.x, p.y, p.z, o); const words = `Lands here, ${far(d)}, ${secs(m).toFixed(0)} s`;
+        if (o.front && o.x > 24 && o.x < w - 24 && o.y > 24 && o.y < h - 250) text(words, o.x, o.y - 24, hot);
+        else { const k = o.front ? 1 : -1, dx = (o.x - w / 2) * k, dy = o.front ? o.y - h / 2 : Math.abs(o.y - h / 2) + h, n = Math.min((w / 2 - 80) / Math.max(1, Math.abs(dx)), (h / 2 - 270) / Math.max(1, Math.abs(dy)), 1), x = w / 2 + dx * n, y = h / 2 + dy * n; g.save(); g.translate(x, y); g.rotate(Math.atan2(dy, dx)); g.fillStyle = hot; g.beginPath(); g.moveTo(18, 0); g.lineTo(-6, -11); g.lineTo(-6, 11); g.closePath(); g.fill(); g.restore(); text(words, x, y - 26, hot); }
+      }
       g.textBaseline = 'alphabetic';
     },
     // round radar at the lower left: always there while flying

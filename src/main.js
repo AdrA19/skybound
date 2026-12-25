@@ -613,7 +613,7 @@
   const f = new THREE.Vector3(), fs = new THREE.Vector3(0, 0, -1), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
   const gnd = { h: 0, nx: 0, ny: 1, nz: 0, water: false };
 
-  // ---------- missile camera: rides behind the last missile or bomb, then stays a moment to watch the hit ----------
+  // ---------- missile camera: rides behind the last missile or bomb, then stays for a blink to see the hit, then goes back to the plane ----------
   const shotCam = { on: false, auto: false, hand: false, no: 0, zoom: 1, zoomTo: 1, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
   const steered = () => FS.combat.steers(shotCam.m);
   function watch(m) { const C = shotCam; C.m = m; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); look.x = look.y = 0; }
@@ -647,17 +647,17 @@
   function shotView(dt) {
     const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no) { C.no = n.no; watch(n); }               // a new shot takes the camera
     if (C.m && !freeLook && !keys.has('KeyB') && steered()) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
-    if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 16 : 2.8; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0) { if (n) { watch(n); return shotView(0); } if (C.auto) C.on = C.auto = false; camSnap = true; look.x = look.y = 0; aimAtNose(); return false; } }
+    if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 5 : 0.7; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0) { if (C.auto) C.on = C.auto = false; camSnap = true; look.x = look.y = 0; aimAtNose(); return false; } }
     const zk = axis('Equal', 'Minus'); if (zk) zoomBy(Math.exp(zk * 1.6 * dt)); C.zoom += (C.zoomTo - C.zoom) * (1 - Math.exp(-dt * 10));
     // Circles all the way round the missile; after a hit it draws back, from a nuclear bomb by kilometres, to see the whole cloud
-    const s = C.m ? 0 : (C.big ? 16 : 2.8) - C.hold, far = 1 - Math.exp(-s / 2), near = 1 / C.zoom, back = near * (C.big ? 11 + 4300 * far : 11 + s * 45), up = near * (C.big ? 2.4 + 500 * far : 1.7 + s * 14), lift = C.big ? 900 * far : 0;
+    const s = C.m ? 0 : (C.big ? 5 : 0.7) - C.hold, far = 1 - Math.exp(-s / 2), near = 1 / C.zoom, back = near * (C.big ? 11 + 4300 * far : 11 + s * 45), up = near * (C.big ? 2.4 + 500 * far : 1.7 + s * 14), lift = C.big ? 900 * far : 0;
     const tilt = Math.asin(clamp(C.d.y, -1, 1)); camera.quaternion.setFromEuler(eul.set(clamp((C.big ? tilt + (-0.1 - tilt) * Math.min(1, s) : tilt) + look.y, -1.55, 1.55), Math.atan2(-C.d.x, -C.d.z) + look.x, 0));
     t1.set(0, up, back).applyQuaternion(camera.quaternion); cam.x = C.p.x + t1.x; cam.y = C.p.y + t1.y + lift; cam.z = C.p.z + t1.z; world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);
     if (Math.abs(camera.fov - 58) > 0.01 || camera.near !== 1) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); } return true;
   }
   function updateCamera(dt) {
     if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, `Mouse or ${steerKeys()} steer it. Hold the right button to look round`, 4); } } }      // one you steer always gets the camera
-    if (shotCam.on && mode === 'fly' && (shotCam.hold > 0 || shotCam.m || FS.combat.mine)) { if (shotView(dt)) return false; }
+    if (shotCam.on && mode === 'fly' && (shotCam.hold > 0 || shotCam.m || (FS.combat.mine || { no: 0 }).no > shotCam.no)) { if (shotView(dt)) return false; }
     if (spy.on) { if (mode === 'fly' || mode === 'paused' || mode === 'map') return spyView(); spy.on = false; canvas.classList.remove('film'); }
     if (mode === 'ejected') {                                    // behind and a little above the pilot
       const E = FS.eject, d = 7 + 10 * E.open, y = E.h - look.x, p = clamp(0.16 - look.y, -1.5, 1.5);

@@ -77,6 +77,9 @@
 - Radar range `RADAR()` in combat.js: 20 km jets, 8 km propeller planes; further away no mark and no target.
 - Missile view: small picture of the plane's view (`planeView`, `FS.sky.small`), zoom (`shotCam.zoom`). Own missiles and bombs fly as their real model (`own`, `bodies`).
 - `AGILE` in arms.js = turning ability in g (from memory, rounded), shown in the inventory. A key that was taken: `swapped` in main.js.
+- Bomb landing marks (`falling`, `ringOn`, `secs` in combat.js) also show in the missile camera.
+- God rays: `shaft` pass in sky.js (r = light, g = shade in the streaks; strength in `drawPost`), High and Medium only. `SUN=1 HOUR=17.3` with shaders.cjs looks toward the sun.
+- After a hit the missile camera returns to the plane at once (0.7 s, nuclear 5 s). The plate on the A-10's left side below the cockpit is part of the downloaded model (probably the ladder door).
 - Pylons: every hung weapon has one; `node tools/gaps.cjs .` must say "nothing floats".
 - Trees: `NT` (density) and `scale` in `treesInCell` (core.js); 18 to 50 m high. If slow: `far` and `keep` in terrain.js.
 - A click that only catches the mouse again must not shoot (`skip`, `fails` in main.js).
