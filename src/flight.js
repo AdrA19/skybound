@@ -625,8 +625,8 @@ function step(S, input, world) {
   // Blood leaves the head: at 9 g the view greys within 2 seconds and is gone after 5; then the pilot is out until it comes back.
   // The same in Arcade, only later: the plane may pull more there
   const pull = S.g - (K.arcade ? (K.fighter ? 8.5 : 5.5) : K.fighter ? 5.6 : 4.2);
-  const flick = pull > 0 && (S.cob > 0 || S.cobT > 1.2);        // a cobra is over before the blood has left the head: it never blacks out
-  S.dim = clamp(S.dim + (flick ? 0 : pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
+  const flick = S.cob > 0 || S.cobT > 1.2 && pull > 0;           // a cobra darkens the view to about half, never further: it is over too soon to pass out
+  S.dim = clamp(S.dim + (flick ? S.dim < 0.56 ? Math.min(0.75, (0.56 - S.dim) / dt) : 0 : pull > 0 ? pull * 0.06 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
   S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05

@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
 const [,, root, quality = 'medium', sight = '1.5', out, shotAt = 3] = process.argv, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-load-'));
 const probe = `<script>
-try{localStorage.setItem('flight-sim',JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('flight-sim')||'{}'),{quality:'${quality}',sight:${sight},plane:'${process.env.PLANE || 'prop'}'})))}catch(e){}
+try{localStorage.setItem('flight-sim',JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('flight-sim')||'{}'),{pixel:${+(process.env.PIXEL||0)},quality:'${quality}',sight:${sight},plane:'${process.env.PLANE || 'prop'}'})))}catch(e){}
 (()=>{const log=[],say=t=>log.push((performance.now()/1000).toFixed(1)+' s '+t);let was='',frames=0,worst=0,last=0,busy=0;window.addEventListener('error',e=>say('ERROR '+e.message));
 const end=()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g&&g.getExtension('WEBGL_debug_renderer_info');fetch('http://127.0.0.1:PORT/done',{method:'POST',mode:'no-cors',body:(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'')+'\\n'+log.join('\\n')+'\\nframes '+frames+', longest '+worst.toFixed(0)+' ms, time in pictures over 100 ms: '+(busy/1000).toFixed(1)+' s\\n'+performance.getEntriesByType('mark').map(m=>'  '+m.name+' '+(m.startTime/1000).toFixed(2)).join('\\n')})};
 new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.duration>400)say('blocked for '+(e.duration/1000).toFixed(1)+' s, started '+(e.startTime/1000).toFixed(1))}).observe({type:'longtask',buffered:true});
@@ -11,6 +11,7 @@ const tick=t=>{frames++;if(last){worst=Math.max(worst,t-last);if(t-last>100)busy
 const html = fs.readFileSync(root + '/index.html', 'utf8').replace(/<head>|<meta charset[^>]*>/i, m => m + probe), exe = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(f => fs.existsSync(f));
 let sent = '', kid, stop = null; const end = async t => { console.log(t); if (stop) await stop().catch(e => console.log('no profile:', e.message)); kid.kill(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { /* still in use */ } process.exit(0); }, 700); };
 const srv = require('http').createServer((q, r) => { if (q.method === 'POST') { let t = ''; q.on('data', d => t += d).on('end', () => { r.end(); end(t); }); } else { r.setHeader('content-type', 'text/html'); r.end(q.url === '/' ? sent : ''); } });
+// PIXEL=4: pixel mode
 // PROFILE=1: which functions take the time. FILE=1: opened from the disk, as by a double click
 async function profile(port) {
   let page; for (let i = 0; i < 60 && !page; i++) { await new Promise(r => setTimeout(r, 100)); page = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json()).then(l => l.find(p => p.type === 'page')).catch(() => null); }

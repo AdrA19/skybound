@@ -136,6 +136,7 @@ button,input,select{font:inherit;color:inherit}
 @media (max-width:860px){.shell{grid-template:auto auto 1fr auto / minmax(0,1fr)}.nav{flex-direction:row;padding:0;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}.nav button{white-space:nowrap;padding:12px 16px;border-left:0}.nav button.main{margin:6px}.nav hr{display:none}.page{padding:18px}.split{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}.bar{flex-wrap:wrap;gap:8px 18px;padding:10px 16px}}
 #inv em{display:block;font-style:normal;font-size:11px;opacity:.8}#inv em.best{color:var(--amber);opacity:1;font-weight:600}.swap{position:sticky;top:0;z-index:2;background:#3b2c10;border-left:4px solid var(--amber);padding:10px 14px;margin:0 0 14px}.keys .moved{border-color:var(--amber);color:var(--amber)}
 #load{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(180deg,#0d1c26 0,#1d4652 38%,#5d8580 58%,#e0a765 74%,#f0c78c 79%);transition:opacity .7s;color:var(--paper)}
+body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monospace!important}
 #load.gone{opacity:0;pointer-events:none}
 #load .sun{position:absolute;left:68%;top:66%;width:15vmin;height:15vmin;border-radius:50%;background:#ffe6b8;box-shadow:0 0 9vmin 5vmin rgba(255,214,150,.5)}
 #load .cl{position:absolute;height:3.2vmin;border-radius:9vmin;background:rgba(255,238,214,.28);animation:drift 38s linear infinite}
@@ -164,6 +165,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 </head>
 <body>
+<script>/* pixel mode: mono font before the first word is drawn */try{if(+JSON.parse(localStorage.getItem('flight-sim')||'{}').pixel>0)document.body.classList.add('pixel')}catch(e){}</script>
 <div id="load" role="status" aria-label="Loading">
   <div class="sun"></div>
   <div class="cl" style="top:24%;width:34vmin;animation-duration:52s;animation-delay:-12s"></div><div class="cl" style="top:33%;width:52vmin;animation-delay:-27s"></div><div class="cl" style="top:51%;width:44vmin;animation-duration:29s;animation-delay:-6s"></div><div class="cl" style="top:46%;width:22vmin;animation-duration:33s;animation-delay:-21s"></div>
