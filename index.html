@@ -85656,7 +85656,7 @@ varying vec3 vT;
 float fsPane = 0.0;                                          // 1 on window glass
 void fsMason(vec3 t, inout vec3 col, out float glow) {
   vec2 fw = max(vec2(length(vec2(dFdx(t.x), dFdy(t.x))), length(vec2(dFdx(t.y), dFdy(t.y)))), vec2(0.01));
-  float kind = floor(t.z + 0.5);
+  float kind = floor(t.z + 0.5); if (kind > 8.5) { glow = 0.0; return; }
   // Red paint means bricks and clay tiles, other paint plaster and slate
   bool red = col.r > col.b * 1.5;
   vec3 at = vec3(t.xy * 0.4, 7.0);
@@ -87502,9 +87502,6 @@ uniform vec4 uRect[${RECTS}];
     for (const x of [-5.2, 5.2]) line('#8D8F8A', x - 0.25, -160, x + 0.25, 60); for (const x of [-9, 9]) line(white, x - 1.4, 118, x + 1.4, 150);
     for (const [x, c] of [[-27, 6], [-21, 8]]) { line(white, x - 2.2, -140, x - 1.2, -128); line(white, x + 1.2, -140, x + 2.2, -128); line(white, x - 1.2, -140, x + 1.2, -139); line(white, x - 1.2, -134.5, x + 1.2, -133.5); line(white, x - 1.2, -129, x + 1.2, -128); }
     b(grey, 21, 0, -45, 31, 9, 1); b(grey, 22, 9, -40, 30.5, 15, -6); b('#1F2629', 21.7, 11, -41, 30.8, 13.4, -5); b(grey, 23, 15, -34, 30, 20, -14); b(dark, 25, 20, -27, 28, 30, -21); b(grey, 23.4, 24, -25, 29.6, 24.6, -23); b(white, 21.6, 1.5, -38, 21.9, 6.5, -30);
-    for (const [x, z, t] of [[-26, -95, 0], [-26, -72, 0], [-26, -49, 0], [-26, 30, 0], [25, 55, 1], [25, 78, 1], [25, 101, 1]]) {   // parked jets with folded wings
-      b('#8A9198', x - 0.8, 1.5, z - 6.5, x + 0.8, 3, z + 5); b('#7A8188', x - 3, 2, z - 1.5, x + 3, 2.3, z + 3.5); b('#6A7178', x - 3.1, 2.2, z - 1, x - 2.8, 4.8, z + 2.6); b('#6A7178', x + 2.8, 2.2, z - 1, x + 3.1, 4.8, z + 2.6); b('#6A7178', x - 0.15, 3, z + 3, x + 0.15, 5.6, z + 5.6); b('#20272B', x - 0.5, 3, z - 4, x + 0.5, 3.7, z - 1.6); for (const q of [-1.3, 1.1]) b('#20272B', x + q, 0, z + 1, x + q + 0.3, 1.6, z + 1.8);
-    }
     return shipGeo = g.build();
   }
 
@@ -87924,7 +87921,15 @@ void main() {
   // which models show a unit: [model, turns with 'aim' | 'spin' | nothing]
   const LOOK = { gun: [['gun', 'aim']], short: [['carrier'], ['turret', 'aim']], long: [['launcher', 'aim']], radar: [['radar'], ['dish', 'spin']], van: [['van']], truck: [['truck']], tank: [['armour']], bunker: [['bunker']], fuel: [['fuel']], shelter: [], hq: [], tanks: [], parked: [['parked']] };
   function models(M, WALL) {
-    const man = (g, k) => { g.color('#2B3138').box(k - 0.09, 0, -0.17, k + 0.09, 0.45, -0.03).box(k / 2 - 0.09, 0.42, -0.17, k / 2 + 0.09, 0.88, -0.03).box(-k - 0.09, 0, 0.03, -k + 0.09, 0.45, 0.17).box(-k / 2 - 0.09, 0.42, 0.03, -k / 2 + 0.09, 0.88, 0.17); g.color('#FFFFFF').box(-0.13, 0.86, -0.22, 0.13, 1.42, 0.22); g.color('#3A4148').box(-k * 0.8 - 0.06, 0.82, -0.32, -k * 0.8 + 0.08, 1.38, -0.22).box(k * 0.8 - 0.06, 0.82, 0.22, k * 0.8 + 0.08, 1.38, 0.32); g.color('#C79B78').box(-0.1, 1.44, -0.1, 0.12, 1.7, 0.1); g.color('#D8D2C2').box(-0.14, 1.66, -0.13, 0.17, 1.8, 0.13); };
+    // k: how far the legs are apart in the step
+    const man = (g, k) => {
+      const J = '#33404D', SKIN = '#C89A78', BOOT = '#1E1D1C';
+      for (const [s, z] of [[1, -0.1], [-1, 0.1]]) { const f = k * s, kn = f * 0.55 + (f > 0 ? 0.07 : 0.02), lift = f < 0 ? 0.07 : 0; g.color(J).bar([0, 0.92, z], [kn, 0.5, z], 0.17, 0.14).bar([kn, 0.5, z], [f, 0.1 + lift, z], 0.14, 0.1); g.color(BOOT).box(f - 0.07, lift, z - 0.055, f + 0.2, 0.11 + lift, z + 0.055); }
+      g.color(J).cyl(0, 0, 0.165, 0.86, 0.185, 1.02, 10); g.color('#FFFFFF').cyl(0, 0, 0.185, 1.0, 0.215, 1.34, 10).cyl(0, 0, 0.215, 1.34, 0.09, 1.49, 10); g.color('#B9BDB8').cyl(0, 0, 0.205, 1.1, 0.21, 1.16, 10);
+      for (const [s, z] of [[-1, -0.25], [1, 0.25]]) { const f = k * s * 0.8; g.color(J).bar([0, 1.4, z * 0.92], [f * 0.45, 1.12, z * 1.08], 0.12, 0.1).bar([f * 0.45, 1.12, z * 1.08], [f * 0.8 + 0.12, 0.9, z], 0.095, 0.075); g.color(SKIN).box(f * 0.8 + 0.09, 0.82, z - 0.04, f * 0.8 + 0.19, 0.91, z + 0.04); }
+      head(g, 0, 1.49, 0);
+    };
+    const head = (g, x, y, z) => { g.color('#C89A78').cyl(x, z, 0.055, y - 0.05, 0.055, y + 0.05, 8).cyl(x + 0.01, z, 0.07, y + 0.03, 0.105, y + 0.12, 10).cyl(x + 0.01, z, 0.105, y + 0.12, 0.1, y + 0.2, 10); g.color('#E9E6DC').cyl(x, z, 0.135, y + 0.19, 0.12, y + 0.27, 12).cyl(x, z, 0.12, y + 0.27, 0.03, y + 0.33, 12); g.box(x + 0.08, y + 0.19, z - 0.09, x + 0.2, y + 0.205, z + 0.09); g.color('#23272A').box(x + 0.085, y + 0.12, z - 0.075, x + 0.115, y + 0.155, z + 0.075); };
     const OLIVE = '#5C6142', DARK = '#3C4030', wheels = (g, l, w, n) => { g.color('#1B1B1A'); for (let k = 0; k < n; k++) { const x = -l / 2 + l * (k + 0.5) / n; g.box(x - 0.5, 0, -w / 2, x + 0.5, 1, w / 2); } };
     return {
       rotor: [48, g => { for (let k = 0; k < 3; k++) { const a = k * 2.0944, c = Math.cos(a), s = Math.sin(a), at = (r, o) => [c * r - s * o, s * r + c * o, 3.6]; g.color('#E2E4E3'); const p = [at(1, -0.6), at(8, -1.7), at(38, -0.3), at(38, 0.15), at(8, 0.9), at(1, 0.6)]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#C9CCCB').box(-1.1, -1.1, 3, 1.1, 1.1, 4.8); }],
@@ -87936,7 +87941,8 @@ void main() {
       gun: [90, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
       // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
       manA: [8, g => { man(g, 0.28); }], manB: [8, g => { man(g, -0.28); }],
-      manC: [8, g => { g.color('#2B3138').box(-0.32, 0, -0.17, 0.12, 0.28, -0.03).box(-0.1, 0, 0.03, 0.26, 0.5, 0.17); g.color('#FFFFFF').box(-0.16, 0.45, -0.22, 0.14, 1.05, 0.22); g.color('#3A4148').box(0.05, 0.75, -0.3, 0.66, 0.87, -0.18).box(0.05, 0.75, 0.18, 0.66, 0.87, 0.3); g.color('#C79B78').box(-0.1, 1.07, -0.1, 0.12, 1.32, 0.1); g.color('#D8D2C2').box(-0.14, 1.28, -0.13, 0.17, 1.42, 0.13); g.color('#8E9498').box(0.62, 0.74, -0.1, 0.86, 0.86, 0.02); }],
+      manC: [8, g => { const J = '#33404D'; g.color(J).bar([-0.05, 0.5, -0.1], [0.3, 0.42, -0.1], 0.17, 0.14).bar([0.3, 0.45, -0.1], [0.28, 0.08, -0.1], 0.14, 0.1).bar([-0.05, 0.5, 0.1], [0.12, 0.1, 0.1], 0.17, 0.14).bar([0.12, 0.09, 0.1], [-0.28, 0.07, 0.1], 0.13, 0.1); g.color('#1E1D1C').box(0.21, 0, -0.155, 0.46, 0.1, -0.045).box(-0.4, 0, 0.045, -0.26, 0.17, 0.155);
+        g.color('#FFFFFF').cyl(-0.05, 0, 0.18, 0.46, 0.21, 0.82, 10).cyl(-0.04, 0, 0.21, 0.82, 0.09, 0.97, 10); g.color(J).bar([-0.03, 0.88, -0.24], [0.28, 0.72, -0.2], 0.12, 0.1).bar([0.28, 0.72, -0.2], [0.56, 0.84, -0.08], 0.095, 0.075).bar([-0.03, 0.88, 0.24], [0.28, 0.68, 0.2], 0.12, 0.1).bar([0.28, 0.68, 0.2], [0.54, 0.8, 0.06], 0.095, 0.075); g.color('#C89A78').box(0.52, 0.78, -0.12, 0.62, 0.87, 0.1); g.color('#D8882A').bar([0.56, 0.83, 0], [0.86, 0.9, 0], 0.05, 0.03); head(g, -0.02, 0.98, 0); }],
       carrier: [50, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
       turret: [50, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
       launcher: [44, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
@@ -87946,13 +87952,29 @@ void main() {
       truck: [48, g => { wheels(g, 6.6, 2.5, 3); g.color('#6C6B4C').box(-3.8, 1, -1.25, 1.4, 3, 1.25); g.color(OLIVE).box(1.7, 0.8, -1.15, 3.8, 2.6, 1.15); g.color('#262C2E').box(3.8, 1.7, -0.95, 3.85, 2.4, 0.95); }],
       armour: [24, g => { g.color('#2B2C27').box(-3.3, 0.1, -1.7, 3.3, 1, 1.7); g.color('#565B3E').box(-3.4, 0.9, -1.6, 3.2, 1.6, 1.6); g.box(-1.5, 1.6, -1.1, 1.2, 2.4, 1.1); g.color('#3A3D2E').bar([1.1, 2.05, 0], [5.4, 2.2, 0], 0.22); }],
       shelter: [36, g => { g.color('#767B70').box(-14, 0, -22, 14, 8, 22); g.color('#5F6459').box(-14, 8, -17, 14, 12, 17); g.color('#23282B').box(14, 0, -15, 14.3, 7.4, 15); g.color('#C9A227').box(14.3, 7.4, -15.5, 14.5, 8, 15.5); }],
-      parked: [60, g => { g.color('#8A9198').box(-6.5, 1.5, -0.8, 5, 3, 0.8).box(5, 1.7, -0.5, 7.6, 2.6, 0.5); g.color('#7A8188').box(-4.6, 2, -5, 0.6, 2.25, 5).box(-7.4, 2.2, -2.6, -5, 2.4, 2.6); g.color('#6A7178').box(-7.2, 3, -0.15, -4.4, 5.6, 0.15); g.color('#20272B').box(1.6, 3, -0.5, 4, 3.7, 0.5).box(-0.6, 0, -1.6, 0.2, 1.5, -1.2).box(-0.6, 0, 1.2, 0.2, 1.5, 1.6).box(4.2, 0, -0.2, 4.8, 1.5, 0.2); }],
+      parked: [90, g => parkedJet(g)],
       bunker: [30, g => M.MAKE.bunker(g, 16, 11, 4.2, 0.3)],
       fuel: [40, g => M.MAKE.tank(g, 13, 13, 8.5, 0.9)],
       rubble: [96, g => { const h = FS.C.hash2f; for (let k = 0; k < 16; k++) { const x = h(k, 1, 9) - 0.5, z = h(k, 2, 9) - 0.5, s = 0.1 + 0.12 * h(k, 3, 9), y = (1 - 2.6 * (x * x + z * z)) * (0.3 + 0.7 * h(k, 4, 9)); g.color(['#7D766B', '#5E5850', '#4A4540', '#8C7D6D'][k % 4]).box(x - s, -0.4, z - s * 0.8, x + s, Math.max(0.12, y), z + s * 0.8); } g.color('#544E46').cyl(0, 0, 0.56, -0.3, 0.12, 0.5, 9, 0, true); }],
       junk: [0, g => { g.color('#FFFFFF').box(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5).poly([[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]], 0, 0, 9); }],
       felled: [64, g => { g.color('#4A3A2B').cyl(0, 0, 0.035, 0, 0.012, 0.95, 5); g.color('#FFFFFF').cyl(0, 0, 0.05, 0.2, 0.17, 0.42, 7).cyl(0, 0, 0.17, 0.42, 0.01, 1, 7); }],
     };
+  }
+  // A fighter on its wheels, x = nose, 15 m long: rounded body with canopy, intakes and exhaust, swept wing, tail, fin, legs, missiles under the wing
+  function parkedJet(g) {
+    const tube = (rows, col) => { for (let k = 0; k + 1 < rows.length; k++) { const n = 12, ring = ([x, w, b, t]) => { const a = []; for (let i = 0; i < n; i++) { const q = i / n * 6.2832, c = Math.cos(q), s = Math.sin(q), e = v => Math.sign(v) * Math.pow(Math.abs(v), 0.8); a.push([x, (t + b) / 2 + e(s) * (t - b) / 2, e(c) * w]); } return a; }, A = ring(rows[k]), B = ring(rows[k + 1]); g.color(typeof col === 'function' ? col(k) : col); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.poly([A[i], B[i], B[j], A[j]].reverse(), 0, 0, 0); } } };
+    const slab = (p, y0, y1, col) => { const up = p.map(([x, z]) => [x, y1, z]), lo = p.map(([x, z]) => [x, y0, z]), flip = p.reduce((a, [x, z], i) => { const [X, Z] = p[(i + 1) % p.length]; return a + x * Z - X * z; }, 0) > 0; g.color(col).poly(flip ? up.slice().reverse() : up, 0, 0, 0).poly(flip ? lo : lo.slice().reverse(), 0, 0, 0); for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length, q = [lo[i], lo[j], up[j], up[i]]; g.poly(flip ? q.reverse() : q, 0, 0, 0); } };
+    const G1 = '#8C959B', G2 = '#7B848A', G3 = '#5F676C';
+    tube([[7.8, 0.03, 2.28, 2.34], [6.9, 0.3, 2.02, 2.56], [5.6, 0.5, 1.84, 2.82], [4.2, 0.62, 1.76, 2.95], [2, 0.72, 1.7, 3.02], [-2, 0.78, 1.68, 3.0], [-5, 0.68, 1.74, 2.9], [-6.3, 0.52, 1.84, 2.74], [-7.1, 0.44, 1.9, 2.66]], k => k < 1 ? G3 : G1); tube([[-6.3, 0.5, 1.86, 2.72], [-7.5, 0.4, 1.94, 2.62]], '#3A3F42');
+    tube([[4.9, 0.05, 2.8, 2.86], [4.3, 0.33, 2.76, 3.32], [3.3, 0.4, 2.8, 3.62], [2.2, 0.36, 2.86, 3.5], [1, 0.12, 2.9, 3.08]], k => k < 3 ? '#26323A' : G1);
+    for (const s of [-1, 1]) {
+      tube([[2.6, 0.36, 1.62, 2.5], [1, 0.42, 1.55, 2.6], [-2.5, 0.36, 1.66, 2.6]].map(([x, w, b, t]) => [x, w, b, t]), G2);
+      slab([[2.4, s * 0.6], [-1.6, s * 4.9], [-2.9, s * 4.9], [-3.6, s * 0.6]], 2.28, 2.4, G1); slab([[-4.4, s * 0.5], [-6.5, s * 2.7], [-7.4, s * 2.7], [-7.1, s * 0.5]], 2.2, 2.3, G2);
+      g.color('#D9DBD6').bar([1.5, 2.34, s * 5.0], [-1.9, 2.34, s * 5.0], 0.15, 0.12).bar([1.2, 1.98, s * 2.7], [-2, 1.98, s * 2.7], 0.2, 0.2); slab([[-0.2, s * 2.68], [-0.2, s * 2.74], [-1.5, s * 2.74], [-1.5, s * 2.68]], 2.05, 2.3, G3);
+      g.color('#B9BDBE').bar([-0.9, 1.9, s * 0.62], [-1.1, 0.5, s * 1.15], 0.14, 0.1); g.color('#1B1B1B').cyl(-1.1, s * 1.2, 0.02, 0.02, 0.02, 0.03, 4).box(-1.42, 0.06, s * 1.2 - 0.11, -0.78, 0.7, s * 1.2 + 0.11).box(-1.3, 0, s * 1.2 - 0.11, -0.9, 0.76, s * 1.2 + 0.11);
+    }
+    { const f = [[-3.6, 2.9], [-5.9, 5.3], [-7, 5.3], [-6.9, 2.7]], a = f.map(([x, y]) => [x, y, 0.07]), b = f.map(([x, y]) => [x, y, -0.07]); g.color(G2).poly(a, 0, 0, 0).poly(a.slice().reverse(), 0, 0, 0).poly(b, 0, 0, 0).poly(b.slice().reverse(), 0, 0, 0); g.color('#A23A30').poly([[-5.4, 4.8, 0.08], [-5.9, 5.3, 0.08], [-7, 5.3, 0.08], [-6.98, 4.8, 0.08]].reverse(), 0, 0, 0).poly([[-5.4, 4.8, -0.08], [-5.9, 5.3, -0.08], [-7, 5.3, -0.08], [-6.98, 4.8, -0.08]], 0, 0, 0); }
+    g.color('#B9BDBE').bar([4.1, 1.8, 0], [4.3, 0.5, 0], 0.13, 0.09); g.color('#1B1B1B').box(4.05, 0.04, -0.09, 4.55, 0.54, 0.09).box(4.13, 0, -0.09, 4.47, 0.58, 0.09); g.color('#C9A227').box(4.0, 1.5, 0.1, 4.05, 1.8, 0.5);
   }
   function toGeometry(o) {
     const g = new THREE.BufferGeometry(), b = (n, a, s, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, s, norm));
@@ -87965,7 +87987,8 @@ void main() {
     const all = models(M, WALL); all.car[0] = all.lorry[0] = q.most; all.junk[0] = q.junk;
     for (const k in all) {
       const [cap, make] = all[k], g = new M.Shape(); g.far = 255; make(g);
-      const mesh = new THREE.InstancedMesh(toGeometry(g.out()), st.stuff, cap); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.receiveShadow = true;
+      const o = g.out(); if (/^(man|parked|truck|lorry|car|carrier|launcher|van|armour|gun|turret)/.test(k)) for (let i = 2; i < o.T.length; i += 3) o.T[i] = 9;       // 9: painted metal and cloth, no bricks or plaster
+      const mesh = new THREE.InstancedMesh(toGeometry(o), st.stuff, cap); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.receiveShadow = true;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.setColorAt(0, col.setRGB(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       st.group.add(mesh); st.movers[k] = { mesh, cap, n: 0, M: mesh.instanceMatrix.array, C: mesh.instanceColor.array };
     }
@@ -88333,6 +88356,7 @@ void main() {
       for (const u of s.units) for (const [name, how] of LOOK[u.k]) { if (!u.alive && how === 'spin') continue; const t = u.alive ? 1 : 0.09; put(m[name], u.p.x, u.alive ? u.y : u.y - 0.4, u.p.z, how === 'aim' ? u.aim : how === 'spin' ? clock * 1.5 : u.rot, 1, u.alive ? 1 : 0.75, 1, t, t, t); }
     }
     groundCrew(cam, dt, m);
+    for (const a of st.ports) if (a.ship && Math.abs(a.x - cam.x) < 5000 && Math.abs(a.z - cam.z) < 5000) { const h = Math.atan2(a.fz, a.fx); for (const [u, v, t] of [[95, -25, -0.9], [76, -25, -0.9], [57, -25, -0.9], [-22, -25, -0.9], [-58, 24, 0.9], [-77, 24, 0.9], [-96, 24, 0.9]]) put(m.parked, a.x + a.fx * u + a.rx * v, a.y + 0.05, a.z + a.fz * u + a.rz * v, h + t, 1, 1, 1, 1, 1, 1); }
     moveJunk(cam, dt);
     for (const k in m) { const e = m[k]; e.mesh.count = e.n; e.mesh.visible = e.n > 0; if (e.n) { flag(e.mesh.instanceMatrix, e.n * 16); flag(e.mesh.instanceColor, e.n * 3); } }
   }
@@ -88379,6 +88403,7 @@ void main() {
     newWar() { war = []; try { localStorage.removeItem(warKey()); } catch (e) { /* private mode */ } if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); }, get mates() { return st ? st.mates : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {
+      if (FS.flora) FS.flora.create(scene, world);
       const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), sitesDown: 0, around: [], mates: [], ports: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
         gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
@@ -88402,6 +88427,7 @@ void main() {
     },
 
     update(cam, S, dt, camera) {
+      if (FS.flora && st) FS.flora.update(cam, S, dt);
       if (!st) return;
       st.tick++; clock += dt; if (S && S.v) { st.vx = S.v.x; st.vz = S.v.z; }
       if (camera) uPix.value = 0.62 * 2 / (camera.projectionMatrix.elements[5] * ((FS.sky.U.uResY && FS.sky.U.uResY.value) || 1080));
@@ -88432,6 +88458,103 @@ void main() {
     counts() { let draws = 0, tris = 0; st.group.traverse(o => { if ((o.isMesh || o.isPoints || o.isLineSegments) && o.visible) { draws++; if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : 0) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return { draws, tris }; },
   };
   const NONE = [], NOHOUSES = new Float32Array(0);
+})();
+
+// ===== flora.js =====
+// Plants near the camera, made by code: grass, flowers, ferns, reeds, dry shrubs. What grows where follows the land (W.masks), all of it sways in the
+// wind. Also the small things in the air of each region: snow, sand, leaves, insects. They are particles of combat.js and move with the wind.
+(function () {
+  'use strict';
+  const LEVEL = { high: { n: 104, cell: 1.55 }, medium: { n: 80, cell: 1.8 }, low: { n: 44, cell: 2.4 }, potato: { n: 0 } };
+  let st = null; const m = { temp: 0, moist: 0, forest: 0, pad: 0 }, bu = { own: 0, paved: 0 }, g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }, rnd = (a, b) => a + Math.random() * (b - a);
+  // One plant = three crossed cards. Which plant it is and its shape are drawn by the shader from its number
+  function cards() {
+    const P = [], T = [], I = []; for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI, c = Math.cos(a) * 0.5, s = Math.sin(a) * 0.5, o = P.length / 3; P.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 1, -s); T.push(0, 0, 1, 0, 1, 1, 0, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+    const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); q.setIndex(I); return q;
+  }
+  const uWind = { value: new THREE.Vector3(1, 0, 1) }, uReach = { value: 60 };
+  function material() {
+    return FS.sky.patchLit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
+      key: 'flora', uniforms: { uWind, uReach },
+      vertexPars: '\nattribute vec4 aP;\nattribute vec4 aK;\nuniform vec3 uWind;\nuniform float uReach, uTime;\nvarying vec2 vUvF;\nvarying vec4 vK;\n',
+      vertexMain: `
+  {
+    float grow = 1.0 - smoothstep(uReach * 0.72, uReach, distance((modelMatrix * vec4(aP.xyz, 1.0)).xz, cameraPosition.xz));
+    float turn = aK.z * 6.283, c = cos(turn), s = sin(turn), wide = aK.x > 2.5 && aK.x < 3.5 ? 0.9 : aK.x > 3.5 ? 1.5 : 1.25;
+    vec3 b = vec3(c * transformed.x + s * transformed.z, transformed.y, c * transformed.z - s * transformed.x) * vec3(wide, 1.0, wide) * aP.w * grow;
+    // gusts run over the land with the wind; the tips bend, the feet stay
+    float gust = sin(dot(aP.xz + uOrigin, uWind.xz) * 0.055 - uTime * 2.1) * 0.5 + 0.5, flutter = sin(uTime * (4.0 + 3.0 * aK.z) + aK.z * 40.0);
+    b.xz += uWind.xz * transformed.y * transformed.y * aP.w * (0.012 + 0.03 * gust + 0.008 * flutter) * (aK.x > 3.5 ? 0.35 : 1.0);
+    transformed = aP.xyz + b; vUvF = uv; vK = aK;
+  }
+`,
+      fragPars: `
+varying vec2 vUvF;
+varying vec4 vK;
+float fH(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+// one blade: foot at x0, tip leaning to x1, as high as h
+float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; if (t > 1.0) return 0.0; float x = mix(x0, x1, t * t); return step(abs(p.x - x), w * (1.0 - t * t * 0.9)); }
+`,
+      fragColor: `
+  {
+    vec2 p = vUvF; float s = vK.y * 91.7, on = 0.0; vec3 col = vec3(0.0), base = vec3(0.10, 0.17, 0.045);
+    if (vK.x < 1.5) {                              // grass, and grass with flowers
+      base = mix(vec3(0.24, 0.21, 0.09), vec3(0.075, 0.16, 0.035), vK.w); for (int i = 0; i < 7; i++) { float f = float(i), h = 0.45 + 0.55 * fH(s + f); on = max(on, blade(p, 0.12 + 0.76 * fH(s + f * 3.1), 0.05 + 0.9 * fH(s + f * 5.7), h * (vK.x > 0.5 ? 0.7 : 1.0), 0.028)); }
+      col = base * (0.45 + 0.85 * p.y);
+      if (vK.x > 0.5) for (int i = 0; i < 4; i++) { float f = float(i); vec2 q = vec2(0.18 + 0.64 * fH(s + f * 7.3), 0.62 + 0.3 * fH(s + f * 2.9)); if (blade(p, q.x, q.x, q.y, 0.012) > 0.0) { on = 1.0; col = base * 0.9; }
+        vec2 d = p - q; float a = atan(d.y, d.x), r = length(d) * (1.0 + 0.35 * cos(a * 5.0)); if (r < 0.075) { on = 1.0; float hue = fH(s * 1.7); col = r < 0.026 ? vec3(0.75, 0.5, 0.05) : hue < 0.3 ? vec3(0.75, 0.73, 0.68) : hue < 0.55 ? vec3(0.62, 0.04, 0.03) : hue < 0.8 ? vec3(0.22, 0.13, 0.6) : vec3(0.72, 0.5, 0.04); } }
+    } else if (vK.x < 2.5) {                       // fern: long bent leaves with teeth
+      for (int i = 0; i < 6; i++) { float f = float(i), t = p.y / (0.5 + 0.45 * fH(s + f)), x = mix(0.5, 0.02 + 0.96 * (f + 0.5) / 6.0, sqrt(max(t, 0.0))); if (t < 1.0 && abs(p.x - x) < 0.075 * (1.0 - t) * (0.45 + 0.55 * step(0.4, fract(t * 11.0))) + 0.008) on = 1.0; } col = vec3(0.045, 0.13, 0.03) * (0.5 + 0.9 * p.y);
+    } else if (vK.x < 3.5) {                       // reeds with brown heads
+      for (int i = 0; i < 6; i++) { float f = float(i), h = 0.6 + 0.4 * fH(s + f), x0 = 0.12 + 0.76 * fH(s + f * 3.3), x1 = x0 + 0.16 * (fH(s + f * 9.1) - 0.5); if (blade(p, x0, x1, h, 0.02) > 0.0) { on = 1.0; col = vec3(0.14, 0.17, 0.06) * (0.5 + 0.7 * p.y); } if (i < 3 && abs(p.y - h * 0.88) < 0.075 && abs(p.x - mix(x0, x1, 0.8)) < 0.034) { on = 1.0; col = vec3(0.11, 0.05, 0.02); } }
+    } else {                                       // dry shrub: a tangle of twigs
+      for (int i = 0; i < 11; i++) { float f = float(i), h = 0.35 + 0.6 * fH(s + f); if (blade(p, 0.5 + 0.12 * (fH(s + f * 2.0) - 0.5), fH(s + f * 4.4), h, 0.016) > 0.0) on = 1.0; if (length(p - vec2(mix(0.5, fH(s + f * 4.4), 0.85), h * 0.9)) < 0.05) { on = 1.0; col = vec3(0.17, 0.19, 0.08); } } col = max(col, vec3(0.2, 0.14, 0.07) * (0.5 + 0.6 * p.y));
+    }
+    if (on < 0.5) discard; diffuseColor.rgb = col * (0.8 + 0.4 * vK.y);
+  }
+`,
+      fragNormal: '\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);\n' });
+  }
+  function plant(i, j, k) {                                  // the plant of square i, j into place k
+    const W = st.world, c = st.q.cell, h = FS.C.hash2f, x = (i + h(i, j, 11)) * c, z = (j + h(i, j, 12)) * c, A = st.p.array, K = st.k.array, o = k * 4; A[o + 3] = 0; st.i[k] = i; st.j[k] = j;
+    W.ground(x, z, g); if (g.water || g.ny < 0.82 || W.padW(x, z) > 0.02) return; const slope = Math.hypot(g.nx, g.nz) / g.ny; W.masks(x, z, g.h, slope, m); W.built(x, z, bu); if (bu.own > 0.25 || m.temp < 0.14) return;
+    const r = h(i, j, 13), tone = h(i, j, 14); let kind = -1, size = 0.5;
+    if (m.temp > 0.85 && m.moist < 0.2) { if (r < 0.05) { kind = 4; size = 0.5 + 0.7 * tone; } else if (r < 0.1) { kind = 0; size = 0.3 + 0.2 * tone; } }
+    else if (g.h < 4.5 && g.h > 0.1) { if (r < 0.55) { kind = 3; size = 1.1 + 0.8 * tone; } }
+    else if (m.forest > 0.35) { if (r < 0.5) { kind = r < 0.3 ? 2 : 0; size = 0.45 + 0.5 * tone; } }
+    else if (slope > 0.6) { if (r < 0.2) { kind = 0; size = 0.3 + 0.2 * tone; } }
+    else if (r < 0.2 + 0.7 * Math.min(1, m.moist * 1.6)) { const patch = h(i >> 4, j >> 4, 15); kind = patch > 0.62 && r < 0.3 ? 1 : 0; size = (0.32 + 0.4 * tone) * (0.7 + 0.6 * h(i >> 3, j >> 3, 16)); }
+    if (kind < 0 || W.blocked(x, z)) return;
+    A[o] = x - st.ox; A[o + 1] = g.h - 0.03; A[o + 2] = z - st.oz; A[o + 3] = size; K[o] = kind; K[o + 1] = tone; K[o + 2] = h(i, j, 17); K[o + 3] = Math.max(0, Math.min(1, (m.moist - 0.15) * 1.7));
+  }
+  FS.flora = {
+    create(scene, world) {
+      const q = FS.block ? LEVEL.potato : LEVEL[FS.quality] || LEVEL.medium; st = { world, q, air: 0 }; if (!q.n) return;
+      const n = q.n * q.n, geo = cards(), at = (name, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
+      st.p = at('aP', 4); st.k = at('aK', 4); st.i = new Int32Array(n).fill(1 << 30); st.j = new Int32Array(n); st.n = n; geo.instanceCount = n; uReach.value = q.n * q.cell / 2 - 3;
+      st.mesh = new THREE.Mesh(geo, material()); st.mesh.frustumCulled = false; st.mesh.receiveShadow = true; st.mesh.visible = false; scene.add(st.mesh); st.at = 0; st.ox = st.oz = 0;
+    },
+    update(cam, S, dt) {
+      if (!st) return; const w = S && S.wind || { x: 3, z: 1 }, wl = Math.hypot(w.x, w.z) || 1, k = Math.max(3, wl) / wl; uWind.value.set(w.x * k, 0, w.z * k); FS.wind = uWind.value;
+      st.world.ground(cam.x, cam.z, g); const agl = cam.y - g.h; if (dt > 0) this.weather(cam, S, dt, agl); if (!st.mesh) return;
+      if (agl > 90) { st.mesh.visible = false; return; } st.mesh.visible = true;
+      if (st.ox !== FS.origin.x || st.oz !== FS.origin.z) { st.ox = FS.origin.x; st.oz = FS.origin.z; st.i.fill(1 << 30); st.p.array.fill(0); st.p.needsUpdate = true; }
+      const N = st.q.n, c = st.q.cell, i0 = Math.floor(cam.x / c) - (N >> 1), j0 = Math.floor(cam.z / c) - (N >> 1); let changed = false;
+      for (let q = 0, done = 0; q < st.n && done < 700; q++) { const s = st.at; st.at = (s + 1) % st.n; const a = s % N, b = Math.floor(s / N), i = i0 + ((a - i0) % N + N) % N, j = j0 + ((b - j0) % N + N) % N; if (st.i[s] !== i || st.j[s] !== j) { plant(i, j, s); done++; changed = true; } }
+      if (changed) st.p.needsUpdate = st.k.needsUpdate = true;
+    },
+    // What floats in the air around you: snowflakes, blowing sand, falling leaves, insects over meadows
+    weather(cam, S, dt, agl) {
+      const F = FS.combat, few = FS.block || FS.quality === 'potato' ? 0.25 : FS.quality === 'low' ? 0.5 : 1; if (!F || !F.puff || agl > 700) return; if ((st.look = (st.look || 0) - dt) <= 0) { st.look = 0.5; st.world.masks(cam.x, cam.z, Math.max(0, cam.y - agl), 0.05, m); st.temp = m.temp; st.moist = m.moist; st.forest = m.forest; }
+      const vx = S.v ? S.v.x : 0, vy = S.v ? S.v.y : 0, vz = S.v ? S.v.z : 0, W = uWind.value, some = r => { const k = r * dt * few; return Math.floor(k) + (Math.random() < k % 1 ? 1 : 0); }, near = (r, up) => [cam.x + vx * 0.7 + rnd(-r, r), cam.y + vy * 0.7 + rnd(-r * 0.5, up), cam.z + vz * 0.7 + rnd(-r, r)];
+      if (st.temp < 0.13) for (let i = some(170); i > 0; i--) { const [x, y, z] = near(38, 26); F.puff(x, y, z, W.x + rnd(-1, 1), rnd(-2.2, -1), W.z + rnd(-1, 1), rnd(2.5, 5), rnd(0.05, 0.12), 0, 0.98, 0.99, 1, 0.95, 1); }
+      else if (st.temp > 0.85 && st.moist < 0.2) { if (agl < 260) for (let i = some(16); i > 0; i--) { const [x, , z] = near(110, 0); st.world.ground(x, z, g); F.puff(x, g.h + rnd(0.3, 3), z, W.x * 2.4, rnd(0.2, 1), W.z * 2.4, rnd(2.5, 5), rnd(1.5, 4), 11, 0.72, 0.55, 0.34, 0.13, 1); } }
+      else if (agl < 120) {
+        if (st.forest > 0.25) for (let i = some(26); i > 0; i--) { const [x, y, z] = near(40, 14), q = Math.random(); F.puff(x, y, z, W.x, rnd(-1.4, -0.5), W.z, rnd(3, 6), rnd(0.1, 0.2), 0, 0.32 + 0.4 * q, 0.36 - 0.1 * q, 0.07, 0.95, 2); }
+        else if (st.moist > 0.35 && agl < 25) for (let i = some(12); i > 0; i--) { const [x, y, z] = near(16, 3); F.puff(x, y, z, rnd(-1, 1), rnd(-0.4, 0.6), rnd(-1, 1), rnd(1.5, 3), 0.05, 0, 0.12, 0.11, 0.08, 0.9, 2); }
+      }
+    },
+  };
 })();
 
 // ===== rubble.js =====
@@ -92392,7 +92515,7 @@ void main() {
         for (const [p, b] of got[i]) { const q = new THREE.BufferGeometry(); for (const n in p.g.attributes) q.setAttribute(n, p.g.attributes[n]); q.setIndex(b); for (const mat of p.mesh.material.transparent ? [p.mesh.material] : [p.mesh.material, inside || p.mesh.material]) { const m = new THREE.Mesh(q, mat); m.position.copy(p.mesh.position); m.quaternion.copy(p.mesh.quaternion); m.scale.copy(p.mesh.scale); m.frustumCulled = false; m.castShadow = mat !== inside; body.add(m); } }
         const at = v2.copy(c).applyQuaternion(group.quaternion), arm = v3.copy(w || v1.set(0, 0, 0)).applyQuaternion(group.quaternion).cross(at);
         scene.add(g);
-        pieces.push({ g, p: new V3(group.position.x + FS.origin.x + at.x, group.position.y + at.y, group.position.z + FS.origin.z + at.z), v: new V3(v.x + arm.x + rnd(-1, 1) * spread, v.y + arm.y + rnd(-0.3, 1) * spread, v.z + arm.z + rnd(-1, 1) * spread), q: group.quaternion.clone(), axis: new V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), spin: rnd(1, 4) * (big ? 1 : 3), r: Math.max(0.15, r * 0.35), life: big ? 24 : 5, light: big ? 0.0035 : 0.02, smoke: big && l.length > 14 ? 0 : 1e9, geo: g });
+        pieces.push({ g, c: c.clone(), p: new V3(group.position.x + FS.origin.x + at.x, group.position.y + at.y, group.position.z + FS.origin.z + at.z), v: new V3(v.x + arm.x + rnd(-1, 1) * spread, v.y + arm.y + rnd(-0.3, 1) * spread, v.z + arm.z + rnd(-1, 1) * spread), q: group.quaternion.clone(), axis: new V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), spin: rnd(1, 4) * (big ? 1 : 3), r: Math.max(0.15, r * 0.35), life: big ? 24 : 5, light: big ? 0.0035 : 0.02, smoke: big && l.length > 14 ? 0 : 1e9, geo: g });
       });
     }
     return R;
@@ -92591,10 +92714,12 @@ void main() {
   let pts = null, head = 0;
   const px = new Float64Array(PN * 3), pv = new Float32Array(PN * 3), pl = new Float32Array(PN), pL = new Float32Array(PN), ps = new Float32Array(PN), pg = new Float32Array(PN), pc = new Float32Array(PN * 3), pa = new Float32Array(PN);
   let gPos, gCol, gSize, gFx;                                 // gFx: a number of its own and, for fire, its age 0..1 (-1 = smoke, -2 = bare light)
-  function puff(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a) {
+  // sort: 0 smoke, fire, sparks; 1 light things that float with the air (snow, sand); 2 leaves and insects, which tumble
+  const pk = new Uint8Array(PN);
+  function puff(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a, sort) {
     const i = head, k = i * 3; head = (head + 1) % PN;
     px[k] = x; px[k + 1] = y; px[k + 2] = z; pv[k] = vx; pv[k + 1] = vy; pv[k + 2] = vz;
-    pl[i] = pL[i] = life; ps[i] = size; pg[i] = grow; pc[k] = r; pc[k + 1] = g; pc[k + 2] = b; pa[i] = a;
+    pl[i] = pL[i] = life; ps[i] = size; pg[i] = grow; pc[k] = r; pc[k + 1] = g; pc[k + 2] = b; pa[i] = a; pk[i] = sort || 0;
   }
   function makeParticles() {
     const g = new THREE.BufferGeometry();
@@ -92672,7 +92797,14 @@ void main() {
       if (pl[i] <= 0) { Z[i] = 0; continue; }
       pl[i] -= dt;
       const t = 1 - Math.max(0, pl[i]) / pL[i], drag = Math.exp(-1.6 * dt);
-      pv[k] *= drag; pv[k + 1] *= drag; pv[k + 2] *= drag; if (pc[k] >= 7.5 && ps[i] < 1.3) pv[k + 1] -= 14 * dt;             // sparks fall
+      // Air drags everything toward its own speed: the wind, with eddies that turn as they drift. Hot gas rises, sparks are heavy and bounce off the ground
+      const sort = pk[i], spark = pc[k] >= 7.5 && ps[i] < 1.3, W = FS.wind;
+      if (sort) { const c = 1 - Math.exp(-dt * (sort === 1 ? 1.4 : 2.2)), e = sort === 1 ? 1.6 : 2.4, q = i * 1.7 + clock * (sort === 1 ? 1.3 : 2.9); pv[k] += ((W ? W.x : 0) + Math.sin(q + px[k + 2] * 0.08) * e - pv[k]) * c; pv[k + 2] += ((W ? W.z : 0) + Math.cos(q * 0.83 + px[k] * 0.08) * e - pv[k + 2]) * c; pv[k + 1] += ((sort === 1 ? -1.3 : -0.8) + Math.sin(q * 1.31) * e * 0.4 - pv[k + 1]) * c; }
+      else {
+        const wind = spark || pL[i] < 0.5 || !W ? 0 : Math.min(1, t * 1.6); pv[k] = pv[k] * drag + (wind ? (W.x + Math.sin(px[k + 1] * 0.045 + clock * 0.9 + i) * 1.8) * (1 - drag) * wind : 0); pv[k + 2] = pv[k + 2] * drag + (wind ? (W.z + Math.cos(px[k + 1] * 0.052 + clock * 0.8 + i) * 1.8) * (1 - drag) * wind : 0); pv[k + 1] *= drag;
+        if (spark) pv[k + 1] -= 14 * dt; else if (pc[k] > 1 && pc[k] < 7.5 && pL[i] > 0.4) pv[k + 1] += 7 * dt;
+      }
+      if ((spark || sort) && (i + tick & 3) === 0 && px[k + 1] < 2600) { world.ground(px[k], px[k + 2], gnd); if (px[k + 1] < gnd.h + 0.03) { px[k + 1] = gnd.h + 0.03; if (gnd.water || sort) pl[i] = Math.min(pl[i], sort ? 0.8 : 0.03); if (spark) { pv[k + 1] = Math.abs(pv[k + 1]) * 0.42; pv[k] *= 0.6; pv[k + 2] *= 0.6; } else pv[k] = pv[k + 1] = pv[k + 2] = 0; } }
       px[k] += pv[k] * dt; px[k + 1] += pv[k + 1] * dt; px[k + 2] += pv[k + 2] * dt;
       P[k] = px[k] - ox; P[k + 1] = px[k + 1]; P[k + 2] = px[k + 2] - oz;
       const fire = pc[k] > 1 && pc[k] < 7.5; gFx.array[i * 2 + 1] = pa[i] < 0 ? -3 : pc[k] <= 1 ? -1 : fire ? t : -2;
@@ -94796,6 +94928,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
+    if (mode === 'crashed') { if (e.button === 0 && back > 0) back = Math.min(back, 0.01); grab(); return; }
     if (hands()) {
       if (mode !== 'fly') return;
       e.preventDefault();
@@ -94843,6 +94976,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   let gunUp = true, before = 0; const gunIn = () => { const p = FS.combat.plan; return !!(p && p.gun); };
   const press = (b, down) => {
     if (spy.on) { if (b === 0 && down) spy.snap = true; return; }
+    if (mode === 'crashed' && b === 0) { if (down && back > 0) back = Math.min(back, 0.01); return; }          // a click goes on at once
     if (b === 0) { if (gunUp && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
     if (b === 2 || b === 1) freeLook = down;
   };
@@ -94881,6 +95015,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
     if (watching() && steered() && !freeLook && !keys.has('KeyB')) { FS.combat.steer(shotCam.m, e.movementX * 0.0016 * cfg.sens, e.movementY * 0.0016 * cfg.sens * (cfg.invert ? -1 : 1)); return; }
     if (watching()) { turnLook(e.movementX, e.movementY, 0.004); return; }
+    if (mode === 'crashed') { turnLook(e.movementX, e.movementY, 0.0035); return; }
     if (spy.on && mode === 'fly') { const k = spy.wide / innerHeight, h = S.hdg / DEG, a = e.movementX * k, b = -e.movementY * k; spy.x += a * Math.cos(h) + b * Math.sin(h); spy.z += a * Math.sin(h) - b * Math.cos(h); return; }
     if (hands() && mode === 'fly' && (freeLook || keys.has('KeyB'))) {      // look around while the plane keeps its course
       turnLook(e.movementX, e.movementY, 0.0035); return;
@@ -95248,6 +95383,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (Math.abs(camera.fov - 58) > 0.01) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); }
       camSnap = true; return false;
     }
+    if (mode === 'crashed') return wreck.view(dt); wreck.h = undefined;
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     const cockpit = view === 1 && mode !== 'menu';
     if (mode === 'fly') { passTime(dt); const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
@@ -95776,6 +95912,19 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('resize', resize);
 
   // ---------- loop ----------
+  // After a crash the camera stays with the piece of the plane that holds the cockpit: it flies, tumbles and slides along, and the mouse looks around it.
+  // From the cockpit view it sits where the pilot sat, otherwise it circles the piece
+  const wreck = { part: null, at: new THREE.Vector3(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), far: 16,
+    on(broken) {
+      look.x = look.y = 0; this.part = null; this.far = 14 + S.spec.B * 0.35; this.q.set(S.q.x, S.q.y, S.q.z, S.q.w); this.at.set(S.p.x, S.p.y, S.p.z); let bd = 1e9; if (!broken) return;
+      for (const p of FS.damage.pieces) if (p.c && p.life > 1 && Math.hypot(p.p.x - S.p.x, p.p.y - S.p.y, p.p.z - S.p.z) < 80) { const d = p.c.distanceTo(plane.eye); if (d < bd) { bd = d; this.part = p; } } if (this.part) this.eye.copy(plane.eye).sub(this.part.c);
+    },
+    view(dt) {
+      const p = this.part, k = 1 - Math.exp(-dt * 3.5), seat = view === 1; if (p && FS.damage.pieces.includes(p)) { this.at.lerp(p.p, 1 - Math.exp(-dt * 14)); this.q.slerp(p.q, k); }
+      if (seat) { t1.copy(p ? this.eye : plane.eye); t1.y += 0.75; t1.z += 0.5; t1.applyQuaternion(this.q); cam.x = this.at.x + t1.x; cam.y = this.at.y + t1.y; cam.z = this.at.z + t1.z; camera.quaternion.copy(this.q).multiply(qLook.setFromEuler(eul.set(clamp(look.y, -1.4, 1.5), look.x, 0))); }
+      else { t2.set(0, 0, -1).applyQuaternion(this.q); const h = this.h === undefined ? this.h = Math.atan2(-t2.x, -t2.z) : this.h; camera.quaternion.setFromEuler(eul.set(clamp(-0.28 + look.y, -1.5, 1.5), h + look.x, 0)); t1.set(0, 0, this.far / Math.min(1.6, Math.max(0.3, zoom))).applyQuaternion(camera.quaternion); cam.x = this.at.x + t1.x; cam.y = this.at.y + 1 + t1.y; cam.z = this.at.z + t1.z; }
+      world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + (seat ? 0.7 : 1.4)); const fov = seat ? 72 : 58; if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 0.3) { camera.fov = fov; camera.near = 0.3; camera.updateProjectionMatrix(); } camSnap = true; return false;
+    } };
   function crashedNow() {
     mode = 'crashed'; keys.clear(); fireGun = fireMissile = false;
     const arcade = S.spec.arcade;
@@ -95785,8 +95934,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       plane.rig.shatter({ x: speedWas.x * 0.55, y: Math.abs(speedWas.y) * 0.25, z: speedWas.z * 0.55 }, null); FS.combat.crashAt(S.p, S.spec.M, Math.hypot(speedWas.x, speedWas.y, speedWas.z));
     }
     const failed = FS.missions.on; if (failed) FS.missions.failed();
-    back = !failed ? arcade ? 2.5 : 4 : 0; doneAt = 0; saveBook();
-    note(failed ? 'Mission failed' : 'Crashed', S.crashed + (back ? '. Back in the air in a moment.' : `. Press ${keyName('KeyR')} to try again.`), 1e9);
+    wreck.on(plane.rig.broken || FS.combat.armed || Math.hypot(speedWas.x, speedWas.y, speedWas.z) > 18);
+    back = !failed ? arcade ? 4 : 6 : 0; doneAt = 0; saveBook();
+    note(failed ? 'Mission failed' : 'Crashed', S.crashed + (back ? '. Click to fly on.' : `. Press ${keyName('KeyR')} to try again.`), 5);
   }
   // ---------- leaving the plane ----------
   let ejectT = 0; const alone = {};
