@@ -90210,6 +90210,19 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       for (let i = 0; i < 8; i++) { const z = z0 + 0.12 + i * 0.075, x = x0 + w * (i % 2 ? 0.74 : 0.26); g.color('#C3C6C6').rod([x, y, z], [x, y + 0.018, z + 0.004], 0.0026, 0.0036, 6); }
     }
     // canopy: bows across, posts of the windscreen, long bars, mirrors
+    // Planes whose canopy is metal on top (F-117, SR-71, B-1): a roof over the seat, windows only in front and at the sides up to z = win
+    const R = P.lid; if (R) {
+      g.color(c.wall); const rear = 0.75, both = (...p) => { g.poly(p); g.poly(p.slice().reverse()); };
+      if (R.flat) {
+        const [f, m] = R.flat, S = s => p => [p[0] * s, p[1], p[2]], w = [W, sill, R.win], v = [W, sill, rear], t = [m[0], m[1] + 0.02, R.win], u = [m[0], m[1] + 0.02, rear], L = S(-1);
+        both(L(f), f, m, L(m)); both(L(m), m, t, L(t)); both(L(t), t, u, L(u)); both(t, w, v, u); both(L(t), L(u), L(v), L(w)); both(L(v), v, u, L(u));
+        g.color(c.frame || '#3E4447'); for (const s of [-1, 1]) { const q = S(s); pipe(g, [q(m), q(t), q(u)], 0.02); pipe(g, [q(t), q(w)], 0.021); }
+      } else {
+        const a = arc(R.z, R.w, R.h, sill, R.lean, -R.t, R.t), b = arc(R.win, R.w, R.h, sill, R.lean, -R.t, R.t), d = arc(R.win, R.w, R.h, sill, R.lean), e = arc(rear, R.w, R.h, sill, R.lean);
+        for (let i = 0; i < 26; i++) { both(a[i], a[i + 1], b[i + 1], b[i]); both(d[i], d[i + 1], e[i + 1], e[i]); both(e[i], e[i + 1], [e[i + 1][0], sill, rear], [e[i][0], sill, rear]); }
+        g.color(c.frame || '#3E4447'); pipe(g, d, 0.016); pipe(g, [a[0], b[0]], 0.014); pipe(g, [a[26], b[26]], 0.014);
+      }
+    }
     const N = P.frame || {}; g.color(c.frame || '#3E4447');
     for (const b of N.bows || []) pipe(g, arc(b.z, b.w, b.h, sill, b.lean), b.r || 0.011);
     for (const p of N.posts || []) { const l = p.p.slice(); if (N.bows && l.length === 2) l[1] = bowAt(N.bows[0], sill, l[1][0]); for (const s of [-1, 1]) pipe(g, l.map(q => [q[0] * s, q[1], q[2]]), p.r || 0.011); }   // the posts end at the first bow
@@ -90229,6 +90242,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
     const inner = [o.cx, -0.2, -0.2];
     // panels always face the inside
     const wall = (a, b, c, d) => {
+      if (b[0] === c[0] && b[2] === c[2]) { if (a[0] < d[0]) g.poly([a, d, b]); else g.poly([d, a, b]); g.poly(a[0] < d[0] ? [a, b, d] : [d, b, a]); return; }          // the front tip of the roof is a triangle, closed from both sides
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const k = (uy * vz - uz * vy) * (inner[0] - a[0]) + (uz * vx - ux * vz) * (inner[1] - a[1]) + (ux * vy - uy * vx) * (inner[2] - a[2]);
       if (k > 0) quad(g, a, b, c, d); else quad(g, a, d, c, b);
@@ -90350,8 +90364,8 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   let hue = null;
   function tint(c) {
     if (c !== undefined) hue = c; if (!M) return; const k = new THREE.Color(hue || 0x000000), most = Math.max(k.r, k.g, k.b, 0.001), dark = !hue || most < 0.09;
-    if (dark) k.setRGB(0.07, 0.07, 0.073); else k.multiplyScalar(0.5 / most);
-    for (const [m, a] of dark ? [[M.cabin, 0.86], [M.deco, 0.67]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);
+    M.black = dark; if (dark) k.setRGB(0.045, 0.045, 0.047); else k.multiplyScalar(0.5 / most);
+    for (const [m, a] of dark ? [[M.cabin, 0.94], [M.deco, 0.84]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);
   }
   // The F-35's helmet looks through the plane: the cabin is only a faint outline, the screens a little more
   let ghostly = false;
@@ -90385,7 +90399,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
         else m.rotation.x = -0.4;                              // propeller, mixture and fuel levers stay forward
       }
       const night = FS.sky.night || 0;
-      M.screen.emissiveIntensity = 0.85 - 0.35 * night; M.deco.emissiveIntensity = 0.03 + 0.03 * night; M.pane.opacity = 0.05 - 0.046 * night; M.cabin.emissiveIntensity = 0.012 + 0.02 * night; M.dial.emissiveIntensity = 0.3 + 0.2 * night;
+      M.screen.emissiveIntensity = 0.85 - 0.35 * night; M.deco.emissiveIntensity = 0.03 + 0.03 * night; M.pane.opacity = 0.05 - 0.046 * night; M.cabin.emissiveIntensity = (0.012 + 0.02 * night) * (M.black ? 0.25 : 1); M.dial.emissiveIntensity = 0.3 + 0.2 * night;
       const mine = M.owner === me; if (!mine) take(); else if ((wait -= dt) > 0) return;
       wait = 0.05; turn ^= 1; XS = s.xs;                      // displays and head-up display take turns, each 10 times a second
       if ((turn || !mine) && hud) { (hud.k ? sight : headUp)(M.hc, S, hud); M.hx.needsUpdate = true; if (mine) return; }
@@ -90515,12 +90529,12 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       on: [['tv', 0.27, -0.335, 0.125, { b: 'crt', tint: '#D6FFE2', t: 'AGM' }], ['rwr', -0.16, -0.305, 0.042], lamps(-0.26, -0.31, 0.09, 0.045, 2, ['LAUNCH', 'LOCK', 'ARM', 'CAUTION']), ['ias', -0.115, -0.4, 0.042, { hi: 500, step: 50 }], ['adi', 0, -0.39, 0.058], ['alt', 0.115, -0.4, 0.042], ['aoa', -0.115, -0.495, 0.036], ['hsi', 0, -0.518, 0.056], ['vs', 0.115, -0.495, 0.038], ['g', -0.2, -0.385, 0.03], ['clock', -0.2, -0.455, 0.028], ['ded', 0, -0.26, [0.15, 0.034], { lines: 2, b: 'slim' }],
         ...pair('itt', 0.2, -0.44, 0.029, 0.066, { hi: 12 }), ...pair('rpm', 0.2, -0.508, 0.029, 0.066), ...pair('n1', 0.2, -0.574, 0.027, 0.066, { n: 'FAN' }), ['two', 0.34, -0.44, 0.027, { of: 'oil' }], ['two', 0.34, -0.508, 0.027, { of: 'ff' }], ['fuel', 0.34, -0.574, 0.03],
         ['sms', -0.295, -0.475, [0.12, 0.11], { b: 'slim', lit: false }], ['tog', -0.355, -0.56, 0, { n: 5, s: 0.026 }], ['knob', -0.36, -0.595, 0.022, { n: 4, s: 0.03 }], ['gear', -0.375, -0.37, 0.02], ['gear3', -0.32, -0.37, 0.042, slim]] },
-    f117: { eject: 'side', ...US, W: 0.41, throttle: ['twin', -0.305, -0.47, -0.42, 0.2],         // night camera picture in the middle, a colour screen on each side; flat panes with thick bars
+    f117: { eject: 'side', ...US, W: 0.41, lid: { flat: [[0.1, 0.37, -0.44], [0.3, 0.33, -0.3]], win: 0.22 }, throttle: ['twin', -0.305, -0.47, -0.42, 0.2],         // night camera picture in the middle, a colour screen on each side; flat panes with thick bars
       col: { wall: '#3F4548', rail: '#33383B', panel: '#3A4043', con: '#3A4043', deck: '#8C9295', frame: '#2B2F31' }, hood: { w: 0.4, y: -0.22, h: 0.035, e: 7 }, frame: { posts: [bar(0.2, -0.28, -0.98, 0.1, 0.37, -0.44, 0.021), bar(0.45, -0.28, -0.62, 0.3, 0.33, -0.3, 0.021)], mid: [{ p: [[-0.3, 0.33, -0.3], [-0.1, 0.37, -0.44], [0.1, 0.37, -0.44], [0.3, 0.33, -0.3]], r: 0.02 }], grab: false },
       panel: [[-0.39, -0.6, 0.39, -0.19], [-0.12, -0.95, 0.12, -0.58]], hud: { t: 'glass', w: 0.24, h: 0.22, y: -0.06, z: -0.86, box: 0.11 },
       on: [['tv', 0, -0.405, [0.15, 0.17], { b: 'crt', t: 'FLIR', down: 6 }], ['nav', -0.205, -0.385, 0.127], ['pfd', 0.205, -0.385, 0.127], ['ded', -0.05, -0.262, [0.08, 0.04], { lines: 3, b: 'slim' }], ['keys', 0.05, -0.262, [0.08, 0.04], { c: 5, r: 3 }], ...pair('rpm', 0.15, -0.505, 0.028, 0.066), ...pair('egt', 0.29, -0.505, 0.028, 0.066), ['two', 0.15, -0.57, 0.026, { of: 'ff' }], ['fuel', 0.22, -0.57, 0.028], ['hyd', 0.29, -0.57, 0.024],
         ['ias', -0.335, -0.345, 0.032, { hi: 700 }], ['alt', -0.335, -0.42, 0.032], ['adi', -0.16, -0.51, 0.034], ['vs', -0.24, -0.51, 0.032], ['hsi', 0, -0.56, 0.042], ['clock', 0.34, -0.335, 0.026], lamps(0.345, -0.42, 0.05, 0.08, 1, ['FIRE', 'HYD', 'FUEL', 'ENGINE']), ['sms', -0.16, -0.578, [0.1, 0.04], slim], ['gear', -0.365, -0.5, 0.02], ['gear3', -0.315, -0.52, 0.042, slim]] },
-    sr71: { eject: 'loop', lamp: RUST, W: 0.4, sill: -0.2, ...US, throttle: ['twin', -0.295, -0.45, -0.4, 0.2],     // dials only, engine dials in two columns, film map low in the middle, pointed two-pane windscreen
+    sr71: { eject: 'loop', lamp: RUST, W: 0.4, sill: -0.2, lid: { z: -0.5, w: 0.42, h: 0.48, lean: 0.06, t: 0.6, win: 0.12 }, ...US, throttle: ['twin', -0.295, -0.45, -0.4, 0.2],     // dials only, engine dials in two columns, film map low in the middle, pointed two-pane windscreen
       col: { wall: '#6A7173', rail: '#5A6163', panel: '#1F2224', con: '#5C6365', deck: '#9AA0A2', frame: '#1C1E20', seat: '#6A5A3A' }, suit: ['#C98A2C', '#C9CBC6'], hand: ['#D9D9D2', '#C98A2C'], con: { w: 0.17 }, hood: { w: 0.38, y: -0.2, h: 0.03, e: 6 },
       frame: { bows: [{ z: -0.5, w: 0.42, h: 0.48, lean: 0.06, r: 0.02 }], mid: [{ p: [[0, -0.16, -1.0], [0, 0.27, -0.45]], r: 0.016 }], posts: [bar(0.42, -0.19, -0.72, 0.26, 0.17, -0.47, 0.014)], grab: false },
       panel: [[-0.39, -0.62, 0.39, -0.17], [-0.13, -0.95, 0.13, -0.6]],
@@ -90648,7 +90662,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       col: { wall: '#8A6A49', rail: '#A07B54', panel: '#1E2123', frame: '#D9D7D0', seat: '#9A744C', trim: '#5A422C' }, hood: { w: 0.41, y: -0.25, h: 0.065 }, frame: { bows: [{ z: -0.62, w: 0.43, h: 0.55, lean: 0.14, r: 0.009 }], grab: false }, panel: [[-0.39, -0.58, 0.39, -0.2]],
       on: [['pfd', -0.16, -0.39, [0.22, 0.175], { s: 'g' }], ['nav', 0.12, -0.39, [0.2, 0.175]], ['ias', 0.3, -0.335, 0.034, { hi: 220, step: 40 }], ['alt3', 0.3, -0.415, 0.034], ['g', 0.3, -0.495, 0.034], ['tach', -0.335, -0.36, 0.034, { hi: 3500, red: 2700, k: 0.9 }], ['fuel', -0.335, -0.445, 0.03], ['tog', -0.3, -0.535, 0, { n: 9, s: 0.034 }], ['knob', 0.06, -0.535, 0.026, { n: 4, s: 0.05 }], ['gear', 0.36, -0.54, 0.02], lamps(-0.02, -0.255, 0.1, 0.018, 2, ['STALL', 'CAUTION']), ...compass(0, -0.135, -0.86)] },
   };
-  FS.cockpits.b1 = Object.assign({}, FS.cockpits.f15);
+  FS.cockpits.b1 = Object.assign({}, FS.cockpits.f15, { lid: { z: -0.66, w: 0.44, h: 0.66, lean: 0.12, t: 0.52, win: 0.08 } });
   FS.cockpits.b2 = Object.assign({}, FS.cockpits.a320, { mate: '#4C5257', legs: '#4C5257' });
   FS.cockpits.b52 = Object.assign({}, FS.cockpits.c130, { mate: '#4C5257', legs: '#4C5257' });
 })();
