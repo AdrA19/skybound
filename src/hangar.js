@@ -178,7 +178,7 @@
     nacelle: [[-1.8, 1.35, -2.05, -0.35, 4], [-0.6, 1.5, -2.2, -0.3, 4], [4, 1.5, -2.15, -0.25, 4], [9.2, 1.35, -1.75, -0.35, 4]], fh: 7.6, fc: 1.05, stab: 13.6, eyeT: 0.2, g: 3.6, roll: 1.1, vne: 330, vbreak: 420, cd: 0.012, amax: 0.3, legs: 1.5, look: ['#4C5459', '#454D52', '#4C5459', '#3C4448'] });
   {
     D.b1.jets = [-1, 1].flatMap(s => [2.78, 4.22].map(x => [s * x, -1.08, 9.3, 0.6]));
-    for (const K of SPECS.b1) Object.assign(K, { bomber: true, COBRA: 0, WMAX: Math.min(K.WMAX, 0.45), CAM: [62, 11], GPUSH: 2.2 });
+    for (const K of SPECS.b1) Object.assign(K, { bomber: true, COBRA: 0, WMAX: Math.min(K.WMAX, 0.45), CAM: [62, 11], GPUSH: 4 });
   }
 
   // B-2: one wing and nothing else. 21 m long, 52 m wide; every edge runs parallel to one of the two front edges, and the back is a double W
@@ -224,6 +224,7 @@
   for (const k of ['sr71', 'f117', 'su27', 'mirage', 'f4', 'typhoon', 'mig29']) FS.flight.SPECS[k][0].CHUTE = k === 'sr71' ? 90 : 38;
   // The cobra: easy for the ones built for it, a fight with the controls for the other fighters
   for (const k in FS.flight.SPECS) { const K = FS.flight.SPECS[k][0]; if (K.fighter && K.jet && !K.COBRA && !['f117', 'sr71', 'a10'].includes(k)) K.COBRA = 1.55; }
+  for (const k of ['spitfire', 'mustang', 'bf109', 'lightning', 'extra']) FS.flight.SPECS[k][0].GMIN = 6;      // they may push the nose down hard
   for (const k in FS.flight.SPECS) FS.flight.SPECS[k][1] = FS.flight.arcade(FS.flight.SPECS[k][0]);          // Arcade follows from all of this
   FS.hangar = { GROUPS, ABOUT, FOES, WAR, fighter, small, liner };          // the three generators are also used by builder.js
 })();

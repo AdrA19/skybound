@@ -238,7 +238,7 @@
       for (const b of row) if (b.hung) { b.hung = false; held.add(key(b)); }
       if (e.floors[j] && row.filter(b => held.has(key(b))).length < e.floors[j] * 0.34) broken = true;                       // too little left to carry what is above
     }
-    const keep = e.left.filter(b => !gone.has(b)); if (keep.length < e.all * 0.3) return 0; e.left = keep;
+    const keep = e.left.filter(b => !gone.has(b)); if (keep.length < e.all * 0.5) return 0; e.left = keep;
     for (const b of e.left) if (!b.bare) for (const q of gone) if (Math.abs(q.i - b.i) + Math.abs(q.j - b.j) + Math.abs(q.k - b.k) < 3) { b.bare = true; break; }          // rooms show only next to the hole
     const l = Math.hypot(hx / o.w, hz / o.d) || 1, c = Math.cos(o.rot), s = Math.sin(o.rot), ex = hx / o.w / l || 1, ez = hz / o.d / l, dx = ex * c - ez * s, dz = ex * s + ez * c, fall = [];
     for (const b of gone) { const t = Math.sqrt(2 * Math.max(1, b.mid[1]) / 9.8), way = (Math.abs(ex) * o.w + Math.abs(ez) * o.d) / 2 - (b.at[0] * ex + b.at[2] * ez) + 3, k = Math.min(9, Math.max(0, way) / t) * (first.has(b) ? 0.7 : 1); fall.push({ o: b.o, mid: b.mid, h: b.h, out: [dx * k, dz * k] }); }

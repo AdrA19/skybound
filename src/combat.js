@@ -223,7 +223,7 @@ void main() {
   // ---------- bullets ----------
   const BN = 700, BV = 1000, BDRAG = 0.32, AADRAG = 0.13, OPEN = 0.014;          // OPEN: how long a tracer smears, in seconds
   const bp = new Float64Array(BN * 3), bv = new Float32Array(BN * 3), bl = new Float32Array(BN), bo = new Uint8Array(BN), bd = new Float32Array(BN), bg = new Float32Array(BN), bh = new Float32Array(BN);   // bh: how hard it hits. whose: 1 mine, 0 enemy plane, 2 anti-air, 3 anti-air with a time fuse. bd: drag, bg: ground below
-  const bw = new Float32Array(BN), bt = new Float32Array(BN);   // bw: half width of the tracer, 0 = not a tracer. bt: age
+  const bw = new Float32Array(BN), bt = new Float32Array(BN), bn = new Uint8Array(BN);   // bw: half width of the tracer, 0 = not a tracer. bt: age
   const FLAK = { v: BV, drag: AADRAG, w: 0.1, hit: 1 }, PLAIN = { v: BV, drag: BDRAG, w: 0.06, hit: 1 };
   let bHead = 0, bGeo = null, bMat = null;
   // q: the shell (arms.js); lit = false: a round you can't see
@@ -232,7 +232,7 @@ void main() {
     const i = bHead, k = i * 3; bHead = (bHead + 1) % BN;
     bp[k] = p.x; bp[k + 1] = p.y; bp[k + 2] = p.z;
     bv[k] = (dir.x + rnd(-spread, spread)) * BV + v.x; bv[k + 1] = (dir.y + rnd(-spread, spread)) * BV + v.y; bv[k + 2] = (dir.z + rnd(-spread, spread)) * BV + v.z;
-    bl[i] = fuse || (q.mm < 15 ? 1.4 : 1.9); bo[i] = mine; bd[i] = q.drag; bg[i] = -1e9; bh[i] = q.hit; bw[i] = lit === false ? 0 : q.w; bt[i] = 0;
+    bl[i] = fuse || (q.mm < 15 ? 1.4 : 1.9); bo[i] = mine; bd[i] = q.drag; bg[i] = -1e9; bh[i] = q.hit; bw[i] = lit === false ? 0 : q.w; bt[i] = 0; bn[i] = 1;
     return i;
   }
   // A shell with a time fuse bursts: black cloud, splinters
@@ -272,7 +272,8 @@ void main() {
       if (bo[i] < 2 && bl[i] > 0 && y - bg[i] < 170 && FS.ground && strafe(i, x, y, z, dx, dy, dz)) { bl[i] = 0; continue; }
       bp[k] += dx; bp[k + 1] += dy; bp[k + 2] += dz;
       if (bp[k + 1] < 2000 && (i + tick) % 4 === 0) { world.ground(bp[k], bp[k + 2], gnd); bg[i] = gnd.h; if (bp[k + 1] < gnd.h) { bl[i] = 0; const w = gnd.water; for (let q = 0; q < 3; q++) puff(bp[k], gnd.h + 0.3, bp[k + 2], rnd(-2, 2), rnd(4, w ? 22 : 13), rnd(-2, 2), rnd(0.6, 1.3), 0.6, w ? 2.6 : 4.5, w ? 0.88 : 0.3, w ? 0.92 : 0.26, w ? 0.95 : 0.2, 0.6); if (!w) puff(bp[k], gnd.h + 0.5, bp[k + 2], rnd(-14, 14), rnd(6, 20), rnd(-14, 14), 0.45, 0.35, 0, 9, 5, 1.4, 1); } }
-      const l = Math.min(OPEN, bt[i]); L[i] = bl[i] > 0 ? bw[i] : 0;                                 // never longer than the way it has flown
+      const l = bn[i] ? bt[i] : Math.min(OPEN, bt[i]); bn[i] = 0;                               // the first picture of a round shows all of its way from the muzzle
+      L[i] = bl[i] > 0 ? bw[i] : 0;                                 // never longer than the way it has flown
       A[k] = bp[k] - FS.origin.x; A[k + 1] = bp[k + 1]; A[k + 2] = bp[k + 2] - FS.origin.z;
       D[k] = -bv[k] * l; D[k + 1] = -bv[k + 1] * l; D[k + 2] = -bv[k + 2] * l;
     }
@@ -717,7 +718,8 @@ void main() {
         b.turn = (b.turn + 1) % q.at.length; boreP.fromArray(q.at[b.turn]).applyQuaternion(me.q).add(me.p);       // the barrels fire in turn, each from its own place
         a4.copy(a5).sub(boreP).normalize(); boreV.copy(a4);
         if (target) { a3.copy(a2).sub(boreP).normalize(); if (a3.dot(a4) > (arcade ? 0.9988 : 0.99985)) boreV.copy(a3); }     // gentle help when the aim is nearly right
-        bullet(a3.copy(boreP).addScaledVector(boreV, q.v * Math.min(b.due / rate, dt)), boreV, me.v, 1, q.mm < 15 ? 0.003 : 0.0022, 0, q, b.n++ % q.tr === 0);
+        const off = Math.min(b.due / rate, dt), i = bullet(a3.copy(boreP).addScaledVector(boreV, q.v * off), boreV, me.v, 1, q.mm < 15 ? 0.003 : 0.0022, 0, q, b.n++ % q.tr === 0 || shots === 0);       // at least one bright round leaves the gun in every picture
+        bt[i] = off * q.v / Math.max(1, Math.hypot(bv[i * 3], bv[i * 3 + 1], bv[i * 3 + 2]));
       }
       if (b.due > 1) b.due = 1;
       if (shots) {
@@ -741,7 +743,7 @@ void main() {
     if (jamT > 0) for (const m of ms) if (m.on && m.target === me && Math.random() < dt * 1.6) m.target = null;
     if (input.flare && flareT <= 0 && flares > 0) { flareT = 0.6; flares -= 2; dropFlares(me.p, me.v, 4); FS.sound.flare(); }
     if (arcade) {
-      if ((reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
+      if (!bare && (reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
     }
   }
   // Where to point the nose so that the bullets meet the enemy
@@ -777,6 +779,7 @@ void main() {
         const sees = can && e.sight && d < A.range * hide && up < A.top && (S.agl > A.low * (0.35 + 0.65 * d / A.range));
         e[k] = clamp(e[k] + (sees ? dt / (A.lock * slow * (arcade ? 1.7 : 1)) : -dt / 3.5), 0, 1);
         if (e[k] <= 0) continue;
+        if (e[k] > 0.3) reveal(s);                               // whoever aims at you gives itself away
         if (k === 'gun') guns(s, e, dt, sees && e.gun >= 1);
         else {
           if (sees && e[k] > 0.12 && !threat) threat = `${s.known ? s.name : 'Unknown radar'} tracks you: ${k === 'long' ? 'get low' : 'stay low, turn away'}`;
@@ -818,12 +821,13 @@ void main() {
   // ---------- rounds ----------
   // ---------- the air war in free flight: enemy fighters start from enemy air bases, as long as those still have hangars ----------
   // on: at work, t of need seconds; out: how far the crew has come out of its truck, for the picture (ground.js)
-  const crew = { on: false, t: 0, need: 1, out: 0 };
+  let bare = false; const crew = { each: 1, next: 0, on: false, t: 0, need: 1, out: 0 };
   let patrolT = 20, e2 = null; const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
+  function reveal(s) { if (s.known) return; s.known = true; if (s.key) FS.ground.meet(String(s.key)); if (s.base === 'enemy') events.push(['Enemy base', s.name]); }
   function takeOff(b, i) {
     spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port, w = Math.random() < 0.5 ? 1 : -1;
     e.p.set(a.x - a.fx * a.L * 0.38 * w, a.y + 5, a.z - a.fz * a.L * 0.38 * w); e.f.set(a.fx * w, 0.05, a.fz * w).normalize(); e.r.crossVectors(e.f, e.u).normalize(); e.sp = 95; e.v.copy(e.f).multiplyScalar(e.sp);
-    e.mind = 'extend'; e.mindT = 7; e.home = b; b.air.stock--; b.air.wait = rnd(22, 40);
+    reveal(b); e.mind = 'extend'; e.mindT = 7; e.home = b; b.air.stock--; b.air.wait = rnd(22, 40);
     events.push([`${e.name} taking off`, `${b.known ? b.name : 'Unknown enemy base'}, ${Math.round(e.p.distanceTo(me.p) / 1000)} km away`]); FS.sound.beep(620, 0.3);
   }
   // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
@@ -945,6 +949,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
       if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
+      bare = !!o.empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; rearmed = false; count(); }         // the flight begins with empty racks: the ground crew loads them
       palSay.away = false; again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
     },
     // Fighting on or off while you fly. Off: enemies turn away, their missiles lose you, anti-air is quiet, nobody new turns up. In a mission its enemies stay, so that it can be finished, but nobody shoots
@@ -1002,13 +1007,15 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         if (foe) { if (airbase.told !== field.id) { airbase.told = field.id; events.push(['Enemy base', 'No repairs here. Destroy its hangars and bunker first']); } }
         else if (!on && S.onGround && me.v.lengthSq() < 9) {
           // The ground crew comes with a truck, walks round the plane and works on it: repairs take longer than loading
-          const hurt = me.rig && me.rig.broken, load = armed && !rearmed;
+          const hurt = me.rig && me.rig.broken, load = armed && !rearmed, miss = load ? stores.reduce((n, s) => n + s.n - s.left, 0) : 0;
           if ((hurt || load) && world.padW(S.p.x, S.p.z) > 0.9) {
-            if (!crew.on) { crew.on = true; crew.t = 0; crew.need = hurt ? 14 : 7; events.push([hurt ? 'Repairing' : 'Loading', 'The ground crew is at work. Stay here']); }
-            crew.t += dt; crew.need = Math.max(crew.need, hurt ? 14 : 7);
-            if (crew.t >= crew.need) { if (hurt) { me.rig.repair(); S.dmg = me.rig.state; } if (load) { rearmed = true; fill(); } crew.on = false; events.push([hurt ? 'Repaired' : 'Rearmed', load ? 'Everything is loaded again' : 'Good as new']); }
+            if (!crew.on) { crew.on = true; crew.t = 0; crew.each = Math.min(1.1, 13 / Math.max(1, miss)); crew.next = 2.6; crew.need = Math.max(hurt ? 14 : 5, load ? 3.6 + miss * crew.each : 0); events.push([hurt ? 'Repairing' : 'Loading', 'The ground crew is at work. Stay here']); }
+            crew.t += dt; if (hurt) crew.need = Math.max(crew.need, 14);
+            // one missile or bomb after the other: it hangs on its rack as soon as it is loaded
+            while (load && miss && crew.t >= crew.next) { crew.next += crew.each; const s = stores.find(s => s.left < s.n); if (!s) break; s.left++; count(); FS.sound.release(); }
+            if (crew.t >= crew.need) { if (hurt) { me.rig.repair(); S.dmg = me.rig.state; } if (load) { const was = sel; rearmed = true; bare = false; fill(); sel = was; } crew.on = false; events.push([hurt ? 'Repaired' : 'Rearmed', load ? 'Everything is loaded again' : 'Good as new']); }
           } else crew.on = false;
-        } else { crew.on = false; if (!S.onGround) rearmed = false; }
+        } else { crew.on = false; if (!S.onGround) rearmed = bare = false; }
         if (FS.nuke) {                                           // the pressure front reaches the player, and every enemy in its way
           const blow = FS.nuke.update(dt, me.p), n = FS.nuke.now;
           if (blow === 2) end = 'Caught by your own nuclear bomb';

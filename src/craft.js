@@ -663,7 +663,10 @@ void main() {
     return glowTex;
   }
   // The flash of a gun: part of the plane, so it cannot lag behind or run ahead of it
-  function flare(to) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowOf(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.material.color.setRGB(7, 4.8, 2); s.renderOrder = 7; s.visible = false; to.add(s); return s; }
+  function flare(to) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowOf(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.material.color.setRGB(7, 4.8, 2); s.renderOrder = 7; s.visible = false; to.add(s);
+    // Many guns sit inside the wing root or the nose: the glow is drawn a little nearer to the eye, so that the skin does not swallow it
+    const v = new THREE.Vector3(), e = new THREE.Vector3(); s.onBeforeRender = (r, scene, cam) => { v.copy(s.position).applyMatrix4(to.matrixWorld); e.setFromMatrixPosition(cam.matrixWorld).sub(v); const d = e.length() || 1; v.addScaledVector(e, Math.min(1.5, d * 0.4) / d); s.matrixWorld.setPosition(v); };
+    return s; }
   function lamp(to, hex, at, size) {                                            // a bulb and the glow around it
     glowOf();
     const n = node(to, at), b = new THREE.Mesh(bulbs, new THREE.MeshBasicMaterial({ color: hex })); b.scale.setScalar(size); n.add(b);

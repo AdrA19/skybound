@@ -688,7 +688,7 @@ void main() {
   let bang = null;                                         // the explosion that is doing its work right now
   function hurt(o, dmg, dx, dz) {
     const M = MATTER[o.matter], full = M.hp * sizeOf(o);
-    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const part = bang ? chip(o, dmg, M) : -1, left = part === 0 ? 0 : (h === h ? h : full) - (part > 0 ? dmg * 0.3 : dmg); c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
+    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const part = bang ? chip(o, dmg, M) : -1, left = part === 0 ? 0 : (h === h ? h : full) - (part > 0 ? dmg * 0.75 : bang ? dmg * 1.6 : dmg); c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
     else {                                               // farms and trees remember damage in a small table
       const k = o.x * 7 + o.z * 100003, left = (st.worn.has(k) ? st.worn.get(k) : o.type === 3 ? 2 : full) - dmg; if (left > 0) { if (st.worn.size > 300) st.worn.clear(); st.worn.set(k, left); return false; } st.worn.delete(k);
     }
@@ -698,7 +698,7 @@ void main() {
   function chip(o, dmg, M) {
     if (M.fall !== 'crumble' || o.h < 6 || o.w * o.d * o.h < 700) return -1; const c = o.c, k = keyOf(c.i, c.j); let e = c.bit && c.bit.get(o.k);
     if (!e) { e = FS.rubble.open(o, pieceOf(c, o.k, o)); if (!e) return -1; if (!c.bit) { c.bit = st.bits.get(k) || new Map(); st.bits.set(k, c.bit); } }
-    const was = e.left.length, left = FS.rubble.bite(e, bang, clamp(bang.r * 0.4 * Math.sqrt(bang.dmg / (M.hp * 5)), 2.5, 60)); if (left === 0) { c.bit.set(o.k, e); return 0; } if (e.left.length === was) { if (!e.mesh) FS.rubble.shut(e); return 1; }
+    const was = e.left.length, left = FS.rubble.bite(e, bang, clamp(bang.r * 0.58 * Math.sqrt(bang.dmg / (M.hp * 5)), 2.5, 80)); if (left === 0) { c.bit.set(o.k, e); return 0; } if (e.left.length === was) { if (!e.mesh) FS.rubble.shut(e); return 1; }
     if (!c.bit.has(o.k)) { c.bit.set(o.k, e); blank(c, o.k); } return left;
   }
   function breakIt(o, dx, dz) {

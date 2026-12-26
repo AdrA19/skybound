@@ -151,7 +151,7 @@
     plane.rig.repair(); FS.combat.use(plane.rig, plane.arms, plane.group); if (!respawn) FS.damage.clear();
     for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
     if (respawn) FS.combat.heal();
-    else FS.combat.reset({ kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner && !cur.spec.bomber });
+    else FS.combat.reset({ empty: o.mode === 'runway' && !o.mission && !o.dogfight, kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner && !cur.spec.bomber });
     aimAtNose(); trimE = 0;
     acc = 0; landingSeen = cur.landing ? cur.landing.id : 0;
     input.e = input.a = input.r = 0; input.nz = null; input.gear = 0; input.vtol = false;
@@ -416,17 +416,19 @@
   // way: the runway you are lined up with, for the frames along the approach
   const down = { way: null, hand: 0, rolled: false, lift: 0 };
   function easeDown(dt) {
-    const c = cur, K = c.spec; input.ease = cfg.ease; down.way = null; down.easy = false; const old = down.lift; down.lift *= Math.exp(-dt * 2); if (!cfg.ease || auto || c.crashed || c.hov > 0.05 || input.vtol) return;
+    const c = cur, K = c.spec; input.ease = cfg.ease; down.way = null; const old = down.lift; down.lift *= Math.exp(-dt * 2); if (!cfg.ease || auto || c.crashed || c.hov > 0.05 || input.vtol) return;
     if (axis('ArrowUp', 'ArrowDown')) down.hand = 4; else down.hand -= dt;
     const more = axis('ArrowUp', 'ArrowDown') > 0 || pad.up > 0.1; if (more) down.keep = 30; else down.keep = (down.keep || 0) - dt;      // you add power: the throttle stays yours for the rest of this approach
     if (pad.up) down.hand = 4;
     if (down.rolled && (c.onGround || c.airT < 1.5)) { input.a = 0; if (!c.onGround) input.e = Math.min(input.e, 0); }        // wheels first: no banking after the touch, also in a hop
-    if (c.wire && !down.wired) { down.wired = true; down.rolled = true; note('Caught a wire', 'Throttle comes back by itself', 3); FS.sound.crunch(); } else if (!c.wire) down.wired = false;
+    if (c.wire && !down.wired) { down.wired = true; down.rolled = true; note('Caught a wire', 'Take the throttle back', 3); FS.sound.crunch(); } else if (!c.wire) down.wired = false;
     if (c.onGround) {
       if (down.rolled && more) down.rolled = false;            // full power: go around
-      if (down.rolled) { input.thr = Math.max(0, input.thr - 1.5 * dt); if (c.contT > 0.35) input.brake = 1; if (c.tas < 6) down.rolled = false; } return;
+      if (down.rolled) { if (c.contT > 0.35 && input.thr < 0.1) input.brake = 1; if (c.tas < 6) down.rolled = false; } return;
     }
     if (c.airT > 3) down.rolled = false;
+    // Flaps left down hold the nose up and the plane back: they go up by themselves when it is clearly too fast for them
+    if (input.flap && c.ias > K.Vfe * 1.03) { input.flap = 0; note('Flaps up', 'Too fast for them', 2); }
     let best = null, bd = 9500; for (const a of world.airportsNear(c.p.x, c.p.z, 12000, down.list || (down.list = []))) {
       if (a.ship ? K.liner : a.L < (K.liner ? 1500 : K.VFINAL > 60 ? 950 : 0)) continue;
       for (const e of a.ship ? [1] : [1, -1]) {                                // e = 1: landing in the direction of its heading
@@ -441,10 +443,8 @@
     if (c.gearPos < 0.5 && (c.ias > K.VFINAL * 1.9 || down.shot > 0 || input.gear < 0 || world.baseOf(w.a) === 'enemy' && !FS.ground.isDown(w.a.id))) return;
     if (input.thr > 0.8 && down.hand > 0) return;               // the player climbs away
     if (over < 700) { const path = Math.asin(clamp(c.v.y / Math.max(20, c.tas), -1, 1)); down.lift = old + (clamp(c.pitch / DEG - path, 0, 0.26) - old) * (1 - Math.exp(-dt * 1.5)); }
-    if (over < 330 && c.ias < K.Vfe * 0.93 && w.gap < 6000) input.flap = Math.max(input.flap, K.FLAP_FINAL);
-    if (down.hand > 0 || down.keep > 0 || w.gap > 6500 || over > 420) return;
-    const flare = !w.a.ship && over < K.GEAR_H + 9 && w.gap < 500, goal = K.VFINAL * (1.06 + 0.35 * clamp((w.gap - 2500) / 4000, 0, 1)), rate = (c.ias - (down.was ?? c.ias)) / Math.max(dt, 1e-3); down.was = c.ias;
-    down.easy = true; input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
+    // Speed is the player's business alone: nothing here touches the throttle or the air brake
+    if (!w.a.ship && over < K.GEAR_H + 9 && w.gap < 500) down.rolled = true;
   }
   // A row of frames down the 3 degree path to the runway you are lined up with: fly through them
   // Whose runway it is: over every field and carrier in sight
@@ -666,7 +666,7 @@
     let bunt = 0, buntN = 0, buntA = 0;
     {
       const x = aimV.dot(sR), y = aimV.dot(sU), beside = Math.atan2(Math.abs(x), -y), ahead = -aimV.dot(sTmp.set(0, 0, 1).applyQuaternion(aimQ)), low = Math.atan2(-y, ahead), steepOr = Math.max(clamp((Math.max(Math.abs(led.p), Math.abs(c.pitch) / DEG) - 0.75) / 0.2, 0, 1), clamp((off - 0.25) / 0.15, 0, 1));
-      bunt = clamp((1.15 - beside) / 0.4, 0, 1) * steepOr * clamp((low - 0.004) / 0.02, 0, 1) * (view === 1 ? 1 : Math.max(clamp((sU.y - 0.45) / 0.3, 0, 1), clamp((Math.abs(c.pitch) - 50) / 15, 0, 1)));       // outside, a plane in a steep bank rolls instead
+      bunt = clamp((1.15 - beside) / 0.4, 0, 1) * steepOr * clamp((low - 0.004) / 0.02, 0, 1) * (view === 1 ? 1 : Math.max(clamp((sU.y - 0.12) / 0.3, 0, 1), clamp((Math.abs(c.pitch) - 50) / 15, 0, 1)));       // outside, a plane in a steep bank rolls instead
       // Steers the nose itself, not the path: the wings push at a steep angle, and the nose would spring back by that angle once it lets go
       const fall = (c.g - sU.y) * G / Math.max(c.tas, 40), bend = K.fbw && c.ias > 40 ? 0.6125 * c.ias * c.ias * K.S * K.CLA / (K.M * G) : 0, rate = -Math.min(2.2 * low, 0.7);
       buntN = clamp(bend ? c.g + bend * (rate - fall) / 4 : sAcc.dot(sU) / G + sU.y, -(K.GPUSH || K.GMIN || 1), 2); buntA = clamp(-Math.atan2(x, -y) * 1.6 / K.PMAX, -0.45, 0.45);
@@ -1030,7 +1030,7 @@
     put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}${sideOf(target)[0] ? ', ' + sideOf(target)[0].toLowerCase() : ''}`);
     { const side = sideOf(target); put(ui.mark, `${target.name} ${km(dist)} km${side[0] ? ', ' + side[0].toLowerCase() : ''}`); ui.mark.style.color = side[0] ? side[1] : ''; }
     const back = input.rev ? input.revK : 0; ui.thr.style.transform = `scaleX(${(input.rev ? back : input.thr).toFixed(2)})`; ui.thrBox.className = input.rev ? 'rev' : '';
-    put(ui.thrN, input.rev ? 'reverse' : down.easy ? 'landing help' : 'throttle'); put(ui.thrT, Math.round((input.rev ? back : input.thr) * 100) + '%');
+    put(ui.thrN, input.rev ? 'reverse' : 'throttle'); put(ui.thrT, Math.round((input.rev ? back : input.thr) * 100) + '%');
     // Red line: the power this plane needs to get off this runway
     if (S.onGround && S.spec.VR) { if ((goT -= 1) <= 0) { goT = 60; const a = world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)); ui.thrGo.style.left = `${Math.round((a && a.ship ? 1 : F.takeOffPower(S.spec, a ? a.L : 1500)) * 100)}%`; } } else goT = 0;
     ui.thrGo.hidden = !S.onGround || input.rev;

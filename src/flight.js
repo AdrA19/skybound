@@ -62,7 +62,7 @@ const JET = Object.assign({}, PROP, {
 });
 // WM: Mach numbers where the sound barrier's drag starts and peaks, WD: how much; KH: extra drag when the nose is far above the path;
 // SPOOL: how fast the engine answers near idle and above (share per second); DISC: propeller area
-Object.assign(JET, { fighter: true, GPUSH: 5, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
+Object.assign(JET, { fighter: true, GPUSH: 9, WM: [0.9, 1.12], WD: 0.024, KH: 1.5, SPOOL: [0.3, 0.6], VGEAR: 125, VR: 78, CAM: [19, 3.4], KIND: 'jet' });
 Object.assign(PROP, { SPOOL: [1.2, 1.2], DISC: 2.84, VE: 42, VR: 28, CAM: [12.5, 2.6], KIND: 'prop' });
 
 // Legs from the static weight: h = tyre bottom below the centre of gravity with free legs, xs = how far they sink in when parked
@@ -113,7 +113,7 @@ const TYPHOON = make(JET, {
 
 const LINER = Object.assign({}, JET, {
   REV: 0.36,                                               // reverse thrust as a share of full power
-  fighter: false, liner: true, GPUSH: 1.8, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
+  fighter: false, liner: true, GPUSH: 2.4, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
   GMAX: 2.5, GMIN: 0.5, PMAX: 0.35, WMAX: 0.3, VCTL: 62, AB: 0.065, WM: [0.79, 0.9], WD: 0.05, KH: 0, SPOOL: [0.09, 0.28], MU_BRAKE: 0.3, VGEAR: 110, Vfe: 120, Vno: 175, Vne: 188, VBREAK: 300, VAIR: 140, FLAP_START: 1
 });
 const A320 = make(LINER, {
@@ -130,7 +130,7 @@ function arcade(o) {
   if (o.VTOL) c.VTOL = o.VTOL * 1.45;
   if (o.fighter && o.jet) Object.assign(c, { TMIL: o.TMIL * 1.5, TAB: o.TAB * 1.5, COBRA: o.COBRA || 1.75, GMAX: o.GMAX + 4, GMIN: 5, PMAX: 4.5, WMAX: 1.5, SINK_MAX: 9, SINK_MAX_ROUGH: 7 });
   else if (o.liner) Object.assign(c, { TMIL: o.TMIL * 2, TAB: (o.TAB || 0) * 2, TS: o.TS * 2, GMAX: 5, GMIN: 2, PMAX: 1.3, WMAX: 0.5, SINK_MAX: 6, SINK_MAX_ROUGH: 6 });
-  else Object.assign(c, { TS: o.TS * 2.4, VZ: o.VZ * 1.45, GMAX: 7, GMIN: 3, AMAX: 0.225, AMIN: 0.17, PMAX: 3.2, WMAX: 2, VCTL: o.Vs1 * 1.03, ROT: 0.2 + (o.PITCH0 || 0), AB: 0.06, SINK_MAX: 7, SINK_MAX_ROUGH: 6, VAIR: o.VAIR * 1.35 });
+  else Object.assign(c, { TS: o.TS * 2.4, VZ: o.VZ * 1.45, GMAX: 7, GMIN: Math.max(3, o.GMIN || 0), AMAX: 0.225, AMIN: 0.17, PMAX: 3.2, WMAX: 2, VCTL: o.Vs1 * 1.03, ROT: 0.2 + (o.PITCH0 || 0), AB: 0.06, SINK_MAX: 7, SINK_MAX_ROUGH: 6, VAIR: o.VAIR * 1.35 });
   return c;
 }
 const SPECS = {};
