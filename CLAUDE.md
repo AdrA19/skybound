@@ -7,6 +7,7 @@
 - User doesn't want playtests: static checks only unless asked.
 
 ## Rules
+- No test runs or pictures any more unless the user asks (2026-12-26): change the code, build, push, and say it is untested.
 - Push to GitHub when a task is finished and the checks pass, without asking (user, 2026-12-26). `git fetch; T=$(git ls-tree HEAD index.html | git mktree); C=$(git commit-tree $T -p origin/main -m "..."); git push origin source $C:refs/heads/main`
 - Metres, +Y up, north = -Z, east = +X, sea level 0. World positions are JS doubles; drawn position = world - `FS.origin`, set every frame.
 - Each `src` file is a classic script that fills `FS.<name>`. Order: core, flight, sky, surfaces, models, terrain, airport, ground, plane, cockpit, cockpits, craft, hangar, arms, builder, damage, combat, eject, map, missions, sound, main.
