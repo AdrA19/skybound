@@ -330,7 +330,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   </nav></header>
   <div class="main">
   <div id="head">
-    <svg class="logo" viewBox="0 0 300 300" role="img" aria-label="Skybound"><defs><clipPath id="lgc"><rect width="300" height="300" rx="66"/></clipPath></defs><g clip-path="url(#lgc)"><path fill="#e39a35" d="M0 0h300v300H0z"/><path fill="#cf8626" d="M150-10h70L70 310H0zM290 40h40L210 310h-60z"/><path fill="#f7f4ec" transform="translate(0 -9)" d="M247 42 176 88 92 77 78 91l66 34-40 32-34-4-10 11 36 17 17 36 11-10-4-34 32-40 34 66 14-14-11-84z"/><path fill="#14201f" d="M39 212h232l-13 48H26z"/><text x="149" y="246" text-anchor="middle" font-family="JetBrains Mono,Consolas,monospace" font-size="31" font-weight="800" fill="#f7f4ec" letter-spacing="1.5">SKYBOUND</text></g></svg>
+    <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Skybound"><!-- the same drawing as the tab icon at the top of this file --><rect width="64" height="64" rx="14" fill="#14343c"/><path d="M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z" fill="#e39a35"/><path d="M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z" fill="#f2efe6" stroke="#14343c" stroke-width="2" stroke-linejoin="round"/></svg>
     <h1 id="homeN"></h1><p id="homeP"></p>
     <div id="acts"><button class="go" id="bGo" disabled>Loading</button><button class="alt" id="bAgain" hidden>Restart</button><button class="alt" id="bPlane">Change plane</button><button class="alt" id="bQuit" hidden>Main menu</button></div>
   </div>
