@@ -84560,11 +84560,12 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
     for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
       const big = [16, 40].indexOf(j * CELLS + i); if (big < 0 && rnd(i, j, 21) < 0.14) continue;      // big: a thunderstorm, two in every 16 km square
       const cell = TILE / CELLS, cx = (i + 0.2 + 0.6 * rnd(i, j, 22)) * cell, cz = (j + 0.2 + 0.6 * rnd(i, j, 23)) * cell;
-      const R = big < 0 ? 320 + 620 * rnd(i, j, 24) : 1500 + 400 * rnd(i, j, 24), H = big < 0 ? R * (0.45 + 0.4 * rnd(i, j, 25)) : 2700, puffs = [], many = big < 0 ? perCloud : perCloud * 6;
+      const R = big < 0 ? 320 + 620 * rnd(i, j, 24) : 1500 + 400 * rnd(i, j, 24), H = big < 0 ? R * (0.45 + 0.4 * rnd(i, j, 25)) : 2700, puffs = [], tower = big < 0 ? perCloud : perCloud * 6, many = big < 0 ? tower : tower + perCloud * 7;      // a storm also has a wide, low roof of dark cloud: it rains only below that
       for (let k = 0; k < many; k++) {
-        const id = j * CELLS + i, a = k * 2.39996 + rnd(id, k, 26), q = Math.sqrt((k + 0.4) / many);
-        const up = H * (1 - q * q) * rnd(id, k, 27), r = big < 0 ? R * (0.5 - 0.18 * q) * (0.8 + 0.4 * rnd(id, k, 28)) : 520 + 280 * rnd(id, k, 28);
-        const p = { x: Math.cos(a) * q * R, y: up + r * 0.35, z: Math.sin(a) * q * R, r, h: Math.min(1, (up + r * 0.35) / (H + R * 0.2)), s: rnd(id, k, 29) * 0.99 + (big < 0 ? 0 : 2 + big) };           // the seed also says: 2 and up belongs to a storm
+        const id = j * CELLS + i, a = k * 2.39996 + rnd(id, k, 26), q = Math.sqrt((k + 0.4) / tower); let up2 = 0, r2 = 0;
+        const up = H * Math.max(0, 1 - q * q) * rnd(id, k, 27), r1 = big < 0 ? R * (0.5 - 0.18 * q) * (0.8 + 0.4 * rnd(id, k, 28)) : 520 + 280 * rnd(id, k, 28);
+        const roof = k >= tower, wq = roof ? 4300 * Math.sqrt((k - tower + 0.5) / (many - tower)) : q * R; if (roof) { up2 = 60 + 170 * rnd(id, k, 27); r2 = 640 + 260 * rnd(id, k, 28); }
+        const r = roof ? r2 : r1, p = { x: Math.cos(a) * wq, y: roof ? up2 : up + r * 0.35, z: Math.sin(a) * wq, r, h: roof ? 0.12 + 0.2 * rnd(id, k, 32) : Math.min(1, (up + r * 0.35) / (H + R * 0.2)), s: rnd(id, k, 29) * 0.99 + (big < 0 ? 0 : 2 + big) };           // the seed also says: 2 and up belongs to a storm
         puffs.push(p);
         const px = (cx + p.x) / m, pz = (cz + p.z) / m, pr = r / m, n = Math.ceil(pr);
         for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
@@ -84724,7 +84725,7 @@ void main() {
   function makeStorm(scene) {
     bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 8, 12), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     bolt.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 18), 3).setUsage(THREE.DynamicDrawUsage)); bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 6; scene.add(bolt);
-    const n = 1100, P = new Float32Array(n * 6), E = new Float32Array(n * 2); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 6 + k] = P[i * 6 + 3 + k] = Math.random(); for (let i = 0; i < n; i++) E[i * 2 + 1] = 1;
+    const n = 2600, P = new Float32Array(n * 6), E = new Float32Array(n * 2); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 6 + k] = P[i * 6 + 3 + k] = Math.random(); for (let i = 0; i < n; i++) E[i * 2 + 1] = 1;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(E, 1));
     rain = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uOff: { value: rainOff }, uWay: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: new THREE.Color() } },
       vertexShader: `
@@ -84740,6 +84741,25 @@ uniform float uA;
 uniform vec3 uCol;
 varying float vK;
 void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
+    // seen from outside: grey curtains of rain between the cloud and the ground, two rings one inside the other
+    const veil = new THREE.ShaderMaterial({ uniforms: pick(HAZE_UNIFORMS.concat('uSkyNoise')), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `
+varying vec3 vRel;
+varying vec2 vUv;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vRel = w.xyz - cameraPosition; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: GLSL_HAZE + `
+uniform sampler2D uSkyNoise;
+varying vec3 vRel;
+varying vec2 vUv;
+void main() {
+  float s = textureLod(uSkyNoise, vec2(vUv.x * 9.0, vUv.y * 0.22 + uTime * 0.02), 1.0).b * 0.6 + textureLod(uSkyNoise, vec2(vUv.x * 2.0 + 0.3, vUv.y * 0.1), 1.0).b * 0.4;
+  float a = 0.42 * smoothstep(0.28, 0.72, s) * smoothstep(0.0, 0.05, vUv.y) * smoothstep(300.0, 1800.0, length(vRel));
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(fsHaze(uCloudFog * 0.5 + uAmb * 0.07, vRel), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}` });
+    for (const c of storms) { c.veil = new THREE.Group(); for (const r of [3500, 2100]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.94, CLOUD_Y + 200, 40, 1, true), veil); m.position.y = (CLOUD_Y + 200) / 2; m.frustumCulled = false; m.renderOrder = 4.5; c.veil.add(m); } c.veil.visible = false; scene.add(c.veil); }
     rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8; scene.add(rain);
   }
   function strike(c, x, z, cam) {                             // a jagged ribbon that faces the camera, with a few branches
@@ -84755,14 +84775,15 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
     for (const c of storms) {
       let x = c.x + D.x - cam.x, z = c.z + D.y - cam.z; x -= Math.round(x / TILE) * TILE; z -= Math.round(z / TILE) * TILE; const d = Math.hypot(x, z);
       if (dt > 0 && (c.wait -= dt) <= 0) { c.wait = 2.5 + Math.random() * 9; c.on = 0.7; if (Math.random() < 0.6 && d < 14000 && !FS.sky.indoor) strike(c, cam.x + x, cam.z + z, cam); else if (d < 9000 && FS.sound && FS.sound.thunder) FS.sound.thunder(d + 2500); }
-      c.on = Math.max(0, c.on - dt); const k = c.on > 0 ? c.on / 0.7 * (0.55 + 0.45 * Math.sin(c.on * 47)) : 0; F[c.no] = k; light = Math.max(light, k * Math.max(0, 1 - d / 9000)); under = Math.max(under, Math.min(1, Math.max(0, (c.R * 1.05 - d) / 450))); cover = Math.max(cover, Math.min(1, Math.max(0, (c.R * 1.9 - d) / 1500)));
+      if (c.veil) { c.veil.visible = !FS.sky.indoor && d < 24000; c.veil.position.set(cam.x + x - FS.origin.x, 0, cam.z + z - FS.origin.z); }
+      c.on = Math.max(0, c.on - dt); const k = c.on > 0 ? c.on / 0.7 * (0.55 + 0.45 * Math.sin(c.on * 47)) : 0; F[c.no] = k; light = Math.max(light, k * Math.max(0, 1 - d / 9000)); under = Math.max(under, Math.min(1, Math.max(0, (3900 - d) / 900))); cover = Math.max(cover, Math.min(1, Math.max(0, (4700 - d) / 1400)));
     }
     const close = FS.sky.indoor ? 0 : cover * Math.max(0, Math.min(1, (CLOUD_Y + 500 - cam.y) / 500)); gloom += (close - gloom) * Math.min(1, dt * 0.9); if (FS.sky.indoor) gloom = 0; shut(gloom);
     U.uFlash.value.set(F[0], F[1]); hemi.intensity = 1 + 2.2 * light * (0.35 + 0.65 * (sky.night || 0));
     if (bolt.userData.left > 0) { bolt.userData.left -= dt; bolt.visible = bolt.userData.left > 0 && Math.sin(bolt.userData.left * 60) > -0.6; } else bolt.visible = false;
     const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : under; wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
-    const v = S && S.v || { x: 0, y: 0, z: 0 }, w = S && S.wind || { x: 0, z: 0 }, wx = w.x - v.x, wy = -13 - v.y, wz = w.z - v.z, l = Math.hypot(wx, wy, wz), s = Math.min(0.03, 2.6 / l); rain.material.uniforms.uWay.value.set(wx * s, wy * s, wz * s);
-    rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.32 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(0.75).addScalar(0.02);
+    const v = S && S.v || { x: 0, y: 0, z: 0 }, w = S && S.wind || { x: 0, z: 0 }, wx = w.x - v.x, wy = -13 - v.y, wz = w.z - v.z, l = Math.hypot(wx, wy, wz), s = Math.min(0.03, 1.2 / l); rain.material.uniforms.uWay.value.set(wx * s, wy * s, wz * s);
+    rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.17 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(0.75).addScalar(0.02);
   }
 
   // ---------- sky, stars, plane reflections ----------
