@@ -446,7 +446,7 @@ function step(S, input, world) {
   S.brake = num(input.brake, 0, 1, 0);
   if (K.CHUTE) { if (S.onGround && S.brake > 0.5 && S.thr < 0.05 && S.tas > 30) S.chute = Math.min(1, S.chute + K.DT / 1.2); else if (S.tas < 12 || S.thr > 0.3 || !S.onGround) S.chute = 0; }
   // Reversers: on the ground and in the air, with the power back. They need a moment to open and wind up
-  S.rev = slide(S.rev || 0, input.rev && S.thr < 0.05 && !((S.hov || 0) > 0.1) ? 1 : 0, K.DT / (input.rev ? S.onGround ? 2.2 : 1.1 : 0.7));
+  S.rev = slide(S.rev || 0, input.rev && S.thr < 0.05 && !((S.hov || 0) > 0.1) ? num(input.revK, 0, 1, 1) : 0, K.DT / (input.rev ? S.onGround ? 2.2 : 1.1 : 0.7));
   S.trim = num(input.trim, -1, 1, S.trim);
   S.flapPos = slide(S.flapPos, num(input.flap, 0, 2, S.flapPos), 0.5 * dt);
   S.eng = slide(S.eng, S.thr, mix(K.SPOOL[0], K.SPOOL[1], ss(0.1, 0.35, S.eng)) * dt);   // big engines need seconds to wind up
@@ -743,5 +743,10 @@ function level(spec, y, V) {
 }
 function reset(S, world, opts) { return copy(create(world, opts), S); }
 
-FS.flight = { K: PROP, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
+// Throttle needed to take off from a runway of L metres: reaches take-off speed after a bit more than half of it. 1 = everything
+function takeOffPower(spec, L) {
+  const was = K; K = spec; const v = K.VR * 0.65, a = K.VR * K.VR / (2 * Math.max(150, L * 0.55)), need = K.M * (a + 0.4) + 0.5 * 1.225 * v * v * K.S * 0.05; let t = 0.1;
+  while (t < 1 && thrust(t, v, 1, v / 340) < need) t += 0.02; K = was; return Math.min(1, t);
+}
+FS.flight = { K: PROP, takeOffPower, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
 })();

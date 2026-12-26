@@ -29,7 +29,7 @@ button,input,select{font:inherit;color:inherit}
 #spd{left:32px}#alt{right:32px;text-align:right}
 #eng{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:26px;align-items:flex-end;font-size:14px;text-align:center}
 #eng b{display:block;font-size:20px;font-weight:600}
-#thr{width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
+#thr.rev div{background:#F7C92B}#thrGo{position:absolute;top:-4px;height:14px;width:3px;margin-left:-3px;background:#FF3B2F}#thr{position:relative;width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
 #thr div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}
 #view.film{filter:grayscale(1) contrast(1.25) brightness(1.05)}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.shots figure{margin:0;font-size:14px}.shots canvas{width:100%;border:1px solid var(--line)}
 #inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:flex;align-items:center;justify-content:center;white-space:normal;min-height:2.5em;padding:0 4px;overflow-wrap:anywhere}#p-home{align-content:center}.big{font-size:clamp(38px,5vw,68px);line-height:1.05;margin:0 0 8px}#homeT{font-size:19px;color:var(--amber);font-weight:600;margin:0 0 6px}#homeP{max-width:52ch}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
@@ -242,7 +242,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div id="inv" hidden></div>
   <div id="heat" hidden><i></i>gun heat</div>
   <div id="eng">
-    <div><div id="thr"><div></div></div>throttle <span id="thrT">0%</span></div>
+    <div><div id="thr"><div></div><i id="thrGo" hidden></i></div><span id="thrN">throttle</span> <span id="thrT">0%</span></div>
     <div><b id="flap">0</b>flaps</div>
     <div><b id="trim">0</b>trim</div>
     <div id="gearBox" hidden><b id="gear">down</b>gear (G)</div>
@@ -83812,7 +83812,7 @@ function step(S, input, world) {
   S.brake = num(input.brake, 0, 1, 0);
   if (K.CHUTE) { if (S.onGround && S.brake > 0.5 && S.thr < 0.05 && S.tas > 30) S.chute = Math.min(1, S.chute + K.DT / 1.2); else if (S.tas < 12 || S.thr > 0.3 || !S.onGround) S.chute = 0; }
   // Reversers: on the ground and in the air, with the power back. They need a moment to open and wind up
-  S.rev = slide(S.rev || 0, input.rev && S.thr < 0.05 && !((S.hov || 0) > 0.1) ? 1 : 0, K.DT / (input.rev ? S.onGround ? 2.2 : 1.1 : 0.7));
+  S.rev = slide(S.rev || 0, input.rev && S.thr < 0.05 && !((S.hov || 0) > 0.1) ? num(input.revK, 0, 1, 1) : 0, K.DT / (input.rev ? S.onGround ? 2.2 : 1.1 : 0.7));
   S.trim = num(input.trim, -1, 1, S.trim);
   S.flapPos = slide(S.flapPos, num(input.flap, 0, 2, S.flapPos), 0.5 * dt);
   S.eng = slide(S.eng, S.thr, mix(K.SPOOL[0], K.SPOOL[1], ss(0.1, 0.35, S.eng)) * dt);   // big engines need seconds to wind up
@@ -84109,7 +84109,12 @@ function level(spec, y, V) {
 }
 function reset(S, world, opts) { return copy(create(world, opts), S); }
 
-FS.flight = { K: PROP, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
+// Throttle needed to take off from a runway of L metres: reaches take-off speed after a bit more than half of it. 1 = everything
+function takeOffPower(spec, L) {
+  const was = K; K = spec; const v = K.VR * 0.65, a = K.VR * K.VR / (2 * Math.max(150, L * 0.55)), need = K.M * (a + 0.4) + 0.5 * 1.225 * v * v * K.S * 0.05; let t = 0.1;
+  while (t < 1 && thrust(t, v, 1, v / 340) < need) t += 0.02; K = was; return Math.min(1, t);
+}
+FS.flight = { K: PROP, takeOffPower, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
 })();
 
 // ===== sky.js =====
@@ -90837,7 +90842,7 @@ void livSpecial(vec3 p, float up, inout vec3 paint, inout float bite, inout vec3
     }
     // The canopy gets a hint of the livery's own colour
     const panes = []; P.group.traverse(o => { if (o.isMesh && o.material.userData.pane) panes.push(o); });
-    { if (!P.glass) { P.glass = clearGlass(0x5a6468); if (!(P.d && P.d.jets && P.d.skin !== 'liner')) P.glass.opacity = 0.22; } P.glass.color.set(sp ? sp.D && sp.D !== sp.A ? sp.D : sp.A : l[1] ? l[3] || l[1] : 0x5a6468); const h = { h: 0, s: 0, l: 0 }; P.glass.color.getHSL(h); P.glass.color.setHSL(h.h, Math.min(0.75, h.s * 1.1), clamp(h.l, 0.16, 0.34)); for (const o of panes) o.material = P.glass; if (P.paneT) P.paneT.value.copy(P.glass.color); }
+    { if (!P.glass) { P.glass = clearGlass(0x5a6468); if (!(P.d && P.d.jets && P.d.skin !== 'liner')) P.glass.opacity = 0.22; } P.glass.color.set(sp ? sp.D && sp.D !== sp.A ? sp.D : sp.A : l[1] ? l[3] || l[1] : 0x5a6468); const h = { h: 0, s: 0, l: 0 }; P.glass.color.getHSL(h); P.glass.color.setHSL(h.h, Math.min(0.75, h.s * 1.1), clamp(h.l, 0.1, 0.22)); for (const o of panes) o.material = P.glass; if (P.paneT) P.paneT.value.copy(P.glass.color); }
     if (FS.cockpit.tint && P.dash) FS.cockpit.tint(l[1] || null);
     const J = P.d && P.d.jets && P.d.skin !== 'liner' ? P.d.jets[0] : null, seen = P.real && P.d.model && !P.d.model.parts.some(q => q.k === 'glass') && P.d.skin !== 'liner';
     P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (J) u.uLivJ.value.set(Math.abs(J[0]), J[1], J[2], J[3]); if (seen) u.uLivG.value.set(...P.d.eye, 1); else if (P.real && P.d.skin === 'liner') u.uLivG.value.set(...P.d.eye, 2);      // 2: airliners and transports keep their cockpit windows
@@ -91272,8 +91277,8 @@ void main() {
   }
   // Second seat, metres behind and above the first
   // Where the pilot's eye really is in models that do not say so; null: the canopy is a closed, painted part of the hull, nobody can be seen
-  const SEAT = { f4: [0, 0.6, -4.95], mirage: [0, 1.22, -4.35], f35: [0, 0.98, -5.05], sr71: null, beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
-  const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
+  const SEAT = { f4: [0, 0.6, -4.95], mirage: [0, 1.22, -4.35], f35: [0, 0.98, -5.05], sr71: [0, 0.8, -14.1], beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
+  const REAR = { sr71: [1.85, 0.02], f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
   function headShape(g, modern) {
     const S = FS.cockpit;
@@ -91315,7 +91320,7 @@ void main() {
   function crewOf(group, d, rear, name) {
     const spec = FS.flight.SPECS[name], now = !!(d.jets || spec && spec[0].jet), w = now ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
     for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, now)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, now)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
-    for (const m of out) m.userData.loose = true; return out;
+    for (const m of out) { m.userData.loose = true; if (name === 'sr71') m.scale.setScalar(0.8); } return out;                 // a narrow cabin: the boots would stick out of the skin
   }
   function realShape(name) {                                   // the table of this plane with the places taken from the model
     if (real[name]) return real[name];
@@ -91355,6 +91360,9 @@ void main() {
       if (q.k === 'body' && !enemy && PAINTED[name]) {             // glass over the hole in the hull, and a dark inside behind it
         const w = paneOf(name, true), pane = lit({ vertexColors: true, map: m.map, transparent: true, opacity: 0.5, depthWrite: false }, 0.04, null, w), dark = lit({ vertexColors: true, map: m.map, color: new THREE.Color(0.06, 0.06, 0.06), side: THREE.BackSide }, 0.9, null, paneOf(name, false, 0.06));
         pane.userData.livery = dark.userData.livery = null; p.paneT = w.uniforms.uPaneT; p.lid = add(group, q.geo, pane, { at: q.at, cast: false, order: 7, smooth: true }); const tub = add(group, q.geo, dark, { at: q.at, cast: false, smooth: true }); tub.receiveShadow = false; for (const x of [p.lid, tub]) { x.userData.loose = true; p.hide.push(x); }
+      }
+      if (q.k === 'body' && !enemy && d.skin !== 'liner' && !PAINTED[name] && m.parts.some(x => x.k === 'glass') && !m.parts.some(x => x.k === 'cabin')) {       // a hollow hull: dark inside, or you look through the windows at the ground
+        const tub = add(group, q.geo, lit({ color: 0x14181a, side: THREE.BackSide }, 0.9), { at: q.at, cast: false, smooth: true }); tub.material.userData.livery = null; tub.receiveShadow = false; tub.userData.loose = true; p.hide.push(tub);
       }
       if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
         const e = d.eye[2] + (d.skin === 'liner' ? 1.8 : 0.42), m = lit({ color: 0x14181a, side: THREE.BackSide }, 0.9, { lo: new THREE.Vector3(-99, -99, -99), hi: new THREE.Vector3(99, 99, e) });
@@ -95350,7 +95358,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     turnLook(e.movementX, e.movementY, 0.005);
   });
 
-  let thrWas = null;                                          // throttle before reverse thrust in the air
+  let goT = 0, thrWas = null;                                          // throttle before reverse thrust in the air
   const ramp = (v, to, dt) => { const s = (to === 0 || v * to < 0 ? 4 : 2.5) * dt; return v + clamp(to - v, -s, s); };
   const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
   const kb = { a: 0 }, weak = { e: 0, a: 0, r: 0, nz: 1, thr: 0 }; let grip = 1;          // grip: what the pilot can still do, 1 = everything
@@ -95446,11 +95454,12 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     }
     if (rud === 0 && !cur.onGround && !cur.spec.fbw) rud = clamp((cur.beta || 0) * 2, -0.4, 0.4); // feet that keep the ball centred
     input.r = ramp(input.r, rud, dt);
-    input.thr = clamp(input.thr + axis('ArrowUp', 'ArrowDown') * 0.5 * dt, 0, 1);
+    const lever = axis('ArrowUp', 'ArrowDown') * 0.5 * dt; if (!input.rev) input.thr = clamp(input.thr + lever, 0, 1);
     input.trim = clamp(input.trim + axis('KeyT', 'KeyY') * 0.25 * dt, -1, 1);
     if (holdBrake && (input.thr > 0.08 || keys.has('Space'))) holdBrake = false; // parking brake lets go with power
     input.brake = holdBrake || keys.has('Space') ? 1 : 0;
-    input.rev = keys.has('ShiftLeft');       // the levers come back first; in the air they return to where they were
+    // Held: the throttle keys now set how hard it pushes back. It starts at the power that was set, at least half
+    { const held = keys.has('ShiftLeft'); if (held && !input.rev) input.revK = Math.max(0.5, input.thr); input.rev = held; if (held) input.revK = clamp(input.revK + lever, 0, 1); }       // the levers come back first; in the air they return to where they were
     if (input.rev) { if (thrWas === null && !cur.onGround) thrWas = input.thr; input.thr = Math.max(0, input.thr - 2.5 * dt); } else if (thrWas !== null) { if (!cur.onGround && input.thr < 0.05) input.thr = thrWas; thrWas = null; }
     if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
       const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
@@ -95801,7 +95810,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function put(el, text) { if (shown.get(el) !== text) { shown.set(el, text); el.textContent = text; } }
   const ui = {
     spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
-    hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
+    hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrBox: $('thr'), thrGo: $('thrGo'), thrN: $('thrN'), thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
     inv: $('inv'), vt: $('vt'), vtT: $('vtT'), rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
   };
   let hudT = 0, nearT = 0, noteUntil = 0, clock = 0, fps = 60;
@@ -95972,7 +95981,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (!targetPinned) { world.airportsNear(S.p.x, S.p.z, 22000, near); if (near.length) target = near[0]; }
     }
     put(ui.spd, String(Math.round(S.ias * KT)));
-    put(ui.spdI, S.onGround && S.spec.VR ? `take off at ${Math.round(S.spec.VR * KT / 5) * 5}` : `${(Math.round(S.vs * 2) / 2).toFixed(1).replace('-0.0', '0.0')} m/s`);
+    put(ui.spdI, `${(Math.round(S.vs * 2) / 2).toFixed(1).replace('-0.0', '0.0')} m/s`);
     put(ui.alt, String(Math.round(S.alt / 5) * 5));
     put(ui.altI, S.agl < 760 ? `${Math.max(0, Math.round(S.agl - S.spec.GEAR_H))} m above ground` : '');
     put(ui.hdg, String(Math.round(S.hdg) % 360).padStart(3, '0') + '°');
@@ -95981,14 +95990,17 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const arrow = Math.abs(rel) < 6 ? 'ahead' : Math.abs(rel) > 150 ? 'behind' : `${Math.round(Math.abs(rel))}° ${rel > 0 ? 'right' : 'left'}`;
     put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}, ${sideOf(target)[0].toLowerCase()}`);
     put(ui.mark, `${target.name} ${km(dist)} km`);
-    ui.thr.style.transform = `scaleX(${input.thr.toFixed(2)})`;
-    put(ui.thrT, Math.round(input.thr * 100) + '%');
+    const back = input.rev ? input.revK : 0; ui.thr.style.transform = `scaleX(${(input.rev ? back : input.thr).toFixed(2)})`; ui.thrBox.className = input.rev ? 'rev' : '';
+    put(ui.thrN, input.rev ? 'reverse' : 'throttle'); put(ui.thrT, Math.round((input.rev ? back : input.thr) * 100) + '%');
+    // Red line: the power this plane needs to get off this runway
+    if (S.onGround && S.spec.VR) { if ((goT -= 1) <= 0) { goT = 60; const a = world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)); ui.thrGo.style.left = `${Math.round((a && a.ship ? 1 : F.takeOffPower(S.spec, a ? a.L : 1500)) * 100)}%`; } } else goT = 0;
+    ui.thrGo.hidden = !S.onGround || input.rev;
     put(ui.flap, ['up', 'half', 'full'][input.flap]);
     put(ui.trim, String(Math.round(input.trim * 100)));
     const R = plane.rig; ui.ills.hidden = !R.broken;                       // what is wrong with the plane
     if (R.broken) put(ui.ills, [R.flames > 0 && 'FIRE: throttle to 0', ...R.inside.filter(q => q.h < 0.9).map(q => `${{ engine: 'Engine', fuel: 'Tank', controls: 'Controls', instruments: 'Instruments' }[q.kind]}${q.kind === 'engine' && R.inside.filter(x => x.kind === 'engine').length > 1 ? ' ' + (q.i + 1) : ''} ${Math.round(q.h * 100)}%`), R.tank < 0.98 && `Fuel ${Math.round(R.tank * 100)}%`, R.weak < 0.7 && 'Weak: do not pull hard'].filter(Boolean).join('\n'));
     ui.vt.hidden = !(S.hov > 0.02); if (S.hov > 0.02) { put(ui.vtT, S.hov < 0.98 ? `${Math.round(S.hov * 100)}%` : `${Math.round(S.jv * KT)} kt`); ui.thr.style.transform = `scaleX(${clamp(S.lift, 0, 1).toFixed(2)})`; put(ui.thrT, Math.round(S.lift * 100) + '%'); }
-    ui.rev.hidden = !(S.rev > 0.02); put(ui.revT, Math.round(S.rev * 100) + '%');
+    ui.rev.hidden = true;
     ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
     ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
     const C = FS.combat;

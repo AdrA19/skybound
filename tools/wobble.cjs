@@ -7,12 +7,12 @@ const ri0=m.indexOf('  const ramp = '),ri1=s0;
 vm.runInContext(js+'\n'+rd('src/core.js')+rd('src/flight.js')+rd('src/craft.js')+rd('src/hangar.js')+`
 FS.terrain={treesIn:()=>null};
 'use strict';const DEG=180/Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const cfg={invert:false,control:'mouse'};const keys=new Set();
-const nearTo=(a,b)=>b+((a-b+3*Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,shotCam={},watching=()=>false,steered=()=>false;let cur,trimE=0,holdBrake=false,fireGun=false,fireMissile=false;const mouse=()=>cfg.control==='mouse',stickMode=()=>cfg.control==='stick',hands=()=>cfg.control!=='keys',vs={x:0,y:0};const navigator={};let mode='fly',view=0;
+const nearTo=(a,b)=>b+((a-b+3*Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,shotCam={},watching=()=>false,steered=()=>false;let cur,goT=0,thrWas=null,trimE=0,holdBrake=false,fireGun=false,fireMissile=false;const mouse=()=>cfg.control==='mouse',stickMode=()=>cfg.control==='stick',hands=()=>cfg.control!=='keys',vs={x:0,y:0};const navigator={};let mode='fly',view=0;
 const aim={h:0,p:0},camAim={h:0,p:0},aimV=new THREE.Vector3(),aimL=new THREE.Vector3(),aimQ=new THREE.Quaternion();
 const input={e:0,a:0,r:0,thr:.7,brake:0,flap:0,trim:0,nz:null,gear:0};
 function aimAtNose(){aim.h=camAim.h=cur.hdg/DEG;aim.p=camAim.p=clamp(cur.pitch,-80,80)/DEG}
 `+m.slice(ri0,ri1)+m.slice(s0,s1)+`
-globalThis.api={FS,THREE,aim,input,keys,cfg,readInput,aimAtNose,set:c=>{cur=c;trimE=0},get:()=>cur};`,g);
+globalThis.api={FS,THREE,aim,input,keys,cfg,readInput,aimAtNose,set:c=>{cur=c;goT=0,thrWas=null,trimE=0},get:()=>cur};`,g);
 const A=g.api,F=A.FS.flight,W=A.FS.C.makeWorld(A.FS.C.hashStr('heron-maple-123')),home=W.firstAirport();
 function run(type,arcade,test){
  const S=F.create(W,{airport:home,mode:'air',type,arcade});S.p.y+=1500;A.set(S);A.keys.clear();A.cfg.control=test==='keys'?'keys':'mouse';

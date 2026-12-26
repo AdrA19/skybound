@@ -8,11 +8,11 @@ vm.runInContext(js+['core','flight','surfaces','models','plane','cockpit','cockp
 FS.quality='medium';FS.fx=true;FS.origin={x:0,z:0};FS.terrain={treesIn:()=>null};FS.ground={sites:[],update(){},create(){},reset(){},probe:()=>null,blast(){},scorch(){},hurt(){},hitUnit(){},crater(){}};const U=new Proxy({},{get:()=>({value:0})});FS.sky={patchLit:m=>m,env:null,night:0,hour:12,U,HAZE_UNIFORMS:[],GLSL_HAZE:''};FS.sound=new Proxy({},{get:()=>()=>{}});
 `+rd('src/combat.js')+`
 'use strict';const DEG=180/Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const cfg={invert:false,control:'mouse',sens:1};const keys=new Set();
-const nearTo=(a,b)=>b+((a-b+3*Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,shotCam={},watching=()=>false,steered=()=>false;let cur,trimE=0,holdBrake=false,fireGun=false,fireMissile=false;const mouse=()=>true,stickMode=()=>false,hands=()=>true,vs={x:0,y:0};const navigator={};let mode='fly',view=0;
+const nearTo=(a,b)=>b+((a-b+3*Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,shotCam={},watching=()=>false,steered=()=>false;let cur,goT=0,thrWas=null,trimE=0,holdBrake=false,fireGun=false,fireMissile=false;const mouse=()=>true,stickMode=()=>false,hands=()=>true,vs={x:0,y:0};const navigator={};let mode='fly',view=0;
 const aim={h:0,p:0},camAim={h:0,p:0},aimV=new THREE.Vector3(),aimL=new THREE.Vector3(),aimQ=new THREE.Quaternion();
 const input={e:0,a:0,r:0,thr:.7,brake:0,flap:0,trim:0,nz:null,gear:0};function aimAtNose(){aim.h=cur.hdg/DEG;aim.p=clamp(cur.pitch,-80,80)/DEG}
 `+cut('  const ramp = ','  const aimDir = (a, out)')+cut('  const aimDir = (a, out)','  // ---------- cameras')+`
-globalThis.api={FS,THREE,aim,input,keys,cfg,readInput,aimAtNose,set:c=>{cur=c;trimE=0}};`,g);
+globalThis.api={FS,THREE,aim,input,keys,cfg,readInput,aimAtNose,set:c=>{cur=c;goT=0,thrWas=null,trimE=0}};`,g);
 if(!process.env.PLAIN)for(const f of fs.readdirSync(root+'/vendor/models'))if(f.endsWith('.bin')){const b=require('zlib').gunzipSync(fs.readFileSync(root+'/vendor/models/'+f));g.api.FS.models.put(f.slice(0,-4),b.buffer.slice(b.byteOffset,b.byteOffset+b.length))}
 const A=g.api,FS=A.FS,THREE=A.THREE,F=FS.flight,C=FS.combat,V=THREE.Vector3,W=FS.C.makeWorld(FS.C.hashStr('heron-maple-123')),home=W.firstAirport(),scene=new THREE.Scene();
 FS.damage.create(scene,W);C.create(scene,W);

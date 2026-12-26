@@ -387,7 +387,7 @@
     turnLook(e.movementX, e.movementY, 0.005);
   });
 
-  let thrWas = null;                                          // throttle before reverse thrust in the air
+  let goT = 0, thrWas = null;                                          // throttle before reverse thrust in the air
   const ramp = (v, to, dt) => { const s = (to === 0 || v * to < 0 ? 4 : 2.5) * dt; return v + clamp(to - v, -s, s); };
   const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
   const kb = { a: 0 }, weak = { e: 0, a: 0, r: 0, nz: 1, thr: 0 }; let grip = 1;          // grip: what the pilot can still do, 1 = everything
@@ -483,11 +483,12 @@
     }
     if (rud === 0 && !cur.onGround && !cur.spec.fbw) rud = clamp((cur.beta || 0) * 2, -0.4, 0.4); // feet that keep the ball centred
     input.r = ramp(input.r, rud, dt);
-    input.thr = clamp(input.thr + axis('ArrowUp', 'ArrowDown') * 0.5 * dt, 0, 1);
+    const lever = axis('ArrowUp', 'ArrowDown') * 0.5 * dt; if (!input.rev) input.thr = clamp(input.thr + lever, 0, 1);
     input.trim = clamp(input.trim + axis('KeyT', 'KeyY') * 0.25 * dt, -1, 1);
     if (holdBrake && (input.thr > 0.08 || keys.has('Space'))) holdBrake = false; // parking brake lets go with power
     input.brake = holdBrake || keys.has('Space') ? 1 : 0;
-    input.rev = keys.has('ShiftLeft');       // the levers come back first; in the air they return to where they were
+    // Held: the throttle keys now set how hard it pushes back. It starts at the power that was set, at least half
+    { const held = keys.has('ShiftLeft'); if (held && !input.rev) input.revK = Math.max(0.5, input.thr); input.rev = held; if (held) input.revK = clamp(input.revK + lever, 0, 1); }       // the levers come back first; in the air they return to where they were
     if (input.rev) { if (thrWas === null && !cur.onGround) thrWas = input.thr; input.thr = Math.max(0, input.thr - 2.5 * dt); } else if (thrWas !== null) { if (!cur.onGround && input.thr < 0.05) input.thr = thrWas; thrWas = null; }
     if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
       const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
@@ -838,7 +839,7 @@
   function put(el, text) { if (shown.get(el) !== text) { shown.set(el, text); el.textContent = text; } }
   const ui = {
     spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
-    hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
+    hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrBox: $('thr'), thrGo: $('thrGo'), thrN: $('thrN'), thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
     inv: $('inv'), vt: $('vt'), vtT: $('vtT'), rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
   };
   let hudT = 0, nearT = 0, noteUntil = 0, clock = 0, fps = 60;
@@ -1009,7 +1010,7 @@
       if (!targetPinned) { world.airportsNear(S.p.x, S.p.z, 22000, near); if (near.length) target = near[0]; }
     }
     put(ui.spd, String(Math.round(S.ias * KT)));
-    put(ui.spdI, S.onGround && S.spec.VR ? `take off at ${Math.round(S.spec.VR * KT / 5) * 5}` : `${(Math.round(S.vs * 2) / 2).toFixed(1).replace('-0.0', '0.0')} m/s`);
+    put(ui.spdI, `${(Math.round(S.vs * 2) / 2).toFixed(1).replace('-0.0', '0.0')} m/s`);
     put(ui.alt, String(Math.round(S.alt / 5) * 5));
     put(ui.altI, S.agl < 760 ? `${Math.max(0, Math.round(S.agl - S.spec.GEAR_H))} m above ground` : '');
     put(ui.hdg, String(Math.round(S.hdg) % 360).padStart(3, '0') + '°');
@@ -1018,14 +1019,17 @@
     const arrow = Math.abs(rel) < 6 ? 'ahead' : Math.abs(rel) > 150 ? 'behind' : `${Math.round(Math.abs(rel))}° ${rel > 0 ? 'right' : 'left'}`;
     put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}, ${sideOf(target)[0].toLowerCase()}`);
     put(ui.mark, `${target.name} ${km(dist)} km`);
-    ui.thr.style.transform = `scaleX(${input.thr.toFixed(2)})`;
-    put(ui.thrT, Math.round(input.thr * 100) + '%');
+    const back = input.rev ? input.revK : 0; ui.thr.style.transform = `scaleX(${(input.rev ? back : input.thr).toFixed(2)})`; ui.thrBox.className = input.rev ? 'rev' : '';
+    put(ui.thrN, input.rev ? 'reverse' : 'throttle'); put(ui.thrT, Math.round((input.rev ? back : input.thr) * 100) + '%');
+    // Red line: the power this plane needs to get off this runway
+    if (S.onGround && S.spec.VR) { if ((goT -= 1) <= 0) { goT = 60; const a = world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)); ui.thrGo.style.left = `${Math.round((a && a.ship ? 1 : F.takeOffPower(S.spec, a ? a.L : 1500)) * 100)}%`; } } else goT = 0;
+    ui.thrGo.hidden = !S.onGround || input.rev;
     put(ui.flap, ['up', 'half', 'full'][input.flap]);
     put(ui.trim, String(Math.round(input.trim * 100)));
     const R = plane.rig; ui.ills.hidden = !R.broken;                       // what is wrong with the plane
     if (R.broken) put(ui.ills, [R.flames > 0 && 'FIRE: throttle to 0', ...R.inside.filter(q => q.h < 0.9).map(q => `${{ engine: 'Engine', fuel: 'Tank', controls: 'Controls', instruments: 'Instruments' }[q.kind]}${q.kind === 'engine' && R.inside.filter(x => x.kind === 'engine').length > 1 ? ' ' + (q.i + 1) : ''} ${Math.round(q.h * 100)}%`), R.tank < 0.98 && `Fuel ${Math.round(R.tank * 100)}%`, R.weak < 0.7 && 'Weak: do not pull hard'].filter(Boolean).join('\n'));
     ui.vt.hidden = !(S.hov > 0.02); if (S.hov > 0.02) { put(ui.vtT, S.hov < 0.98 ? `${Math.round(S.hov * 100)}%` : `${Math.round(S.jv * KT)} kt`); ui.thr.style.transform = `scaleX(${clamp(S.lift, 0, 1).toFixed(2)})`; put(ui.thrT, Math.round(S.lift * 100) + '%'); }
-    ui.rev.hidden = !(S.rev > 0.02); put(ui.revT, Math.round(S.rev * 100) + '%');
+    ui.rev.hidden = true;
     ui.brk.hidden = !input.brake || !S.onGround && !S.spec.AB; put(ui.brkT, holdBrake ? 'parking' : S.onGround ? S.spec.AB ? 'wheels + air' : 'wheels' : 'air');
     ui.gearBox.hidden = !S.spec.RETRACT; put(ui.gear, S.gearPos > 0.95 ? 'down' : S.gearPos < 0.05 ? 'up' : 'moving');
     const C = FS.combat;
