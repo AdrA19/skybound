@@ -451,15 +451,16 @@
   const portsSeen = []; let portsAt = 0;
   function sideOf(a) {
     const side = world.baseOf(a), q = side && [...(FS.ground.allSites || [])].find(s => s.port === a), gone = q && q.fallen || side && FS.ground.isDown && FS.ground.isDown(a.id);
-    return a.ship ? ['Friendly', '#7CC4F2'] : side && !FS.ground.knows('b' + a.id) ? ['Unknown', '#F2EFE6'] : gone ? ['Destroyed', '#B9BAB4'] : side === 'enemy' ? ['Enemy', '#FF8A73'] : side === 'friend' ? ['Friendly', '#7CC4F2'] : ['Neutral', '#F2EFE6'];
+    return a.ship ? ['Friendly', '#7CC4F2'] : side && !FS.ground.knows('b' + a.id) ? ['Unknown', '#F2EFE6'] : gone ? ['Destroyed', '#B9BAB4'] : side === 'enemy' ? ['Enemy', '#FF8A73'] : side === 'friend' ? ['Friendly', '#7CC4F2'] : ['', '#F2EFE6'];
   }
   function drawPorts() {
-    if ((portsAt -= 1) <= 0) { portsAt = 20; portsSeen.length = 0; for (const a of world.airportsNear(S.p.x, S.p.z, 14000, [])) { const p = { x: a.x, y: a.y + 25, z: a.z }; if (FS.combat.clear(p)) portsSeen.push({ a, p, side: sideOf(a) }); } }
+    if ((portsAt -= 1) <= 0) { portsAt = 20; portsSeen.length = 0; for (const a of world.airportsNear(S.p.x, S.p.z, 14000, [])) { const p = { x: a.x, y: a.y + 25, z: a.z }; const side = sideOf(a); if (side[0] && FS.combat.clear(p)) portsSeen.push({ a, p, side }); } }
     ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.textBaseline = 'alphabetic';
     for (const { a, p, side } of portsSeen) {
-      const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > innerWidth || o.y < 60 || o.y > innerHeight) continue;
-      const y = o.y - 14, t = `${side[0]}${a.ship ? ' carrier' : ''}`; ovX.lineWidth = 3; ovX.strokeStyle = 'rgba(10,16,16,.65)'; ovX.strokeRect(o.x - 5, y, 10, 10); ovX.fillStyle = side[1]; ovX.fillRect(o.x - 5, y, 10, 10);
-      ovX.strokeText(t, o.x, y - 7); ovX.fillText(t, o.x, y - 7); if (d < 6000) { ovX.strokeText(a.name, o.x, y - 23); ovX.fillText(a.name, o.x, y - 23); }
+      if (a === target && !ui.mark.hidden) continue; const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > innerWidth || o.y < 60 || o.y > innerHeight) continue;
+      const y = o.y - 14, t = `${side[0]}${a.ship ? ' carrier' : ''}`; ovX.shadowColor = 'rgba(0,0,0,.6)'; ovX.shadowBlur = 3; ovX.shadowOffsetY = 1; ovX.fillStyle = side[1]; ovX.fillRect(o.x - 5, y, 10, 10);
+      ovX.fillText(t, o.x, y - 7); if (d < 6000) { ovX.fillText(a.name, o.x, y - 23); }
+      ovX.shadowColor = 'transparent'; ovX.shadowBlur = ovX.shadowOffsetY = 0;
     }
   }
   function drawPath() {
@@ -883,7 +884,7 @@
     if (!o.front || x < 40 || x > w - 40 || y < 70 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 70), Math.abs(ay) / (h / 2 - 120)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; out = true; }
     ovX.lineWidth = 2; ovX.strokeStyle = 'rgba(19,28,27,.8)'; ovX.fillStyle = '#FF5FA8'; ovX.beginPath(); ovX.moveTo(x, y); ovX.lineTo(x - 8, y - 14); ovX.arc(x, y - 18, 9, Math.PI - 0.4, 0.4); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.fillStyle = '#131C1B'; ovX.beginPath(); ovX.arc(x, y - 18, 3, 0, 7); ovX.fill();
     if (!out) { ovX.strokeStyle = 'rgba(255,95,168,.45)'; ovX.beginPath(); ovX.moveTo(x, y - 28); ovX.lineTo(x, Math.max(0, y - 150)); ovX.stroke(); }
-    ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.lineWidth = 3; ovX.strokeStyle = 'rgba(10,16,16,.65)'; ovX.fillStyle = '#FF9CCB'; const t = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; ovX.strokeText(t, x, y + 17); ovX.fillText(t, x, y + 17);
+    ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.fillStyle = '#FF9CCB'; const t = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; ovX.fillText(t, x, y + 17);
   }
   // Helmet of the F-35 (cockpit view): cameras in the skin show the world through the plane, as a picture of heat
   let helmet = true, cssWas = ''; const visor = () => helmet && view === 1 && startOpts.type === 'f35' && mode !== 'menu' && mode !== 'ejected' && mode !== 'crashed' && !watching() && !spy.on;
@@ -1026,8 +1027,8 @@
     const brg = bearing(dx, dz), rel = ((brg - S.hdg + 540) % 360) - 180;
     FS.nav = { name: target.name, dist, brg, run: target.hdg, rwy: `${two(target.numA)}/${two(target.numB)}` };   // for the cockpit displays
     const arrow = Math.abs(rel) < 6 ? 'ahead' : Math.abs(rel) > 150 ? 'behind' : `${Math.round(Math.abs(rel))}° ${rel > 0 ? 'right' : 'left'}`;
-    put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}, ${sideOf(target)[0].toLowerCase()}`);
-    put(ui.mark, `${target.name} ${km(dist)} km`);
+    put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}${sideOf(target)[0] ? ', ' + sideOf(target)[0].toLowerCase() : ''}`);
+    { const side = sideOf(target); put(ui.mark, `${target.name} ${km(dist)} km${side[0] ? ', ' + side[0].toLowerCase() : ''}`); ui.mark.style.color = side[0] ? side[1] : ''; }
     const back = input.rev ? input.revK : 0; ui.thr.style.transform = `scaleX(${(input.rev ? back : input.thr).toFixed(2)})`; ui.thrBox.className = input.rev ? 'rev' : '';
     put(ui.thrN, input.rev ? 'reverse' : down.easy ? 'landing help' : 'throttle'); put(ui.thrT, Math.round((input.rev ? back : input.thr) * 100) + '%');
     // Red line: the power this plane needs to get off this runway

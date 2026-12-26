@@ -595,8 +595,14 @@
     };
     return M;
   }
-  // Every cabin is black, whatever the livery; dials, screens and lamps are other materials and keep their colours
-  function tint() { if (M) for (const [m, a] of [[M.cabin, 0.8], [M.deco, 0.6]]) m.color.set(0xffffff).lerp(new THREE.Color().setRGB(0.1, 0.1, 0.104), a); }
+  // The cabin takes on the colour of the livery, kept dark so that it does not dazzle at night. Black planes are black inside, and so is everything in
+  // factory paint; dials, screens and lamps are other materials and keep their colours
+  let hue = null;
+  function tint(c) {
+    if (c !== undefined) hue = c; if (!M) return; const k = new THREE.Color(hue || 0x000000), most = Math.max(k.r, k.g, k.b, 0.001), dark = !hue || most < 0.09;
+    if (dark) k.setRGB(0.07, 0.07, 0.073); else k.multiplyScalar(0.5 / most);
+    for (const [m, a] of dark ? [[M.cabin, 0.86], [M.deco, 0.67]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);
+  }
   // The F-35's helmet looks through the plane: the cabin is only a faint outline, the screens a little more
   let ghostly = false;
   function ghost(on) { if (!M || on === ghostly) return; ghostly = on; for (const [k, a] of [['cabin', 0.13], ['deco', 0.13], ['dial', 0.4], ['screen', 0.55]]) { const m = M[k]; m.transparent = on; m.opacity = on ? a : 1; m.needsUpdate = true; } }

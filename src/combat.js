@@ -819,7 +819,7 @@ void main() {
   // ---------- the air war in free flight: enemy fighters start from enemy air bases, as long as those still have hangars ----------
   // on: at work, t of need seconds; out: how far the crew has come out of its truck, for the picture (ground.js)
   const crew = { on: false, t: 0, need: 1, out: 0 };
-  const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
+  let patrolT = 20, e2 = null; const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
   function takeOff(b, i) {
     spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port, w = Math.random() < 0.5 ? 1 : -1;
     e.p.set(a.x - a.fx * a.L * 0.38 * w, a.y + 5, a.z - a.fz * a.L * 0.38 * w); e.f.set(a.fx * w, 0.05, a.fz * w).normalize(); e.r.crossVectors(e.f, e.u).normalize(); e.sp = 95; e.v.copy(e.f).multiplyScalar(e.sp);
@@ -861,6 +861,12 @@ void main() {
       if (!(d < 13000 * Math.max(0.35, seen()) && S.agl > 60 || wanted) || A.stock < 1 || A.wait > 0) continue;
       let up = 0, free = -1; for (let i = 0; i < slots; i++) { const e = enemies[i]; if (e && e.alive && e.how !== 'pass') up++; if (free < 0 && !(e && (e.alive || e.show))) free = i; }
       if (up < (arcade ? 3 : 2) && free >= 0) { takeOff(s, free); if (wanted) airbase.call = 0; }
+    }
+    // Far from any base the sky is not empty either: now and then one or two fighters on patrol find you, as long as an enemy base within 60 km still stands
+    if (foes) patrolT = Math.max(patrolT, 45); else if (S.agl > 120 && (patrolT -= dt) <= 0) {
+      patrolT = 40; const home = world.airportsNear(me.p.x, me.p.z, 60000, []).find(a => !a.ship && world.baseOf(a) === 'enemy' && !FS.ground.isDown(a.id));
+      if (home) { const n = Math.random() < 0.55 ? 2 : 1; let up = 0; for (let i = 0; i < slots && up < n; i++) { const e = enemies[i]; if (e && (e.alive || e.show)) continue; spawn(i, n, 'hunt'); e2 = enemies[i]; e2.p.x += (e2.p.x - me.p.x) * 0.5; e2.p.z += (e2.p.z - me.p.z) * 0.5; world.ground(e2.p.x, e2.p.z, gnd); e2.p.y = Math.max(e2.p.y, gnd.h + 500); e2.home = null; up++; }
+        if (up) { events.push([up > 1 ? 'Enemy fighters' : 'Enemy fighter', `${Math.round(e2.p.distanceTo(me.p) / 1000)} km away, coming for you`]); FS.sound.beep(620, 0.3); patrolT = rnd(70, 120) / Math.max(0.35, seen()); } }
     }
     airbase.call = Math.max(0, airbase.call - dt);
     for (const e of enemies) if (e.alive && e.how === 'hunt' && e.p.distanceTo(me.p) > 17000) { e.how = 'pass'; e.mind = 'leave'; e.mindT = 9; }        // too far: turns home
@@ -930,7 +936,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
     // o: {kind 'jet'|'prop', arcade, armed, dogfight}
     reset(o) {
-      kind = o.kind; roamT = rnd(15, 35); foes = 0; rearmed = true; arcade = !!o.arcade; armed = !!o.armed; on = false;
+      kind = o.kind; patrolT = rnd(15, 30); roamT = rnd(15, 35); foes = 0; rearmed = true; arcade = !!o.arcade; armed = !!o.armed; on = false;
       for (const e of enemies) { e.alive = false; e.show = false; if (e.body) e.body.group.visible = false; }
       for (const m of ms) m.on = false; for (const b of bombs) b.on = false; plan = armed ? o.plan || null : null; jamT = jamWait = 0; fallAt = null;
       for (const s of fl) s.on = false;
@@ -1093,7 +1099,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     draw(g, w, h, project, S, font) {
       const o = { x: 0, y: 0, front: false }, ink = '#F2EFE6', hot = '#FF6A4D', amber = '#FFC163';
       g.lineWidth = 2; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; };
+      const text = (s, x, y, c) => { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 3; g.shadowOffsetY = 1; g.fillStyle = c; g.fillText(s, x, y); g.shadowColor = 'transparent'; g.shadowBlur = g.shadowOffsetY = 0; };
       for (const e of enemies) if (onRadar(e) && clear(e.p)) {
         const d = e.p.distanceTo(me.p), sel = e === target, col = sel ? (lock >= 1 ? hot : amber) : ink;
         project(e.p.x, e.p.y, e.p.z, o);
@@ -1157,7 +1163,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // every other plane on the radar of your plane or near the missile, and near ground targets with small marks
     marks(g, w, h, project, m, font) {
       const o = { x: 0, y: 0, front: false }, hot = '#FF6A4D', amber = '#FFC163', own = m.target && !m.target.isFlare && m.target.alive ? m.target : null, main = own || (target && target.alive ? target : null);
-      const text = (s, x, y, c) => { g.lineWidth = 3; g.strokeStyle = 'rgba(10,16,16,.65)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.lineWidth = 2; }, far = d => d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
+      const text = (s, x, y, c) => { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 3; g.shadowOffsetY = 1; g.fillStyle = c; g.fillText(s, x, y); g.shadowColor = 'transparent'; g.shadowBlur = g.shadowOffsetY = 0; }, far = d => d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
       g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2;
       const mark = (e, up, flies) => {
         const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && (flies ? !onRadar(e) && (d > RADAR() || !(e.near = tick % 20 ? e.near : openLine(m.p, e.p))) : d > 9000)) return;
