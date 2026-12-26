@@ -82939,9 +82939,9 @@ function core() {
     // The buildings of a base, for the ground plan: the same breakable kind as in towns. [x, z, y, rot, w, d, h, kind, 0..1]
     var SOFT = { hangar: 'hall', thangar: 'hall', terminal: 'flat', tower: 'tower', shed: 'bunker', fuel: 'tank' };
     W.baseParts = function (a) {
-      if (a.parts) return a.parts; var out = a.parts = []; if (a.ship || !W.baseOf(a)) return out;
+      if (a.parts) return a.parts; var out = a.parts = []; if (a.ship) return out;
       W.layout(a).boxes.forEach(function (b, k) { var x = a.x + a.fx * b.u + a.rx * b.v, z = a.z + a.fz * b.u + a.rz * b.v; out.push([x, z, a.y, (a.hdg + b.rot) * Math.PI / 180, b.w, b.d, b.kind === 'fuel' ? 6 : b.h, C.KIND[SOFT[b.kind]], hash2f(k, a.cx + a.cz * 31, seed)]); });
-      W.baseSite(a).units.forEach(function (u, k) { var P = { shelter: ['hall', 46, 30, 12], hq: ['bunker', 18, 13, 5], tanks: ['tank', 13, 13, 9] }[u.k]; if (P) out.push([u.x, u.z, a.y, u.rot + Math.PI / 2, P[1], P[2], P[3], C.KIND[P[0]], hash2f(k, 77 + a.cx, seed)]); });
+      if (W.baseOf(a)) W.baseSite(a).units.forEach(function (u, k) { var P = { shelter: ['hall', 46, 30, 12], hq: ['bunker', 18, 13, 5], tanks: ['tank', 13, 13, 9] }[u.k]; if (P) out.push([u.x, u.z, a.y, u.rot + Math.PI / 2, P[1], P[2], P[3], C.KIND[P[0]], hash2f(k, 77 + a.cx, seed)]); });
       return out;
     };
     // What stands on the free side of its runway: hangars, command bunker, radar, fuel, parked fighters, and anti-air all round
@@ -83653,7 +83653,7 @@ function hitSomething(S, world) {
   if (a && S.p.y < a.y + 50) {
     world.toLocal(a, S.p.x, S.p.z, UV);
     if (Math.abs(UV.u) < a.L / 2 && Math.abs(UV.v) < a.hv + 20 + K.B / 2) {
-      const boxes = world.baseOf && world.baseOf(a) ? NOTHING : world.layout(a).boxes, u0 = UV.u, v0 = UV.v;
+      const boxes = world.solidAt && !a.ship ? NOTHING : world.layout(a).boxes, u0 = UV.u, v0 = UV.v;
       for (i = 0; i < boxes.length; i++) {
         const b = boxes[i], reach = (b.w + b.d) / 2 + 3 + K.B / 2 + (K.liner ? K.B / 2 : 0);
         if (Math.abs(u0 - b.u) > reach || Math.abs(v0 - b.v) > reach) continue;
@@ -87338,7 +87338,7 @@ vec4 fsPavement() {
   };
   function buildingsGeometry(a, lay) {
     const g = new FS.surfaces.Mesher(), m = new THREE.Matrix4(), hash = FS.C.hash2f;
-    if (a.base) return g.build();                  // the buildings of a base can break: ground.js draws them
+    if (!a.ship) return g.build();                 // buildings on land can break: ground.js draws them
     lay.boxes.forEach((b, i) => {
       // rot is where the front points, as a heading from the runway; the models here face +Z.
       m.makeRotationY(Math.PI - b.rot * RAD).setPosition(b.v, 0, -b.u);
@@ -88053,13 +88053,14 @@ void main() {
     }
     d.solid = d.road = null; st.cells.set(k, c);
     if (c.gone) for (const p of c.gone) hidePart(c, p);
+    c.bit = st.bits.get(k) || null; if (c.bit) for (const [p, e] of c.bit) { blank(c, p); FS.rubble.show(e, true); }
     for (let q = 0; q < 16; q++) scarHouses(c, q);
     st.lampsOld = true;
   }
   function hang(c, geo, mat, order) {
     const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.renderOrder = order; m.position.set(c.x0 - FS.origin.x, 0, c.z0 - FS.origin.z); m.updateMatrix(); st.group.add(m); c.meshes.push(m); return m;
   }
-  function dropCell(c) { if (c.meshes) for (const m of c.meshes) { m.geometry.dispose(); st.group.remove(m); } st.lampsOld = true; }
+  function dropCell(c) { if (c.bit) for (const e of c.bit.values()) FS.rubble.show(e, false); if (c.meshes) for (const m of c.meshes) { m.geometry.dispose(); st.group.remove(m); } st.lampsOld = true; }
   function loose(site) {                                 // walls of a mission's own site: a mesh of its own, outside the cells
     const g = new st.M.Shape(), i = Math.floor(site.x / Q()), j = Math.floor(site.z / Q()), c = { i, j, x0: i * Q(), z0: j * Q(), meshes: [], extra: true };
     for (const p of site.parts) { const kind = FS.C.PART[p[7]]; g.far = kind[3]; g.place(p[0] - c.x0, p[2], p[1] - c.z0, p[3]); st.M.MAKE[kind[0]](g, p[4], p[5], p[6], p[8]); }
@@ -88157,7 +88158,7 @@ void main() {
       const b = Math.min(31, Math.floor((z - c.z0) / 128)) * 32 + Math.min(31, Math.floor((x - c.x0) / 128)), P = c.parts;
       for (let e = c.start[b]; e < c.start[b + 1]; e++) {
         const k = c.list[e], o = k * 9; if (y > P[o + 2] + P[o + 6] + r || y < P[o + 2] - r || c.hp && c.hp[k] <= 0) continue;
-        if (box(x, z, P[o] + c.x0, P[o + 1] + c.z0, P[o + 3], P[o + 4], P[o + 5], r)) return setPart(c, k);
+        if (box(x, z, P[o] + c.x0, P[o + 1] + c.z0, P[o + 3], P[o + 4], P[o + 5], r)) { const e = c.bit && c.bit.get(k); if (e && !FS.rubble.solid(e, x, y, z, r)) continue; return setPart(c, k); }
       }
       const q = Math.min(3, Math.floor((x - c.x0) / 1024)) + 4 * Math.min(3, Math.floor((z - c.z0) / 1024)), h = c.houses[q], X = x - c.x0 - (q & 3) * 1024, Z = z - c.z0 - (q >> 2) * 1024;
       for (let k = 0; k < h.length; k += 6) { if (h[k + 5] <= 0 || Math.abs(h[k] - X) > 16 + r || Math.abs(h[k + 1] - Z) > 16 + r) continue; const S = FS.C.HOUSE[h[k + 4]], s = h[k + 5]; if (y < h[k + 2] + S.h * s + r && box(X, Z, h[k], h[k + 1], h[k + 3], S.w * s, S.d * s, r)) return setHouse(c, q, k / 6); }
@@ -88173,7 +88174,9 @@ void main() {
   const sizeOf = o => clamp(Math.cbrt(o.w * o.d * o.h / 560), 0.35, 7);
   function goneIn(k) { let s = st.gone.get(k); if (!s) st.gone.set(k, s = new Set()); return s; }
   function hidePart(c, k) {                              // all its corners into one point
-    if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); c.hp[k] = 0;
+    if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); c.hp[k] = 0; const e = c.bit && c.bit.get(k); if (e) { FS.rubble.shut(e); c.bit.delete(k); } blank(c, k);
+  }
+  function blank(c, k) {
     const g = c.mesh && c.mesh.geometry, a = c.first[k], n = c.first[k + 1] - a;
     if (g && n) { const p = g.attributes.position; p.array.fill(0, a * 3, (a + n) * 3); p.addUpdateRange(a * 3, n * 3); p.needsUpdate = true; }
     if (c.lane) for (let i = 0; i < c.decks.length; i += 2) if (c.decks[i] === k) { const I = c.lane.geometry.index; I.array.fill(0, c.decks[i + 1], c.decks[i + 1] + 6); I.addUpdateRange(c.decks[i + 1], 6); I.needsUpdate = true; }
@@ -88192,7 +88195,7 @@ void main() {
   function heal() {                                      // a new flight: everything stands again
     for (const r of st.scarred.values()) { const tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); if (!tc) continue; for (let i = 0; i < r.h.length; i += 3) sizeHouse(tc, r.h[i], r.h[i + 1], r.h[i + 2]); for (let i = 0; i < r.t.length; i += 3) { const k = findTree(tc, r.t[i], r.t[i + 1]); if (k >= 0) sizeTree(tc, k, r.t[i + 2]); } }
     const S = Q(); for (const [k, c] of st.cells) if (!c.wait && (c.hp || c.houses.some((h, q) => st.scarred.has(keyOf(c.i * 4 + (q & 3), c.j * 4 + (q >> 2)))))) { dropCell(c); st.cells.delete(k); }
-    st.scarred.clear(); st.gone.clear(); st.heaps.length = st.burns.length = st.later.length = st.slow.length = 0; FS.rubble.clear(); for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
+    st.scarred.clear(); st.gone.clear(); st.bits.clear(); st.heaps.length = st.burns.length = st.later.length = st.slow.length = 0; FS.rubble.clear(); for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
     for (const c of st.extra) dropCell(c); st.extra.length = 0; st.asks.length = 0;
     for (const [k, s] of st.sites) { if (s.asked) { st.sites.delete(k); continue; } s.aware = 0; s.fallen = false; s.air = null; s.seen = false; s.wait = 0; s.left = s.units.length; for (const u of s.units) { u.alive = true; u.hp = u.full; u.heat = u.shots = 0; } }
     for (const r of st.roads.values()) r.cut = false; st.broken = 0; st.near = 0;
@@ -88234,11 +88237,18 @@ void main() {
   let bang = null;                                         // the explosion that is doing its work right now
   function hurt(o, dmg, dx, dz) {
     const M = MATTER[o.matter], full = M.hp * sizeOf(o);
-    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const left = (h === h ? h : full) - dmg; c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
+    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const part = bang ? chip(o, dmg, M) : -1, left = part === 0 ? 0 : (h === h ? h : full) - (part > 0 ? dmg * 0.3 : dmg); c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
     else {                                               // farms and trees remember damage in a small table
       const k = o.x * 7 + o.z * 100003, left = (st.worn.has(k) ? st.worn.get(k) : o.type === 3 ? 2 : full) - dmg; if (left > 0) { if (st.worn.size > 300) st.worn.clear(); st.worn.set(k, left); return false; } st.worn.delete(k);
     }
     breakIt(o, dx || rnd(-1, 1), dz || rnd(-1, 1)); return true;
+  }
+  // An explosion or a crash breaks a larger building only where it hit. Returns the share that still stands, -1 when this thing breaks as a whole
+  function chip(o, dmg, M) {
+    if (M.fall !== 'crumble' || o.h < 6 || o.w * o.d * o.h < 700) return -1; const c = o.c, k = keyOf(c.i, c.j); let e = c.bit && c.bit.get(o.k);
+    if (!e) { e = FS.rubble.open(o, pieceOf(c, o.k, o)); if (!e) return -1; if (!c.bit) { c.bit = st.bits.get(k) || new Map(); st.bits.set(k, c.bit); } }
+    const was = e.left.length, left = FS.rubble.bite(e, bang, clamp(bang.r * 0.4 * Math.sqrt(bang.dmg / (M.hp * 5)), 2.5, 60)); if (left === 0) { c.bit.set(o.k, e); return 0; } if (e.left.length === was) { if (!e.mesh) FS.rubble.shut(e); return 1; }
+    if (!c.bit.has(o.k)) { c.bit.set(o.k, e); blank(c, o.k); } return left;
   }
   function breakIt(o, dx, dz) {
     let fell = false; const M = MATTER[o.matter], s = sizeOf(o), x = o.x, y = o.y, z = o.z; if (o.type !== 3 && o.matter !== 'part') { st.broken++; }
@@ -88247,7 +88257,7 @@ void main() {
       const f = st.felled[st.felledAt]; st.felledAt = (st.felledAt + 1) % st.felled.length; const l = Math.hypot(dx, dz) || 1; f.on = true; f.x = x; f.y = y; f.z = z; f.h = o.h; f.ax = dz / l; f.az = -dx / l; f.dx = dx / l; f.dz = dz / l; f.t = 0.05; f.w = 0.5; f.done = false; f.burnt = Math.random() < 0.4; dust(x, y + o.h * 0.5, z, 2, 3, 0.16, 0.2, 0.1); return;
     }
     if (o.type === 1) {
-      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (me === kind.hall || me === kind.bunker || me === kind.tank) for (const s of st.around) if (s.base && Math.abs(s.x - x) < 2500 && Math.abs(s.z - z) < 2500) for (const u of s.units) if (u.alive && (u.k === 'shelter' || u.k === 'hq' || u.k === 'tanks') && Math.hypot(u.p.x - x, u.p.z - z) < 4) later(0.02, u.p.x, u.p.y, u.p.z, 3, 500); if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz);
+      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (me === kind.hall || me === kind.bunker || me === kind.tank) for (const s of st.around) if (s.base && Math.abs(s.x - x) < 2500 && Math.abs(s.z - z) < 2500) for (const u of s.units) if (u.alive && (u.k === 'shelter' || u.k === 'hq' || u.k === 'tanks') && Math.hypot(u.p.x - x, u.p.z - z) < 4) later(0.02, u.p.x, u.p.y, u.p.z, 3, 500); if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') { const e = c.bit && c.bit.get(k); if (e) { c.bit.delete(k); fell = FS.rubble.fell(e, bang, dx, dz); } else fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz); }
       goneIn(keyOf(c.i, c.j)).add(k); hidePart(c, k);
       if (me === kind.turbine && c.parts[(k + 1) * 9 + 7] === kind.blades) { c.hp[k + 1] = 0; goneIn(keyOf(c.i, c.j)).add(k + 1); scatter({ x, y: y + o.h, z, w: 40, d: 4, h: 8 }, [0.7, 0.71, 0.71], 6, 7); }
       if (me === kind.deck) { for (const r of st.traffic) if (x > r.x0 - 20 && x < r.x1 + 20 && z > r.z0 - 20 && z < r.z1 + 20) for (let i = 0; i < r.n; i++) if (Math.abs(r.x[i] - x) < 12 && Math.abs(r.z[i] - z) < 12) r.cut = true; st.near = 0; }
@@ -88406,7 +88416,7 @@ void main() {
       if (FS.flora) FS.flora.create(scene, world);
       const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), sitesDown: 0, around: [], mates: [], ports: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
-        gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
+        gone: new Map(), bits: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;
       for (let i = 0; i < q.junk; i++) st.junk.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, wa: 0, wb: 0, sx: 1, sy: 1, sz: 1, left: 0, y0: NaN, r: 1, g: 1, bl: 1 });
       for (let i = 0; i < 64; i++) st.felled.push({ on: false, x: 0, y: 0, z: 0, h: 1, ax: 0, az: 0, dx: 0, dz: 0, t: 0, w: 0, done: true, burnt: false });
@@ -88449,7 +88459,7 @@ void main() {
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
     flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
-    strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) hurt(o, o.type === 3 ? 99 : 6, 0, 0); },
+    strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) { const was = bang; bang = { x, y, z, r: 9, dmg: 14 }; hurt(o, o.type === 3 ? 99 : 6, 0, 0); bang = was; } },
     // For missions. Answers later: the result gets .site when it is ready (null if there is no room)
     ask(kind, x, z, h, dist, key) { const r = { id: ++st.ids, kind, x, z, h, dist, key: 'm' + key, ready: false, site: null, sent: false }; st.asks.push(r); return r; },
     // For the map: what is known of this cell, or null; asks for it
@@ -88666,23 +88676,29 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   }
   const INNER = ['#8D867B', '#A39C90', '#7C766C', '#9A8F80'];
   // d: triangles {P, N, K, T, F, I} round their foot (0, 0, 0). rot: how the building stands. Returns blocks [{geometry data, middle, half sizes}]
-  function cut(d, rot, most) {
+  // fine: more and smaller blocks, for a hole in a building that stays up
+  function cut(d, rot, most, fine) {
     st.c = Math.cos(rot); st.s = Math.sin(rot); const polys = [], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     if (d.I.length > 12000) return [];
     for (let t = 0; t < d.I.length; t += 3) {
       const p = []; for (let q = 0; q < 3; q++) { const i = d.I[t + q], v = new Float32Array(NV); for (let k = 0; k < 3; k++) { v[k] = d.P[i * 3 + k]; v[3 + k] = d.N[i * 4 + k]; v[6 + k] = d.K[i * 4 + k]; v[9 + k] = d.T[i * 3 + k]; } if (v[1] < -0.4) v[1] = -0.4; v[12] = d.F[i * 4]; p.push(v); for (let k = 0; k < 3; k++) { const x = along(v, k); lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); } }
       polys.push(p);
     }
-    const L = [0, 1, 2].map(k => Math.max(0.3, hi[k] - lo[k])), size = Math.max(2.2, Math.cbrt(L[0] * L[1] * L[2] / most)), n = L.map((l, k) => clamp(Math.round(l / size), 1, k === 1 ? 8 : 5));
+    const L = [0, 1, 2].map(k => Math.max(0.3, hi[k] - lo[k])), size = Math.max(2.2, Math.cbrt(L[0] * L[1] * L[2] / most)), n = L.map((l, k) => clamp(Math.round(l / size), 1, k === 1 ? fine ? 14 : 8 : fine ? 7 : 5));
     while (n[0] * n[1] * n[2] > most) { let k = 0; for (let i = 1; i < 3; i++) if (n[i] / L[i] > n[k] / L[k]) k = i; if (n[k] < 2) k = n.indexOf(Math.max(...n)); n[k]--; }
     const S = L.map((l, k) => l / n[k]), out = [], flat = slices(polys, 0, lo[0], S[0], n[0]);
     flat.forEach((a, i) => slices(a, 1, lo[1], S[1], n[1]).forEach((b, j) => slices(b, 2, lo[2], S[2], n[2]).forEach((c, k) => {
       if (!c.length) return;                                  // nothing of the outside here: the middle of a big hall
       const u = lo[0] + (i + 0.5) * S[0], w = lo[2] + (k + 0.5) * S[2], mid = [u * st.c - w * st.s, lo[1] + (j + 0.5) * S[1], u * st.s + w * st.c], h = S.map(s => s / 2), g = new st.Shape(); g.far = 90;
       for (const p of c) { const first = g.n; for (const v of p) { g.k = [v[6] / 255, v[7] / 255, v[8] / 255]; const m = g.vert(v[0] - mid[0], v[1] - mid[1], v[2] - mid[2], 0, 0, 0, v[9], v[10], Math.round(v[11])); g.N[m * 4] = v[3]; g.N[m * 4 + 1] = v[4]; g.N[m * 4 + 2] = v[5]; } for (let q = 1; q < p.length - 1; q++) g.tri(first, first + q, first + q + 1); }
-      const e = 0.97, x = h[0] * e, y = h[1], z = h[2] * e, wall = Math.min(0.3, x * 0.4); g.place(0, 0, 0, rot); g.color(INNER[(i + j * 2 + k) % 4]); g.box(-x, -y, -z, x, -y + Math.min(0.35, h[1] * 0.4), z); g.poly([[-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z]]);
-      g.color(INNER[(i * 3 + j + k + 1) % 4]); if ((i + j + k) & 1) g.box(-wall / 2, -y, -z, wall / 2, y * rnd(0.3, 0.95), z); else g.box(-x, -y, -wall / 2, x, y * rnd(0.3, 0.95), wall / 2);
-      const o = g.out(); g.far = 255; out.push({ o, mid, h });
+      // floor and one inner wall, only as far as the outside of the building reaches in this block, or on toward its middle
+      const skin = [g.n, g.m], B = [0, 1, 2].map(a => { let q = 1e9, Q = -1e9; for (const p of c) for (const v of p) { const t = along(v, a); q = Math.min(q, t); Q = Math.max(Q, t); } const N = [i, j, k][a], m = lo[a] + (N + 0.5) * S[a], at = N * 2 + 1 - n[a]; if (a !== 1) { if (at < 0) Q = m + h[a]; if (at > 0) q = m - h[a]; } return [clamp(q - m, -h[a], h[a]) + 0.12, clamp(Q - m, -h[a], h[a]) - 0.12]; });
+      const [x0, x1] = B[0], [z0, z1] = B[2], y0 = -h[1], y1 = B[1][1]; g.place(0, 0, 0, rot);
+      if (x1 - x0 > 0.6 && z1 - z0 > 0.6 && y1 - y0 > 0.6) {
+        const wall = Math.min(0.3, (x1 - x0) * 0.2), xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, top = y0 + (y1 - y0) * rnd(0.6, 0.97); g.color(INNER[(i + j * 2 + k) % 4]); g.box(x0, y0, z0, x1, y0 + Math.min(0.35, h[1] * 0.4), z1); g.poly([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
+        g.color(INNER[(i * 3 + j + k + 1) % 4]); if ((i + j + k) & 1) g.box(xm - wall / 2, y0, z0, xm + wall / 2, top, z1); else g.box(x0, y0, zm - wall / 2, x1, top, zm + wall / 2);
+      }
+      const o = g.out(); g.far = 255; out.push({ o, mid, h, i, j, k, skin });
     })));
     return out;
   }
@@ -88696,10 +88712,13 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   }
   // Cutting takes a few milliseconds a building: when a street goes down at once, it is spread over the next frames, under the dust
   function build(o, data, hit, dx, dz, start) {
-    const list = cut(data, start ? 0 : o.rot, st.q.blocks); if (!list.length) return;
+    launch(o, cut(data, start ? 0 : o.rot, st.q.blocks), hit, dx, dz, start);
+  }
+  function launch(o, list, hit, dx, dz, start) {
+    if (!list.length) return;
     while (st.live && st.live + list.length > st.q.most) { const a = st.groups.find(g => !g.done); if (!a) break; settle(a); }
     const g = { x: o.x, y: o.y, z: o.z, b: [], t: 0, done: false, mesh: null, boom: 0 }, l = Math.hypot(dx, dz) || 1;
-    for (const { o: geo, mid, h } of list) {
+    for (const { o: geo, mid, h, out } of list) {
       const mesh = new THREE.Mesh(st.toGeometry(geo), st.stuff), k2 = (h[0] * h[0] + h[1] * h[1] + h[2] * h[2]) * 0.4, b = { mesh, geo, p: new V3(mid[0], mid[1], mid[2]), v: new V3(), w: new V3(rnd(-0.3, 0.3), rnd(-0.2, 0.2), rnd(-0.3, 0.3)), q: new THREE.Quaternion(), h, k2, m: h[0] * h[1] * h[2], r: Math.min(Math.cbrt(h[0] * h[1] * h[2]) * 0.66, h[1] * 1.05), still: 0, flat: 1, c: [] };
       const c = start ? 1 : Math.cos(o.rot), s = start ? 0 : Math.sin(o.rot); for (let i = 0; i < 8; i++) { const x = (i & 1 ? 1 : -1) * h[0] * 0.95, y = (i & 2 ? 1 : -1) * h[1] * 0.95, z = (i & 4 ? 1 : -1) * h[2] * 0.95; b.c.push(new V3(x * c - z * s, y, x * s + z * c)); }
       if (start) { b.p.applyQuaternion(start.q); b.q.copy(start.q); b.v.copy(start.w).cross(b.p).add(start.v); b.w.copy(start.w).multiplyScalar(0.6); }
@@ -88708,6 +88727,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
         va.set(b.p.x - hit.x, b.p.y - hit.y + 2, b.p.z - hit.z); const d = va.length() || 1, k = Math.min(17, clamp(hit.dmg * 0.26 * Math.max(0, 1 - d / (hit.r * 1.3)), 0, 34) / Math.sqrt(Math.max(1, b.m * 0.6))); b.v.addScaledVector(va, k / d); b.v.y += k * 0.2; b.w.x += rnd(-1, 1) * k * 0.2; b.w.z += rnd(-1, 1) * k * 0.2;
       } else if (!start) { b.v.x += dx / l * rnd(0.4, 2); b.v.z += dz / l * rnd(0.4, 2); }
       if (!start) { const f = rnd(0.02, 0.1) * Math.sqrt(Math.max(0, mid[1])); b.v.x += mid[0] * f; b.v.z += mid[2] * f; }                // the top leans out while it comes down
+      if (out) { b.v.x += out[0]; b.v.z += out[1]; }                             // clear of the part that still stands
       mesh.receiveShadow = true; mesh.castShadow = false; st.group.add(mesh); g.b.push(b);
     }
     st.live += g.b.length; st.groups.push(g); place(g);
@@ -88750,24 +88770,68 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   function place(g) { if (g.done) { g.mesh.position.set(g.x - FS.origin.x, g.y, g.z - FS.origin.z); return; } for (const b of g.b) { b.mesh.position.set(b.p.x - FS.origin.x, b.p.y, b.p.z - FS.origin.z); b.mesh.quaternion.copy(b.q); } }
   // All still: one mesh out of the blocks
   function settle(g) {
-    if (g.done) return; let n = 0, m = 0; for (const b of g.b) { n += b.geo.P.length / 3; m += b.geo.I.length; }
+    if (g.done) return; const data = join(g); for (const b of g.b) { b.mesh.geometry.dispose(); st.group.remove(b.mesh); }
+    g.mesh = new THREE.Mesh(st.toGeometry(data), st.stuff); g.mesh.receiveShadow = true; st.group.add(g.mesh); st.live -= g.b.length; g.b = []; g.done = true; place(g);
+    const old = st.groups.filter(q => q.done); if (old.length > st.q.piles) drop(old[0]);
+  }
+  function join(g) {
+    let n = 0, m = 0; for (const b of g.b) { n += b.geo.P.length / 3; m += b.geo.I.length; }
     const P = new Float32Array(n * 3), N = new Int8Array(n * 4), K = new Uint8Array(n * 4), T = new Float32Array(n * 3), F = new Uint8Array(n * 4), I = n > 65535 ? new Uint32Array(m) : new Uint16Array(m), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let a = 0, e = 0;
     for (const b of g.b) {
       const o = b.geo, c = o.P.length / 3; 
       for (let i = 0; i < c; i++) { va.set(o.P[i * 3], o.P[i * 3 + 1] * b.flat, o.P[i * 3 + 2]).applyQuaternion(b.q); const v = [va.x + b.p.x - g.x, va.y + b.p.y - g.y, va.z + b.p.z - g.z]; for (let k = 0; k < 3; k++) { P[(a + i) * 3 + k] = v[k]; lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); } va.set(o.N[i * 4], o.N[i * 4 + 1], o.N[i * 4 + 2]).applyQuaternion(b.q); N[(a + i) * 4] = va.x; N[(a + i) * 4 + 1] = va.y; N[(a + i) * 4 + 2] = va.z; }
-      K.set(o.K, a * 4); T.set(o.T, a * 3); F.set(o.F, a * 4); for (let i = 0; i < o.I.length; i++) I[e + i] = o.I[i] + a; a += c; e += o.I.length; b.mesh.geometry.dispose(); st.group.remove(b.mesh);
+      K.set(o.K, a * 4); T.set(o.T, a * 3); F.set(o.F, a * 4); for (let i = 0; i < o.I.length; i++) I[e + i] = o.I[i] + a; a += c; e += o.I.length;
     }
-    g.mesh = new THREE.Mesh(st.toGeometry({ P, N, K, T, F, I, lo, hi }), st.stuff); g.mesh.receiveShadow = true; st.group.add(g.mesh); st.live -= g.b.length; g.b = []; g.done = true; place(g);
-    const old = st.groups.filter(q => q.done); if (old.length > st.q.piles) drop(old[0]);
+    return { P, N, K, T, F, I, lo, hi };
   }
   function drop(g) { if (g.mesh) { st.group.remove(g.mesh); g.mesh.geometry.dispose(); } for (const b of g.b) { st.group.remove(b.mesh); b.mesh.geometry.dispose(); } st.live -= g.b.length; st.groups.splice(st.groups.indexOf(g), 1); }
 
+  // ---------- a building that is hit but stays up ----------
+  // e: {o: its box, left: the blocks that stand, all: how many there were, floors: how many in each layer, mesh}
+  const local = (o, x, z) => { const c = Math.cos(o.rot), s = Math.sin(o.rot), X = x - o.x, Z = z - o.z; return [X * c + Z * s, Z * c - X * s]; };
+  const NONE = new THREE.Quaternion();
+  function open(o, data) {
+    if (!st || !data || Math.hypot(o.x - st.cam.x, o.z - st.cam.z) > 4200 || st.bitten.length > 40) return null; const left = cut(data, o.rot, st.q.blocks * 3, true); if (left.length < 6) return null;
+    const e = { o: { x: o.x, y: o.y, z: o.z, rot: o.rot, w: o.w, d: o.d, h: o.h }, left, all: left.length, floors: [], mesh: null, on: true }; for (const b of left) { b.at = [b.mid[0] * Math.cos(o.rot) + b.mid[2] * Math.sin(o.rot), b.mid[1], b.mid[2] * Math.cos(o.rot) - b.mid[0] * Math.sin(o.rot)]; e.floors[b.j] = (e.floors[b.j] || 0) + 1; const [n, m] = b.skin, q = b.o; b.shell = { P: q.P.slice(0, n * 3), N: q.N.slice(0, n * 4), K: q.K.slice(0, n * 4), T: q.T.slice(0, n * 3), F: q.F.slice(0, n * 4), I: q.I.slice(0, m) }; } st.bitten.push(e); return e;
+  }
+  // Takes out what lies within r of the hit, then everything that has nothing under it any more. Returns the share that still stands
+  function bite(e, hit, r) {
+    const o = e.o, [u, v] = local(o, hit.x, hit.z), hx = clamp(u, -o.w / 2, o.w / 2), hy = clamp(hit.y - o.y, 0, o.h), hz = clamp(v, -o.d / 2, o.d / 2), off = Math.hypot(u - hx, hit.y - o.y - hy, v - hz); r -= off; if (r <= 0) return e.left.length / e.all;
+    let near = null, best = 1e9; const gone = new Set();
+    for (const b of e.left) { const a = b.at, d = Math.hypot(Math.max(0, Math.abs(a[0] - hx) - b.h[0] * 0.6), Math.max(0, Math.abs(a[1] - hy) - b.h[1] * 0.6), Math.max(0, Math.abs(a[2] - hz) - b.h[2] * 0.6)); if (d < best) { best = d; near = b; } if (d < r) gone.add(b); }
+    if (!gone.size) { if (best > r + 6) return e.left.length / e.all; gone.add(near); }
+    const key = b => b.i + b.j * 16 + b.k * 256, held = new Set(), first = new Set(gone); let broken = false;
+    for (let j = 0; j < e.floors.length; j++) {
+      const row = e.left.filter(b => b.j === j && !gone.has(b)); if (broken) { for (const b of row) gone.add(b); continue; }
+      const sure = row.filter(b => j === 0 || held.has(key(b) - 16)); for (const b of sure) held.add(key(b));
+      for (const b of row) if (!held.has(key(b))) { if ([-1, 1, -256, 256].some(q => sure.some(s => key(s) === key(b) + q))) b.hung = true; else gone.add(b); }         // a floor may hang over the hole by one room
+      for (const b of row) if (b.hung) { b.hung = false; held.add(key(b)); }
+      if (e.floors[j] && row.filter(b => held.has(key(b))).length < e.floors[j] * 0.34) broken = true;                       // too little left to carry what is above
+    }
+    const keep = e.left.filter(b => !gone.has(b)); if (keep.length < e.all * 0.3) return 0; e.left = keep;
+    for (const b of e.left) if (!b.bare) for (const q of gone) if (Math.abs(q.i - b.i) + Math.abs(q.j - b.j) + Math.abs(q.k - b.k) < 3) { b.bare = true; break; }          // rooms show only next to the hole
+    const l = Math.hypot(hx / o.w, hz / o.d) || 1, c = Math.cos(o.rot), s = Math.sin(o.rot), ex = hx / o.w / l || 1, ez = hz / o.d / l, dx = ex * c - ez * s, dz = ex * s + ez * c, fall = [];
+    for (const b of gone) { const t = Math.sqrt(2 * Math.max(1, b.mid[1]) / 9.8), way = (Math.abs(ex) * o.w + Math.abs(ez) * o.d) / 2 - (b.at[0] * ex + b.at[2] * ez) + 3, k = Math.min(9, Math.max(0, way) / t) * (first.has(b) ? 0.7 : 1); fall.push({ o: b.o, mid: b.mid, h: b.h, out: [dx * k, dz * k] }); }
+    launch(o, fall, Object.assign({}, hit, { dmg: hit.dmg * 0.5 }), dx, dz); stand(e); st.dust(hit.x, hit.y, hit.z, 6, 7, 0.4, 0.37, 0.33); return e.left.length / e.all;
+  }
+  function stand(e) {                                        // one mesh out of all that is left
+    if (e.mesh) { st.group.remove(e.mesh); e.mesh.geometry.dispose(); } const data = join({ x: 0, y: 0, z: 0, b: e.left.map(b => ({ geo: b.bare ? b.o : b.shell, p: { x: b.mid[0], y: b.mid[1], z: b.mid[2] }, q: NONE, flat: 1 })) });
+    e.mesh = new THREE.Mesh(st.toGeometry(data), st.stuff); e.mesh.receiveShadow = true; e.mesh.visible = e.on; st.group.add(e.mesh); put(e);
+  }
+  const put = e => { if (e.mesh) e.mesh.position.set(e.o.x - FS.origin.x, e.o.y, e.o.z - FS.origin.z); };
+  function shut(e) { if (e.mesh) { st.group.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh = null; } const i = st.bitten.indexOf(e); if (i >= 0) st.bitten.splice(i, 1); }
+
   FS.rubble = {
+    open, bite, shut, show(e, on) { e.on = on; if (e.mesh) e.mesh.visible = on; }, get bitten() { return st ? st.bitten : []; },
+    // Is there still something of the building at this point?
+    solid(e, x, y, z, r) { const [u, v] = local(e.o, x, z), w = y - e.o.y; return e.left.some(b => Math.abs(b.at[0] - u) < b.h[0] + r && Math.abs(b.at[1] - w) < b.h[1] + r && Math.abs(b.at[2] - v) < b.h[2] + r); },
+    // The rest comes down too
+    fell(e, hit, dx, dz) { const list = e.left.map(b => ({ o: b.o, mid: b.mid, h: b.h })); shut(e); if (Math.hypot(e.o.x - st.cam.x, e.o.z - st.cam.z) > 4200) return false; launch(e.o, list, hit, dx, dz); return true; },
     crater, collapse, cut: (d, rot, n) => cut(d, rot, n), get pits() { return st ? st.pits : []; }, get groups() { return st ? st.groups : []; }, get live() { return st ? st.live + st.wait.length : 0; },
     // from ground.js: the scene group, its material, its shape builder
     create(o) {
-      if (st) for (const g of st.groups.slice()) drop(g);
-      st = Object.assign({ q: QUALITY[FS.quality] || QUALITY.medium, pits: [], groups: [], wait: [], live: 0, moved: false, cam: { x: 0, y: 0, z: 0 }, c: 1, s: 0, ox: 0, oz: 0 }, o);
+      if (st) { for (const g of st.groups.slice()) drop(g); for (const e of st.bitten.slice()) shut(e); }
+      st = Object.assign({ bitten: [], q: QUALITY[FS.quality] || QUALITY.medium, pits: [], groups: [], wait: [], live: 0, moved: false, cam: { x: 0, y: 0, z: 0 }, c: 1, s: 0, ox: 0, oz: 0 }, o);
       const flat = st.flat = o.world.ground.dug || o.world.ground, own = st; o.world.ground = (x, z, out) => { flat(x, z, out); if (own.pits.length) dent(x, z, out); return out; }; o.world.ground.dug = flat;
       st.mesh = new THREE.InstancedMesh(pitShape(), pitMaterial(), PITS); st.mesh.frustumCulled = false; st.mesh.count = 0; st.mesh.visible = false; st.mesh.renderOrder = 2; st.group.add(st.mesh);
       st.ring = new THREE.InstancedMesh(pitShape(1), st.mesh.material, 12); st.bowl = new THREE.InstancedMesh(bowlShape(), bowlMaterial(), 12); for (const m of [st.ring, st.bowl]) { m.frustumCulled = false; m.count = 0; m.visible = false; m.renderOrder = m === st.ring ? 2 : 0; st.group.add(m); } st.bowl.receiveShadow = true; st.sorted = 0;
@@ -88775,6 +88839,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
     update(cam, dt) {
       if (!st) return; st.cam.x = cam.x; st.cam.y = cam.y || 0; st.cam.z = cam.z; const far = FS.origin.x !== st.ox || FS.origin.z !== st.oz; if (st.pits.length && (st.sorted -= dt) <= 0) { st.sorted = 1; st.moved = true; } if (st.moved || far) drawPits();
       if (st.wait.length) { const t = performance.now(); do build(...st.wait.shift()); while (st.wait.length && performance.now() - t < 5); }
+      if (far) for (const e of st.bitten) put(e);
       for (const g of st.groups.slice()) {
         if (g.done) { if (far) place(g); continue; }
         if (dt > 0) { const n = Math.min(4, Math.ceil(dt * 90)); let awake = 0; for (let i = 0; i < n; i++) { g.t += dt / n; awake = step(g, dt / n); } if (!awake || g.t > 16) { settle(g); continue; } }
@@ -88782,7 +88847,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       }
       st.ox = FS.origin.x; st.oz = FS.origin.z;
     },
-    clear() { if (!st) return; for (const g of st.groups.slice()) drop(g); st.pits.length = st.wait.length = 0; st.moved = true; },
+    clear() { if (!st) return; for (const g of st.groups.slice()) drop(g); for (const e of st.bitten.slice()) shut(e); st.pits.length = st.wait.length = 0; st.moved = true; },
   };
 })();
 
@@ -94828,7 +94893,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
-    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Call fighters from an enemy base'], ['Comma', 'Fighting on / off']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
@@ -94877,10 +94942,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       case 'WheelUp': zoomBy(1.17); break;
       case 'WheelDown': zoomBy(1 / 1.17); break;
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
-      case 'KeyJ': if (!FS.combat.fight) { note('Fighting is off', `${keyName('Comma')} switches it on`, 3); break; }
-        if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
-        if (FS.combat.armed && startOpts.dogfight) FS.combat.begin();
-        else if (FS.combat.armed) { const d = startOpts.mission ? 0 : FS.combat.scramble(); note(d > 0 ? 'Enemy fighters called' : d < 0 ? 'No fighters left' : 'No enemy base near', d > 0 ? `They start from their base ${km(d)} km away` : d < 0 ? 'That base needs time to get new crews ready' : 'Red squares on the map are enemy bases', 4); } else note('No weapons', 'Airliners and transports have none. Choose another plane in the menu.', 4); break;
+      case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); } break;
       case 'ShiftLeft': if (!cur.onGround) note('Not in the air', 'Reverse thrust works once the wheels are down', 3); break;
       case 'KeyH':
         if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B can', 3);
@@ -95082,6 +95144,21 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
   }
   // A row of frames down the 3 degree path to the runway you are lined up with: fly through them
+  // Whose runway it is: over every field and carrier in sight
+  const portsSeen = []; let portsAt = 0;
+  function sideOf(a) {
+    const side = world.baseOf(a), q = side && [...(FS.ground.allSites || [])].find(s => s.port === a), gone = q && q.fallen || side && FS.ground.isDown && FS.ground.isDown(a.id);
+    return a.ship ? ['Friendly', '#7CC4F2'] : gone ? ['Destroyed', '#B9BAB4'] : side === 'enemy' ? ['Enemy', '#FF8A73'] : side === 'friend' ? ['Friendly', '#7CC4F2'] : ['Neutral', '#F2EFE6'];
+  }
+  function drawPorts() {
+    if ((portsAt -= 1) <= 0) { portsAt = 20; portsSeen.length = 0; for (const a of world.airportsNear(S.p.x, S.p.z, 14000, [])) { const p = { x: a.x, y: a.y + 25, z: a.z }; if (FS.combat.clear(p)) portsSeen.push({ a, p, side: sideOf(a) }); } }
+    ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.textBaseline = 'alphabetic';
+    for (const { a, p, side } of portsSeen) {
+      const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > innerWidth || o.y < 60 || o.y > innerHeight) continue;
+      const y = o.y - 14, t = `${side[0]}${a.ship ? ' carrier' : ''}`; ovX.lineWidth = 3; ovX.strokeStyle = 'rgba(10,16,16,.65)'; ovX.strokeRect(o.x - 5, y, 10, 10); ovX.fillStyle = side[1]; ovX.fillRect(o.x - 5, y, 10, 10);
+      ovX.strokeText(t, o.x, y - 7); ovX.fillText(t, o.x, y - 7); if (d < 6000) { ovX.strokeText(a.name, o.x, y - 23); ovX.fillText(a.name, o.x, y - 23); }
+    }
+  }
   function drawPath() {
     const w = down.way; if (!w || cur.onGround || watching()) return; const a = w.a;
     for (let k = 0; k < 7; k++) {
@@ -95533,7 +95610,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         if (mark.front) { ovX.strokeStyle = 'rgba(242,239,230,.85)'; ovX.lineWidth = 1.5; ovX.beginPath(); ovX.arc(mark.x, mark.y, 20, 0, 7); ovX.stroke(); }
       }
     }
-    drawPath();
+    drawPorts(); drawPath();
     const way = FS.missions.mark;
     if (way && (!cfg.mini || FS.combat.clear(way))) {                                   // the place the mission wants you to go
       const o = project(way.x, way.y, way.z, mark), d = Math.hypot(way.x - S.p.x, way.y - S.p.y, way.z - S.p.z); let x = o.x, y = o.y; const w = innerWidth, h = innerHeight;
@@ -95644,7 +95721,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const brg = bearing(dx, dz), rel = ((brg - S.hdg + 540) % 360) - 180;
     FS.nav = { name: target.name, dist, brg, run: target.hdg, rwy: `${two(target.numA)}/${two(target.numB)}` };   // for the cockpit displays
     const arrow = Math.abs(rel) < 6 ? 'ahead' : Math.abs(rel) > 150 ? 'behind' : `${Math.round(Math.abs(rel))}° ${rel > 0 ? 'right' : 'left'}`;
-    put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}`);
+    put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}, ${sideOf(target)[0].toLowerCase()}`);
     put(ui.mark, `${target.name} ${km(dist)} km`);
     ui.thr.style.transform = `scaleX(${input.thr.toFixed(2)})`;
     put(ui.thrT, Math.round(input.thr * 100) + '%');
@@ -95661,7 +95738,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
     { const R = plane.rig, tank = R ? R.tank : 1, t = $('tally'); put(t, `${C.armed || C.kills ? `Kills ${C.kills}   Sites destroyed ${C.sitesDown}` : ''}${tank < 0.995 || R && R.leak > 0 ? `${C.armed ? '\n' : ''}Fuel ${Math.ceil(tank * 100)} %${R.leak > 0 ? ', leaking' : ''}` : ''}${C.crew.on ? `\nGround crew ${Math.floor(C.crew.t / C.crew.need * 100)} %` : ''}`); t.className = R && R.leak > 0 ? 'leak' : ''; }
-    if (C.armed) put(ui.arms, statusLine(C) + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}` : !C.fight ? `  fighting off (${keyName('Comma')})` : `  ${keyName('KeyJ')} calls enemy fighters`));
+    if (C.armed) put(ui.arms, statusLine(C) + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}` : !C.fight ? `  fighting off (${keyName('Comma')})` : ''));
     const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
     if (key !== goalsWas) {
       goalsWas = key; const g = $('goals'); g.textContent = ''; g.hidden = !key;
