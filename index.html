@@ -93037,7 +93037,7 @@ void main() {
   // ---------- bullets ----------
   const BN = 700, BV = 1000, BDRAG = 0.32, AADRAG = 0.13, OPEN = 0.014;          // OPEN: how long a tracer smears, in seconds
   const bp = new Float64Array(BN * 3), bv = new Float32Array(BN * 3), bl = new Float32Array(BN), bo = new Uint8Array(BN), bd = new Float32Array(BN), bg = new Float32Array(BN), bh = new Float32Array(BN);   // bh: how hard it hits. whose: 1 mine, 0 enemy plane, 2 anti-air, 3 anti-air with a time fuse. bd: drag, bg: ground below
-  const bw = new Float32Array(BN), bt = new Float32Array(BN), bn = new Uint8Array(BN), bm = new Float32Array(BN * 3);   // bw: half width of the tracer, 0 = not a tracer. bt: age
+  const bw = new Float32Array(BN), bt = new Float32Array(BN), bn = new Uint8Array(BN);   // bw: half width of the tracer, 0 = not a tracer. bt: age
   const FLAK = { v: BV, drag: AADRAG, w: 0.1, hit: 1 }, PLAIN = { v: BV, drag: BDRAG, w: 0.06, hit: 1 };
   let bHead = 0, bGeo = null, bMat = null;
   // q: the shell (arms.js); lit = false: a round you can't see
@@ -93063,12 +93063,12 @@ void main() {
     const rx = c.x - x, ry = c.y - y, rz = c.z - z, dd = dx * dx + dy * dy + dz * dz, t = dd > 0 ? clamp((rx * dx + ry * dy + rz * dz) / dd, 0, 1) : 0;
     return Math.hypot(rx - dx * t, ry - dy * t, rz - dz * t);
   }
-  const qs = new THREE.Quaternion();
-  function moveBullets(dt) {
+  function moveBullets(time) {
     const A = bGeo.attributes.iP.array, D = bGeo.attributes.iD.array, L = bGeo.attributes.iW.array;
     for (let i = 0; i < BN; i++) {
       const k = i * 3;
       L[i] = 0; if (bl[i] <= 0) continue;
+      const dt = bn[i] === 2 ? 0 : time; bn[i] = 0;                          // a new round of yours already stands where it is now: it must not fly this moment twice
       bl[i] -= dt; bt[i] += dt; if (bl[i] <= 0 && bo[i] === 3) { burst(bp[k], bp[k + 1], bp[k + 2]); continue; }
       const slow = Math.exp(-bd[i] * dt); bv[k] *= slow; bv[k + 1] = bv[k + 1] * slow - G * dt; bv[k + 2] *= slow;     // air slows shells down and they drop
       const x = bp[k], y = bp[k + 1], z = bp[k + 2], dx = bv[k] * dt, dy = bv[k + 1] * dt, dz = bv[k + 2] * dt;
@@ -93087,15 +93087,13 @@ void main() {
       if (bo[i] < 2 && bl[i] > 0 && y - bg[i] < 170 && FS.ground && strafe(i, x, y, z, dx, dy, dz)) { bl[i] = 0; continue; }
       bp[k] += dx; bp[k + 1] += dy; bp[k + 2] += dz;
       if (bp[k + 1] < 2000 && (i + tick) % 4 === 0) { world.ground(bp[k], bp[k + 2], gnd); bg[i] = gnd.h; if (bp[k + 1] < gnd.h) { bl[i] = 0; const w = gnd.water; for (let q = 0; q < 3; q++) puff(bp[k], gnd.h + 0.3, bp[k + 2], rnd(-2, 2), rnd(4, w ? 22 : 13), rnd(-2, 2), rnd(0.6, 1.3), 0.6, w ? 2.6 : 4.5, w ? 0.88 : 0.3, w ? 0.92 : 0.26, w ? 0.95 : 0.2, 0.6); if (!w) puff(bp[k], gnd.h + 0.5, bp[k + 2], rnd(-14, 14), rnd(6, 20), rnd(-14, 14), 0.45, 0.35, 0, 9, 5, 1.4, 1); } }
-      let l = Math.min(bn[i] ? 0.02 : OPEN, bt[i]); if (bo[i] === 1 && combat.shown) { const p = combat.shown.p, far = Math.hypot(bp[k] - p.x, bp[k + 1] - p.y, bp[k + 2] - p.z); l = Math.min(l, (2.5 + far * 0.04) / Math.max(1, Math.hypot(bv[k], bv[k + 1], bv[k + 2]))); }      // short near the gun, or the first ones run together into a line
+      const V = bo[i] === 1 && combat.shown, l = V ? Math.min(bt[i], Math.min(5, 2 + 0.01 * Math.hypot(bp[k] - V.p.x, bp[k + 1] - V.p.y, bp[k + 2] - V.p.z)) / Math.max(1, Math.hypot(bv[k], bv[k + 1], bv[k + 2]))) : Math.min(OPEN, bt[i]);      // yours: short dashes
       if (bn[i] === 1) bn[i] = 0;                               // the first picture of a round shows all of its way from the muzzle
       L[i] = bl[i] > 0 ? bw[i] : 0;                                 // never longer than the way it has flown
       A[k] = bp[k] - FS.origin.x; A[k + 1] = bp[k + 1]; A[k + 2] = bp[k + 2] - FS.origin.z;
       D[k] = -bv[k] * l; D[k + 1] = -bv[k + 1] * l; D[k + 2] = -bv[k + 2] * l;
-      // The plane on the screen is a little behind the one that was calculated (up to one step, some metres at speed): the first streak starts at the muzzle you see
-      const V = combat.shown; if (bn[i] === 2 && V) { b3.set(bm[k], bm[k + 1], bm[k + 2]).applyQuaternion(qs.set(V.q.x, V.q.y, V.q.z, V.q.w)); const ux = V.p.x + b3.x, uy = V.p.y + b3.y, uz = V.p.z + b3.z, far = Math.hypot(bp[k] - ux, bp[k + 1] - uy, bp[k + 2] - uz) || 1, part = Math.min(1, 2.5 / far);
-        // a dash of 2.5 m that begins at the muzzle, not the whole way since the last picture
-        D[k] = (ux - bp[k]) * part; D[k + 1] = (uy - bp[k + 1]) * part; D[k + 2] = (uz - bp[k + 2]) * part; A[k] = ux - D[k] - FS.origin.x; A[k + 1] = uy - D[k + 1]; A[k + 2] = uz - D[k + 2] - FS.origin.z; if (bt[i] > 0.02) bn[i] = 0; }
+      // The plane on the screen is a little behind the one that was calculated: its bullets are drawn back by the same step, so they leave the muzzle you see
+      if (V) { A[k] += V.p.x - me.p.x; A[k + 1] += V.p.y - me.p.y; A[k + 2] += V.p.z - me.p.z; }
     }
     for (const n of ['iP', 'iD', 'iW']) bGeo.attributes[n].needsUpdate = true;
   }
@@ -93538,9 +93536,9 @@ void main() {
         b.turn = (b.turn + 1) % q.at.length; boreP.fromArray(q.at[b.turn]).applyQuaternion(me.q).add(me.p);       // the barrels fire in turn, each from its own place
         a4.copy(a5).sub(boreP).normalize(); boreV.copy(a4);
         if (target) { a3.copy(a2).sub(boreP).normalize(); if (a3.dot(a4) > (arcade ? 0.9988 : 0.99985)) boreV.copy(a3); }     // gentle help when the aim is nearly right
-        const off = Math.min(b.due / rate, dt), when = clock - off, bright = when - (b.lit || 0) > 0.03 / Math.min(2, q.at.length) || when < (b.lit || 0); if (bright) b.lit = when; b.n++;       // a bright round every 0.03 s: dashes with air between them, no solid beam
+        const off = Math.min(b.due / rate, dt), bright = b.n++ % Math.max(1, Math.round(q.rate * 0.009 / Math.min(2, q.at.length))) === 0;       // a bright round every 0.03 s: dashes with air between them, no solid beam
         const i = bullet(a3.copy(boreP).addScaledVector(boreV, q.v * off), boreV, me.v, 1, q.mm < 15 ? 0.003 : 0.0022, 0, q, bright);
-        if (bright) { if (b.tieAt === tick) bn[b.tie] = 0; b.tie = i; b.tieAt = tick; } bn[i] = bright ? 2 : 0; bm.set(q.at[b.turn], i * 3);          // only the newest of this picture
+        bn[i] = 2;           // only the newest of this picture
                        // stays tied to its muzzle for its first moments
         bt[i] = off * q.v / Math.max(1, Math.hypot(bv[i * 3], bv[i * 3 + 1], bv[i * 3 + 2]));
       }
