@@ -336,7 +336,7 @@ vec4 fsPavement() {
   };
   function buildingsGeometry(a, lay) {
     const g = new FS.surfaces.Mesher(), m = new THREE.Matrix4(), hash = FS.C.hash2f;
-    if (a.base) return g.build();                  // the buildings of a base can break: ground.js draws them
+    if (!a.ship) return g.build();                 // buildings on land can break: ground.js draws them
     lay.boxes.forEach((b, i) => {
       // rot is where the front points, as a heading from the runway; the models here face +Z.
       m.makeRotationY(Math.PI - b.rot * RAD).setPosition(b.v, 0, -b.u);

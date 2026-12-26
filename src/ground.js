@@ -500,13 +500,14 @@ void main() {
     }
     d.solid = d.road = null; st.cells.set(k, c);
     if (c.gone) for (const p of c.gone) hidePart(c, p);
+    c.bit = st.bits.get(k) || null; if (c.bit) for (const [p, e] of c.bit) { blank(c, p); FS.rubble.show(e, true); }
     for (let q = 0; q < 16; q++) scarHouses(c, q);
     st.lampsOld = true;
   }
   function hang(c, geo, mat, order) {
     const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.renderOrder = order; m.position.set(c.x0 - FS.origin.x, 0, c.z0 - FS.origin.z); m.updateMatrix(); st.group.add(m); c.meshes.push(m); return m;
   }
-  function dropCell(c) { if (c.meshes) for (const m of c.meshes) { m.geometry.dispose(); st.group.remove(m); } st.lampsOld = true; }
+  function dropCell(c) { if (c.bit) for (const e of c.bit.values()) FS.rubble.show(e, false); if (c.meshes) for (const m of c.meshes) { m.geometry.dispose(); st.group.remove(m); } st.lampsOld = true; }
   function loose(site) {                                 // walls of a mission's own site: a mesh of its own, outside the cells
     const g = new st.M.Shape(), i = Math.floor(site.x / Q()), j = Math.floor(site.z / Q()), c = { i, j, x0: i * Q(), z0: j * Q(), meshes: [], extra: true };
     for (const p of site.parts) { const kind = FS.C.PART[p[7]]; g.far = kind[3]; g.place(p[0] - c.x0, p[2], p[1] - c.z0, p[3]); st.M.MAKE[kind[0]](g, p[4], p[5], p[6], p[8]); }
@@ -604,7 +605,7 @@ void main() {
       const b = Math.min(31, Math.floor((z - c.z0) / 128)) * 32 + Math.min(31, Math.floor((x - c.x0) / 128)), P = c.parts;
       for (let e = c.start[b]; e < c.start[b + 1]; e++) {
         const k = c.list[e], o = k * 9; if (y > P[o + 2] + P[o + 6] + r || y < P[o + 2] - r || c.hp && c.hp[k] <= 0) continue;
-        if (box(x, z, P[o] + c.x0, P[o + 1] + c.z0, P[o + 3], P[o + 4], P[o + 5], r)) return setPart(c, k);
+        if (box(x, z, P[o] + c.x0, P[o + 1] + c.z0, P[o + 3], P[o + 4], P[o + 5], r)) { const e = c.bit && c.bit.get(k); if (e && !FS.rubble.solid(e, x, y, z, r)) continue; return setPart(c, k); }
       }
       const q = Math.min(3, Math.floor((x - c.x0) / 1024)) + 4 * Math.min(3, Math.floor((z - c.z0) / 1024)), h = c.houses[q], X = x - c.x0 - (q & 3) * 1024, Z = z - c.z0 - (q >> 2) * 1024;
       for (let k = 0; k < h.length; k += 6) { if (h[k + 5] <= 0 || Math.abs(h[k] - X) > 16 + r || Math.abs(h[k + 1] - Z) > 16 + r) continue; const S = FS.C.HOUSE[h[k + 4]], s = h[k + 5]; if (y < h[k + 2] + S.h * s + r && box(X, Z, h[k], h[k + 1], h[k + 3], S.w * s, S.d * s, r)) return setHouse(c, q, k / 6); }
@@ -620,7 +621,9 @@ void main() {
   const sizeOf = o => clamp(Math.cbrt(o.w * o.d * o.h / 560), 0.35, 7);
   function goneIn(k) { let s = st.gone.get(k); if (!s) st.gone.set(k, s = new Set()); return s; }
   function hidePart(c, k) {                              // all its corners into one point
-    if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); c.hp[k] = 0;
+    if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); c.hp[k] = 0; const e = c.bit && c.bit.get(k); if (e) { FS.rubble.shut(e); c.bit.delete(k); } blank(c, k);
+  }
+  function blank(c, k) {
     const g = c.mesh && c.mesh.geometry, a = c.first[k], n = c.first[k + 1] - a;
     if (g && n) { const p = g.attributes.position; p.array.fill(0, a * 3, (a + n) * 3); p.addUpdateRange(a * 3, n * 3); p.needsUpdate = true; }
     if (c.lane) for (let i = 0; i < c.decks.length; i += 2) if (c.decks[i] === k) { const I = c.lane.geometry.index; I.array.fill(0, c.decks[i + 1], c.decks[i + 1] + 6); I.addUpdateRange(c.decks[i + 1], 6); I.needsUpdate = true; }
@@ -639,7 +642,7 @@ void main() {
   function heal() {                                      // a new flight: everything stands again
     for (const r of st.scarred.values()) { const tc = FS.terrain && FS.terrain.cell && FS.terrain.cell(r.ix, r.iz); if (!tc) continue; for (let i = 0; i < r.h.length; i += 3) sizeHouse(tc, r.h[i], r.h[i + 1], r.h[i + 2]); for (let i = 0; i < r.t.length; i += 3) { const k = findTree(tc, r.t[i], r.t[i + 1]); if (k >= 0) sizeTree(tc, k, r.t[i + 2]); } }
     const S = Q(); for (const [k, c] of st.cells) if (!c.wait && (c.hp || c.houses.some((h, q) => st.scarred.has(keyOf(c.i * 4 + (q & 3), c.j * 4 + (q >> 2)))))) { dropCell(c); st.cells.delete(k); }
-    st.scarred.clear(); st.gone.clear(); st.heaps.length = st.burns.length = st.later.length = st.slow.length = 0; FS.rubble.clear(); for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
+    st.scarred.clear(); st.gone.clear(); st.bits.clear(); st.heaps.length = st.burns.length = st.later.length = st.slow.length = 0; FS.rubble.clear(); for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
     for (const c of st.extra) dropCell(c); st.extra.length = 0; st.asks.length = 0;
     for (const [k, s] of st.sites) { if (s.asked) { st.sites.delete(k); continue; } s.aware = 0; s.fallen = false; s.air = null; s.seen = false; s.wait = 0; s.left = s.units.length; for (const u of s.units) { u.alive = true; u.hp = u.full; u.heat = u.shots = 0; } }
     for (const r of st.roads.values()) r.cut = false; st.broken = 0; st.near = 0;
@@ -681,11 +684,18 @@ void main() {
   let bang = null;                                         // the explosion that is doing its work right now
   function hurt(o, dmg, dx, dz) {
     const M = MATTER[o.matter], full = M.hp * sizeOf(o);
-    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const left = (h === h ? h : full) - dmg; c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
+    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const part = bang ? chip(o, dmg, M) : -1, left = part === 0 ? 0 : (h === h ? h : full) - (part > 0 ? dmg * 0.3 : dmg); c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
     else {                                               // farms and trees remember damage in a small table
       const k = o.x * 7 + o.z * 100003, left = (st.worn.has(k) ? st.worn.get(k) : o.type === 3 ? 2 : full) - dmg; if (left > 0) { if (st.worn.size > 300) st.worn.clear(); st.worn.set(k, left); return false; } st.worn.delete(k);
     }
     breakIt(o, dx || rnd(-1, 1), dz || rnd(-1, 1)); return true;
+  }
+  // An explosion or a crash breaks a larger building only where it hit. Returns the share that still stands, -1 when this thing breaks as a whole
+  function chip(o, dmg, M) {
+    if (M.fall !== 'crumble' || o.h < 6 || o.w * o.d * o.h < 700) return -1; const c = o.c, k = keyOf(c.i, c.j); let e = c.bit && c.bit.get(o.k);
+    if (!e) { e = FS.rubble.open(o, pieceOf(c, o.k, o)); if (!e) return -1; if (!c.bit) { c.bit = st.bits.get(k) || new Map(); st.bits.set(k, c.bit); } }
+    const was = e.left.length, left = FS.rubble.bite(e, bang, clamp(bang.r * 0.4 * Math.sqrt(bang.dmg / (M.hp * 5)), 2.5, 60)); if (left === 0) { c.bit.set(o.k, e); return 0; } if (e.left.length === was) { if (!e.mesh) FS.rubble.shut(e); return 1; }
+    if (!c.bit.has(o.k)) { c.bit.set(o.k, e); blank(c, o.k); } return left;
   }
   function breakIt(o, dx, dz) {
     let fell = false; const M = MATTER[o.matter], s = sizeOf(o), x = o.x, y = o.y, z = o.z; if (o.type !== 3 && o.matter !== 'part') { st.broken++; }
@@ -694,7 +704,7 @@ void main() {
       const f = st.felled[st.felledAt]; st.felledAt = (st.felledAt + 1) % st.felled.length; const l = Math.hypot(dx, dz) || 1; f.on = true; f.x = x; f.y = y; f.z = z; f.h = o.h; f.ax = dz / l; f.az = -dx / l; f.dx = dx / l; f.dz = dz / l; f.t = 0.05; f.w = 0.5; f.done = false; f.burnt = Math.random() < 0.4; dust(x, y + o.h * 0.5, z, 2, 3, 0.16, 0.2, 0.1); return;
     }
     if (o.type === 1) {
-      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (me === kind.hall || me === kind.bunker || me === kind.tank) for (const s of st.around) if (s.base && Math.abs(s.x - x) < 2500 && Math.abs(s.z - z) < 2500) for (const u of s.units) if (u.alive && (u.k === 'shelter' || u.k === 'hq' || u.k === 'tanks') && Math.hypot(u.p.x - x, u.p.z - z) < 4) later(0.02, u.p.x, u.p.y, u.p.z, 3, 500); if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz);
+      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (me === kind.hall || me === kind.bunker || me === kind.tank) for (const s of st.around) if (s.base && Math.abs(s.x - x) < 2500 && Math.abs(s.z - z) < 2500) for (const u of s.units) if (u.alive && (u.k === 'shelter' || u.k === 'hq' || u.k === 'tanks') && Math.hypot(u.p.x - x, u.p.z - z) < 4) later(0.02, u.p.x, u.p.y, u.p.z, 3, 500); if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') { const e = c.bit && c.bit.get(k); if (e) { c.bit.delete(k); fell = FS.rubble.fell(e, bang, dx, dz); } else fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz); }
       goneIn(keyOf(c.i, c.j)).add(k); hidePart(c, k);
       if (me === kind.turbine && c.parts[(k + 1) * 9 + 7] === kind.blades) { c.hp[k + 1] = 0; goneIn(keyOf(c.i, c.j)).add(k + 1); scatter({ x, y: y + o.h, z, w: 40, d: 4, h: 8 }, [0.7, 0.71, 0.71], 6, 7); }
       if (me === kind.deck) { for (const r of st.traffic) if (x > r.x0 - 20 && x < r.x1 + 20 && z > r.z0 - 20 && z < r.z1 + 20) for (let i = 0; i < r.n; i++) if (Math.abs(r.x[i] - x) < 12 && Math.abs(r.z[i] - z) < 12) r.cut = true; st.near = 0; }
@@ -853,7 +863,7 @@ void main() {
       if (FS.flora) FS.flora.create(scene, world);
       const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), sitesDown: 0, around: [], mates: [], ports: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
-        gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
+        gone: new Map(), bits: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;
       for (let i = 0; i < q.junk; i++) st.junk.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, wa: 0, wb: 0, sx: 1, sy: 1, sz: 1, left: 0, y0: NaN, r: 1, g: 1, bl: 1 });
       for (let i = 0; i < 64; i++) st.felled.push({ on: false, x: 0, y: 0, z: 0, h: 1, ax: 0, az: 0, dx: 0, dz: 0, t: 0, w: 0, done: true, burnt: false });
@@ -896,7 +906,7 @@ void main() {
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
     flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
-    strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) hurt(o, o.type === 3 ? 99 : 6, 0, 0); },
+    strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) { const was = bang; bang = { x, y, z, r: 9, dmg: 14 }; hurt(o, o.type === 3 ? 99 : 6, 0, 0); bang = was; } },
     // For missions. Answers later: the result gets .site when it is ready (null if there is no room)
     ask(kind, x, z, h, dist, key) { const r = { id: ++st.ids, kind, x, z, h, dist, key: 'm' + key, ready: false, site: null, sent: false }; st.asks.push(r); return r; },
     // For the map: what is known of this cell, or null; asks for it

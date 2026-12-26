@@ -106,23 +106,29 @@
   }
   const INNER = ['#8D867B', '#A39C90', '#7C766C', '#9A8F80'];
   // d: triangles {P, N, K, T, F, I} round their foot (0, 0, 0). rot: how the building stands. Returns blocks [{geometry data, middle, half sizes}]
-  function cut(d, rot, most) {
+  // fine: more and smaller blocks, for a hole in a building that stays up
+  function cut(d, rot, most, fine) {
     st.c = Math.cos(rot); st.s = Math.sin(rot); const polys = [], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     if (d.I.length > 12000) return [];
     for (let t = 0; t < d.I.length; t += 3) {
       const p = []; for (let q = 0; q < 3; q++) { const i = d.I[t + q], v = new Float32Array(NV); for (let k = 0; k < 3; k++) { v[k] = d.P[i * 3 + k]; v[3 + k] = d.N[i * 4 + k]; v[6 + k] = d.K[i * 4 + k]; v[9 + k] = d.T[i * 3 + k]; } if (v[1] < -0.4) v[1] = -0.4; v[12] = d.F[i * 4]; p.push(v); for (let k = 0; k < 3; k++) { const x = along(v, k); lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); } }
       polys.push(p);
     }
-    const L = [0, 1, 2].map(k => Math.max(0.3, hi[k] - lo[k])), size = Math.max(2.2, Math.cbrt(L[0] * L[1] * L[2] / most)), n = L.map((l, k) => clamp(Math.round(l / size), 1, k === 1 ? 8 : 5));
+    const L = [0, 1, 2].map(k => Math.max(0.3, hi[k] - lo[k])), size = Math.max(2.2, Math.cbrt(L[0] * L[1] * L[2] / most)), n = L.map((l, k) => clamp(Math.round(l / size), 1, k === 1 ? fine ? 14 : 8 : fine ? 7 : 5));
     while (n[0] * n[1] * n[2] > most) { let k = 0; for (let i = 1; i < 3; i++) if (n[i] / L[i] > n[k] / L[k]) k = i; if (n[k] < 2) k = n.indexOf(Math.max(...n)); n[k]--; }
     const S = L.map((l, k) => l / n[k]), out = [], flat = slices(polys, 0, lo[0], S[0], n[0]);
     flat.forEach((a, i) => slices(a, 1, lo[1], S[1], n[1]).forEach((b, j) => slices(b, 2, lo[2], S[2], n[2]).forEach((c, k) => {
       if (!c.length) return;                                  // nothing of the outside here: the middle of a big hall
       const u = lo[0] + (i + 0.5) * S[0], w = lo[2] + (k + 0.5) * S[2], mid = [u * st.c - w * st.s, lo[1] + (j + 0.5) * S[1], u * st.s + w * st.c], h = S.map(s => s / 2), g = new st.Shape(); g.far = 90;
       for (const p of c) { const first = g.n; for (const v of p) { g.k = [v[6] / 255, v[7] / 255, v[8] / 255]; const m = g.vert(v[0] - mid[0], v[1] - mid[1], v[2] - mid[2], 0, 0, 0, v[9], v[10], Math.round(v[11])); g.N[m * 4] = v[3]; g.N[m * 4 + 1] = v[4]; g.N[m * 4 + 2] = v[5]; } for (let q = 1; q < p.length - 1; q++) g.tri(first, first + q, first + q + 1); }
-      const e = 0.97, x = h[0] * e, y = h[1], z = h[2] * e, wall = Math.min(0.3, x * 0.4); g.place(0, 0, 0, rot); g.color(INNER[(i + j * 2 + k) % 4]); g.box(-x, -y, -z, x, -y + Math.min(0.35, h[1] * 0.4), z); g.poly([[-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z]]);
-      g.color(INNER[(i * 3 + j + k + 1) % 4]); if ((i + j + k) & 1) g.box(-wall / 2, -y, -z, wall / 2, y * rnd(0.3, 0.95), z); else g.box(-x, -y, -wall / 2, x, y * rnd(0.3, 0.95), wall / 2);
-      const o = g.out(); g.far = 255; out.push({ o, mid, h });
+      // floor and one inner wall, only as far as the outside of the building reaches in this block, or on toward its middle
+      const skin = [g.n, g.m], B = [0, 1, 2].map(a => { let q = 1e9, Q = -1e9; for (const p of c) for (const v of p) { const t = along(v, a); q = Math.min(q, t); Q = Math.max(Q, t); } const N = [i, j, k][a], m = lo[a] + (N + 0.5) * S[a], at = N * 2 + 1 - n[a]; if (a !== 1) { if (at < 0) Q = m + h[a]; if (at > 0) q = m - h[a]; } return [clamp(q - m, -h[a], h[a]) + 0.12, clamp(Q - m, -h[a], h[a]) - 0.12]; });
+      const [x0, x1] = B[0], [z0, z1] = B[2], y0 = -h[1], y1 = B[1][1]; g.place(0, 0, 0, rot);
+      if (x1 - x0 > 0.6 && z1 - z0 > 0.6 && y1 - y0 > 0.6) {
+        const wall = Math.min(0.3, (x1 - x0) * 0.2), xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, top = y0 + (y1 - y0) * rnd(0.6, 0.97); g.color(INNER[(i + j * 2 + k) % 4]); g.box(x0, y0, z0, x1, y0 + Math.min(0.35, h[1] * 0.4), z1); g.poly([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
+        g.color(INNER[(i * 3 + j + k + 1) % 4]); if ((i + j + k) & 1) g.box(xm - wall / 2, y0, z0, xm + wall / 2, top, z1); else g.box(x0, y0, zm - wall / 2, x1, top, zm + wall / 2);
+      }
+      const o = g.out(); g.far = 255; out.push({ o, mid, h, i, j, k, skin });
     })));
     return out;
   }
@@ -136,10 +142,13 @@
   }
   // Cutting takes a few milliseconds a building: when a street goes down at once, it is spread over the next frames, under the dust
   function build(o, data, hit, dx, dz, start) {
-    const list = cut(data, start ? 0 : o.rot, st.q.blocks); if (!list.length) return;
+    launch(o, cut(data, start ? 0 : o.rot, st.q.blocks), hit, dx, dz, start);
+  }
+  function launch(o, list, hit, dx, dz, start) {
+    if (!list.length) return;
     while (st.live && st.live + list.length > st.q.most) { const a = st.groups.find(g => !g.done); if (!a) break; settle(a); }
     const g = { x: o.x, y: o.y, z: o.z, b: [], t: 0, done: false, mesh: null, boom: 0 }, l = Math.hypot(dx, dz) || 1;
-    for (const { o: geo, mid, h } of list) {
+    for (const { o: geo, mid, h, out } of list) {
       const mesh = new THREE.Mesh(st.toGeometry(geo), st.stuff), k2 = (h[0] * h[0] + h[1] * h[1] + h[2] * h[2]) * 0.4, b = { mesh, geo, p: new V3(mid[0], mid[1], mid[2]), v: new V3(), w: new V3(rnd(-0.3, 0.3), rnd(-0.2, 0.2), rnd(-0.3, 0.3)), q: new THREE.Quaternion(), h, k2, m: h[0] * h[1] * h[2], r: Math.min(Math.cbrt(h[0] * h[1] * h[2]) * 0.66, h[1] * 1.05), still: 0, flat: 1, c: [] };
       const c = start ? 1 : Math.cos(o.rot), s = start ? 0 : Math.sin(o.rot); for (let i = 0; i < 8; i++) { const x = (i & 1 ? 1 : -1) * h[0] * 0.95, y = (i & 2 ? 1 : -1) * h[1] * 0.95, z = (i & 4 ? 1 : -1) * h[2] * 0.95; b.c.push(new V3(x * c - z * s, y, x * s + z * c)); }
       if (start) { b.p.applyQuaternion(start.q); b.q.copy(start.q); b.v.copy(start.w).cross(b.p).add(start.v); b.w.copy(start.w).multiplyScalar(0.6); }
@@ -148,6 +157,7 @@
         va.set(b.p.x - hit.x, b.p.y - hit.y + 2, b.p.z - hit.z); const d = va.length() || 1, k = Math.min(17, clamp(hit.dmg * 0.26 * Math.max(0, 1 - d / (hit.r * 1.3)), 0, 34) / Math.sqrt(Math.max(1, b.m * 0.6))); b.v.addScaledVector(va, k / d); b.v.y += k * 0.2; b.w.x += rnd(-1, 1) * k * 0.2; b.w.z += rnd(-1, 1) * k * 0.2;
       } else if (!start) { b.v.x += dx / l * rnd(0.4, 2); b.v.z += dz / l * rnd(0.4, 2); }
       if (!start) { const f = rnd(0.02, 0.1) * Math.sqrt(Math.max(0, mid[1])); b.v.x += mid[0] * f; b.v.z += mid[2] * f; }                // the top leans out while it comes down
+      if (out) { b.v.x += out[0]; b.v.z += out[1]; }                             // clear of the part that still stands
       mesh.receiveShadow = true; mesh.castShadow = false; st.group.add(mesh); g.b.push(b);
     }
     st.live += g.b.length; st.groups.push(g); place(g);
@@ -190,24 +200,68 @@
   function place(g) { if (g.done) { g.mesh.position.set(g.x - FS.origin.x, g.y, g.z - FS.origin.z); return; } for (const b of g.b) { b.mesh.position.set(b.p.x - FS.origin.x, b.p.y, b.p.z - FS.origin.z); b.mesh.quaternion.copy(b.q); } }
   // All still: one mesh out of the blocks
   function settle(g) {
-    if (g.done) return; let n = 0, m = 0; for (const b of g.b) { n += b.geo.P.length / 3; m += b.geo.I.length; }
+    if (g.done) return; const data = join(g); for (const b of g.b) { b.mesh.geometry.dispose(); st.group.remove(b.mesh); }
+    g.mesh = new THREE.Mesh(st.toGeometry(data), st.stuff); g.mesh.receiveShadow = true; st.group.add(g.mesh); st.live -= g.b.length; g.b = []; g.done = true; place(g);
+    const old = st.groups.filter(q => q.done); if (old.length > st.q.piles) drop(old[0]);
+  }
+  function join(g) {
+    let n = 0, m = 0; for (const b of g.b) { n += b.geo.P.length / 3; m += b.geo.I.length; }
     const P = new Float32Array(n * 3), N = new Int8Array(n * 4), K = new Uint8Array(n * 4), T = new Float32Array(n * 3), F = new Uint8Array(n * 4), I = n > 65535 ? new Uint32Array(m) : new Uint16Array(m), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let a = 0, e = 0;
     for (const b of g.b) {
       const o = b.geo, c = o.P.length / 3; 
       for (let i = 0; i < c; i++) { va.set(o.P[i * 3], o.P[i * 3 + 1] * b.flat, o.P[i * 3 + 2]).applyQuaternion(b.q); const v = [va.x + b.p.x - g.x, va.y + b.p.y - g.y, va.z + b.p.z - g.z]; for (let k = 0; k < 3; k++) { P[(a + i) * 3 + k] = v[k]; lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); } va.set(o.N[i * 4], o.N[i * 4 + 1], o.N[i * 4 + 2]).applyQuaternion(b.q); N[(a + i) * 4] = va.x; N[(a + i) * 4 + 1] = va.y; N[(a + i) * 4 + 2] = va.z; }
-      K.set(o.K, a * 4); T.set(o.T, a * 3); F.set(o.F, a * 4); for (let i = 0; i < o.I.length; i++) I[e + i] = o.I[i] + a; a += c; e += o.I.length; b.mesh.geometry.dispose(); st.group.remove(b.mesh);
+      K.set(o.K, a * 4); T.set(o.T, a * 3); F.set(o.F, a * 4); for (let i = 0; i < o.I.length; i++) I[e + i] = o.I[i] + a; a += c; e += o.I.length;
     }
-    g.mesh = new THREE.Mesh(st.toGeometry({ P, N, K, T, F, I, lo, hi }), st.stuff); g.mesh.receiveShadow = true; st.group.add(g.mesh); st.live -= g.b.length; g.b = []; g.done = true; place(g);
-    const old = st.groups.filter(q => q.done); if (old.length > st.q.piles) drop(old[0]);
+    return { P, N, K, T, F, I, lo, hi };
   }
   function drop(g) { if (g.mesh) { st.group.remove(g.mesh); g.mesh.geometry.dispose(); } for (const b of g.b) { st.group.remove(b.mesh); b.mesh.geometry.dispose(); } st.live -= g.b.length; st.groups.splice(st.groups.indexOf(g), 1); }
 
+  // ---------- a building that is hit but stays up ----------
+  // e: {o: its box, left: the blocks that stand, all: how many there were, floors: how many in each layer, mesh}
+  const local = (o, x, z) => { const c = Math.cos(o.rot), s = Math.sin(o.rot), X = x - o.x, Z = z - o.z; return [X * c + Z * s, Z * c - X * s]; };
+  const NONE = new THREE.Quaternion();
+  function open(o, data) {
+    if (!st || !data || Math.hypot(o.x - st.cam.x, o.z - st.cam.z) > 4200 || st.bitten.length > 40) return null; const left = cut(data, o.rot, st.q.blocks * 3, true); if (left.length < 6) return null;
+    const e = { o: { x: o.x, y: o.y, z: o.z, rot: o.rot, w: o.w, d: o.d, h: o.h }, left, all: left.length, floors: [], mesh: null, on: true }; for (const b of left) { b.at = [b.mid[0] * Math.cos(o.rot) + b.mid[2] * Math.sin(o.rot), b.mid[1], b.mid[2] * Math.cos(o.rot) - b.mid[0] * Math.sin(o.rot)]; e.floors[b.j] = (e.floors[b.j] || 0) + 1; const [n, m] = b.skin, q = b.o; b.shell = { P: q.P.slice(0, n * 3), N: q.N.slice(0, n * 4), K: q.K.slice(0, n * 4), T: q.T.slice(0, n * 3), F: q.F.slice(0, n * 4), I: q.I.slice(0, m) }; } st.bitten.push(e); return e;
+  }
+  // Takes out what lies within r of the hit, then everything that has nothing under it any more. Returns the share that still stands
+  function bite(e, hit, r) {
+    const o = e.o, [u, v] = local(o, hit.x, hit.z), hx = clamp(u, -o.w / 2, o.w / 2), hy = clamp(hit.y - o.y, 0, o.h), hz = clamp(v, -o.d / 2, o.d / 2), off = Math.hypot(u - hx, hit.y - o.y - hy, v - hz); r -= off; if (r <= 0) return e.left.length / e.all;
+    let near = null, best = 1e9; const gone = new Set();
+    for (const b of e.left) { const a = b.at, d = Math.hypot(Math.max(0, Math.abs(a[0] - hx) - b.h[0] * 0.6), Math.max(0, Math.abs(a[1] - hy) - b.h[1] * 0.6), Math.max(0, Math.abs(a[2] - hz) - b.h[2] * 0.6)); if (d < best) { best = d; near = b; } if (d < r) gone.add(b); }
+    if (!gone.size) { if (best > r + 6) return e.left.length / e.all; gone.add(near); }
+    const key = b => b.i + b.j * 16 + b.k * 256, held = new Set(), first = new Set(gone); let broken = false;
+    for (let j = 0; j < e.floors.length; j++) {
+      const row = e.left.filter(b => b.j === j && !gone.has(b)); if (broken) { for (const b of row) gone.add(b); continue; }
+      const sure = row.filter(b => j === 0 || held.has(key(b) - 16)); for (const b of sure) held.add(key(b));
+      for (const b of row) if (!held.has(key(b))) { if ([-1, 1, -256, 256].some(q => sure.some(s => key(s) === key(b) + q))) b.hung = true; else gone.add(b); }         // a floor may hang over the hole by one room
+      for (const b of row) if (b.hung) { b.hung = false; held.add(key(b)); }
+      if (e.floors[j] && row.filter(b => held.has(key(b))).length < e.floors[j] * 0.34) broken = true;                       // too little left to carry what is above
+    }
+    const keep = e.left.filter(b => !gone.has(b)); if (keep.length < e.all * 0.3) return 0; e.left = keep;
+    for (const b of e.left) if (!b.bare) for (const q of gone) if (Math.abs(q.i - b.i) + Math.abs(q.j - b.j) + Math.abs(q.k - b.k) < 3) { b.bare = true; break; }          // rooms show only next to the hole
+    const l = Math.hypot(hx / o.w, hz / o.d) || 1, c = Math.cos(o.rot), s = Math.sin(o.rot), ex = hx / o.w / l || 1, ez = hz / o.d / l, dx = ex * c - ez * s, dz = ex * s + ez * c, fall = [];
+    for (const b of gone) { const t = Math.sqrt(2 * Math.max(1, b.mid[1]) / 9.8), way = (Math.abs(ex) * o.w + Math.abs(ez) * o.d) / 2 - (b.at[0] * ex + b.at[2] * ez) + 3, k = Math.min(9, Math.max(0, way) / t) * (first.has(b) ? 0.7 : 1); fall.push({ o: b.o, mid: b.mid, h: b.h, out: [dx * k, dz * k] }); }
+    launch(o, fall, Object.assign({}, hit, { dmg: hit.dmg * 0.5 }), dx, dz); stand(e); st.dust(hit.x, hit.y, hit.z, 6, 7, 0.4, 0.37, 0.33); return e.left.length / e.all;
+  }
+  function stand(e) {                                        // one mesh out of all that is left
+    if (e.mesh) { st.group.remove(e.mesh); e.mesh.geometry.dispose(); } const data = join({ x: 0, y: 0, z: 0, b: e.left.map(b => ({ geo: b.bare ? b.o : b.shell, p: { x: b.mid[0], y: b.mid[1], z: b.mid[2] }, q: NONE, flat: 1 })) });
+    e.mesh = new THREE.Mesh(st.toGeometry(data), st.stuff); e.mesh.receiveShadow = true; e.mesh.visible = e.on; st.group.add(e.mesh); put(e);
+  }
+  const put = e => { if (e.mesh) e.mesh.position.set(e.o.x - FS.origin.x, e.o.y, e.o.z - FS.origin.z); };
+  function shut(e) { if (e.mesh) { st.group.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh = null; } const i = st.bitten.indexOf(e); if (i >= 0) st.bitten.splice(i, 1); }
+
   FS.rubble = {
+    open, bite, shut, show(e, on) { e.on = on; if (e.mesh) e.mesh.visible = on; }, get bitten() { return st ? st.bitten : []; },
+    // Is there still something of the building at this point?
+    solid(e, x, y, z, r) { const [u, v] = local(e.o, x, z), w = y - e.o.y; return e.left.some(b => Math.abs(b.at[0] - u) < b.h[0] + r && Math.abs(b.at[1] - w) < b.h[1] + r && Math.abs(b.at[2] - v) < b.h[2] + r); },
+    // The rest comes down too
+    fell(e, hit, dx, dz) { const list = e.left.map(b => ({ o: b.o, mid: b.mid, h: b.h })); shut(e); if (Math.hypot(e.o.x - st.cam.x, e.o.z - st.cam.z) > 4200) return false; launch(e.o, list, hit, dx, dz); return true; },
     crater, collapse, cut: (d, rot, n) => cut(d, rot, n), get pits() { return st ? st.pits : []; }, get groups() { return st ? st.groups : []; }, get live() { return st ? st.live + st.wait.length : 0; },
     // from ground.js: the scene group, its material, its shape builder
     create(o) {
-      if (st) for (const g of st.groups.slice()) drop(g);
-      st = Object.assign({ q: QUALITY[FS.quality] || QUALITY.medium, pits: [], groups: [], wait: [], live: 0, moved: false, cam: { x: 0, y: 0, z: 0 }, c: 1, s: 0, ox: 0, oz: 0 }, o);
+      if (st) { for (const g of st.groups.slice()) drop(g); for (const e of st.bitten.slice()) shut(e); }
+      st = Object.assign({ bitten: [], q: QUALITY[FS.quality] || QUALITY.medium, pits: [], groups: [], wait: [], live: 0, moved: false, cam: { x: 0, y: 0, z: 0 }, c: 1, s: 0, ox: 0, oz: 0 }, o);
       const flat = st.flat = o.world.ground.dug || o.world.ground, own = st; o.world.ground = (x, z, out) => { flat(x, z, out); if (own.pits.length) dent(x, z, out); return out; }; o.world.ground.dug = flat;
       st.mesh = new THREE.InstancedMesh(pitShape(), pitMaterial(), PITS); st.mesh.frustumCulled = false; st.mesh.count = 0; st.mesh.visible = false; st.mesh.renderOrder = 2; st.group.add(st.mesh);
       st.ring = new THREE.InstancedMesh(pitShape(1), st.mesh.material, 12); st.bowl = new THREE.InstancedMesh(bowlShape(), bowlMaterial(), 12); for (const m of [st.ring, st.bowl]) { m.frustumCulled = false; m.count = 0; m.visible = false; m.renderOrder = m === st.ring ? 2 : 0; st.group.add(m); } st.bowl.receiveShadow = true; st.sorted = 0;
@@ -215,6 +269,7 @@
     update(cam, dt) {
       if (!st) return; st.cam.x = cam.x; st.cam.y = cam.y || 0; st.cam.z = cam.z; const far = FS.origin.x !== st.ox || FS.origin.z !== st.oz; if (st.pits.length && (st.sorted -= dt) <= 0) { st.sorted = 1; st.moved = true; } if (st.moved || far) drawPits();
       if (st.wait.length) { const t = performance.now(); do build(...st.wait.shift()); while (st.wait.length && performance.now() - t < 5); }
+      if (far) for (const e of st.bitten) put(e);
       for (const g of st.groups.slice()) {
         if (g.done) { if (far) place(g); continue; }
         if (dt > 0) { const n = Math.min(4, Math.ceil(dt * 90)); let awake = 0; for (let i = 0; i < n; i++) { g.t += dt / n; awake = step(g, dt / n); } if (!awake || g.t > 16) { settle(g); continue; } }
@@ -222,6 +277,6 @@
       }
       st.ox = FS.origin.x; st.oz = FS.origin.z;
     },
-    clear() { if (!st) return; for (const g of st.groups.slice()) drop(g); st.pits.length = st.wait.length = 0; st.moved = true; },
+    clear() { if (!st) return; for (const g of st.groups.slice()) drop(g); for (const e of st.bitten.slice()) shut(e); st.pits.length = st.wait.length = 0; st.moved = true; },
   };
 })();

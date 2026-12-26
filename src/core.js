@@ -829,9 +829,9 @@ function core() {
     // The buildings of a base, for the ground plan: the same breakable kind as in towns. [x, z, y, rot, w, d, h, kind, 0..1]
     var SOFT = { hangar: 'hall', thangar: 'hall', terminal: 'flat', tower: 'tower', shed: 'bunker', fuel: 'tank' };
     W.baseParts = function (a) {
-      if (a.parts) return a.parts; var out = a.parts = []; if (a.ship || !W.baseOf(a)) return out;
+      if (a.parts) return a.parts; var out = a.parts = []; if (a.ship) return out;
       W.layout(a).boxes.forEach(function (b, k) { var x = a.x + a.fx * b.u + a.rx * b.v, z = a.z + a.fz * b.u + a.rz * b.v; out.push([x, z, a.y, (a.hdg + b.rot) * Math.PI / 180, b.w, b.d, b.kind === 'fuel' ? 6 : b.h, C.KIND[SOFT[b.kind]], hash2f(k, a.cx + a.cz * 31, seed)]); });
-      W.baseSite(a).units.forEach(function (u, k) { var P = { shelter: ['hall', 46, 30, 12], hq: ['bunker', 18, 13, 5], tanks: ['tank', 13, 13, 9] }[u.k]; if (P) out.push([u.x, u.z, a.y, u.rot + Math.PI / 2, P[1], P[2], P[3], C.KIND[P[0]], hash2f(k, 77 + a.cx, seed)]); });
+      if (W.baseOf(a)) W.baseSite(a).units.forEach(function (u, k) { var P = { shelter: ['hall', 46, 30, 12], hq: ['bunker', 18, 13, 5], tanks: ['tank', 13, 13, 9] }[u.k]; if (P) out.push([u.x, u.z, a.y, u.rot + Math.PI / 2, P[1], P[2], P[3], C.KIND[P[0]], hash2f(k, 77 + a.cx, seed)]); });
       return out;
     };
     // What stands on the free side of its runway: hangars, command bunker, radar, fuel, parked fighters, and anti-air all round

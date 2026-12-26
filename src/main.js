@@ -183,7 +183,7 @@
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
-    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Call fighters from an enemy base'], ['Comma', 'Fighting on / off']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
@@ -232,10 +232,7 @@
       case 'WheelUp': zoomBy(1.17); break;
       case 'WheelDown': zoomBy(1 / 1.17); break;
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
-      case 'KeyJ': if (!FS.combat.fight) { note('Fighting is off', `${keyName('Comma')} switches it on`, 3); break; }
-        if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); }
-        if (FS.combat.armed && startOpts.dogfight) FS.combat.begin();
-        else if (FS.combat.armed) { const d = startOpts.mission ? 0 : FS.combat.scramble(); note(d > 0 ? 'Enemy fighters called' : d < 0 ? 'No fighters left' : 'No enemy base near', d > 0 ? `They start from their base ${km(d)} km away` : d < 0 ? 'That base needs time to get new crews ready' : 'Red squares on the map are enemy bases', 4); } else note('No weapons', 'Airliners and transports have none. Choose another plane in the menu.', 4); break;
+      case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); } break;
       case 'ShiftLeft': if (!cur.onGround) note('Not in the air', 'Reverse thrust works once the wheels are down', 3); break;
       case 'KeyH':
         if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B can', 3);
@@ -437,6 +434,21 @@
     input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
   }
   // A row of frames down the 3 degree path to the runway you are lined up with: fly through them
+  // Whose runway it is: over every field and carrier in sight
+  const portsSeen = []; let portsAt = 0;
+  function sideOf(a) {
+    const side = world.baseOf(a), q = side && [...(FS.ground.allSites || [])].find(s => s.port === a), gone = q && q.fallen || side && FS.ground.isDown && FS.ground.isDown(a.id);
+    return a.ship ? ['Friendly', '#7CC4F2'] : gone ? ['Destroyed', '#B9BAB4'] : side === 'enemy' ? ['Enemy', '#FF8A73'] : side === 'friend' ? ['Friendly', '#7CC4F2'] : ['Neutral', '#F2EFE6'];
+  }
+  function drawPorts() {
+    if ((portsAt -= 1) <= 0) { portsAt = 20; portsSeen.length = 0; for (const a of world.airportsNear(S.p.x, S.p.z, 14000, [])) { const p = { x: a.x, y: a.y + 25, z: a.z }; if (FS.combat.clear(p)) portsSeen.push({ a, p, side: sideOf(a) }); } }
+    ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.textBaseline = 'alphabetic';
+    for (const { a, p, side } of portsSeen) {
+      const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > innerWidth || o.y < 60 || o.y > innerHeight) continue;
+      const y = o.y - 14, t = `${side[0]}${a.ship ? ' carrier' : ''}`; ovX.lineWidth = 3; ovX.strokeStyle = 'rgba(10,16,16,.65)'; ovX.strokeRect(o.x - 5, y, 10, 10); ovX.fillStyle = side[1]; ovX.fillRect(o.x - 5, y, 10, 10);
+      ovX.strokeText(t, o.x, y - 7); ovX.fillText(t, o.x, y - 7); if (d < 6000) { ovX.strokeText(a.name, o.x, y - 23); ovX.fillText(a.name, o.x, y - 23); }
+    }
+  }
   function drawPath() {
     const w = down.way; if (!w || cur.onGround || watching()) return; const a = w.a;
     for (let k = 0; k < 7; k++) {
@@ -888,7 +900,7 @@
         if (mark.front) { ovX.strokeStyle = 'rgba(242,239,230,.85)'; ovX.lineWidth = 1.5; ovX.beginPath(); ovX.arc(mark.x, mark.y, 20, 0, 7); ovX.stroke(); }
       }
     }
-    drawPath();
+    drawPorts(); drawPath();
     const way = FS.missions.mark;
     if (way && (!cfg.mini || FS.combat.clear(way))) {                                   // the place the mission wants you to go
       const o = project(way.x, way.y, way.z, mark), d = Math.hypot(way.x - S.p.x, way.y - S.p.y, way.z - S.p.z); let x = o.x, y = o.y; const w = innerWidth, h = innerHeight;
@@ -999,7 +1011,7 @@
     const brg = bearing(dx, dz), rel = ((brg - S.hdg + 540) % 360) - 180;
     FS.nav = { name: target.name, dist, brg, run: target.hdg, rwy: `${two(target.numA)}/${two(target.numB)}` };   // for the cockpit displays
     const arrow = Math.abs(rel) < 6 ? 'ahead' : Math.abs(rel) > 150 ? 'behind' : `${Math.round(Math.abs(rel))}° ${rel > 0 ? 'right' : 'left'}`;
-    put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}`);
+    put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}, ${sideOf(target)[0].toLowerCase()}`);
     put(ui.mark, `${target.name} ${km(dist)} km`);
     ui.thr.style.transform = `scaleX(${input.thr.toFixed(2)})`;
     put(ui.thrT, Math.round(input.thr * 100) + '%');
@@ -1016,7 +1028,7 @@
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
     { const R = plane.rig, tank = R ? R.tank : 1, t = $('tally'); put(t, `${C.armed || C.kills ? `Kills ${C.kills}   Sites destroyed ${C.sitesDown}` : ''}${tank < 0.995 || R && R.leak > 0 ? `${C.armed ? '\n' : ''}Fuel ${Math.ceil(tank * 100)} %${R.leak > 0 ? ', leaking' : ''}` : ''}${C.crew.on ? `\nGround crew ${Math.floor(C.crew.t / C.crew.need * 100)} %` : ''}`); t.className = R && R.leak > 0 ? 'leak' : ''; }
-    if (C.armed) put(ui.arms, statusLine(C) + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}` : !C.fight ? `  fighting off (${keyName('Comma')})` : `  ${keyName('KeyJ')} calls enemy fighters`));
+    if (C.armed) put(ui.arms, statusLine(C) + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}` : !C.fight ? `  fighting off (${keyName('Comma')})` : ''));
     const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
     if (key !== goalsWas) {
       goalsWas = key; const g = $('goals'); g.textContent = ''; g.hidden = !key;

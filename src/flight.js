@@ -324,7 +324,7 @@ function hitSomething(S, world) {
   if (a && S.p.y < a.y + 50) {
     world.toLocal(a, S.p.x, S.p.z, UV);
     if (Math.abs(UV.u) < a.L / 2 && Math.abs(UV.v) < a.hv + 20 + K.B / 2) {
-      const boxes = world.baseOf && world.baseOf(a) ? NOTHING : world.layout(a).boxes, u0 = UV.u, v0 = UV.v;
+      const boxes = world.solidAt && !a.ship ? NOTHING : world.layout(a).boxes, u0 = UV.u, v0 = UV.v;
       for (i = 0; i < boxes.length; i++) {
         const b = boxes[i], reach = (b.w + b.d) / 2 + 3 + K.B / 2 + (K.liner ? K.B / 2 : 0);
         if (Math.abs(u0 - b.u) > reach || Math.abs(v0 - b.v) > reach) continue;
