@@ -68,7 +68,7 @@
   // Keeps o.open up to date, looking about three times a second; one missed look does not lose a target yet
   function lookAt(o, p, dt) { if ((o.eyeT = (o.eyeT || 0) - dt) > 0) return; o.eyeT = 0.3 + Math.random() * 0.1; const see = openLine(me.p, p); o.open = see || o.open !== false && !o.missed; o.missed = !see; }
   const onRadar = e => e.alive && e.open !== false && e.p.distanceTo(me.p) <= RADAR();
-  let custom = false, trailT = 0, machWas = 0;
+  let custom = false, trailT = 0, machWas = 0, machT = 0, machNew = true;
 
   // ---------- smoke and fire ----------
   const RICH = FS.quality === 'potato' ? 0.45 : FS.quality === 'low' ? 0.7 : 1, PN = RICH < 0.5 ? 3000 : 8000;       // RICH: how much of everything flies about
@@ -548,11 +548,18 @@ void main() {
     e.alive = true; e.open = undefined; e.eyeT = 0; e.missed = false; e.fall = 0; e.heat = 0; e.hot = false; e.mind = 'attack'; e.mindT = 0; e.gun = 0; e.msl = rnd(7, 13); e.flare = 0; e.size = T.size; e.turn = Math.random() < 0.5 ? -1 : 1; e.show = true;
     e.skill = how ? (kind !== 'prop' ? 0.6 : 0.3) : clamp(0.35 + wave * 0.1, 0.4, 1); e.climb = 0; e.look = Math.random() * 0.2; e.smoke = 0; e.pull = 1; e.rollIn = 0;
   }
+  // Muzzle flash: a glow that belongs to the plane, one for each muzzle, on for a moment after every shot
+  const glares = [];
+  function muzzle(group, at, big) {
+    if (!group || !FS.craft.flare) return; const all = group.userData.muzzles || (group.userData.muzzles = new Map()), k = at.join(); let g = all.get(k);
+    if (!g) { g = { s: FS.craft.flare(group), t: 0 }; g.s.position.set(at[0], at[1], at[2] - 0.2 * big); all.set(k, g); glares.push(g); }
+    g.t = 0.05; g.s.visible = true; g.s.material.rotation = rnd(0, 6.28); g.s.scale.setScalar((0.8 + 0.8 * big) * rnd(0.75, 1.25));
+  }
   // An enemy fires from the muzzles of its own guns, too. Its harm stays the same for every type: that part is balance, not physics
   function foeShot(e) {
     const g = e.guns, q = g.length ? g[e.burst % g.length] : null, at = q ? q.at[e.burst % q.at.length] : null;
     if (at) { boreP.fromArray(at).applyQuaternion(e.q).add(e.p); boreV.copy(e.p).addScaledVector(e.f, 420).sub(boreP).normalize(); } else { boreP.copy(e.p); boreV.copy(e.f); }
-    bullet(boreP, boreV, e.v, 0, 0.016 - 0.009 * e.skill, 0, q); puff(boreP.x, boreP.y, boreP.z, e.v.x, e.v.y, e.v.z, 0.05, 0.9, 0.6, 9, 6, 2.6, 0.95);
+    bullet(boreP, boreV, e.v, 0, 0.016 - 0.009 * e.skill, 0, q); if (e.body) muzzle(e.body.group, at || [0, 0, -5], q ? q.mm / 20 : 1);
     if (e.burst % 3 === 0) { const d = e.p.distanceTo(me.p); if (d < 2500) FS.sound.shots(d, q ? q.mm : 20); }
   }
   function makeBody(name, enemy) {
@@ -714,9 +721,8 @@ void main() {
       }
       if (b.due > 1) b.due = 1;
       if (shots) {
-        const big = q.mm / 20; puff(boreP.x, boreP.y, boreP.z, me.v.x, me.v.y, me.v.z, 0.045, 0.3 + 0.55 * big, 0.6, 9, 6.5, 3, 0.95);                 // flash and a little smoke at the muzzle
+        const big = q.mm / 20; muzzle(me.body, q.at[b.turn], big);                 // flash and a little smoke at the muzzle
         if (++shotN % 2 === 0) puff(boreP.x, boreP.y, boreP.z, me.v.x * 0.8, me.v.y * 0.8, me.v.z * 0.8, 0.5, 0.35 * big, 1.8 * big, 0.72, 0.71, 0.69, 0.3);
-        if (me.heat > 0.6) puff(boreP.x, boreP.y, boreP.z, me.v.x, me.v.y, me.v.z, 0.05, 0.5, 0.4, 5, 2 * me.heat, 0.4, 0.8 * me.heat);
       }
       FS.sound.gun(q.mm, q.rate, b.spin);
     }
@@ -825,7 +831,7 @@ void main() {
   function palUp(s, place) {
     let e = pals.find(q => !q.alive && !q.show); if (!e) { if (pals.length >= 2) return; pals.push(e = blankFoe()); }
     const pool = ['f16', 'fa18', 'gripen', 'typhoon', 'f15'].filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port, w = Math.random() < 0.5 ? 1 : -1; if (e.body) e.body.group.visible = false;
-    e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8;
+    e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
     e.p.set(a.x - a.fx * a.L * 0.38 * w, a.y + 4, a.z - a.fz * a.L * 0.38 * w); if (place) { e.p.x += a.rx * 14 + a.fx * 45 * w; e.p.z += a.rz * 14 + a.fz * 45 * w; } e.called = place !== undefined; e.f.set(a.fx * w, 0.04, a.fz * w).normalize(); e.u.set(0, 1, 0); e.sp = 90; e.v.copy(e.f).multiplyScalar(90); e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.pull = 1; e.rollIn = 0; e.home = s; e.q = e.q || new THREE.Quaternion();
     events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
   }
@@ -839,7 +845,7 @@ void main() {
       if (e.age < 7) e.want.copy(e.f).setY(0.22);
       else if (palSay.away) { e.want.subVectors(e.p, me.p).setY(0).normalize(); if (e.want.lengthSq() < 0.5) e.want.copy(e.f); e.want.y = 0.12; want = 300; }           // breaks off and leaves
       else if (e.prey) { const d = e.p.distanceTo(e.prey.p); e.want.copy(e.prey.p).addScaledVector(e.prey.v, d / 900).sub(e.p); want = d > 900 ? 285 : clamp(e.prey.sp * 1.03, 130, 280);
-        const aim = e.want.clone().normalize().dot(e.f); e.gun -= dt; if (d < 950 && aim > 0.985 && e.gun <= 0) { e.gun = 0.07; e.burst = (e.burst || 0) + 1; boreP.copy(e.p).addScaledVector(e.f, 7); boreV.copy(e.want).normalize(); bullet(boreP, boreV, e.v, 3, 0.01, 0.9, null); if (e.burst % 3 === 0) FS.sound.shots(e.p.distanceTo(me.p), 20); if (Math.random() < 0.02) { const q = e.prey; events.push([`${q.name} shot down`, `by your wingman, ${e.name}`]); e.prey = null; down(q); } } }
+        const aim = e.want.clone().normalize().dot(e.f); e.gun -= dt; if (d < 950 && aim > 0.985 && e.gun <= 0) { e.gun = 0.07; e.burst = (e.burst || 0) + 1; { const g = FS.arms.parts((FS.arms.PLANES[e.key] || {}).gun)[0], at = g ? g.at[e.burst % g.at.length] : [0, 0, -6]; boreP.fromArray(at).applyQuaternion(e.q).add(e.p); muzzle(e.body.group, at, g ? g.mm / 20 : 1); } boreV.copy(e.want).normalize(); bullet(boreP, boreV, e.v, 3, 0.01, 0.9, null); if (e.burst % 3 === 0) FS.sound.shots(e.p.distanceTo(me.p), 20); if (Math.random() < 0.02) { const q = e.prey; events.push([`${q.name} shot down`, `by your wingman, ${e.name}`]); e.prey = null; down(q); } } }
       else { a1.set(i ? -75 : 75, 12, 90).applyQuaternion(me.q); if (me.v.lengthSq() < 2500) a1.set(Math.cos(clock * 0.09 + i * 3) * 2600, 900, Math.sin(clock * 0.09 + i * 3) * 2600); e.want.copy(me.p).add(a1).addScaledVector(me.v, 2.2).sub(e.p); want = clamp(me.v.length() + (e.want.dot(e.f) - me.v.length() * 2.2) * 0.12, 110, 290); }
       e.want.normalize(); world.ground(e.p.x + e.f.x * e.sp * 3, e.p.z + e.f.z * e.sp * 3, gnd); if (e.age > 5 && e.p.y + e.f.y * e.sp * 3 < gnd.h + 220) { e.want.y = Math.max(e.want.y, 0.45); e.want.normalize(); }
       const most = 6.5 * G / e.sp * dt, ang = Math.acos(clamp(e.want.dot(e.f), -1, 1)), k = ang > 1e-4 ? Math.min(1, most / ang) : 1; a2.copy(e.f); e.f.lerp(e.want, k).normalize(); a3.subVectors(e.f, a2).divideScalar(Math.max(dt, 1e-3)).multiplyScalar(e.sp / G); a3.y += 1;
@@ -960,7 +966,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
     // S = the plane's real state (not the shown one); input = {gun, missile, flare}
     update(dt, S, input, running) {
-      clock += dt; tick++;
+      clock += dt; tick++; for (const g of glares) if (g.t > 0 && (g.t -= dt) <= 0) g.s.visible = false;
       me.p.set(S.p.x, S.p.y, S.p.z); me.v.set(S.v.x, S.v.y, S.v.z); me.alive = !S.crashed;
       me.f.set(0, 0, -1).applyQuaternion(qt.set(S.q.x, S.q.y, S.q.z, S.q.w)); me.q.copy(qt); me.w.set(S.w.x, S.w.y, S.w.z); let end = null;
       hitT -= dt;
@@ -1014,7 +1020,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       return me.alive ? end : null;
     },
     // the plane the player sits in, as cells (damage.js)
-    use(rig, racks) { arms = racks || null; me.rig = rig; me.reach = rig ? rig.dim.length() * 0.52 : 6; },
+    use(rig, racks, group) { me.body = group || null; arms = racks || null; me.rig = rig; me.reach = rig ? rig.dim.length() * 0.52 : 6; },
     // for missions: n fighters, how = 'hunt' | 'pass'
     // n hunters into places that are free, for the missions of free flight
     hunters(n) { let up = 0; for (let i = 0; i < Math.max(slots, 4) && up < n; i++) { const e = enemies[i]; if (!e || !e.alive && !e.show) { spawn(i, n, 'hunt'); up++; } } return up; },
@@ -1041,7 +1047,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (dt > 0 && S.spec.jet !== false && !S.onGround) {
         const B = S.spec.B, m = S.mach || 0; qt.set(S.q.x, S.q.y, S.q.z, S.q.w);
         if (S.p.y > 7500 && S.eng > 0.3 && S.spec.jet && (trailT -= S.tas * dt) <= 0) { trailT = Math.max(14, S.tas * 0.05) / RICH; for (const x of [-0.12, 0.12]) { a4.set(x * B, 0, B * 0.6).applyQuaternion(qt); puff(S.p.x + a4.x, S.p.y + a4.y, S.p.z + a4.z, 0, 0, 0, 15, 2.2, 15, 0.95, 0.96, 0.98, 0.5 * clamp((S.p.y - 7500) / 1200, 0, 1)); } }       // contrails up high
-        if (m > 0.955 && m < 1.05 && S.p.y < 7000) for (let k = 0; k < 9 * RICH; k++) { const a = Math.random() * 6.283, r = B * rnd(0.12, 0.42); a4.set(Math.cos(a) * r, Math.sin(a) * r * 0.75, B * rnd(0.08, 0.2) + r * 0.35).applyQuaternion(qt); puff(S.p.x + a4.x, S.p.y + a4.y, S.p.z + a4.z, S.v.x, S.v.y, S.v.z, 0.09, B * 0.14, B * 0.1, 0.94, 0.96, 1, 0.3); }          // the cloud of the sound barrier
+        // the cloud of the sound barrier: only for a moment while the plane goes through it, and again only after it was clearly slower
+        if (m < 0.92) machNew = true; if (machNew && m > 0.98 && m < 1.1) { machNew = false; machT = 0.7; } machT -= dt;
+        if (machT > 0 && S.p.y < 7000) for (let k = 0; k < 9 * RICH; k++) { const a = Math.random() * 6.283, r = B * rnd(0.12, 0.42); a4.set(Math.cos(a) * r, Math.sin(a) * r * 0.75, B * rnd(0.08, 0.2) + r * 0.35).applyQuaternion(qt); puff(S.p.x + a4.x - S.v.x * dt, S.p.y + a4.y - S.v.y * dt, S.p.z + a4.z - S.v.z * dt, S.v.x, S.v.y, S.v.z, 0.09, B * 0.14, B * 0.1, 0.94, 0.96, 1, 0.3 * Math.min(1, machT * 3)); }
         if (m >= 1 && machWas < 1 && machWas > 0.9) { puff(S.p.x, S.p.y, S.p.z, S.v.x, S.v.y, S.v.z, 0.5, B, B * 9, 0.95, 0.97, 1, -0.5); shake = Math.max(shake, 0.02); } machWas = m;
         if (S.agl < 24 && S.tas > 65) { world.ground(S.p.x, S.p.z, gndB); const w = gndB.water, s = 1 - S.agl / 30, c = w ? 0.9 : 0.38; for (let k = 0; k < 3 * RICH; k++) puff(S.p.x + rnd(-0.4, 0.4) * B, gndB.h + 0.5, S.p.z + rnd(-0.4, 0.4) * B, S.v.x * 0.15 + rnd(-6, 6), rnd(2, w ? 11 : 6), S.v.z * 0.15 + rnd(-6, 6), rnd(1, 2.4), 1.5, w ? 6 : 9, c, c * (w ? 1.02 : 0.9), c * (w ? 1.05 : 0.76), 0.4 * s); }       // spray off the water, dust off the land
       }

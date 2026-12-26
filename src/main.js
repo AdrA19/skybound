@@ -148,7 +148,7 @@
     cur = F.create(world, o); prev = F.create(world, o); S = F.create(world, o);
     plane = craft(o.type); if (FS.craft.livery) FS.craft.livery(plane, cfg.paint[o.type]);
     if (!plane.rig) plane.rig = FS.damage.rig(plane.group, plane.rigInfo());
-    plane.rig.repair(); FS.combat.use(plane.rig, plane.arms); if (!respawn) FS.damage.clear();
+    plane.rig.repair(); FS.combat.use(plane.rig, plane.arms, plane.group); if (!respawn) FS.damage.clear();
     for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
     if (respawn) FS.combat.heal();
     else FS.combat.reset({ kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner && !cur.spec.bomber });
@@ -412,7 +412,7 @@
   // way: the runway you are lined up with, for the frames along the approach
   const down = { way: null, hand: 0, rolled: false, lift: 0 };
   function easeDown(dt) {
-    const c = cur, K = c.spec; input.ease = cfg.ease; down.way = null; const old = down.lift; down.lift *= Math.exp(-dt * 2); if (!cfg.ease || auto || c.crashed || c.hov > 0.05 || input.vtol) return;
+    const c = cur, K = c.spec; input.ease = cfg.ease; down.way = null; down.easy = false; const old = down.lift; down.lift *= Math.exp(-dt * 2); if (!cfg.ease || auto || c.crashed || c.hov > 0.05 || input.vtol) return;
     if (axis('ArrowUp', 'ArrowDown')) down.hand = 4; else down.hand -= dt;
     if (down.rolled && (c.onGround || c.airT < 1.5)) { input.a = 0; if (!c.onGround) input.e = Math.min(input.e, 0); }        // wheels first: no banking after the touch, also in a hop
     if (c.wire && !down.wired) { down.wired = true; down.rolled = true; note('Caught a wire', 'Throttle comes back by itself', 3); FS.sound.crunch(); } else if (!c.wire) down.wired = false;
@@ -429,13 +429,16 @@
       }
     }
     FS.hook = !!(best && best.a.ship && best.gap < 5000) || c.wire > 0;
-    if (!best) return; const w = best, over = c.p.y - w.a.y; if (c.gearPos < 0.5 && K.RETRACT && over > 330) { down.way = w; return; } down.way = w;
+    if (!best) return; const w = best, over = c.p.y - w.a.y; down.way = w;
+    // Fast, just fired, wheels pulled up by hand or an enemy base: the player only flies past, the throttle stays theirs
+    if (fireGun || fireMissile) down.shot = 8; else down.shot = (down.shot || 0) - dt;
+    if (c.gearPos < 0.5 && (c.ias > K.VFINAL * 1.9 || down.shot > 0 || input.gear < 0 || world.baseOf(w.a) === 'enemy' && !FS.ground.isDown(w.a.id))) return;
     if (input.thr > 0.8 && down.hand > 0) return;               // the player climbs away
     if (over < 700) { const path = Math.asin(clamp(c.v.y / Math.max(20, c.tas), -1, 1)); down.lift = old + (clamp(c.pitch / DEG - path, 0, 0.26) - old) * (1 - Math.exp(-dt * 1.5)); }
     if (over < 330 && c.ias < K.Vfe * 0.93 && w.gap < 6000) input.flap = Math.max(input.flap, K.FLAP_FINAL);
     if (down.hand > 0 || w.gap > 6500 || over > 420) return;
     const flare = !w.a.ship && over < K.GEAR_H + 9 && w.gap < 500, goal = K.VFINAL * (1.06 + 0.35 * clamp((w.gap - 2500) / 4000, 0, 1)), rate = (c.ias - (down.was ?? c.ias)) / Math.max(dt, 1e-3); down.was = c.ias;
-    input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
+    down.easy = true; input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
   }
   // A row of frames down the 3 degree path to the runway you are lined up with: fly through them
   // Whose runway it is: over every field and carrier in sight
@@ -489,7 +492,7 @@
     input.brake = holdBrake || keys.has('Space') ? 1 : 0;
     // Held: the throttle keys now set how hard it pushes back. It starts at the power that was set, at least half
     { const held = keys.has('ShiftLeft'); if (held && !input.rev) input.revK = Math.max(0.5, input.thr); input.rev = held; if (held) input.revK = clamp(input.revK + lever, 0, 1); }       // the levers come back first; in the air they return to where they were
-    if (input.rev) { if (thrWas === null && !cur.onGround) thrWas = input.thr; input.thr = Math.max(0, input.thr - 2.5 * dt); } else if (thrWas !== null) { if (!cur.onGround && input.thr < 0.05) input.thr = thrWas; thrWas = null; }
+    if (input.rev) { if (thrWas === null && !cur.onGround) thrWas = input.thr; input.thr = Math.max(0, input.thr - 2.5 * dt); } else if (thrWas !== null) { if (!cur.onGround) input.thr = thrWas; thrWas = null; }
     if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
       const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
       input.vf = on ? clamp((C.hand ? 0 : axis('KeyW', 'KeyS')) - pad.y, -1, 1) : 0; input.vs = on ? clamp(bank + pad.x, -1, 1) : 0; input.vy = on ? clamp(axis('ArrowUp', 'ArrowDown') + pad.up, -1, 1) : 0;
@@ -1020,7 +1023,7 @@
     put(ui.target, `${target.name}, ${km(dist)} km ${arrow}, runway ${two(target.numA)}/${two(target.numB)}, ${sideOf(target)[0].toLowerCase()}`);
     put(ui.mark, `${target.name} ${km(dist)} km`);
     const back = input.rev ? input.revK : 0; ui.thr.style.transform = `scaleX(${(input.rev ? back : input.thr).toFixed(2)})`; ui.thrBox.className = input.rev ? 'rev' : '';
-    put(ui.thrN, input.rev ? 'reverse' : 'throttle'); put(ui.thrT, Math.round((input.rev ? back : input.thr) * 100) + '%');
+    put(ui.thrN, input.rev ? 'reverse' : down.easy ? 'landing help' : 'throttle'); put(ui.thrT, Math.round((input.rev ? back : input.thr) * 100) + '%');
     // Red line: the power this plane needs to get off this runway
     if (S.onGround && S.spec.VR) { if ((goT -= 1) <= 0) { goT = 60; const a = world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)); ui.thrGo.style.left = `${Math.round((a && a.ship ? 1 : F.takeOffPower(S.spec, a ? a.L : 1500)) * 100)}%`; } } else goT = 0;
     ui.thrGo.hidden = !S.onGround || input.rev;

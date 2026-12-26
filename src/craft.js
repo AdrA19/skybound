@@ -654,12 +654,18 @@ void main() {
 
   // ---------- lights ----------
   let glowTex = null, bulbs = null;
-  function lamp(to, hex, at, size) {                                            // a bulb and the glow around it
+  function glowOf() {
     if (!glowTex) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
       r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, 'rgba(255,255,255,.55)'); r.addColorStop(0.5, 'rgba(255,255,255,.1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
       glowTex = new THREE.CanvasTexture(cv); bulbs = new THREE.SphereGeometry(1, 10, 7);
     }
+    return glowTex;
+  }
+  // The flash of a gun: part of the plane, so it cannot lag behind or run ahead of it
+  function flare(to) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowOf(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.material.color.setRGB(7, 4.8, 2); s.renderOrder = 7; s.visible = false; to.add(s); return s; }
+  function lamp(to, hex, at, size) {                                            // a bulb and the glow around it
+    glowOf();
     const n = node(to, at), b = new THREE.Mesh(bulbs, new THREE.MeshBasicMaterial({ color: hex })); b.scale.setScalar(size); n.add(b);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: hex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(size * 16); s.renderOrder = 6; n.add(s);
     n.userData.glow = s;
@@ -1199,5 +1205,5 @@ void main() {
     P.group.removeFromParent(); P.group.traverse(o => { if (o.isMesh && !keep.has(o.geometry)) o.geometry.dispose(); });
   }
 
-  FS.craft = { D, wingTops, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  FS.craft = { D, wingTops, flare, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();

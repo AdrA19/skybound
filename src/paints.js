@@ -12,7 +12,7 @@
   add('f16', 'Thunderbirds', '#F2F3F1', '#1C3F94', '#C4161C', '#C4161C', { tip: 3.7, band: [0.18, 0.12, 1.1], tail: 2.3, nose: -7.2 });
   add('a10', 'Shark mouth, Flying Tigers', '#6B757A', '#8A9499', '#6B757A', '#14181A', { mouth: [-7.35, -4.8, -0.3, 0.44], eye: [-5.95, 0.42, 0.17], tail: 2.35 });
   add('a10', 'Shark mouth, green camouflage', '#58663F', '#7C8674', '#2F3B2A', '#14181A', { kind: 'camo', mouth: [-7.35, -4.8, -0.3, 0.44], eye: [-5.95, 0.42, 0.17] });
-  add('f4', 'Shark mouth, Vietnam', '#6F7A4C', '#C9CBC2', '#8D6B45', '#14181A', { kind: 'camo', mouth: [-8.7, -6.0, -0.5, 0.34], eye: [-7.3, 0.12, 0.15] });
+  add('f4', 'Shark mouth, Vietnam', '#6F7A4C', '#C9CBC2', '#8D6B45', '#14181A', { kind: 'camo', nose: -8.15, mouth: [-8.1, -6.35, -0.8, 0.2], eye: [-7.3, -0.27, 0.12] });
   add('f14', 'Black tails, yellow stripe', '#A9B0B3', '#C6CBCD', '#E3B51E', '#101214', { tail: 0.95, band: [0.1, 0.06, 1.3] });
   add('f15', 'Desert aggressor', '#C7A878', '#C9CCC6', '#7A5B3C', '#7A5B3C', { kind: 'camo' });
   add('f15', 'Tiger stripes', '#C58A1E', '#D9C9A0', '#C58A1E', '#15110C', { kind: 'tiger' });
