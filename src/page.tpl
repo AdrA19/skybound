@@ -314,7 +314,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
       <label>Play <select id="songs"><option value="game">The game's songs</option><option value="mine">My playlist</option><option value="both">Both</option></select></label></div>
     <h2>My playlist</h2><p id="songNote" role="status">Add .mp3, .m4a or .mp4 files. They stay on this computer.</p>
-    <div class="row"><button class="alt" id="songAdd">Add songs</button><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
+    <div class="row"><button class="alt" id="songAdd">Add songs</button><label class="check"><input type="checkbox" id="songLoop"> Repeat song</label><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
     <ol id="songList"></ol>
     <p id="credit" hidden></p>
   </div>

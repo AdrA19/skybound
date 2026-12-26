@@ -244,7 +244,7 @@
   // ---------- music: calm songs while flying, fast ones in a fight, faded into each other ----------
   const songs = LIST.songs.map((s, i) => ({ title: s.title, mood: s.mood, id: 'song-' + i, el: null, vol: 0 }));
   // The player's own songs: files of theirs, kept by the browser (IndexedDB) so that they are still there next time. Nothing leaves the computer
-  let choice = 'game', base = null, changed = () => {};                 // choice: 'game' | 'mine' | 'both'
+  let again = false, choice = 'game', base = null, changed = () => {};                 // choice: 'game' | 'mine' | 'both'
   const mine = [], TYPE = { m4a: 'audio/mp4', mp4: 'video/mp4', mp3: 'audio/mpeg' }, endOf = name => (/\.([a-z0-9]+)$/i.exec(name || '') || ['', ''])[1].toLowerCase();
   const entry = (title, file, key) => ({ title, file, key, mood: 'mine', el: null, vol: 0, bad: false });
   const open = () => new Promise((done, no) => { if (base) return done(base); if (typeof indexedDB === 'undefined') return no(new Error('no store')); const r = indexedDB.open('flight-sim-songs', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'key', autoIncrement: true }); r.onsuccess = () => done(base = r.result); r.onerror = () => no(r.error); });
@@ -258,7 +258,7 @@
     if (!s) return;
     if (!s.el) {
       s.el = new Audio(s.url = URL.createObjectURL(s.file || new Blob([bytes(s.id)], { type: 'audio/mpeg' })));
-      s.el.addEventListener('ended', () => { if (now === s) FS.music.next(); });
+      s.el.addEventListener('ended', () => { if (now !== s) return; if (again && s.file) { s.el.currentTime = 0; s.el.play().catch(() => {}); } else FS.music.next(); });
       s.el.addEventListener('error', () => { if (s.file) { s.bad = true; s.el = null; changed(); if (now === s) { now = null; const n = pickNext('calm'); if (n) play(n); } } else if (now === s && ++broken < songs.length) FS.music.next(); });
     }
     now = s; last[s.mood] = last.any = s;
@@ -292,6 +292,7 @@
     },
     remove(s) { const i = mine.indexOf(s); if (i < 0) return; mine.splice(i, 1); const was = now === s; if (s.el) { s.el.pause(); URL.revokeObjectURL(s.url); } if (was) { now = null; if (on) play(pickNext('calm')); } if (s.key !== null) work('readwrite', o => o.delete(s.key)).catch(() => {}); changed(); },
     start(s) { if (music > 0) { on = true; if (now !== s) play(s); else s.el.play().catch(() => {}); } },
+    set repeat(v) { again = v; },                            // the song of the playlist that plays starts over instead of making way for the next
     choose(c) { if (choice === c) return; choice = c; if (on && now && !pool(now.mood === 'mine' ? 'calm' : now.mood).includes(now)) play(pickNext('calm')); },
     volume(v) { music = v; if (v <= 0) { on = false; for (const s of all()) if (s.el) s.el.pause(); } },
     hush(yes) { if (now && now.el) { if (yes) now.el.pause(); else if (on) now.el.play().catch(() => { on = false; }); } },
