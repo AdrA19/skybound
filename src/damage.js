@@ -269,7 +269,7 @@
         for (const [p, b] of got[i]) { const q = new THREE.BufferGeometry(); for (const n in p.g.attributes) q.setAttribute(n, p.g.attributes[n]); q.setIndex(b); for (const mat of p.mesh.material.transparent ? [p.mesh.material] : [p.mesh.material, inside || p.mesh.material]) { const m = new THREE.Mesh(q, mat); m.position.copy(p.mesh.position); m.quaternion.copy(p.mesh.quaternion); m.scale.copy(p.mesh.scale); m.frustumCulled = false; m.castShadow = mat !== inside; body.add(m); } }
         const at = v2.copy(c).applyQuaternion(group.quaternion), arm = v3.copy(w || v1.set(0, 0, 0)).applyQuaternion(group.quaternion).cross(at);
         scene.add(g);
-        pieces.push({ g, p: new V3(group.position.x + FS.origin.x + at.x, group.position.y + at.y, group.position.z + FS.origin.z + at.z), v: new V3(v.x + arm.x + rnd(-1, 1) * spread, v.y + arm.y + rnd(-0.3, 1) * spread, v.z + arm.z + rnd(-1, 1) * spread), q: group.quaternion.clone(), axis: new V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), spin: rnd(1, 4) * (big ? 1 : 3), r: Math.max(0.15, r * 0.35), life: big ? 24 : 5, light: big ? 0.0035 : 0.02, smoke: big && l.length > 14 ? 0 : 1e9, geo: g });
+        pieces.push({ g, c: c.clone(), p: new V3(group.position.x + FS.origin.x + at.x, group.position.y + at.y, group.position.z + FS.origin.z + at.z), v: new V3(v.x + arm.x + rnd(-1, 1) * spread, v.y + arm.y + rnd(-0.3, 1) * spread, v.z + arm.z + rnd(-1, 1) * spread), q: group.quaternion.clone(), axis: new V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), spin: rnd(1, 4) * (big ? 1 : 3), r: Math.max(0.15, r * 0.35), life: big ? 24 : 5, light: big ? 0.0035 : 0.02, smoke: big && l.length > 14 ? 0 : 1e9, geo: g });
       });
     }
     return R;

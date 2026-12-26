@@ -368,7 +368,15 @@ void main() {
   // which models show a unit: [model, turns with 'aim' | 'spin' | nothing]
   const LOOK = { gun: [['gun', 'aim']], short: [['carrier'], ['turret', 'aim']], long: [['launcher', 'aim']], radar: [['radar'], ['dish', 'spin']], van: [['van']], truck: [['truck']], tank: [['armour']], bunker: [['bunker']], fuel: [['fuel']], shelter: [], hq: [], tanks: [], parked: [['parked']] };
   function models(M, WALL) {
-    const man = (g, k) => { g.color('#2B3138').box(k - 0.09, 0, -0.17, k + 0.09, 0.45, -0.03).box(k / 2 - 0.09, 0.42, -0.17, k / 2 + 0.09, 0.88, -0.03).box(-k - 0.09, 0, 0.03, -k + 0.09, 0.45, 0.17).box(-k / 2 - 0.09, 0.42, 0.03, -k / 2 + 0.09, 0.88, 0.17); g.color('#FFFFFF').box(-0.13, 0.86, -0.22, 0.13, 1.42, 0.22); g.color('#3A4148').box(-k * 0.8 - 0.06, 0.82, -0.32, -k * 0.8 + 0.08, 1.38, -0.22).box(k * 0.8 - 0.06, 0.82, 0.22, k * 0.8 + 0.08, 1.38, 0.32); g.color('#C79B78').box(-0.1, 1.44, -0.1, 0.12, 1.7, 0.1); g.color('#D8D2C2').box(-0.14, 1.66, -0.13, 0.17, 1.8, 0.13); };
+    // k: how far the legs are apart in the step
+    const man = (g, k) => {
+      const J = '#33404D', SKIN = '#C89A78', BOOT = '#1E1D1C';
+      for (const [s, z] of [[1, -0.1], [-1, 0.1]]) { const f = k * s, kn = f * 0.55 + (f > 0 ? 0.07 : 0.02), lift = f < 0 ? 0.07 : 0; g.color(J).bar([0, 0.92, z], [kn, 0.5, z], 0.17, 0.14).bar([kn, 0.5, z], [f, 0.1 + lift, z], 0.14, 0.1); g.color(BOOT).box(f - 0.07, lift, z - 0.055, f + 0.2, 0.11 + lift, z + 0.055); }
+      g.color(J).cyl(0, 0, 0.165, 0.86, 0.185, 1.02, 10); g.color('#FFFFFF').cyl(0, 0, 0.185, 1.0, 0.215, 1.34, 10).cyl(0, 0, 0.215, 1.34, 0.09, 1.49, 10); g.color('#B9BDB8').cyl(0, 0, 0.205, 1.1, 0.21, 1.16, 10);
+      for (const [s, z] of [[-1, -0.25], [1, 0.25]]) { const f = k * s * 0.8; g.color(J).bar([0, 1.4, z * 0.92], [f * 0.45, 1.12, z * 1.08], 0.12, 0.1).bar([f * 0.45, 1.12, z * 1.08], [f * 0.8 + 0.12, 0.9, z], 0.095, 0.075); g.color(SKIN).box(f * 0.8 + 0.09, 0.82, z - 0.04, f * 0.8 + 0.19, 0.91, z + 0.04); }
+      head(g, 0, 1.49, 0);
+    };
+    const head = (g, x, y, z) => { g.color('#C89A78').cyl(x, z, 0.055, y - 0.05, 0.055, y + 0.05, 8).cyl(x + 0.01, z, 0.07, y + 0.03, 0.105, y + 0.12, 10).cyl(x + 0.01, z, 0.105, y + 0.12, 0.1, y + 0.2, 10); g.color('#E9E6DC').cyl(x, z, 0.135, y + 0.19, 0.12, y + 0.27, 12).cyl(x, z, 0.12, y + 0.27, 0.03, y + 0.33, 12); g.box(x + 0.08, y + 0.19, z - 0.09, x + 0.2, y + 0.205, z + 0.09); g.color('#23272A').box(x + 0.085, y + 0.12, z - 0.075, x + 0.115, y + 0.155, z + 0.075); };
     const OLIVE = '#5C6142', DARK = '#3C4030', wheels = (g, l, w, n) => { g.color('#1B1B1A'); for (let k = 0; k < n; k++) { const x = -l / 2 + l * (k + 0.5) / n; g.box(x - 0.5, 0, -w / 2, x + 0.5, 1, w / 2); } };
     return {
       rotor: [48, g => { for (let k = 0; k < 3; k++) { const a = k * 2.0944, c = Math.cos(a), s = Math.sin(a), at = (r, o) => [c * r - s * o, s * r + c * o, 3.6]; g.color('#E2E4E3'); const p = [at(1, -0.6), at(8, -1.7), at(38, -0.3), at(38, 0.15), at(8, 0.9), at(1, 0.6)]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#C9CCCB').box(-1.1, -1.1, 3, 1.1, 1.1, 4.8); }],
@@ -380,7 +388,8 @@ void main() {
       gun: [90, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
       // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
       manA: [8, g => { man(g, 0.28); }], manB: [8, g => { man(g, -0.28); }],
-      manC: [8, g => { g.color('#2B3138').box(-0.32, 0, -0.17, 0.12, 0.28, -0.03).box(-0.1, 0, 0.03, 0.26, 0.5, 0.17); g.color('#FFFFFF').box(-0.16, 0.45, -0.22, 0.14, 1.05, 0.22); g.color('#3A4148').box(0.05, 0.75, -0.3, 0.66, 0.87, -0.18).box(0.05, 0.75, 0.18, 0.66, 0.87, 0.3); g.color('#C79B78').box(-0.1, 1.07, -0.1, 0.12, 1.32, 0.1); g.color('#D8D2C2').box(-0.14, 1.28, -0.13, 0.17, 1.42, 0.13); g.color('#8E9498').box(0.62, 0.74, -0.1, 0.86, 0.86, 0.02); }],
+      manC: [8, g => { const J = '#33404D'; g.color(J).bar([-0.05, 0.5, -0.1], [0.3, 0.42, -0.1], 0.17, 0.14).bar([0.3, 0.45, -0.1], [0.28, 0.08, -0.1], 0.14, 0.1).bar([-0.05, 0.5, 0.1], [0.12, 0.1, 0.1], 0.17, 0.14).bar([0.12, 0.09, 0.1], [-0.28, 0.07, 0.1], 0.13, 0.1); g.color('#1E1D1C').box(0.21, 0, -0.155, 0.46, 0.1, -0.045).box(-0.4, 0, 0.045, -0.26, 0.17, 0.155);
+        g.color('#FFFFFF').cyl(-0.05, 0, 0.18, 0.46, 0.21, 0.82, 10).cyl(-0.04, 0, 0.21, 0.82, 0.09, 0.97, 10); g.color(J).bar([-0.03, 0.88, -0.24], [0.28, 0.72, -0.2], 0.12, 0.1).bar([0.28, 0.72, -0.2], [0.56, 0.84, -0.08], 0.095, 0.075).bar([-0.03, 0.88, 0.24], [0.28, 0.68, 0.2], 0.12, 0.1).bar([0.28, 0.68, 0.2], [0.54, 0.8, 0.06], 0.095, 0.075); g.color('#C89A78').box(0.52, 0.78, -0.12, 0.62, 0.87, 0.1); g.color('#D8882A').bar([0.56, 0.83, 0], [0.86, 0.9, 0], 0.05, 0.03); head(g, -0.02, 0.98, 0); }],
       carrier: [50, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
       turret: [50, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
       launcher: [44, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
@@ -390,13 +399,29 @@ void main() {
       truck: [48, g => { wheels(g, 6.6, 2.5, 3); g.color('#6C6B4C').box(-3.8, 1, -1.25, 1.4, 3, 1.25); g.color(OLIVE).box(1.7, 0.8, -1.15, 3.8, 2.6, 1.15); g.color('#262C2E').box(3.8, 1.7, -0.95, 3.85, 2.4, 0.95); }],
       armour: [24, g => { g.color('#2B2C27').box(-3.3, 0.1, -1.7, 3.3, 1, 1.7); g.color('#565B3E').box(-3.4, 0.9, -1.6, 3.2, 1.6, 1.6); g.box(-1.5, 1.6, -1.1, 1.2, 2.4, 1.1); g.color('#3A3D2E').bar([1.1, 2.05, 0], [5.4, 2.2, 0], 0.22); }],
       shelter: [36, g => { g.color('#767B70').box(-14, 0, -22, 14, 8, 22); g.color('#5F6459').box(-14, 8, -17, 14, 12, 17); g.color('#23282B').box(14, 0, -15, 14.3, 7.4, 15); g.color('#C9A227').box(14.3, 7.4, -15.5, 14.5, 8, 15.5); }],
-      parked: [60, g => { g.color('#8A9198').box(-6.5, 1.5, -0.8, 5, 3, 0.8).box(5, 1.7, -0.5, 7.6, 2.6, 0.5); g.color('#7A8188').box(-4.6, 2, -5, 0.6, 2.25, 5).box(-7.4, 2.2, -2.6, -5, 2.4, 2.6); g.color('#6A7178').box(-7.2, 3, -0.15, -4.4, 5.6, 0.15); g.color('#20272B').box(1.6, 3, -0.5, 4, 3.7, 0.5).box(-0.6, 0, -1.6, 0.2, 1.5, -1.2).box(-0.6, 0, 1.2, 0.2, 1.5, 1.6).box(4.2, 0, -0.2, 4.8, 1.5, 0.2); }],
+      parked: [90, g => parkedJet(g)],
       bunker: [30, g => M.MAKE.bunker(g, 16, 11, 4.2, 0.3)],
       fuel: [40, g => M.MAKE.tank(g, 13, 13, 8.5, 0.9)],
       rubble: [96, g => { const h = FS.C.hash2f; for (let k = 0; k < 16; k++) { const x = h(k, 1, 9) - 0.5, z = h(k, 2, 9) - 0.5, s = 0.1 + 0.12 * h(k, 3, 9), y = (1 - 2.6 * (x * x + z * z)) * (0.3 + 0.7 * h(k, 4, 9)); g.color(['#7D766B', '#5E5850', '#4A4540', '#8C7D6D'][k % 4]).box(x - s, -0.4, z - s * 0.8, x + s, Math.max(0.12, y), z + s * 0.8); } g.color('#544E46').cyl(0, 0, 0.56, -0.3, 0.12, 0.5, 9, 0, true); }],
       junk: [0, g => { g.color('#FFFFFF').box(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5).poly([[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]], 0, 0, 9); }],
       felled: [64, g => { g.color('#4A3A2B').cyl(0, 0, 0.035, 0, 0.012, 0.95, 5); g.color('#FFFFFF').cyl(0, 0, 0.05, 0.2, 0.17, 0.42, 7).cyl(0, 0, 0.17, 0.42, 0.01, 1, 7); }],
     };
+  }
+  // A fighter on its wheels, x = nose, 15 m long: rounded body with canopy, intakes and exhaust, swept wing, tail, fin, legs, missiles under the wing
+  function parkedJet(g) {
+    const tube = (rows, col) => { for (let k = 0; k + 1 < rows.length; k++) { const n = 12, ring = ([x, w, b, t]) => { const a = []; for (let i = 0; i < n; i++) { const q = i / n * 6.2832, c = Math.cos(q), s = Math.sin(q), e = v => Math.sign(v) * Math.pow(Math.abs(v), 0.8); a.push([x, (t + b) / 2 + e(s) * (t - b) / 2, e(c) * w]); } return a; }, A = ring(rows[k]), B = ring(rows[k + 1]); g.color(typeof col === 'function' ? col(k) : col); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.poly([A[i], B[i], B[j], A[j]].reverse(), 0, 0, 0); } } };
+    const slab = (p, y0, y1, col) => { const up = p.map(([x, z]) => [x, y1, z]), lo = p.map(([x, z]) => [x, y0, z]), flip = p.reduce((a, [x, z], i) => { const [X, Z] = p[(i + 1) % p.length]; return a + x * Z - X * z; }, 0) > 0; g.color(col).poly(flip ? up.slice().reverse() : up, 0, 0, 0).poly(flip ? lo : lo.slice().reverse(), 0, 0, 0); for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length, q = [lo[i], lo[j], up[j], up[i]]; g.poly(flip ? q.reverse() : q, 0, 0, 0); } };
+    const G1 = '#8C959B', G2 = '#7B848A', G3 = '#5F676C';
+    tube([[7.8, 0.03, 2.28, 2.34], [6.9, 0.3, 2.02, 2.56], [5.6, 0.5, 1.84, 2.82], [4.2, 0.62, 1.76, 2.95], [2, 0.72, 1.7, 3.02], [-2, 0.78, 1.68, 3.0], [-5, 0.68, 1.74, 2.9], [-6.3, 0.52, 1.84, 2.74], [-7.1, 0.44, 1.9, 2.66]], k => k < 1 ? G3 : G1); tube([[-6.3, 0.5, 1.86, 2.72], [-7.5, 0.4, 1.94, 2.62]], '#3A3F42');
+    tube([[4.9, 0.05, 2.8, 2.86], [4.3, 0.33, 2.76, 3.32], [3.3, 0.4, 2.8, 3.62], [2.2, 0.36, 2.86, 3.5], [1, 0.12, 2.9, 3.08]], k => k < 3 ? '#26323A' : G1);
+    for (const s of [-1, 1]) {
+      tube([[2.6, 0.36, 1.62, 2.5], [1, 0.42, 1.55, 2.6], [-2.5, 0.36, 1.66, 2.6]].map(([x, w, b, t]) => [x, w, b, t]), G2);
+      slab([[2.4, s * 0.6], [-1.6, s * 4.9], [-2.9, s * 4.9], [-3.6, s * 0.6]], 2.28, 2.4, G1); slab([[-4.4, s * 0.5], [-6.5, s * 2.7], [-7.4, s * 2.7], [-7.1, s * 0.5]], 2.2, 2.3, G2);
+      g.color('#D9DBD6').bar([1.5, 2.34, s * 5.0], [-1.9, 2.34, s * 5.0], 0.15, 0.12).bar([1.2, 1.98, s * 2.7], [-2, 1.98, s * 2.7], 0.2, 0.2); slab([[-0.2, s * 2.68], [-0.2, s * 2.74], [-1.5, s * 2.74], [-1.5, s * 2.68]], 2.05, 2.3, G3);
+      g.color('#B9BDBE').bar([-0.9, 1.9, s * 0.62], [-1.1, 0.5, s * 1.15], 0.14, 0.1); g.color('#1B1B1B').cyl(-1.1, s * 1.2, 0.02, 0.02, 0.02, 0.03, 4).box(-1.42, 0.06, s * 1.2 - 0.11, -0.78, 0.7, s * 1.2 + 0.11).box(-1.3, 0, s * 1.2 - 0.11, -0.9, 0.76, s * 1.2 + 0.11);
+    }
+    { const f = [[-3.6, 2.9], [-5.9, 5.3], [-7, 5.3], [-6.9, 2.7]], a = f.map(([x, y]) => [x, y, 0.07]), b = f.map(([x, y]) => [x, y, -0.07]); g.color(G2).poly(a, 0, 0, 0).poly(a.slice().reverse(), 0, 0, 0).poly(b, 0, 0, 0).poly(b.slice().reverse(), 0, 0, 0); g.color('#A23A30').poly([[-5.4, 4.8, 0.08], [-5.9, 5.3, 0.08], [-7, 5.3, 0.08], [-6.98, 4.8, 0.08]].reverse(), 0, 0, 0).poly([[-5.4, 4.8, -0.08], [-5.9, 5.3, -0.08], [-7, 5.3, -0.08], [-6.98, 4.8, -0.08]], 0, 0, 0); }
+    g.color('#B9BDBE').bar([4.1, 1.8, 0], [4.3, 0.5, 0], 0.13, 0.09); g.color('#1B1B1B').box(4.05, 0.04, -0.09, 4.55, 0.54, 0.09).box(4.13, 0, -0.09, 4.47, 0.58, 0.09); g.color('#C9A227').box(4.0, 1.5, 0.1, 4.05, 1.8, 0.5);
   }
   function toGeometry(o) {
     const g = new THREE.BufferGeometry(), b = (n, a, s, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, s, norm));
@@ -409,7 +434,8 @@ void main() {
     const all = models(M, WALL); all.car[0] = all.lorry[0] = q.most; all.junk[0] = q.junk;
     for (const k in all) {
       const [cap, make] = all[k], g = new M.Shape(); g.far = 255; make(g);
-      const mesh = new THREE.InstancedMesh(toGeometry(g.out()), st.stuff, cap); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.receiveShadow = true;
+      const o = g.out(); if (/^(man|parked|truck|lorry|car|carrier|launcher|van|armour|gun|turret)/.test(k)) for (let i = 2; i < o.T.length; i += 3) o.T[i] = 9;       // 9: painted metal and cloth, no bricks or plaster
+      const mesh = new THREE.InstancedMesh(toGeometry(o), st.stuff, cap); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.receiveShadow = true;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.setColorAt(0, col.setRGB(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       st.group.add(mesh); st.movers[k] = { mesh, cap, n: 0, M: mesh.instanceMatrix.array, C: mesh.instanceColor.array };
     }
@@ -777,6 +803,7 @@ void main() {
       for (const u of s.units) for (const [name, how] of LOOK[u.k]) { if (!u.alive && how === 'spin') continue; const t = u.alive ? 1 : 0.09; put(m[name], u.p.x, u.alive ? u.y : u.y - 0.4, u.p.z, how === 'aim' ? u.aim : how === 'spin' ? clock * 1.5 : u.rot, 1, u.alive ? 1 : 0.75, 1, t, t, t); }
     }
     groundCrew(cam, dt, m);
+    for (const a of st.ports) if (a.ship && Math.abs(a.x - cam.x) < 5000 && Math.abs(a.z - cam.z) < 5000) { const h = Math.atan2(a.fz, a.fx); for (const [u, v, t] of [[95, -25, -0.9], [76, -25, -0.9], [57, -25, -0.9], [-22, -25, -0.9], [-58, 24, 0.9], [-77, 24, 0.9], [-96, 24, 0.9]]) put(m.parked, a.x + a.fx * u + a.rx * v, a.y + 0.05, a.z + a.fz * u + a.rz * v, h + t, 1, 1, 1, 1, 1, 1); }
     moveJunk(cam, dt);
     for (const k in m) { const e = m[k]; e.mesh.count = e.n; e.mesh.visible = e.n > 0; if (e.n) { flag(e.mesh.instanceMatrix, e.n * 16); flag(e.mesh.instanceColor, e.n * 3); } }
   }
@@ -823,6 +850,7 @@ void main() {
     newWar() { war = []; try { localStorage.removeItem(warKey()); } catch (e) { /* private mode */ } if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); }, get mates() { return st ? st.mates : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {
+      if (FS.flora) FS.flora.create(scene, world);
       const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
       st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), sitesDown: 0, around: [], mates: [], ports: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
         gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
@@ -846,6 +874,7 @@ void main() {
     },
 
     update(cam, S, dt, camera) {
+      if (FS.flora && st) FS.flora.update(cam, S, dt);
       if (!st) return;
       st.tick++; clock += dt; if (S && S.v) { st.vx = S.v.x; st.vz = S.v.z; }
       if (camera) uPix.value = 0.62 * 2 / (camera.projectionMatrix.elements[5] * ((FS.sky.U.uResY && FS.sky.U.uResY.value) || 1080));

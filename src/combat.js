@@ -75,10 +75,12 @@
   let pts = null, head = 0;
   const px = new Float64Array(PN * 3), pv = new Float32Array(PN * 3), pl = new Float32Array(PN), pL = new Float32Array(PN), ps = new Float32Array(PN), pg = new Float32Array(PN), pc = new Float32Array(PN * 3), pa = new Float32Array(PN);
   let gPos, gCol, gSize, gFx;                                 // gFx: a number of its own and, for fire, its age 0..1 (-1 = smoke, -2 = bare light)
-  function puff(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a) {
+  // sort: 0 smoke, fire, sparks; 1 light things that float with the air (snow, sand); 2 leaves and insects, which tumble
+  const pk = new Uint8Array(PN);
+  function puff(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a, sort) {
     const i = head, k = i * 3; head = (head + 1) % PN;
     px[k] = x; px[k + 1] = y; px[k + 2] = z; pv[k] = vx; pv[k + 1] = vy; pv[k + 2] = vz;
-    pl[i] = pL[i] = life; ps[i] = size; pg[i] = grow; pc[k] = r; pc[k + 1] = g; pc[k + 2] = b; pa[i] = a;
+    pl[i] = pL[i] = life; ps[i] = size; pg[i] = grow; pc[k] = r; pc[k + 1] = g; pc[k + 2] = b; pa[i] = a; pk[i] = sort || 0;
   }
   function makeParticles() {
     const g = new THREE.BufferGeometry();
@@ -156,7 +158,14 @@ void main() {
       if (pl[i] <= 0) { Z[i] = 0; continue; }
       pl[i] -= dt;
       const t = 1 - Math.max(0, pl[i]) / pL[i], drag = Math.exp(-1.6 * dt);
-      pv[k] *= drag; pv[k + 1] *= drag; pv[k + 2] *= drag; if (pc[k] >= 7.5 && ps[i] < 1.3) pv[k + 1] -= 14 * dt;             // sparks fall
+      // Air drags everything toward its own speed: the wind, with eddies that turn as they drift. Hot gas rises, sparks are heavy and bounce off the ground
+      const sort = pk[i], spark = pc[k] >= 7.5 && ps[i] < 1.3, W = FS.wind;
+      if (sort) { const c = 1 - Math.exp(-dt * (sort === 1 ? 1.4 : 2.2)), e = sort === 1 ? 1.6 : 2.4, q = i * 1.7 + clock * (sort === 1 ? 1.3 : 2.9); pv[k] += ((W ? W.x : 0) + Math.sin(q + px[k + 2] * 0.08) * e - pv[k]) * c; pv[k + 2] += ((W ? W.z : 0) + Math.cos(q * 0.83 + px[k] * 0.08) * e - pv[k + 2]) * c; pv[k + 1] += ((sort === 1 ? -1.3 : -0.8) + Math.sin(q * 1.31) * e * 0.4 - pv[k + 1]) * c; }
+      else {
+        const wind = spark || pL[i] < 0.5 || !W ? 0 : Math.min(1, t * 1.6); pv[k] = pv[k] * drag + (wind ? (W.x + Math.sin(px[k + 1] * 0.045 + clock * 0.9 + i) * 1.8) * (1 - drag) * wind : 0); pv[k + 2] = pv[k + 2] * drag + (wind ? (W.z + Math.cos(px[k + 1] * 0.052 + clock * 0.8 + i) * 1.8) * (1 - drag) * wind : 0); pv[k + 1] *= drag;
+        if (spark) pv[k + 1] -= 14 * dt; else if (pc[k] > 1 && pc[k] < 7.5 && pL[i] > 0.4) pv[k + 1] += 7 * dt;
+      }
+      if ((spark || sort) && (i + tick & 3) === 0 && px[k + 1] < 2600) { world.ground(px[k], px[k + 2], gnd); if (px[k + 1] < gnd.h + 0.03) { px[k + 1] = gnd.h + 0.03; if (gnd.water || sort) pl[i] = Math.min(pl[i], sort ? 0.8 : 0.03); if (spark) { pv[k + 1] = Math.abs(pv[k + 1]) * 0.42; pv[k] *= 0.6; pv[k + 2] *= 0.6; } else pv[k] = pv[k + 1] = pv[k + 2] = 0; } }
       px[k] += pv[k] * dt; px[k + 1] += pv[k + 1] * dt; px[k + 2] += pv[k + 2] * dt;
       P[k] = px[k] - ox; P[k + 1] = px[k + 1]; P[k + 2] = px[k + 2] - oz;
       const fire = pc[k] > 1 && pc[k] < 7.5; gFx.array[i * 2 + 1] = pa[i] < 0 ? -3 : pc[k] <= 1 ? -1 : fire ? t : -2;

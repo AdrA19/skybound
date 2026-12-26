@@ -283,6 +283,7 @@
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
+    if (mode === 'crashed') { if (e.button === 0 && back > 0) back = Math.min(back, 0.01); grab(); return; }
     if (hands()) {
       if (mode !== 'fly') return;
       e.preventDefault();
@@ -330,6 +331,7 @@
   let gunUp = true, before = 0; const gunIn = () => { const p = FS.combat.plan; return !!(p && p.gun); };
   const press = (b, down) => {
     if (spy.on) { if (b === 0 && down) spy.snap = true; return; }
+    if (mode === 'crashed' && b === 0) { if (down && back > 0) back = Math.min(back, 0.01); return; }          // a click goes on at once
     if (b === 0) { if (gunUp && gunIn()) { fireGun = down; if (!down) fireMissile = false; } else { fireMissile = down; before = FS.combat.missiles; if (!down) fireGun = false; } }
     if (b === 2 || b === 1) freeLook = down;
   };
@@ -368,6 +370,7 @@
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
     if (watching() && steered() && !freeLook && !keys.has('KeyB')) { FS.combat.steer(shotCam.m, e.movementX * 0.0016 * cfg.sens, e.movementY * 0.0016 * cfg.sens * (cfg.invert ? -1 : 1)); return; }
     if (watching()) { turnLook(e.movementX, e.movementY, 0.004); return; }
+    if (mode === 'crashed') { turnLook(e.movementX, e.movementY, 0.0035); return; }
     if (spy.on && mode === 'fly') { const k = spy.wide / innerHeight, h = S.hdg / DEG, a = e.movementX * k, b = -e.movementY * k; spy.x += a * Math.cos(h) + b * Math.sin(h); spy.z += a * Math.sin(h) - b * Math.cos(h); return; }
     if (hands() && mode === 'fly' && (freeLook || keys.has('KeyB'))) {      // look around while the plane keeps its course
       turnLook(e.movementX, e.movementY, 0.0035); return;
@@ -735,6 +738,7 @@
       if (Math.abs(camera.fov - 58) > 0.01) { camera.fov = 58; camera.near = 1; camera.updateProjectionMatrix(); }
       camSnap = true; return false;
     }
+    if (mode === 'crashed') return wreck.view(dt); wreck.h = undefined;
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     const cockpit = view === 1 && mode !== 'menu';
     if (mode === 'fly') { passTime(dt); const z = axis('Equal', 'Minus'); if (z) zoomBy(Math.exp(z * 1.6 * dt)); }
@@ -1263,6 +1267,19 @@
   addEventListener('resize', resize);
 
   // ---------- loop ----------
+  // After a crash the camera stays with the piece of the plane that holds the cockpit: it flies, tumbles and slides along, and the mouse looks around it.
+  // From the cockpit view it sits where the pilot sat, otherwise it circles the piece
+  const wreck = { part: null, at: new THREE.Vector3(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), far: 16,
+    on(broken) {
+      look.x = look.y = 0; this.part = null; this.far = 14 + S.spec.B * 0.35; this.q.set(S.q.x, S.q.y, S.q.z, S.q.w); this.at.set(S.p.x, S.p.y, S.p.z); let bd = 1e9; if (!broken) return;
+      for (const p of FS.damage.pieces) if (p.c && p.life > 1 && Math.hypot(p.p.x - S.p.x, p.p.y - S.p.y, p.p.z - S.p.z) < 80) { const d = p.c.distanceTo(plane.eye); if (d < bd) { bd = d; this.part = p; } } if (this.part) this.eye.copy(plane.eye).sub(this.part.c);
+    },
+    view(dt) {
+      const p = this.part, k = 1 - Math.exp(-dt * 3.5), seat = view === 1; if (p && FS.damage.pieces.includes(p)) { this.at.lerp(p.p, 1 - Math.exp(-dt * 14)); this.q.slerp(p.q, k); }
+      if (seat) { t1.copy(p ? this.eye : plane.eye); t1.y += 0.75; t1.z += 0.5; t1.applyQuaternion(this.q); cam.x = this.at.x + t1.x; cam.y = this.at.y + t1.y; cam.z = this.at.z + t1.z; camera.quaternion.copy(this.q).multiply(qLook.setFromEuler(eul.set(clamp(look.y, -1.4, 1.5), look.x, 0))); }
+      else { t2.set(0, 0, -1).applyQuaternion(this.q); const h = this.h === undefined ? this.h = Math.atan2(-t2.x, -t2.z) : this.h; camera.quaternion.setFromEuler(eul.set(clamp(-0.28 + look.y, -1.5, 1.5), h + look.x, 0)); t1.set(0, 0, this.far / Math.min(1.6, Math.max(0.3, zoom))).applyQuaternion(camera.quaternion); cam.x = this.at.x + t1.x; cam.y = this.at.y + 1 + t1.y; cam.z = this.at.z + t1.z; }
+      world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + (seat ? 0.7 : 1.4)); const fov = seat ? 72 : 58; if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 0.3) { camera.fov = fov; camera.near = 0.3; camera.updateProjectionMatrix(); } camSnap = true; return false;
+    } };
   function crashedNow() {
     mode = 'crashed'; keys.clear(); fireGun = fireMissile = false;
     const arcade = S.spec.arcade;
@@ -1272,8 +1289,9 @@
       plane.rig.shatter({ x: speedWas.x * 0.55, y: Math.abs(speedWas.y) * 0.25, z: speedWas.z * 0.55 }, null); FS.combat.crashAt(S.p, S.spec.M, Math.hypot(speedWas.x, speedWas.y, speedWas.z));
     }
     const failed = FS.missions.on; if (failed) FS.missions.failed();
-    back = !failed ? arcade ? 2.5 : 4 : 0; doneAt = 0; saveBook();
-    note(failed ? 'Mission failed' : 'Crashed', S.crashed + (back ? '. Back in the air in a moment.' : `. Press ${keyName('KeyR')} to try again.`), 1e9);
+    wreck.on(plane.rig.broken || FS.combat.armed || Math.hypot(speedWas.x, speedWas.y, speedWas.z) > 18);
+    back = !failed ? arcade ? 4 : 6 : 0; doneAt = 0; saveBook();
+    note(failed ? 'Mission failed' : 'Crashed', S.crashed + (back ? '. Click to fly on.' : `. Press ${keyName('KeyR')} to try again.`), 5);
   }
   // ---------- leaving the plane ----------
   let ejectT = 0; const alone = {};

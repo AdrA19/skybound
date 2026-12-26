@@ -326,7 +326,7 @@ varying vec3 vT;
 float fsPane = 0.0;                                          // 1 on window glass
 void fsMason(vec3 t, inout vec3 col, out float glow) {
   vec2 fw = max(vec2(length(vec2(dFdx(t.x), dFdy(t.x))), length(vec2(dFdx(t.y), dFdy(t.y)))), vec2(0.01));
-  float kind = floor(t.z + 0.5);
+  float kind = floor(t.z + 0.5); if (kind > 8.5) { glow = 0.0; return; }
   // Red paint means bricks and clay tiles, other paint plaster and slate
   bool red = col.r > col.b * 1.5;
   vec3 at = vec3(t.xy * 0.4, 7.0);
