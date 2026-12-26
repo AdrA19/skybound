@@ -340,7 +340,10 @@ void main() {
   const build = (...fns) => { const g = new FS.surfaces.Mesher(); for (const f of fns) f(g); return g.build(); };
   const shared = {};
   const once = (k, make) => shared[k] || (shared[k] = build(make));
+  // Block mode: everything with paint on it is turned into blocks; glass, flames, lamps and signs stay
+  let brick = 0.45; const solidMat = m => m === M.panel || m === M.parts || m === M.cabin || !!(m.map && 'livery' in m.userData) || !!m.userData.livery;
   function add(to, geo, mat, o) {
+    if (FS.block && solidMat(mat) && !mat.transparent && !(o && o.smooth)) geo = FS.surfaces.blocky(geo, brick);
     const m = new THREE.Mesh(geo, mat); o = o || {};
     if (o.at) m.position.fromArray(o.at);
     m.castShadow = o.cast !== false; m.receiveShadow = true;
@@ -687,6 +690,8 @@ void main() {
     return out;
   }
   // Second seat, metres behind and above the first
+  // Where the pilot's eye really is in models that do not say so; null: the canopy is a closed, painted part of the hull, nobody can be seen
+  const SEAT = { f4: null, mirage: null, sr71: null, beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
   const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
   function headShape(g, modern) {
@@ -726,9 +731,9 @@ void main() {
     else { g.color('#D9C48F').ball([0, -0.17, 0.03], 0.1, 0.045, 0.09, 14, 8); both(s => S.soft(g.color('#D9C23A'), s * 0.09 - 0.045, -0.45, -0.1, s * 0.09 + 0.045, -0.2, -0.02, 0.03)); }       // fur collar and life vest
     g.color('#A8ADAE').box(-0.028, -0.555, -0.115, 0.028, -0.51, -0.095);
   }
-  function crewOf(group, d, rear) {
-    const w = d.jets ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
-    for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, !!d.jets)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, !!d.jets)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
+  function crewOf(group, d, rear, name) {
+    const spec = FS.flight.SPECS[name], now = !!(d.jets || spec && spec[0].jet), w = now ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
+    for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, now)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, now)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
     for (const m of out) m.userData.loose = true; return out;
   }
   function realShape(name) {                                   // the table of this plane with the places taken from the model
@@ -748,7 +753,8 @@ void main() {
   // The same picture without a livery: wheels, legs and the inside of the cabin keep their own colours
   function plainOf(id, m, enemy) { const k = 'plain' + id; if (!M[k]) { M[k] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), 0.6); M[k].userData.livery = null; } return M[k]; }
   function realBody(name, enemy) {
-    const d = realShape(name), m = d.model, group = new THREE.Group(), p = { group, d, moving: [], flames: [], fans: [], real: true, name, hide: [] }, id = 'real' + name + (enemy ? '!' : '');
+    const d = realShape(name), m = d.model; brick = clamp((m.hi[2] - m.lo[2]) / 42, 0.22, 2);
+    const group = new THREE.Group(), p = { group, d, moving: [], flames: [], fans: [], real: true, name, hide: [] }, id = 'real' + name + (enemy ? '!' : '');
     const mat = M[id] || (M[id] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), d.skin === 'liner' ? 0.34 : 0.5));
     if (!enemy) {                                                // the cabin of an airliner reaches to the nose
       const e = d.eye, l = d.skin === 'liner'; p.cut = { lo: new THREE.Vector3(), hi: new THREE.Vector3(), box: l ? [[-3.6, -9, -99], [3.6, 9, e[2] + 1.8]] : (CUTS[name] || (q => q))([[-0.8, e[1] - 1.5, e[2] - 1.45], [0.8, e[1] + 0.8, e[2] + 1.3]]) };
@@ -764,7 +770,7 @@ void main() {
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
       if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
         const e = d.eye[2] + (d.skin === 'liner' ? 1.8 : 0.42), m = lit({ color: 0x14181a, side: THREE.BackSide }, 0.9, { lo: new THREE.Vector3(-99, -99, -99), hi: new THREE.Vector3(99, 99, e) });
-        p.back = add(group, q.geo, m, { at: q.at, cast: false }); p.back.receiveShadow = false; p.back.visible = false; p.back.userData.loose = true;
+        p.back = add(group, q.geo, m, { at: q.at, cast: false, smooth: true }); p.back.receiveShadow = false; p.back.visible = false; p.back.userData.loose = true;
       }
     }
     const k = d.skin === 'liner' ? (m.tip[0] > 25 ? 0.13 : 0.09) : 0.035, [x, y, z] = m.tip, high = d.high(0, d.eye[2] + 5.5);
@@ -772,7 +778,7 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
-    if (d.skin !== 'liner' && m.parts.some(q => q.k === 'glass')) p.crew = crewOf(group, d, REAR[name]);
+    if (d.skin !== 'liner' && SEAT[name] !== null && m.parts.some(q => q.k === 'glass')) p.crew = crewOf(group, SEAT[name] ? { eye: SEAT[name], jets: d.jets } : d, REAR[name], name);
     engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
   }
@@ -871,6 +877,7 @@ void main() {
     const C = { top: lin(look[0]), low: lin(look[1]), nose: lin(look[2]), mark: lin(look[3]), dark: lin('#1E2122'), black: lin('#0A0B0C'), white: [1, 1, 1] };
     if (d.colors) { C.wing = lin(d.skin === 'liner' && d.airline !== 9 ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
     if (enemy && d.skin) C.wing = C.fin = lin('#7A2A22');
+    brick = clamp((d.body[d.body.length - 1][0] - d.body[0][0]) / 42, 0.2, 2);
     const group = new THREE.Group(), p = { group, d, moving: [], flames: [] };
     add(group, once(id, g => shell(g, d, C)), mat);
     if (d.jets || d.pods) add(group, once(name + 'eng', g => trimmings(g, d)), M.parts);
@@ -883,7 +890,7 @@ void main() {
       p.deck = add(group, once(id + 'deck', g => skinOf(g, d, C, true)), mat);
       p.canopy = add(group, once(name + 'can', g => g.loft(d.canopy.map(s => ring(s, 24)))), M.glass, { cast: false, order: 7 });
       p.frame = add(group, once(name + 'frame', g => canopyFrame(g, d)), M.parts, { cast: false });
-      [p.pilot, p.head] = crewOf(group, d);
+      [p.pilot, p.head] = crewOf(group, d, null, name);
     }
     // moving surfaces: kind, side, hinge axis
     const uv = d.skin ? uvPlain : null, top = d.skin ? C.wing : C.top, W = d.wing, sec = span(W);

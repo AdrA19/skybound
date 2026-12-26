@@ -105,7 +105,7 @@ void main() {
   gl_PointSize = clamp(aSize * uScale / max(-mv.z, 0.5), 0.0, 700.0);
   gl_Position = aSize > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
 }`,
-      fragmentShader: FS.sky.GLSL_HAZE + (FS.quality === 'potato' ? '#define FS_FLAT\n' : '') + `
+      fragmentShader: FS.sky.GLSL_HAZE + (FS.quality === 'potato' ? '#define FS_FLAT\n' : '') + (FS.block ? '#define FS_BLOCK\n' : '') + `
 varying vec2 vFx;
 varying vec4 vCol;
 varying vec3 vRel;
@@ -114,10 +114,15 @@ float fsPuff(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
 void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
+#ifdef FS_BLOCK
+  if (max(abs(c.x), abs(c.y)) > 0.62) discard;
+  float ball = 1.0, a = vCol.a * 0.75;                     // square puffs
+#else
   if (r2 > 1.0) discard;
   float ball = (1.0 - r2) * (1.0 - r2), a = ball * vCol.a;
+#endif
   vec3 col = vCol.rgb;
-  if (vFx.y < -2.5) { float r = sqrt(r2); a = smoothstep(0.62, 0.93, r) * smoothstep(1.0, 0.95, r) * vCol.a; }      // a pressure wave: a thin shell
+  if (vFx.y < -2.5) { float r = min(sqrt(r2), 1.0); a = smoothstep(0.62, 0.93, r) * smoothstep(1.0, 0.95, r) * vCol.a; }      // a pressure wave: a thin shell
 #ifndef FS_FLAT
   if (vFx.y > -1.5) {                                          // torn edges instead of round dots; slowly rolling
     float spin = vFx.x + max(vFx.y, 0.0) * 1.2;

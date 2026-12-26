@@ -294,6 +294,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
+      <label class="check"><input type="checkbox" id="block"> Block mode: the whole world in simple blocks, much faster</label>
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label>

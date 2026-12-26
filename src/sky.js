@@ -299,6 +299,15 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
     });
   }
 
+  // Block mode: one colour per block, made by the workers (aC, last number 1 = water); aB height, aN which way the face looks
+  function makeBlockMaterial() {
+    return patchLit(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), {
+      key: 'blocks', pits: true, vertexPars: '\nattribute float aB;\nattribute vec4 aN;\nattribute vec4 aC;\nvarying vec4 vBC;\nvarying vec3 vBN;\n',
+      vertexMain: '\nvBC = aC; vBN = aN.xyz;\ntransformed = vec3(position.x, aB, position.z);\n', fragPars: '\nvarying vec4 vBC;\nvarying vec3 vBN;\n',
+      fragColor: '\n  diffuseColor.rgb = vBC.rgb * vBC.rgb;\n  if (vBC.a > 0.5) { vec2 bq = floor(vW.xz / 16.0); float bs = fract(sin(dot(bq, vec2(12.9898, 78.233))) * 43758.5); diffuseColor.rgb *= 0.86 + 0.28 * abs(fract(bs + uTime * 0.12) * 2.0 - 1.0); }\n',
+      fragNormal: '\n  normal = normalize((viewMatrix * vec4(vBN, 0.0)).xyz);\n' });
+  }
+
   // ---------- textures made at start ----------
   const rnd = (x, y, s) => FS.C.hash2i(x, y, s) / 4294967296;
 
@@ -529,7 +538,8 @@ void main() {
   float clear = 1.0 - uInCloud;
   float up = smoothstep(-0.02, 0.0, rd.y);
   float s = dot(rd, uGlowDir);
-  c += uDisc * ((smoothstep(0.99990, 0.99994, s) + 0.03 * pow(max(s, 0.0), 700.0)) * up * clear);
+  ${FS.block ? `vec3 qa = normalize(cross(uGlowDir, vec3(0.0, 1.0, 0.01))), qb = cross(uGlowDir, qa); float sq = step(max(abs(dot(rd, qa)), abs(dot(rd, qb))), 0.022) * step(0.0, s);        // a square sun` : ''}
+  c += uDisc * ((${FS.block ? 'sq' : 'smoothstep(0.99990, 0.99994, s)'} + 0.03 * pow(max(s, 0.0), 700.0)) * up * clear);
   float m = dot(rd, uMoonDir);
   float moon = smoothstep(0.99991, 0.99994, m);
   c += vec3(0.75, 0.8, 0.9) * ((0.5 * moon + 0.012 * pow(max(m, 0.0), 300.0)) * uNight * up * clear);
@@ -539,9 +549,9 @@ void main() {
   float ci = smoothstep(0.5, 0.95, n) * smoothstep(0.03, 0.3, rd.y) * 0.4 * clear;
   c = mix(c, uSunCol * 0.2 + uAmb * 0.25, ci);
   ${L.puffs ? '' : `// No cloud meshes at this level: paint them on the sky.
-  vec2 cp = rd.xz / max(rd.y, 0.05);
+  vec2 cp = rd.xz / max(rd.y, 0.05);${FS.block ? ' cp = (floor(cp * 7.0) + 0.5) / 7.0;' : ''}
   float cn = textureLod(uSkyNoise, cp * 0.09 + uTime * 0.0003, 0.0).b * 0.7 + textureLod(uSkyNoise, cp * 0.31 + uTime * 0.0004, 0.0).b * 0.3;
-  c = mix(c, uSunCol * 0.2 + uAmb * 0.27, smoothstep(0.52, 0.7, cn) * smoothstep(0.04, 0.22, rd.y) * 0.85);`}
+  c = mix(c, uSunCol * 0.2 + uAmb * 0.27, ${FS.block ? 'step(0.6, cn)' : 'smoothstep(0.52, 0.7, cn)'} * smoothstep(0.04, 0.22, rd.y) * 0.85);`}
   gl_FragColor = vec4(c, 1.0 - uPost);   // alpha 0 marks open sky for the sun shafts
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -1193,7 +1203,7 @@ void main() {
   const sky = {
     U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
     // heat picture on or off; false when this quality has no last step that could do it
-    thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeBlockMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };

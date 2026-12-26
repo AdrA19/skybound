@@ -9,6 +9,7 @@
 // AWAY=1.6 with SUN=1: turned that far (radians) from the sun; RAYS=1: only toward the sun
 // HELM=1 with PLANES=f35 IN=1: through the helmet
 // HURT=1 with PLANES: a hole in the right wing
+// quality block = block mode
 // HOV=1: the F-35B on its jets
 // NEAR=jet or NEAR=gun as well: close to the exhausts, or to the muzzles (marked); GUNAT=[[x,y,z]] marks other places
 // IN=1 as well: from the pilot's seat, [turn] [look up]
@@ -19,7 +20,7 @@ const [,,root,quality='medium',out,height=60,pitch=-20,east=0,south=0]=process.a
 const a=h.indexOf('// ===== main.js ====='),b=h.indexOf('</script>',a),dir=fs.mkdtempSync(path.join(os.tmpdir(),'fs-shaders-'));
 const main=fs.readFileSync(root+'/src/main.js','utf8');
 const mini=`(async()=>{const log=[];setTimeout(()=>fetch('/done',{method:'POST',body:log.join('\\n')+'\\nstopped after 70 s'}),70000);const say=s=>{log.push(s)};window.onerror=(m,f,l)=>say('ERROR '+m+' '+l);addEventListener('unhandledrejection',e=>say('ERROR '+(e.reason&&e.reason.stack||e.reason)));console.warn=(...x)=>say('warn '+x.join(' ').slice(0,300));
-FS.quality='${quality}';FS.sight=${+(process.env.SIGHT||1)};FS.fx=true;FS.rays=${+(process.env.RAYS||2)};for(const e of document.body.children)e.style.display='none';document.body.insertAdjacentHTML('beforeend','<canvas id="v"></canvas>');
+FS.block=${quality==='block'};FS.quality='${quality==='block'?'potato':quality}';FS.sight=${+(process.env.SIGHT||1)};FS.fx=true;FS.rays=${+(process.env.RAYS||2)};for(const e of document.body.children)e.style.display='none';document.body.insertAdjacentHTML('beforeend','<canvas id="v"></canvas>');
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('v'),antialias:'${quality}'==='low',preserveDrawingBuffer:true});renderer.setSize(960,540,false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled=true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.debug.onShaderError=(gl,p,vs,fs)=>{for(const s of [vs,fs]){const l=gl.getShaderInfoLog(s);if(l){const n=+(/ERROR: \\d+:(\\d+)/.exec(l)||[0,1])[1];say('SHADER '+l.slice(0,500)+' >> '+gl.getShaderSource(s).split('\\n').slice(n-2,n+1).join(' // '))}}};

@@ -14,25 +14,64 @@
     low: { ...COARSE, view: 18000, tiles: 340, near: 150, far: 2000, bush: 700, keep: 0.45, house: 2000, scale: [0.7, 0.5, 0.85] },
     potato: { ...COARSE, split: 1, morph: [1.4, 1.8], view: 12000, tiles: 220, near: 0, far: 800, bush: 400, keep: 0.12, house: 1000, scale: [0.5, 0.35, 0.6] },
   };
+  // Block mode (FS.block): every tile is 16 x 16 blocks, 16 m wide near the plane and wider further out
+  QUALITY.block = { quads: 16, leaf: 256, top: 5, split: 1.5, morph: [1.2, 1.7], view: 16000, tiles: 420, near: 0, far: 1200, bush: 450, keep: 0.28, house: 2400, scale: [0.85, 0.5, 1] };
+  const level = () => FS.block ? QUALITY.block : QUALITY[FS.quality] || QUALITY.medium;
   const NEAR = 9000;                                          // most full tree models of one kind in one cell
   const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
   // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
   let wide = null; const landOf = k => k < 1 ? k : 1 + (k - 1) * 0.45;
   const settings = () => {
-    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = QUALITY[FS.quality] || QUALITY.medium, s = FS.sight || 1, k = Math.min(s, 2.2), land = landOf(s);          // trees and houses stop at 2.2: beyond that they only cost speed
+    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = level(), s = FS.sight || 1, k = Math.min(s, 2.2), land = landOf(s);          // trees and houses stop at 2.2: beyond that they only cost speed
     wide = { of: FS.quality, k: FS.sight, q: s === 1 ? q : Object.assign({}, q, { view: q.view * land, tiles: Math.round(q.tiles * Math.max(1, land * 1.1)), far: q.far * k, bush: q.bush * Math.min(k, 1.5), house: q.house * k }) }; return wide.q;
   };
 
   // Self-contained: its text is also sent to the workers. Turns a job into buffers, in slices if asked.
-  function jobCode(N) {
+  function jobCode(N, blocks) {
     const V = N + 1, G = V + 4, COUNT = V * V + 4 * V;
     const g = new Float64Array(G * G);       // heights with 2 extra rows on every side
     const m = { temp: 0, moist: 0, forest: 0, pad: 0 }, bu = { own: 0, paved: 0 };
     const i8 = v => Math.max(-127, Math.min(127, Math.round(v * 127)));
     const u8 = v => Math.max(0, Math.min(255, Math.round(v * 255)));
 
+    // ---------- block mode: each block a flat top as low as its lowest corner (so roads, trees and vehicles are never buried), with walls to its neighbours ----------
+    const rgb = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)], dice = (x, z, k) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(k, 2246822519); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+    const DRY = rgb('#A39A5C'), LUSH = rgb('#5F9140'), WOOD = rgb('#35592F'), ROCK = rgb('#827D76'), RED = rgb('#A8714A'), SNOW = rgb('#EEF3F7'), DUNE = rgb('#DDB97E'), SAND = rgb('#D2C08C'), PAVED = rgb('#8C8A84'), PAD = rgb('#6F9648'), SEA = rgb('#2E6C93'), SHALLOW = rgb('#4F9DB0'), CROPS = ['#C9B45C', '#8FA645', '#6E9A3E', '#B79A5A', '#7C6A48'].map(rgb);
+    function blockColour(x, z, step, h, slope) {
+      const cx = Math.floor(x / step), cz = Math.floor(z / step); let c = DRY.map((v, i) => v + (LUSH[i] - v) * Math.max(0, Math.min(1, (m.moist - 0.2) / 0.4)));
+      const desert = m.temp > 0.88 && m.moist < 0.15;
+      if (m.pad > 0.55) c = m.forest > 0.35 ? PAVED : PAD; else if (h < 3) c = SAND; else if (m.temp < 0.13 && slope < 0.95) c = SNOW; else if (slope > 0.68) c = desert ? RED : ROCK; else if (desert) c = DUNE; else if (m.forest > 0.38) c = WOOD;
+      else if (slope < 0.12 && m.moist > 0.3 && m.moist < 0.82 && m.temp > 0.42 && h > 6 && dice(Math.floor(x / 512), Math.floor(z / 512), 5) > 0.4) c = CROPS[Math.floor(dice(Math.floor(x / 128), Math.floor(z / 192), 7) * 5)];
+      const k = 0.92 + 0.16 * dice(cx, cz, 3); return [c[0] * k, c[1] * k, c[2] * k];
+    }
+    function startBlocks(job) {
+      const n = N * N * 12 + N * 8, buf = new ArrayBuffer(n * 12);
+      return { job, row: 0, buf, n, lo: Infinity, hi: -Infinity, aB: new Float32Array(buf, 0, n), aN: new Int8Array(buf, n * 4, n * 4), aC: new Uint8Array(buf, n * 8, n * 4), h: new Float32Array(N * N), c: new Uint8Array(N * N * 4) };
+    }
+    function rowBlocks(W, t) {
+      const { x, z, size } = t.job, step = size / N, j = t.row++;
+      if (j < V) { for (let i = 0; i < V; i++) g[j * V + i] = W.H(x + i * step, z + j * step); return; }
+      const r = j - V, wz = z + (r + 0.5) * step;
+      for (let i = 0; i < N; i++) {
+        const a = g[r * V + i], b = g[r * V + i + 1], c = g[r * V + V + i], d = g[r * V + V + i + 1], mid = (a + b + c + d) / 4, wet = mid < 0, wx = x + (i + 0.5) * step, o = (r * N + i) * 4, h = wet ? 0 : Math.max(0.25, Math.min(a, b, c, d));
+        const h0 = W.H(wx, wz), slope = Math.hypot(W.H(wx + 8, wz) - h0, W.H(wx, wz + 8) - h0) / 8; t.h[r * N + i] = h; t.lo = Math.min(t.lo, h); t.hi = Math.max(t.hi, h); let k;
+        if (wet) { const q = Math.min(1, -mid / 14), s = 0.95 + 0.1 * dice(wx / step, wz / step, 9); k = SHALLOW.map((v, e) => (v + (SEA[e] - v) * q) * s); }
+        else { W.masks(wx, wz, h0, slope, m); if (m.pad <= 0) { W.built(wx, wz, bu); if (bu.own > 0) { m.pad = bu.own; m.forest = m.forest * (1 - bu.own) + bu.paved * bu.own; } } k = blockColour(wx, wz, step, h0, slope); }
+        for (let e = 0; e < 3; e++) t.c[o + e] = Math.max(0, Math.min(255, k[e])); t.c[o + 3] = wet ? 255 : 0;
+      }
+    }
+    function finishBlocks(t) {
+      const step = t.job.size / N, deep = step * 2.5 + 10; let v = 0;
+      const put4 = (h0, h1, h2, h3, nx, ny, nz, cell, shade) => { const hs = [h0, h1, h2, h3]; for (let e = 0; e < 4; e++, v++) { t.aB[v] = hs[e]; t.aN[v * 4] = nx * 127; t.aN[v * 4 + 1] = ny * 127; t.aN[v * 4 + 2] = nz * 127; for (let q = 0; q < 3; q++) t.aC[v * 4 + q] = t.c[cell * 4 + q] * shade; t.aC[v * 4 + 3] = ny ? t.c[cell * 4 + 3] : 0; } };
+      const wall = (a, b, x) => { const ha = t.h[a], hb = b < 0 ? ha - deep : t.h[b], s = ha >= hb ? 1 : -1; put4(ha, ha, hb, hb, x ? s : 0, 0, x ? 0 : s, s > 0 ? a : b, 0.8); };
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, h = t.h[k]; put4(h, h, h, h, 0, 1, 0, k, 1); wall(k, i + 1 < N ? k + 1 : -1, true); wall(k, j + 1 < N ? k + N : -1, false); }
+      for (let i = 0; i < N; i++) { const h = t.h[i * N]; put4(h, h, h - deep, h - deep, -1, 0, 0, i * N, 0.8); }
+      for (let i = 0; i < N; i++) { const h = t.h[i]; put4(h, h, h - deep, h - deep, 0, 0, -1, i, 0.8); }
+      return { out: { type: 0, key: t.job.key, level: t.job.level, ix: t.job.ix, iz: t.job.iz, buf: t.buf, lo: t.lo, hi: t.hi }, bufs: [t.buf] };
+    }
+
     function start(job) {
-      if (job.type === 1) return { job, row: 0 };
+      if (job.type === 1) return { job, row: 0 }; if (blocks) return startBlocks(job);
       const buf = new ArrayBuffer(COUNT * 20);
       return {
         job, row: 0, buf, lo: Infinity, hi: -Infinity,
@@ -125,6 +164,7 @@
     // Works until the clock passes `until`; returns null while the job is unfinished.
     function run(W, t, until) {
       if (t.job.type === 1) return cell(W, t.job);
+      if (blocks) { while (t.row < V + N) { rowBlocks(W, t); if (performance.now() > until) return null; } return finishBlocks(t); }
       while (t.row < G + V) {
         row(W, t);
         if (performance.now() > until) return null;
@@ -134,8 +174,8 @@
     return { start, run };
   }
 
-  function workerCode(core, jobs, quads) {
-    const C = core(), J = jobs(quads);
+  function workerCode(core, jobs, quads, blocks) {
+    const C = core(), J = jobs(quads, blocks);
     let W = null;
     self.onmessage = e => {
       const d = e.data;
@@ -147,6 +187,22 @@
   }
 
   // ---------- shared tile grid ----------
+  // Block mode: 4 corners for each top and each wall, in the order finishBlocks writes their heights
+  function makeBlockGrid(N) {
+    const n = N * N * 12 + N * 8, pos = new Float32Array(n * 3), idx = new Uint16Array(n / 4 * 6); let v = 0, q = 0;
+    const quad = (...p) => { for (const k of [0, 1, 2, 2, 1, 3]) idx[q++] = v + k; for (const [x, z] of p) { pos[v * 3] = x / N; pos[v * 3 + 2] = z / N; v++; } };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { quad([i, j], [i, j + 1], [i + 1, j], [i + 1, j + 1]); quad([i + 1, j], [i + 1, j + 1], [i + 1, j], [i + 1, j + 1]); quad([i, j + 1], [i + 1, j + 1], [i, j + 1], [i + 1, j + 1]); }
+    for (let i = 0; i < N; i++) quad([0, i], [0, i + 1], [0, i], [0, i + 1]);
+    for (let i = 0; i < N; i++) quad([i, 0], [i + 1, 0], [i, 0], [i + 1, 0]);
+    return { position: new THREE.BufferAttribute(pos, 3), index: new THREE.BufferAttribute(idx, 1), count: n };
+  }
+  // The same tile with every second vertex. A tile that has fully turned into its parent's shape looks the same with it, for a quarter of the triangles
+  function halfIndex(N) {
+    const V = N + 1, idx = [];
+    for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) { const a = j * V + i, b = a + 2 * V, c = b + 2, d = a + 2; idx.push(a, b, c, a, c, d); }
+    for (let e = 0; e < 4; e++) for (let i = 0; i < N; i += 2) { const s = e === 0 ? i : e === 1 ? N * V + i : e === 2 ? i * V : i * V + N, v = V * V + e * V + i, s2 = s + (e < 2 ? 2 : 2 * V), v2 = v + 2; if (e === 0 || e === 3) idx.push(s, s2, v, s2, v2, v); else idx.push(s, v, s2, s2, v, v2); }
+    return new THREE.BufferAttribute(new Uint16Array(idx), 1);
+  }
   function makeGrid(N) {
     const V = N + 1, pos = new Float32Array((V * V + 4 * V) * 3), idx = [];
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
@@ -194,6 +250,8 @@
     // Three's own shadow material does not know the instance attributes, so only models that bring one cast.
     if (depth && FS.fx && st.q.quads === 64) { mesh.castShadow = true; mesh.customDepthMaterial = depth; }
     st.group.add(mesh);
+    // The land comes after trees, houses and planes: its surface is the costliest, and what they hide of it then costs nothing (15 % of a picture)
+    if (material === st.material) mesh.renderOrder = 1;
     return mesh;
   }
 
@@ -202,7 +260,7 @@
     const cores = navigator.hardwareConcurrency || 4;
     const n = Math.max(1, Math.min(6, cores - 2));               // all of them while loading, later only a few (dispatch)
     try {
-      const src = `'use strict';(${workerCode})(${FS.coreFn},${jobCode},${st.q.quads});`;
+      const src = `'use strict';(${workerCode})(${FS.coreFn},${jobCode},${st.q.quads},${!!FS.block});`;
       st.url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       for (let i = 0; i < n; i++) {
         const w = { worker: new Worker(st.url), busy: 0, alive: false }, own = st;
@@ -286,6 +344,10 @@
     const geo = new THREE.BufferGeometry(), n = st.grid.count;
     geo.setIndex(st.grid.index);
     geo.setAttribute('position', st.grid.position);
+    if (FS.block) {
+      geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true)); geo.setAttribute('aC', new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true));
+      geo.boundingSphere = new THREE.Sphere(); st.slots++; return addMesh(geo, st.material);
+    }
     geo.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     geo.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true));
     geo.setAttribute('aNP', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true));
@@ -316,12 +378,15 @@
     if (known && known.state !== PENDING) return;
     const size = st.q.leaf << d.level, x = d.ix * size, z = d.iz * size;
     const mesh = takeSlot(), geo = mesh.geometry, n = st.grid.count;
-    setArray(geo, 'aH', new Float32Array(d.buf, 0, n * 2));
-    setArray(geo, 'aN', new Int8Array(d.buf, n * 8, n * 4));
-    setArray(geo, 'aNP', new Int8Array(d.buf, n * 12, n * 4));
-    setArray(geo, 'aM', new Uint8Array(d.buf, n * 16, n * 4));
+    if (FS.block) { setArray(geo, 'aB', new Float32Array(d.buf, 0, n)); setArray(geo, 'aN', new Int8Array(d.buf, n * 4, n * 4)); setArray(geo, 'aC', new Uint8Array(d.buf, n * 8, n * 4)); }
+    else {
+      setArray(geo, 'aH', new Float32Array(d.buf, 0, n * 2));
+      setArray(geo, 'aN', new Int8Array(d.buf, n * 8, n * 4));
+      setArray(geo, 'aNP', new Int8Array(d.buf, n * 12, n * 4));
+      setArray(geo, 'aM', new Uint8Array(d.buf, n * 16, n * 4));
+    }
     // Water is drawn at 0. The mesh is scaled by its size, and Three scales the sphere's radius by the largest axis.
-    const lo = Math.min(d.lo, 0) - size * SKIRT, hi = Math.max(d.hi, 0), half = (hi - lo) / 2;
+    const lo = Math.min(d.lo, 0) - (FS.block ? size / 6 + 10 : size * SKIRT), hi = Math.max(d.hi, 0), half = (hi - lo) / 2;
     geo.boundingSphere.center.set(0.5, (hi + lo) / 2, 0.5);
     geo.boundingSphere.radius = Math.sqrt(size * size / 2 + half * half) / size + 0.01;
     place(mesh, x, z, size);
@@ -403,7 +468,11 @@
         if (boxDist(ix * size, iz * size, size, cam.x, cam.z) < view) collect(st.q.top, ix, iz);
       }
     }
-    for (const t of st.draw) { t.shown = st.pass; t.mesh.visible = true; }
+    // far = how far a tile must be to have its parent's shape everywhere; the camera moves up to st.step until the next choice
+    for (const t of st.draw) {
+      t.shown = st.pass; t.mesh.visible = true;
+      if (st.half) { const d = boxDist(t.x, t.z, t.size, cam.x, cam.z), want = t.size < size && d > st.q.morph[1] * t.size + st.step + 4 ? st.half : st.grid.index; if (t.mesh.geometry.index !== want) t.mesh.geometry.setIndex(want); }
+    }
     for (const t of before) if (t.shown !== st.pass) t.mesh.visible = false;
 
     chooseCells(cam);
@@ -562,7 +631,7 @@
     ready: 0,
     get viewRadius() { return settings().view; },
     // metres of land and of trees at render distance k, for the options
-    reach(k) { const q = QUALITY[FS.quality] || QUALITY.medium; return [q.view * landOf(k), q.far * Math.min(k, 2.2)]; },
+    reach(k) { const q = level(); return [q.view * landOf(k), q.far * Math.min(k, 2.2)]; },
     get morph() { return settings().morph; },
     // The trees that are really drawn in a cell (x, z, y, kind + scale / 10), or null while it is not loaded.
     treesIn(ix, iz) { const c = st && st.cells.get(cellKey(ix, iz)); return c && c.state === READY ? c.trees : null; },
@@ -575,9 +644,9 @@
       if (st) api.dispose();
       const q = settings();
       st = {
-        q, world, seed, onReady, scene, group: new THREE.Group(), step: q.leaf / 16, grid: makeGrid(q.quads), material: FS.sky.makeTerrainMaterial(),
+        q, world, seed, onReady, scene, group: new THREE.Group(), step: q.leaf / 16, grid: FS.block ? makeBlockGrid(q.quads) : makeGrid(q.quads), half: FS.block ? null : halfIndex(q.quads), material: FS.block ? FS.sky.makeBlockMaterial() : FS.sky.makeTerrainMaterial(),
         tiles: new Map(), cells: new Map(), slots: 0, wants: [], inbox: [], uploading: [], draw: [], spare: [], near: [],
-        workers: [], url: null, jobs: jobCode(q.quads), task: null, born: performance.now(), frames: 0,
+        workers: [], url: null, jobs: jobCode(q.quads, !!FS.block), task: null, born: performance.now(), frames: 0,
         pass: 0, full: false, lacks: 0, dirty: true, nearDirty: true, total: 0, have: 0, px: 0, py: 0, pz: 0, ax: 0, az: 0, nx: 0, ny: 0, nz: 0,
         ox: FS.origin.x, oz: FS.origin.z, tree: [], treeFar: [], house: [],
         farRange: [q.far, q.far, q.bush], cellRadius: Math.max(q.far, q.house),

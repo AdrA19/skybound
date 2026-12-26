@@ -16,7 +16,7 @@
       fragOut: '\n gl_FragColor.rgb += mix(vec3(1.6, 0.28, 0.03), vec3(9.0, 5.5, 2.2), clamp(vHot.x, 0.0, 1.0)) * vHot.x * (0.25 + 1.3 * nk * nk);\n' });
   }
   function make() {
-    const g = new THREE.IcosahedronGeometry(1, 2), mesh = new THREE.InstancedMesh(g, material(), N); st.hot = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iHot', st.hot);
+    const g = FS.block ? new THREE.BoxGeometry(1.6, 1.6, 1.6) : new THREE.IcosahedronGeometry(1, 2), mesh = new THREE.InstancedMesh(g, material(), N); st.hot = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iHot', st.hot);
     mesh.frustumCulled = false; mesh.visible = false; mesh.setColorAt(0, col.setRGB(1, 1, 1)); st.scene.add(mesh); st.mesh = mesh;
     // Each ball of the cloud has its own place in it. part: 0 cap (a rolling ring), 1 filling of the cap, 2 stem, 3 dust running along the ground, 4 pressure front,
     // 5 a white ring of mist round the cap, 6 curtain hanging down from the cap

@@ -576,8 +576,8 @@ varying vec2 vLeaf;
       vertexMain: `
   {
     float r = fract(aI.x * 0.7317 + aI.y * 0.3719);
-    float c = cos(r * 6.2832);
-    float s = sin(r * 6.2832);
+    float c = ${FS.block ? '1.0' : 'cos(r * 6.2832)'};        // blocks stand in line
+    float s = ${FS.block ? '0.0' : 'sin(r * 6.2832)'};
     vec3 foot = vec3(aI.x, aI.z, aI.y);
     float size = fract(aI.w) * 10.0;
     vFade = fsFade(distance((modelMatrix * vec4(foot, 1.0)).xyz, uEye));
@@ -693,7 +693,51 @@ varying vec2 vLeaf;
   }
   // depth: the material for the shadow pass, if patchLit made one for this level
   const model = (geometry, material) => ({ geometry, material, depth: material.userData.depthMaterial || null });
-  const tree = far => kind => model(full() ? leafyTree(kind, far) : plainTree(kind, far), treeMaterial(kind, far));
+  // Block mode: trees and houses out of a few boxes. Heights follow C.TREE_H and C.HOUSE like the others
+  function boxTree(kind) {
+    const g = new Mesher(), wood = '#6B4E37', a = '#4F7A3A', b = '#5D8A43', f = '#2F5A3C', f2 = '#3A6A47';
+    if (kind === 0) g.color(wood).box(-0.45, -0.6, -0.45, 0.45, 4.6, 0.45).color(a).box(-2.9, 4, -2.9, 2.9, 8, 2.9).color(b).box(-1.8, 8, -1.8, 1.8, 11, 1.8);
+    else if (kind === 1) g.color(wood).box(-0.4, -0.6, -0.4, 0.4, 2.4, 0.4).color(f).box(-2.2, 2, -2.2, 2.2, 5.6, 2.2).color(f2).box(-1.5, 5.6, -1.5, 1.5, 10, 1.5).color(f).box(-0.75, 10, -0.75, 0.75, 15, 0.75);
+    else g.color(b).box(-1.1, -0.3, -1.1, 1.1, 1.9, 1.1);
+    return g.build();
+  }
+  function boxHouse(kind) {
+    const g = new Mesher(), F = -4;
+    if (kind === 0) g.color('#D2C8B4').box(-5.5, F, -4.1, 5.5, 3.4, 4.1, WALL.windows).color('#8E4F3C').box(-6, 3.4, -4.6, 6, 4.8, 4.6, WALL.roof).box(-6, 4.8, -2.6, 6, 6.6, 2.6, WALL.roof);
+    else if (kind === 1) g.color('#8B5348').box(-10.5, F, -5.5, 10.5, 5, 5.5, WALL.steel).color('#6A6B68').box(-11, 5, -6, 11, 7, 6, WALL.roof).box(-11, 7, -3.4, 11, 9, 3.4, WALL.roof);
+    else g.color('#B4B6B1').box(-2.8, F, -2.8, 2.8, 12, 2.8, WALL.steel).color('#A0A3A1').box(-1.7, 12, -1.7, 1.7, 14, 1.7, WALL.steel);
+    return g.build();
+  }
+  // Any shape as blocks of the given size: the blocks its skin passes through, only the faces seen from outside. Each takes paint (uv) and colour from the skin there
+  const blockOf = new WeakMap();
+  function blocky(geo, size) {
+    const had = blockOf.get(geo); if (had) return had; const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count; if (n < 36) return geo;
+    if (!geo.boundingBox) geo.computeBoundingBox(); const B = geo.boundingBox, L = B.min.toArray(), H = B.max.toArray(), big = Math.max(...L.map((v, k) => H[k] - v)), s = Math.min(size, Math.max(big / 9, size / 6)); if (!(big > 0)) return geo;           // small things get small blocks
+    const lo = L.map(v => Math.floor(v / s) - 1), N = H.map((v, k) => Math.floor(v / s) + 2 - lo[k]), at = (x, y, z) => x + N[0] * (y + N[1] * z), tot = N[0] * N[1] * N[2]; if (tot > 4e6) return geo;
+    const full = new Uint8Array(tot), near = new Map(), A = geo.attributes, vert = k => I ? I.getX(k) : k, p = [0, 0, 0], a = [], q = [0, 0, 0];
+    for (let t = 0; t < n; t += 3) {
+      const v = [vert(t), vert(t + 1), vert(t + 2)]; for (let k = 0; k < 3; k++) a[k] = [P.getX(v[k]), P.getY(v[k]), P.getZ(v[k])];
+      const len = Math.max(Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1], a[1][2] - a[0][2]), Math.hypot(a[2][0] - a[0][0], a[2][1] - a[0][1], a[2][2] - a[0][2]), Math.hypot(a[2][0] - a[1][0], a[2][1] - a[1][1], a[2][2] - a[1][2])), m = Math.min(80, Math.ceil(len / (s * 0.6)));
+      for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) {
+        const u = m ? i / m : 1 / 3, w = m ? j / m : 1 / 3; let d = 0; for (let k = 0; k < 3; k++) { p[k] = a[0][k] + (a[1][k] - a[0][k]) * u + (a[2][k] - a[0][k]) * w; q[k] = Math.floor(p[k] / s) - lo[k]; d += (p[k] / s - Math.floor(p[k] / s) - 0.5) ** 2; }
+        const c = at(q[0], q[1], q[2]), old = near.get(c); full[c] = 1; if (!old || d < old[0]) near.set(c, [d, v, u, w]);
+      }
+    }
+    const out = new Uint8Array(tot), stack = [0]; out[0] = 1; const dirs = [1, -1, N[0], -N[0], N[0] * N[1], -N[0] * N[1]];          // the air outside, from a corner on
+    while (stack.length) { const c = stack.pop(), x = c % N[0], y = Math.floor(c / N[0]) % N[1], z = Math.floor(c / N[0] / N[1]); for (let k = 0; k < 6; k++) { if (k === 0 && x === N[0] - 1 || k === 1 && x === 0 || k === 2 && y === N[1] - 1 || k === 3 && y === 0 || k === 4 && z === N[2] - 1 || k === 5 && z === 0) continue; const e = c + dirs[k]; if (!out[e] && !full[e]) { out[e] = 1; stack.push(e); } } }
+    const FACE = [[[1, 0, 0], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]]], [[-1, 0, 0], [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]]], [[0, 1, 0], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]]], [[0, -1, 0], [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]]], [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]]];
+    const pos = [], nor = [], idx = [], more = {}; for (const k in A) if (k !== 'position' && k !== 'normal') more[k] = [];
+    for (const [c, [, v, u, w]] of near) {
+      const x = c % N[0], y = Math.floor(c / N[0]) % N[1], z = Math.floor(c / N[0] / N[1]);
+      for (let k = 0; k < 6; k++) if (out[c + dirs[k]]) {
+        const [nn, cs] = FACE[k], o = pos.length / 3; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        for (const e of cs) { pos.push((x + lo[0] + e[0]) * s, (y + lo[1] + e[1]) * s, (z + lo[2] + e[2]) * s); nor.push(nn[0], nn[1], nn[2]); for (const f in more) { const F = A[f]; for (let g = 0; g < F.itemSize; g++) more[f].push(F.getComponent(v[0], g) * (1 - u - w) + F.getComponent(v[1], g) * u + F.getComponent(v[2], g) * w); } }
+      }
+    }
+    if (!idx.length) return geo; const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); for (const f in more) r.setAttribute(f, new THREE.Float32BufferAttribute(more[f], A[f].itemSize));
+    r.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); r.userData = geo.userData; r.computeBoundingSphere(); r.computeBoundingBox(); blockOf.set(geo, r); blockOf.set(r, r); return r;
+  }
+  const tree = far => kind => model(FS.block ? boxTree(kind) : full() ? leafyTree(kind, far) : plainTree(kind, far), treeMaterial(kind, far));
 
   // ---------- houses: sizes follow C.HOUSE ----------
   // Gabled building, ridge along x, front at z = +d/2, standing on y = 0 with a foot below it for slopes.
@@ -786,7 +830,8 @@ varying vec3 vT;
     get terrainUniforms() { return tileUniforms(); },
     tree: once(tree(false)),
     treeFar: once(tree(true)),
-    house: once(kind => model(houseGeometry(kind), houseMaterial())),
+    house: once(kind => model(FS.block ? boxHouse(kind) : houseGeometry(kind), houseMaterial())),
+    blocky,
     wallMaterial: once(wallMaterial),
     Mesher, WALL, TILE, lin, glCol, full, tileUniforms,
     glsl: { hash: GLSL_HASH, box: GLSL_BOX, tile: glslTile },

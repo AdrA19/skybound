@@ -50,7 +50,7 @@
       return m;
     },
     async load() {
-      if (FS.quality === 'potato' || typeof DecompressionStream === 'undefined') return;             // the simple shapes stay
+      if (FS.quality === 'potato' && !FS.block || typeof DecompressionStream === 'undefined') return;             // the simple shapes stay
       await Promise.all([...document.querySelectorAll('script[id^="model-"]')].map(async el => {
         try {
           const s = atob(el.textContent), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
