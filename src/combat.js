@@ -952,7 +952,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       for (const m of ms) m.on = false; for (const b of bombs) b.on = false; plan = armed ? o.plan || null : null; jamT = jamWait = 0; fallAt = null;
       for (const s of fl) s.on = false;
       bl.fill(0); pl.fill(0); for (const b of bits) b.left = 0; embers.length = 0; shake = lampI = 0; if (lamp) lamp.intensity = 0; events.length = 0;
-      wave = kills = 0; fill(); reload = 2; lock = 0; target = null; incoming = 1e9; hitT = 0;
+      crew.on = false; crew.car = crew.men = crew.leave = 0; wave = kills = 0; fill(); reload = 2; lock = 0; target = null; incoming = 1e9; hitT = 0;
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
       if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four

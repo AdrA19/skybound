@@ -821,18 +821,34 @@ void main() {
     return true;
   }
 
-  // ---------- ground crew: a truck drives up, five people walk from place to place round the plane, kneel, weld and load ----------
-  const VEST = [[1, 0.8, 0.25], [1, 0.55, 0.3], [0.95, 0.95, 0.9], [1, 0.9, 0.45], [0.95, 0.65, 0.45]];
+  // ---------- ground crew: a truck drives up, five people get out, walk from place to place round the plane, kneel, weld and load.
+  // When the work is done they walk back to the truck, climb in at the back one after the other, and it drives off in a bend ----------
+  // K.car: how far the truck has come (0..1), K.men: how far the people are out, K.leave: how far the truck has driven away
   function groundCrew(cam, dt, m) {
-    const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return; K.out = clamp(K.out + (K.on ? dt / 2.2 : -dt / 2.5), 0, 1); if (K.out <= 0) return;
-    if (K.on) { K.x = me.p.x; K.z = me.p.z; K.a = Math.atan2(me.f.z, me.f.x); K.B = (me.rig ? me.rig.dim.x : 12) / 2; K.L = (me.rig ? me.rig.dim.z : 15) / 2; } if (K.x === undefined) return;
-    const c = Math.cos(K.a), s = Math.sin(K.a), at = (u, v) => [K.x + u * c - v * s, K.z + u * s + v * c], foot = (x, z) => { st.world.ground(x, z, gnd); return Math.max(0, gnd.h); }, ease = K.out * K.out * (3 - 2 * K.out);
-    { const [x, z] = at(-K.L * 0.2 - (1 - ease) * 55, K.B + 6); put(m.truck, x, foot(x, z), z, K.a, 1, 1, 1, 1, 1, 1); }
-    const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]];
+    const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return;
+    if (K.on) {
+      if (K.leave > 0 || !K.car) { K.car = K.men = K.leave = 0; }
+      K.car = Math.min(1, (K.car || 0) + dt / 2.2); if (K.car >= 1) K.men = Math.min(1, (K.men || 0) + dt / 1.6);
+      K.x = me.p.x; K.z = me.p.z; K.a = Math.atan2(me.f.z, me.f.x); K.B = (me.rig ? me.rig.dim.x : 12) / 2; K.L = (me.rig ? me.rig.dim.z : 15) / 2; K.at = K.t;
+    } else {
+      if (!K.car) return; if (K.men > 0) K.men = Math.max(0, K.men - dt / 5); else K.leave = (K.leave || 0) + dt / 10;
+      if (K.leave >= 1 || Math.hypot(cam.x - K.x, cam.z - K.z) > 1500) { K.car = K.men = K.leave = 0; return; }
+    }
+    K.out = K.men;
+    const c = Math.cos(K.a), s = Math.sin(K.a), at = (u, v) => [K.x + u * c - v * s, K.z + u * s + v * c], foot = (x, z) => { st.world.ground(x, z, gnd); return Math.max(0, gnd.h); }, soft = q => q * q * (3 - 2 * q), tu = -K.L * 0.2, tv = K.B + 6;
+    {                                                         // in from behind, away forward and outward, faster and faster
+      const come = soft(K.car), q = K.leave || 0, way = 170 * q * q, bend = Math.max(0, way - 25), u = tu - (1 - come) * 70 + way - bend * 0.3, v = tv + bend * 0.75, turn = Math.min(1, bend / 30) * 0.8, [x, z] = at(u, v);
+      put(m.truck, x, foot(x, z), z, K.a + turn, 1, 1, 1, 1, 1, 1);
+    }
+    if (!(K.men > 0)) return;
+    const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]], bu = tu - 4.6, bv = tv;       // the back of the truck
     for (let i = 0; i < 5; i++) {
-      const t = K.t * 0.24 + i * 1.37, n = Math.floor(t), f = t - n, A = spots[(n + i) % 6], B = spots[(n + i + 1) % 6], go = clamp((f - 0.62) / 0.38, 0, 1), side = Math.abs(A[1] - B[1]) > 3 && A[1] * B[1] < 0;
-      let u = A[0] + (B[0] - A[0]) * go, v = A[1] + (B[1] - A[1]) * go; if (side && go > 0 && go < 1) u += Math.sin(go * 3.14) * (K.L * 0.75) * (A[0] + B[0] > 0 ? 1 : -1);        // round the nose or the tail, not through the plane
-      u += (-K.L * 0.2 - u) * (1 - ease); v += (K.B + 5 - v) * (1 - ease); const [x, z] = at(u, v), y = foot(x, z), walk = go > 0 && go < 1 || K.out < 1, q = VEST[i], face = walk ? Math.atan2((B[0] - A[0]) * s + (B[1] - A[1]) * c, (B[0] - A[0]) * c - (B[1] - A[1]) * s) : Math.atan2(K.z - z, K.x - x);
+      // each one starts a moment after the one before; gone = inside the truck
+      const out = soft(clamp(K.men * 1.6 - i * 0.15, 0, 1)); if (out <= 0) continue;
+      const t = (K.at || 0) * 0.24 + i * 1.37, n = Math.floor(t), f = t - n, A = spots[(n + i) % 6], B = spots[(n + i + 1) % 6], go = clamp((f - 0.62) / 0.38, 0, 1), side = Math.abs(A[1] - B[1]) > 3 && A[1] * B[1] < 0;
+      let u = A[0] + (B[0] - A[0]) * go, v = A[1] + (B[1] - A[1]) * go, du = B[0] - A[0], dv = B[1] - A[1]; if (side && go > 0 && go < 1) u += Math.sin(go * 3.14) * (K.L * 0.75) * (A[0] + B[0] > 0 ? 1 : -1);        // round the nose or the tail, not through the plane
+      const moving = out < 1; if (moving) { du = (u - bu) * (K.on ? 1 : -1); dv = (v - bv) * (K.on ? 1 : -1); u = bu + (u - bu) * out; v = bv + (v - bv) * out; }
+      const [x, z] = at(u, v), y = foot(x, z), walk = moving || go > 0 && go < 1, q = VEST[i], face = walk ? Math.atan2(du * s + dv * c, du * c - dv * s) : Math.atan2(K.z - z, K.x - x);
       put(walk ? (Math.floor(clock * 5 + i) & 1 ? m.manA : m.manB) : i % 2 ? m.manC : m.manA, x, y, z, face, 1, 1, 1, q[0], q[1], q[2]);
       if (!walk && i % 2 && K.on && Math.random() < dt * 14) for (let k = 0; k < 3; k++) FS.combat.puff(x + Math.cos(face) * 0.9, y + 1.3, z + Math.sin(face) * 0.9, rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), rnd(0.15, 0.4), 0.09, -0.05, 9, 7, 4, 1);      // welding sparks
     }
