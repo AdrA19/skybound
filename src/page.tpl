@@ -204,11 +204,8 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     });
     var fly = el('loadF'), svg = fly.firstElementChild; svg.style.display = 'none';
     fly.appendChild(pic(23 * vm, 10 * vm, function (g) { var k = 21 * vm / 200; g.translate(vm, 2 * vm); g.rotate(-0.06); g.scale(k, k); all('#loadF path').forEach(function (p) { g.fillStyle = p.getAttribute('fill'); g.fill(new Path2D(p.getAttribute('d'))); }); }));
-    var h = L.querySelector('h1'), size = parseFloat(getComputedStyle(h).fontSize) / u, name = h.textContent, font = '600 ' + size + 'px "JetBrains Mono",Consolas,monospace';
-    function title() { h.textContent = ''; h.setAttribute('aria-label', name); h.appendChild(pic(size * 5.4, size * 1.25, function (g) { g.font = font; g.fillStyle = '#f2efe6'; g.textBaseline = 'top'; g.fillText(name, 0, size * 0.1); })); }
-    // JetBrains Mono for every word here. The title is painted once the font is there, never in another one
-    L.style.fontFamily = '"JetBrains Mono",Consolas,monospace'; h.style.visibility = 'hidden';
-    var show = function () { title(); h.style.visibility = ''; }; if (document.fonts && document.fonts.load) document.fonts.load(font, name).then(show, show); else show();
+    // All words stay real text in JetBrains Mono, never big pixels (user's wish)
+    L.style.fontFamily = '"JetBrains Mono",Consolas,monospace';
   }
   if (big) try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { el('load').classList.remove('px'); }
   function key(m, a) { var c = String(own[a] || a); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys

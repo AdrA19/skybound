@@ -59,7 +59,7 @@
 
     for (const name of LIST.sfx) {
       ctx.decodeAudioData(bytes('sfx-' + name).buffer).then(b => {
-        clips[name] = { b, at: loudStart(b) };
+        clips[name] = { b, at: loudStart(b) }; if (name === 'brrt') clips.brrt.loop = loopOf(b, BRRT[0], BRRT[1]);
         if (name === 'jet') {
           const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
           s.buffer = b; s.loop = true; f.type = 'lowpass'; g.gain.value = 0;
@@ -130,10 +130,24 @@
     }
     let top = 1e-4; for (let k = 0; k < len; k++) { o[k] = Math.tanh(o[k] * 1.15); top = Math.max(top, Math.abs(o[k])); } for (let k = 0; k < len; k++) o[k] *= 0.95 / top;
   }
+  // A piece of a recording (seconds from .. to) as an endless loop: brought to one loudness, cut where both ends sound most alike, ends blended
+  function loopOf(b, from, to) {
+    const sr = b.sampleRate, s = Math.round(from * sr), n = Math.round((to - from) * sr), x = new Float32Array(n), W = Math.round(0.05 * sr), H = Math.round(0.02 * sr); let top = 1e-4, gain = 1;
+    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let k = 0; k < n; k++) x[k] += (d[s + k] || 0) / b.numberOfChannels; }
+    const e = new Float32Array(n + 1); for (let k = 0; k < n; k++) e[k + 1] = e[k] + x[k] * x[k]; const y = new Float32Array(n);
+    for (let k = 0; k < n; k++) { const a = Math.max(0, k - H), z = Math.min(n, k + H), r = Math.sqrt((e[z] - e[a]) / (z - a)); gain = 1 / Math.max(r, 1e-3); y[k] = x[k] * gain; }
+    let L = n - W, best = -2; for (let l = Math.round(n * 0.72); l <= n - W; l++) { let a = 0, p = 0, q = 0; for (let k = 0; k < W; k += 3) { const u = y[k], v = y[k + l]; a += u * v; p += u * u; q += v * v; } a /= Math.sqrt(p * q) + 1e-9; if (a > best) { best = a; L = l; } }
+    const out = ctx.createBuffer(1, L, sr), o = out.getChannelData(0); for (let k = 0; k < L; k++) { const f = k < W ? k / W : 1; o[k] = f < 1 ? y[k] * f + y[k + L] * (1 - f) : y[k]; top = Math.max(top, Math.abs(o[k])); }
+    for (let k = 0; k < L; k++) o[k] *= 0.95 / top; out.loud = gain * 0.95 / top; out.same = best; return out;          // loud: how much stronger than the recording at its end
+  }
+  // The A-10: a recording of the real gun. BRRT = where its long burst lies in the file
+  const BRRT = [2.2, 2.74, 2.62];
   let brrtT = 0, brrtFrom = 0;
   // When it stops: the roar rolls back from the land, and the barrels run down
   function brrtEnd(v, held) {
-    if (!ready()) return; const k = v * Math.min(1, 0.35 + held * 0.6); burst(520, 1.9, 0.75 * k, 'lowpass', 60); burst(210, 2.8, 0.7 * k, 'lowpass', 40); late = 0.28; burst(340, 1.7, 0.4 * k, 'lowpass', 50); late = 0; tone('sawtooth', 210, 55, 0.9, 0.035 * v);
+    if (!ready()) return; const k = v * Math.min(1, 0.35 + held * 0.6), G = guns['30/65'];
+    if (G && G.b.loud) { const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = clips.brrt.b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.05 * v * G.b.loud, t + 0.03); s.connect(g).connect(master); s.start(t, BRRT[2], 0.6); }      // the end of the real burst
+ burst(520, 1.9, 0.75 * k, 'lowpass', 60); burst(210, 2.8, 0.7 * k, 'lowpass', 40); late = 0.28; burst(340, 1.7, 0.4 * k, 'lowpass', 50); late = 0; tone('sawtooth', 210, 55, 0.9, 0.035 * v);
   }
   let clock = 0, pulse = 0, crunched = 0, thumped = 0;
 
@@ -189,10 +203,10 @@
     // One kind of gun fires during this frame. rate = rounds per second, spin = 0..1 for rotary guns
     gun(mm, rate, spin) {
       if (!ready()) return; const key = `${mm}/${rate}`, t = ctx.currentTime, big = mm === 30 && rate === 65; let G = guns[key];
-      if (big) { if (brrtT) clearTimeout(brrtT); else brrtFrom = t; const v = own; brrtT = setTimeout(() => { brrtT = 0; brrtEnd(v, t - brrtFrom); }, 130); }
-      if (!G) { G = guns[key] = { b: big ? (() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2.4), ctx.sampleRate); brrrt(b.getChannelData(0), ctx.sampleRate); return b; })() : rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
+      if (big) { if (brrtT) clearTimeout(brrtT); else brrtFrom = t; const v = own; brrtT = setTimeout(() => { brrtT = 0; brrtEnd(v, t - brrtFrom); }, 95); }
+      if (!G) { G = guns[key] = { b: big && clips.brrt ? clips.brrt.loop : big ? (() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2.4), ctx.sampleRate); brrrt(b.getChannelData(0), ctx.sampleRate); return b; })() : rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
       if (!G.s || t > G.until + 0.2) { if (G.s) { G.s.stop(); G.s.disconnect(); } G.s = ctx.createBufferSource(); G.s.buffer = G.b; G.s.loop = true; G.s.connect(G.g); G.s.start(t); }
-      G.s.playbackRate.setValueAtTime(0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime((big ? 1.05 : Math.min(0.72, 0.34 + mm * 0.012)) * own, t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
+      G.s.playbackRate.setValueAtTime(G.b.loud ? 0.8 + 0.2 * spin : 0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime((big ? 1.05 : Math.min(0.72, 0.34 + mm * 0.012)) * own, t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
     },
     whoosh(v, d) {                                       // missile leaving
       if (!ready() || v < 0.02) return; if (d > 25) { from(d, () => this.whoosh(v)); return; }

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const SHELL = {
-    m61: { mm: 20, v: 1040, drag: 0.4, hit: 0.24, w: 0.055, tr: 3, spin: 0.35 }, gau8: { mm: 30, v: 1010, drag: 0.3, hit: 0.85, w: 0.09, tr: 2, spin: 0.5 },
+    m61: { mm: 20, v: 1040, drag: 0.4, hit: 0.24, w: 0.055, tr: 3, spin: 0.35 }, gau8: { mm: 30, v: 1010, drag: 0.3, hit: 1.8, w: 0.11, tr: 2, spin: 0.5 },
     gsh: { mm: 30, v: 870, drag: 0.36, hit: 0.85, w: 0.09, tr: 1 }, mauser: { mm: 27, v: 1025, drag: 0.34, hit: 0.62, w: 0.075, tr: 1 }, nexter: { mm: 30, v: 1025, drag: 0.34, hit: 0.64, w: 0.085, tr: 1 }, defa: { mm: 30, v: 815, drag: 0.42, hit: 0.5, w: 0.085, tr: 2 },
     hispano: { mm: 20, v: 870, drag: 0.5, hit: 0.3, w: 0.055, tr: 2 }, mgff: { mm: 20, v: 675, drag: 0.65, hit: 0.26, w: 0.055, tr: 2 }, m2: { mm: 12.7, v: 890, drag: 0.5, hit: 0.2, w: 0.038, tr: 4 }, mg17: { mm: 7.9, v: 800, drag: 0.85, hit: 0.07, w: 0.025, tr: 5 }, b303: { mm: 7.7, v: 744, drag: 0.85, hit: 0.07, w: 0.025, tr: 5 },
   };
