@@ -917,7 +917,7 @@ void main() {
   float grey = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   if (uTherm > 0.5) {                           // heat picture: cold sky dark, land in greys, everything that burns white
     float cold = 1.0 - clamp(textureLod(tSrc, hu, 0.0).a, 0.0, 1.0), warm = smoothstep(0.9, 3.0, max(c.r - c.b * 0.5, 0.0)), t = mix(0.06 + 0.85 * grey, 0.05 + 0.16 * grey, cold);
-    t = clamp((t - 0.05) * 1.25, 0.0, 1.0) + warm; gl_FragColor.rgb = min(vec3(0.5, 0.95, 0.6) * t + vec3(0.5, 0.3, 0.4) * smoothstep(0.75, 1.3, t), vec3(1.0)); return;
+    t = clamp((t - 0.05) * 1.25, 0.0, 1.0) + warm; gl_FragColor.rgb = min(vec3(0.92, 0.5, 1.25) * t + vec3(0.2, 0.55, 0.0) * smoothstep(0.75, 1.3, t), vec3(1.0)); return;
   }
   vec3 graded = clamp(mix(vec3(grey), gl_FragColor.rgb, 1.15), 0.0, 1.0);
   graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.2);          // a bit more contrast
