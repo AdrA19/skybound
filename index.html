@@ -84221,7 +84221,7 @@ FS.flight = { K: PROP, takeOffPower, SPECS, create, reset, step, level, copy, le
     uBeta: { value: 1.1e-4 }, uHazeH: { value: 2500 }, uViewR: { value: 24000 },
     uInCloud: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uResY: { value: 1080 }, uCloudY: { value: CLOUD_Y },
     uOrigin: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
-    uCover: { value: null }, uSkyNoise: { value: null },
+    uFlash: { value: new THREE.Vector2() }, uCover: { value: null }, uSkyNoise: { value: null },
     uEye: v3(0, 0, 0),         // the real camera; in the shadow pass cameraPosition is the light
     uLow: { value: 0 },        // 1 = sun near the horizon
     uPost: { value: 0 },       // 1 = drawing into the HDR target, 0 = straight to the screen
@@ -84550,20 +84550,21 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
   }
 
   // ---------- clouds ----------
-  const CELLS = 6, MAX_PUFFS = 2200;
+  const CELLS = 7, MAX_PUFFS = 3900;                          // below 4096: sortClouds packs the number into 12 bits
+  const storms = [];
   let clouds, cloudMesh, puffP, puffQ, puffCount = 0, sortKeys, tmpP, tmpQ, sinceSort = 1e9, builtOX = 0, builtOZ = 0, builtDX = 0, builtDZ = 0;
 
   // Clouds of one repeating 16 km square. The same puffs draw the map that darkens the ground.
   function makeClouds(perCloud) {
     const N = 256, cover = new Uint8Array(N * N), m = TILE / N, list = [];
     for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
-      if (rnd(i, j, 21) < 0.28) continue;
+      const big = [16, 40].indexOf(j * CELLS + i); if (big < 0 && rnd(i, j, 21) < 0.14) continue;      // big: a thunderstorm, two in every 16 km square
       const cell = TILE / CELLS, cx = (i + 0.2 + 0.6 * rnd(i, j, 22)) * cell, cz = (j + 0.2 + 0.6 * rnd(i, j, 23)) * cell;
-      const R = 320 + 620 * rnd(i, j, 24), H = R * (0.45 + 0.4 * rnd(i, j, 25)), puffs = [];
-      for (let k = 0; k < perCloud; k++) {
-        const id = j * CELLS + i, a = k * 2.39996 + rnd(id, k, 26), q = Math.sqrt((k + 0.4) / perCloud);
-        const up = H * (1 - q * q) * rnd(id, k, 27), r = R * (0.5 - 0.18 * q) * (0.8 + 0.4 * rnd(id, k, 28));
-        const p = { x: Math.cos(a) * q * R, y: up + r * 0.35, z: Math.sin(a) * q * R, r, h: Math.min(1, (up + r * 0.35) / (H + R * 0.2)), s: rnd(id, k, 29) };
+      const R = big < 0 ? 320 + 620 * rnd(i, j, 24) : 1500 + 400 * rnd(i, j, 24), H = big < 0 ? R * (0.45 + 0.4 * rnd(i, j, 25)) : 2700, puffs = [], many = big < 0 ? perCloud : perCloud * 6;
+      for (let k = 0; k < many; k++) {
+        const id = j * CELLS + i, a = k * 2.39996 + rnd(id, k, 26), q = Math.sqrt((k + 0.4) / many);
+        const up = H * (1 - q * q) * rnd(id, k, 27), r = big < 0 ? R * (0.5 - 0.18 * q) * (0.8 + 0.4 * rnd(id, k, 28)) : 520 + 280 * rnd(id, k, 28);
+        const p = { x: Math.cos(a) * q * R, y: up + r * 0.35, z: Math.sin(a) * q * R, r, h: Math.min(1, (up + r * 0.35) / (H + R * 0.2)), s: rnd(id, k, 29) * 0.99 + (big < 0 ? 0 : 2 + big) };           // the seed also says: 2 and up belongs to a storm
         puffs.push(p);
         const px = (cx + p.x) / m, pz = (cz + p.z) / m, pr = r / m, n = Math.ceil(pr);
         for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
@@ -84574,7 +84575,7 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
           cover[o] = Math.max(cover[o], Math.min(1, (1 - d) * 1.8) * 255);
         }
       }
-      list.push({ x: cx, z: cz, R, H, puffs });
+      const cloud = { x: cx, z: cz, R, H, puffs }; list.push(cloud); if (big >= 0) storms.push(Object.assign(cloud, { wait: 3 + 5 * big, on: 0, no: big }));
     }
     const t = new THREE.DataTexture(cover, N, N, THREE.RedFormat, THREE.UnsignedByteType);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -84592,7 +84593,7 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
     sortKeys = new Float64Array(MAX_PUFFS); tmpP = new Float32Array(MAX_PUFFS * 4); tmpQ = new Float32Array(MAX_PUFFS * 4);
 
     const mat = new THREE.ShaderMaterial({
-      uniforms: pick(HAZE_UNIFORMS.concat('uSkyNoise')), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+      uniforms: pick(HAZE_UNIFORMS.concat('uSkyNoise', 'uFlash')), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       vertexShader: `
 attribute vec4 iP;
 attribute vec4 iQ;   // seed, height 0..1, fade, lit by the sun 0..1
@@ -84616,6 +84617,7 @@ void main() {
 }`,
       fragmentShader: GLSL_HAZE + `
 uniform sampler2D uSkyNoise;
+uniform vec2 uFlash;
 varying vec3 vRel;
 varying vec2 vUv;
 varying vec3 vRt;
@@ -84641,6 +84643,10 @@ void main() {
   col += uAmb * (0.318 * mix(vec3(0.5, 0.52, 0.58), vec3(1.05), hgt));
   float mu = max(dot(normalize(vRel), uSunDir), 0.0);
   col += uSunCol * (0.22 * pow(mu, 12.0) * (1.0 - a));
+  if (vA.x > 1.5) {                              // thunderstorm: dark below, lit up from inside by its lightning
+    col *= mix(vec3(0.26, 0.28, 0.33), vec3(0.85), hgt * hgt);
+    col += vec3(0.75, 0.82, 1.0) * (vA.x < 2.995 ? uFlash.x : uFlash.y) * (0.35 + 0.65 * f) * (1.1 - 0.7 * hgt);
+  }
   gl_FragColor = vec4(fsHaze(col, vRel), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -84700,7 +84706,7 @@ void main() {
     }
     cloudMesh.position.set(D.x - builtDX, 0, D.y - builtDZ);
     let want = 0;
-    if (cam.y > CLOUD_Y - 400 && cam.y < CLOUD_Y + 1500) {
+    if (cam.y > CLOUD_Y - 400 && cam.y < CLOUD_Y + 3900) {
       const P = puffP.array, x = cam.x - FS.origin.x - cloudMesh.position.x, z = cam.z - FS.origin.z - cloudMesh.position.z;
       for (let i = 0; i < puffCount; i++) {
         const a = P[i * 4] - x, b = P[i * 4 + 1] - cam.y, c = P[i * 4 + 2] - z, r = P[i * 4 + 3];
@@ -84711,6 +84717,51 @@ void main() {
     inCloud += (Math.min(1, want * 2.5) - inCloud) * Math.min(1, dt * 4);
     U.uInCloud.value = inCloud < 0.002 ? 0 : inCloud * 0.92;
     U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * 0.012;
+  }
+
+  // ---------- thunderstorms: lightning, thunder and rain under the two dark towers of every square ----------
+  let bolt = null, rain = null, wet = 0; const rainOff = new THREE.Vector3();
+  function makeStorm(scene) {
+    bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 8, 12), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    bolt.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 18), 3).setUsage(THREE.DynamicDrawUsage)); bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 6; scene.add(bolt);
+    const n = 1100, P = new Float32Array(n * 6), E = new Float32Array(n * 2); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 6 + k] = P[i * 6 + 3 + k] = Math.random(); for (let i = 0; i < n; i++) E[i * 2 + 1] = 1;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(E, 1));
+    rain = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uOff: { value: rainOff }, uWay: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: new THREE.Color() } },
+      vertexShader: `
+attribute float aEnd;
+uniform vec3 uOff, uWay;
+varying float vK;
+void main() {
+  vec3 p = (fract(position + uOff) - 0.5) * 46.0;
+  vK = smoothstep(3.0, 6.0, length(p)) * (1.0 - smoothstep(16.0, 23.0, length(p)));      // none inside the cabin
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p + uWay * aEnd), 1.0);
+}`, fragmentShader: `
+uniform float uA;
+uniform vec3 uCol;
+varying float vK;
+void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
+    rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8; scene.add(rain);
+  }
+  function strike(c, x, z, cam) {                             // a jagged ribbon that faces the camera, with a few branches
+    const A = bolt.geometry.attributes.position, g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }, X = x + (Math.random() - 0.5) * c.R * 1.3, Z = z + (Math.random() - 0.5) * c.R * 1.3; if (FS.worldNow) FS.worldNow.ground(X, Z, g);
+    const top = CLOUD_Y + 60, low = Math.max(0, g.h), l = Math.hypot(X - cam.x, Z - cam.z) || 1, rx = -(Z - cam.z) / l, rz = (X - cam.x) / l, wide = Math.max(3, l * 0.0011); let n = 0;
+    const bit = (a, b, w) => { if (n >= 40) return; const o = n++ * 18, q = (i, p, s) => { A.array[o + i * 3] = p[0] + rx * w * s - FS.origin.x; A.array[o + i * 3 + 1] = p[1]; A.array[o + i * 3 + 2] = p[2] + rz * w * s - FS.origin.z; }; q(0, a, -1); q(1, a, 1); q(2, b, 1); q(3, a, -1); q(4, b, 1); q(5, b, -1); };
+    const path = (p, end, k, w, down) => { for (let i = 1; i <= k; i++) { const t = i / k, j = i < k ? 90 : 0, q = [p[0] + (end[0] - p[0]) / (k - i + 1) + (Math.random() - 0.5) * j, p[1] + (end[1] - p[1]) / (k - i + 1), p[2] + (end[2] - p[2]) / (k - i + 1) + (Math.random() - 0.5) * j]; bit(p, q, w * (1 - 0.5 * t)); if (down && Math.random() < 0.25) path(q, [q[0] + (Math.random() - 0.5) * 700, q[1] - 350 - Math.random() * 300, q[2] + (Math.random() - 0.5) * 700], 4, w * 0.45, false); p = q; } };
+    path([X + (Math.random() - 0.5) * 300, top, Z + (Math.random() - 0.5) * 300], [X, low, Z], 16, wide, true); bolt.geometry.setDrawRange(0, n * 6); A.needsUpdate = true; bolt.userData.left = 0.32;
+    if (FS.sound && FS.sound.thunder) FS.sound.thunder(l);
+  }
+  function updateStorms(dt, cam, S) {
+    if (!rain) return; const D = U.uDrift.value, F = [0, 0]; let under = 0, light = 0;
+    for (const c of storms) {
+      let x = c.x + D.x - cam.x, z = c.z + D.y - cam.z; x -= Math.round(x / TILE) * TILE; z -= Math.round(z / TILE) * TILE; const d = Math.hypot(x, z);
+      if (dt > 0 && (c.wait -= dt) <= 0) { c.wait = 2.5 + Math.random() * 9; c.on = 0.7; if (Math.random() < 0.6 && d < 14000 && !FS.sky.indoor) strike(c, cam.x + x, cam.z + z, cam); else if (d < 9000 && FS.sound && FS.sound.thunder) FS.sound.thunder(d + 2500); }
+      c.on = Math.max(0, c.on - dt); const k = c.on > 0 ? c.on / 0.7 * (0.55 + 0.45 * Math.sin(c.on * 47)) : 0; F[c.no] = k; light = Math.max(light, k * Math.max(0, 1 - d / 9000)); under = Math.max(under, Math.min(1, Math.max(0, (c.R * 1.05 - d) / 450)));
+    }
+    U.uFlash.value.set(F[0], F[1]); hemi.intensity = 1 + 2.2 * light * (0.35 + 0.65 * (sky.night || 0));
+    if (bolt.userData.left > 0) { bolt.userData.left -= dt; bolt.visible = bolt.userData.left > 0 && Math.sin(bolt.userData.left * 60) > -0.6; } else bolt.visible = false;
+    const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : under; wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
+    const v = S && S.v || { x: 0, y: 0, z: 0 }, w = S && S.wind || { x: 0, z: 0 }, wx = w.x - v.x, wy = -13 - v.y, wz = w.z - v.z, l = Math.hypot(wx, wy, wz), s = Math.min(0.03, 2.6 / l); rain.material.uniforms.uWay.value.set(wx * s, wy * s, wz * s);
+    rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.32 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(0.75).addScalar(0.02);
   }
 
   // ---------- sky, stars, plane reflections ----------
@@ -84937,7 +84988,7 @@ void main() {
       scene.add(spot, spot.target);
     }
     scene.add(makeSky(), makeStars());
-    if (L.puffs) scene.add(makeClouds(L.puffs));
+    if (L.puffs) { storms.length = 0; scene.add(makeClouds(L.puffs)); makeStorm(scene); }
     applyHour(target);
     if (L.post) startPost();
   }
@@ -85005,7 +85056,7 @@ void main() {
     const r = FS.terrain && FS.terrain.viewRadius;
     if (r > 0) U.uViewR.value += (r - U.uViewR.value) * Math.min(1, dt * 0.7);
     updateHour(dt);
-    updateClouds(dt, cam, S);
+    updateClouds(dt, cam, S); updateStorms(dt, cam, S);
     if (S) { updateShadow(S, camera); updateLanding(S); }
   }
 
@@ -93316,7 +93367,7 @@ void main() {
     const P = [[0.05, 0, 5, 3.9, 2.4], [0.1, 0.3, 3.6, 2, 0.8], [0.085, 1, 1.6, 0.7, 0.2], [0.004, 2.5, 0, 0, 0]], g = new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[0], p[1])), 12), n = P.length, c = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < c.length / 3; i++) for (let j = 0; j < 3; j++) c[i * 3 + j] = P[i % n][2 + j] * 0.5; g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.rotateX(Math.PI / 2);
     fires = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), MN);
-    fires.frustumCulled = false; fires.renderOrder = 4; fireQ.makeScale(0, 0, 0); for (let i = 0; i < MN; i++) fires.setMatrixAt(i, fireQ); scene.add(fires);
+    fires.frustumCulled = false; fires.renderOrder = 7; fireQ.makeScale(0, 0, 0); for (let i = 0; i < MN; i++) fires.setMatrixAt(i, fireQ); scene.add(fires);
   }
   function gone(i, missile) { bodies[missile ? i : i + MN].visible = false; if (missile) { mt.makeScale(0, 0, 0); mMesh.setMatrixAt(i, mt); fires.setMatrixAt(i, mt); ms[i].glow = 0; } }
   function show(i, m, q) {
@@ -94596,6 +94647,12 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     { id: 'w-twin', cat: 'Warbirds', name: 'Fork-tailed devil', plane: 'lightning', at: 'air', hour: 8, par: [80, 115], text: 'Ten rings in the P-38, close to the ground.', steps: [['rings', { n: 10, gap: 800, r: 38, wild: 34, up: 70 }]] },
     // ---- airliners
     { id: 'a-hop', cat: 'Airliners', name: 'Short hop', plane: 'a320', at: 'runway', hour: 10, sink: [1.0, 1.9], text: 'A full A320 flight: take off, climb to 1,500 metres, pass the waypoint and land at the next long runway.', steps: [['takeoff'], ['climb', { up: 1500 }], ['reach', { km: 9, turn: 20, up: 1500 }], ['land', { far: 1, long: true }]] },
+    { id: 'h-food', cat: 'Cargo', name: 'Food aid', plane: 'c130', at: 'air', hour: 10, par: [420, 640], text: 'Twelve pallets of rice and water. Fly over the airfield below 400 metres and they go out by parachute.', steps: [['drop', { far: 1, what: 'food aid' }]] },
+    { id: 'h-jeep', cat: 'Cargo', name: 'Jeep on a parachute', plane: 'c130', at: 'runway', hour: 8, par: [600, 900], text: 'Take off, stay low so that nobody sees you, and drop an off-road car at the airfield.', steps: [['takeoff'], ['low', { up: 200, km: 5 }], ['drop', { far: 1, what: 'jeep' }]] },
+    { id: 'h-hospital', cat: 'Cargo', name: 'Field hospital', plane: 'c130', at: 'air', hour: 15, sink: [1.2, 2.2], text: 'Tents, beds and doctors on board. Land softly at the next airfield.', steps: [['land', { far: 1, long: true }]] },
+    { id: 'h-engine', cat: 'Cargo', name: 'Spare engine', plane: 'c130', at: 'runway', hour: 12, sink: [1.2, 2.2], text: 'A grounded jet is waiting for this engine. Climb, fly over and land.', steps: [['takeoff'], ['climb', { up: 900 }], ['land', { far: 1, long: true }]] },
+    { id: 'h-heli', cat: 'Cargo', name: 'Rescue helicopter', plane: 'c130', at: 'air', hour: 18, sink: [1.0, 2.0], text: 'A helicopter with folded blades fills the hold. The runway is only lit by the last sun.', steps: [['land', { far: 1, long: true }]] },
+    { id: 'h-ammo', cat: 'Cargo', name: 'Ammunition run', plane: 'c130', at: 'runway', hour: 22, sink: [1.2, 2.2], text: 'At night, close to the ground for eight kilometres, then land. No hard turns.', steps: [['takeoff'], ['low', { up: 250, km: 8 }], ['land', { far: 1, long: true }]] },
     { id: 'a-heavy', cat: 'Airliners', name: 'Heavy arrival', plane: 'b747', at: 'final', hour: 18, sink: [1.0, 2.0], text: 'Put 280 tonnes of Boeing 747 on the runway. Close the throttle over the threshold, then hold {ShiftLeft} for reverse thrust and brake.', steps: [['land', { home: true }]] },
     { id: 'a-night', cat: 'Airliners', name: 'Red-eye', plane: 'a320', at: 'final', hour: 23, sink: [1.0, 1.9], text: 'The last flight of the day. Two white and two red lights mean you are on the right path.', steps: [['land', { home: true }]] },
     { id: 'a-bird', cat: 'Airliners', name: 'Bird strike', plane: 'a320', at: 'runway', hour: 7, sink: [1.3, 2.4], text: 'Birds stop an engine right after takeoff. Fly the circuit on the other one.', steps: [['takeoff'], ['climb', { up: 210 }], ['engine', { i: 1 }], ['land', { home: true, long: true }]] },
@@ -94701,7 +94758,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       check(S, s, dt) { const n = s.n - (FS.combat.kills - s.k); if (n <= 0) return true; if (s.time && (s.left -= dt) <= 0) { FS.missions.failed('Time is up'); return false; } if (FS.combat.foes < Math.min(n, 2) && (s.w -= dt) <= 0) { s.w = 6; FS.combat.hunters(Math.min(n, 2) - FS.combat.foes); } return false; },
     },
     wreck: { text: s => `Destroy ${s.n} targets on the ground: ${Math.min(s.n, s.d || 0)} of ${s.n}`, begin(s) { s.d = 0; s.was = FS.combat.razed; }, check(S, s) { const r = FS.combat.razed; if (r > s.was) s.d += r - s.was; s.was = r; return s.d >= s.n; } },
-    drop: { text: s => `Drop the ${s.what} at ${s.name}, below 400 m`, begin(s) { s.mark = { x: s.x, y: s.y + 60, z: s.z }; }, check(S, s) { if (Math.hypot(S.p.x - s.x, S.p.z - s.z) > 600 || S.agl > 400 || S.onGround) return false; unload(S); o.say('Cargo away', `The ${s.what} is on its way down`, 4); return true; } },
+    drop: { text: s => `Drop the ${s.what} at ${s.name || 'the airfield'}, below 400 m`, begin(s) { const a = port(s); Object.assign(s, { name: a.name, x: a.x, y: a.y, z: a.z }); s.mark = { x: s.x, y: s.y + 60, z: s.z }; }, check(S, s) { if (Math.hypot(S.p.x - s.x, S.p.z - s.z) > 600 || S.agl > 400 || S.onGround) return false; unload(S); o.say('Cargo away', `The ${s.what} is on its way down`, 4); return true; } },
     hover: { text: s => `Hover for ${s.s} seconds: ${Math.floor(s.t || 0)}`, begin(s) { s.t = 0; }, check(S, s, dt) { s.t = !S.onGround && S.hov > 0.9 && S.tas < 12 ? s.t + dt : 0; return s.t >= s.s; } },
     high: { text: s => `Fly over ${s.name} above ${s.over.toLocaleString('en')} m`, begin(s) { s.mark = { x: s.x, y: s.y + s.over, z: s.z }; }, check: (S, s) => Math.hypot(S.p.x - s.x, S.p.z - s.z) < 1800 && S.p.y - s.y > s.over },
     over: { text: s => `Fly over ${s.name} below ${s.up.toLocaleString('en')} m`, begin(s) { s.mark = { x: s.x, y: s.y + 60, z: s.z }; }, check: (S, s) => Math.hypot(S.p.x - s.x, S.p.z - s.z) < 900 && S.p.y - s.y < s.up },
@@ -95005,6 +95062,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     },
     // A nuclear bomb d metres away: a crack if it is near, then rumble for ten seconds
     nuke(d) { if (!ready()) return; const v = 1 / (1 + d / 7000); late = Math.min(d / 340, 25); burst(85, 11, 1.5 * v, 'lowpass', 28); burst(420, 1.6, 1.1 * v, 'lowpass', 55); tone('sine', 44, 20, 7, 0.9 * v); if (d < 4000) burst(1600, 0.3, 0.8 * v); late = 0; },
+    // lightning d metres away: a crack when it is close, a long rumble later when it is far
+    thunder(d) { if (!ready() || d > 14000) return; const v = 1 / (1 + d / 3500); late = Math.min(d / 340, 25); burst(110, 4.5, 1.0 * v, 'lowpass', 34); burst(520, 1.1, 0.55 * v, 'lowpass', 60); if (d < 1800) burst(2400, 0.22, 0.9 * v); late = 0; },
     thud(d) { if (d > 25) { from(d, () => this.thud()); return; } if (ready()) { burst(420, 0.14, 0.9, 'lowpass', 120); tone('triangle', wide(500, 900), 220, 0.18, 0.2); } },
     crunch() { if (!ready() || ctx.currentTime - crunched < 0.09) return; crunched = ctx.currentTime; burst(520, 0.25, 0.9, 'lowpass', 90); tone('triangle', wide(300, 900), wide(120, 260), 0.22, 0.25); burst(2600, 0.12, 0.35); },
     flak(v, d) { if (d > 25) { from(d, () => this.flak(v * 1.6)); return; } if (!ready() || !late && ctx.currentTime - thumped < 0.05) return; thumped = ctx.currentTime; burst(wide(170, 260), 0.35, 0.8 * v, 'lowpass', 60); if (v > 0.5) burst(1500, 0.08, 0.35 * v); },
@@ -95882,7 +95941,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const R = showroom, k = cfg.plane; if (!R.group) R.group = buildRoom();
     if (!R.on || R.type !== k) {                              // moving in, or another plane: it stands there as on a runway
       const o = { arcade: false, type: k, mode: 'runway', airport: fieldFor(F.SPECS[k][0].liner ? 'b747' : 'prop') }, s = F.create(world, o), g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }; world.ground(s.p.x, s.p.z, g);
-      if (!R.on) { FS.sky.setHour(12); for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = 'hidden'; R.spin = true; R.z = 1; }
+      if (!R.on) { FS.sky.indoor = true; FS.sky.setHour(12); for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = 'hidden'; R.spin = true; R.z = 1; }
       world.ground(S.p.x, S.p.z, gnd); R.floor = Math.max(0, gnd.h) + 760; s.p.y = R.floor + s.p.y - g.h; s.p.x = S.p.x; s.p.z = S.p.z; R.S = s; R.P = craft(k); if (FS.craft.livery) FS.craft.livery(R.P, cfg.paint[k]); R.type = k; R.on = true;
       R.size = Math.max(F.SPECS[k][0].B, R.P.rig ? R.P.rig.dim.z : F.SPECS[k][0].B * 1.15, 9); R.group.scale.setScalar(R.size * 3.6); R.group.rotation.y = -s.hdg / DEG;
     }
@@ -95895,7 +95954,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Math.abs(camera.fov - 42) > 0.01 || camera.near !== 0.2) { camera.fov = 42; camera.near = 0.2; camera.updateProjectionMatrix(); } camSnap = true; return false;
   }
   function leaveHangar() {
-    const R = showroom; R.on = false; R.type = ''; R.group.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
+    const R = showroom; FS.sky.indoor = false; R.on = false; R.type = ''; R.group.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
   }
   const roomFree = e => showroom.on && !(e.target.closest && e.target.closest('.panel, .bar, .foot'));
   $('menu').addEventListener('pointerdown', e => { if (!roomFree(e)) return; showroom.drag = true; showroom.spin = false; try { $('menu').setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
@@ -96465,6 +96524,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   }
   function flyMission(m) { mission = m; cat = m.cat; fly(Object.assign(FS.missions.opening(m, fieldFor), { arcade: cfg.mode === 'arcade' })); }
   let doneAt = 0, result = null;
+  FS.worldNow = world;
   FS.missions.create({ world, scene, rig: () => plane.rig, setTarget: a => { target = a; targetPinned = true; }, say: note, ding: last => { FS.sound.beep(last ? 1320 : 990, 0.12); },
     done(m, medal, why) {
       const rank = { Gold: 3, Silver: 2, Bronze: 1 }, had = book.medals[m.id]; const better = !had || rank[medal] > rank[had.medal] || rank[medal] === rank[had.medal];
