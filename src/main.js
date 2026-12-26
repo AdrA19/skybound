@@ -187,11 +187,15 @@
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
-  const phys = a => cfg.binds[a] || (a === 'Boom' ? Object.values(cfg.binds).includes('Space') ? 'Delete' : 'Space' : a), NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
+  // A key the player chose always wins: an action whose standard key they gave to something else moves to a free one (spare), never on top of it
+  let spare = {}; const phys = a => cfg.binds[a] || spare[a] || (a === 'Boom' ? Object.values(cfg.binds).includes('Space') ? 'Delete' : 'Space' : a), NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
   const words = t => t.replace(/\{(\w+)\}/g, (m, a) => ALL.includes(a) ? keyName(a) : m);         // {KeyU} in a text becomes the key in use
   FS.keyName = keyName;
-  let action = {}; const rebind = () => { action = {}; for (const a of ALL) if (a !== 'Boom') action[phys(a)] = a; }; rebind();
+  let action = {}; const rebind = () => {
+    const own = new Set(Object.values(cfg.binds)), free = ['Quote', 'Backslash', 'Backquote', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'Digit7', 'F6', 'F7', 'F8', 'F9'].filter(k => !own.has(k)); spare = {};
+    for (const a of ALL) if (a !== 'Boom' && !cfg.binds[a] && own.has(a)) spare[a] = free.shift() || 'none';
+    action = {}; for (const a of ALL) if (a !== 'Boom') action[phys(a)] = a; }; rebind();
   function fighting(v) { cfg.fight = FS.combat.fight = v; $('fight').checked = v; save(); }
   let asking = null, swapped = null;                                          // the action that waits for a new key
   function setKey(a, code) {
@@ -414,10 +418,12 @@
   function easeDown(dt) {
     const c = cur, K = c.spec; input.ease = cfg.ease; down.way = null; down.easy = false; const old = down.lift; down.lift *= Math.exp(-dt * 2); if (!cfg.ease || auto || c.crashed || c.hov > 0.05 || input.vtol) return;
     if (axis('ArrowUp', 'ArrowDown')) down.hand = 4; else down.hand -= dt;
+    const more = axis('ArrowUp', 'ArrowDown') > 0 || pad.up > 0.1; if (more) down.keep = 30; else down.keep = (down.keep || 0) - dt;      // you add power: the throttle stays yours for the rest of this approach
+    if (pad.up) down.hand = 4;
     if (down.rolled && (c.onGround || c.airT < 1.5)) { input.a = 0; if (!c.onGround) input.e = Math.min(input.e, 0); }        // wheels first: no banking after the touch, also in a hop
     if (c.wire && !down.wired) { down.wired = true; down.rolled = true; note('Caught a wire', 'Throttle comes back by itself', 3); FS.sound.crunch(); } else if (!c.wire) down.wired = false;
     if (c.onGround) {
-      if (down.rolled && axis('ArrowUp', 'ArrowDown') > 0) down.rolled = false;            // full power: go around
+      if (down.rolled && more) down.rolled = false;            // full power: go around
       if (down.rolled) { input.thr = Math.max(0, input.thr - 1.5 * dt); if (c.contT > 0.35) input.brake = 1; if (c.tas < 6) down.rolled = false; } return;
     }
     if (c.airT > 3) down.rolled = false;
@@ -436,7 +442,7 @@
     if (input.thr > 0.8 && down.hand > 0) return;               // the player climbs away
     if (over < 700) { const path = Math.asin(clamp(c.v.y / Math.max(20, c.tas), -1, 1)); down.lift = old + (clamp(c.pitch / DEG - path, 0, 0.26) - old) * (1 - Math.exp(-dt * 1.5)); }
     if (over < 330 && c.ias < K.Vfe * 0.93 && w.gap < 6000) input.flap = Math.max(input.flap, K.FLAP_FINAL);
-    if (down.hand > 0 || w.gap > 6500 || over > 420) return;
+    if (down.hand > 0 || down.keep > 0 || w.gap > 6500 || over > 420) return;
     const flare = !w.a.ship && over < K.GEAR_H + 9 && w.gap < 500, goal = K.VFINAL * (1.06 + 0.35 * clamp((w.gap - 2500) / 4000, 0, 1)), rate = (c.ias - (down.was ?? c.ias)) / Math.max(dt, 1e-3); down.was = c.ias;
     down.easy = true; input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
   }
