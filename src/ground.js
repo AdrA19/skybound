@@ -369,14 +369,8 @@ void main() {
   const LOOK = { gun: [['gun', 'aim']], short: [['carrier'], ['turret', 'aim']], long: [['launcher', 'aim']], radar: [['radar'], ['dish', 'spin']], van: [['van']], truck: [['truck']], tank: [['armour']], bunker: [['bunker']], fuel: [['fuel']], shelter: [], hq: [], tanks: [], parked: [['parked']] };
   function models(M, WALL) {
     // k: how far the legs are apart in the step
-    const man = (g, k) => {
-      const J = '#33404D', SKIN = '#C89A78', BOOT = '#1E1D1C';
-      for (const [s, z] of [[1, -0.1], [-1, 0.1]]) { const f = k * s, kn = f * 0.55 + (f > 0 ? 0.07 : 0.02), lift = f < 0 ? 0.07 : 0; g.color(J).bar([0, 0.92, z], [kn, 0.5, z], 0.17, 0.14).bar([kn, 0.5, z], [f, 0.1 + lift, z], 0.14, 0.1); g.color(BOOT).box(f - 0.07, lift, z - 0.055, f + 0.2, 0.11 + lift, z + 0.055); }
-      g.color(J).cyl(0, 0, 0.165, 0.86, 0.185, 1.02, 10); g.color('#FFFFFF').cyl(0, 0, 0.185, 1.0, 0.215, 1.34, 10).cyl(0, 0, 0.215, 1.34, 0.09, 1.49, 10); g.color('#B9BDB8').cyl(0, 0, 0.205, 1.1, 0.21, 1.16, 10);
-      for (const [s, z] of [[-1, -0.25], [1, 0.25]]) { const f = k * s * 0.8; g.color(J).bar([0, 1.4, z * 0.92], [f * 0.45, 1.12, z * 1.08], 0.12, 0.1).bar([f * 0.45, 1.12, z * 1.08], [f * 0.8 + 0.12, 0.9, z], 0.095, 0.075); g.color(SKIN).box(f * 0.8 + 0.09, 0.82, z - 0.04, f * 0.8 + 0.19, 0.91, z + 0.04); }
-      head(g, 0, 1.49, 0);
-    };
-    const head = (g, x, y, z) => { g.color('#C89A78').cyl(x, z, 0.055, y - 0.05, 0.055, y + 0.05, 8).cyl(x + 0.01, z, 0.07, y + 0.03, 0.105, y + 0.12, 10).cyl(x + 0.01, z, 0.105, y + 0.12, 0.1, y + 0.2, 10); g.color('#E9E6DC').cyl(x, z, 0.135, y + 0.19, 0.12, y + 0.27, 12).cyl(x, z, 0.12, y + 0.27, 0.03, y + 0.33, 12); g.box(x + 0.08, y + 0.19, z - 0.09, x + 0.2, y + 0.205, z + 0.09); g.color('#23272A').box(x + 0.085, y + 0.12, z - 0.075, x + 0.115, y + 0.155, z + 0.075); };
+    const man = (g, k) => person(g, { hip: [0, 0.92], legs: [[1, -0.095], [-1, 0.095]].map(([s, z]) => { const f = k * s, lift = f < 0 ? 0.07 : 0; return { z, knee: [f * 0.55 + (f > 0 ? 0.07 : 0.03), 0.5], foot: [f, 0.09 + lift] }; }),
+      arms: [[-1, -1], [1, 1]].map(([s, o]) => { const f = k * s * 0.8; return { o, elbow: [f * 0.45 - 0.02, 1.13, o * 0.265], hand: [f * 0.8 + 0.12, 0.9, o * 0.245] }; }) });
     const OLIVE = '#5C6142', DARK = '#3C4030', wheels = (g, l, w, n) => { g.color('#1B1B1A'); for (let k = 0; k < n; k++) { const x = -l / 2 + l * (k + 0.5) / n; g.box(x - 0.5, 0, -w / 2, x + 0.5, 1, w / 2); } };
     return {
       rotor: [48, g => { for (let k = 0; k < 3; k++) { const a = k * 2.0944, c = Math.cos(a), s = Math.sin(a), at = (r, o) => [c * r - s * o, s * r + c * o, 3.6]; g.color('#E2E4E3'); const p = [at(1, -0.6), at(8, -1.7), at(38, -0.3), at(38, 0.15), at(8, 0.9), at(1, 0.6)]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#C9CCCB').box(-1.1, -1.1, 3, 1.1, 1.1, 4.8); }],
@@ -388,8 +382,7 @@ void main() {
       gun: [90, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
       // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
       manA: [8, g => { man(g, 0.28); }], manB: [8, g => { man(g, -0.28); }],
-      manC: [8, g => { const J = '#33404D'; g.color(J).bar([-0.05, 0.5, -0.1], [0.3, 0.42, -0.1], 0.17, 0.14).bar([0.3, 0.45, -0.1], [0.28, 0.08, -0.1], 0.14, 0.1).bar([-0.05, 0.5, 0.1], [0.12, 0.1, 0.1], 0.17, 0.14).bar([0.12, 0.09, 0.1], [-0.28, 0.07, 0.1], 0.13, 0.1); g.color('#1E1D1C').box(0.21, 0, -0.155, 0.46, 0.1, -0.045).box(-0.4, 0, 0.045, -0.26, 0.17, 0.155);
-        g.color('#FFFFFF').cyl(-0.05, 0, 0.18, 0.46, 0.21, 0.82, 10).cyl(-0.04, 0, 0.21, 0.82, 0.09, 0.97, 10); g.color(J).bar([-0.03, 0.88, -0.24], [0.28, 0.72, -0.2], 0.12, 0.1).bar([0.28, 0.72, -0.2], [0.56, 0.84, -0.08], 0.095, 0.075).bar([-0.03, 0.88, 0.24], [0.28, 0.68, 0.2], 0.12, 0.1).bar([0.28, 0.68, 0.2], [0.54, 0.8, 0.06], 0.095, 0.075); g.color('#C89A78').box(0.52, 0.78, -0.12, 0.62, 0.87, 0.1); g.color('#D8882A').bar([0.56, 0.83, 0], [0.86, 0.9, 0], 0.05, 0.03); head(g, -0.02, 0.98, 0); }],
+      manC: [8, g => { person(g, { hip: [-0.05, 0.5], legs: [{ z: -0.1, knee: [0.32, 0.47], foot: [0.27, 0.09] }, { z: 0.1, knee: [0.13, 0.09], foot: [-0.29, 0.1], down: true }], arms: [{ o: -1, elbow: [0.24, 0.74, -0.23], hand: [0.52, 0.83, -0.08] }, { o: 1, elbow: [0.24, 0.7, 0.23], hand: [0.5, 0.79, 0.07] }] }); g.color('#D8882A').bar([0.5, 0.81, 0], [0.7, 0.86, 0], 0.055, 0.045); g.color('#2B2F30').bar([0.7, 0.86, 0], [0.88, 0.905, 0], 0.028, 0.02); }],
       carrier: [50, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
       turret: [50, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
       launcher: [44, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
@@ -406,6 +399,39 @@ void main() {
       junk: [0, g => { g.color('#FFFFFF').box(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5).poly([[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]], 0, 0, 9); }],
       felled: [64, g => { g.color('#4A3A2B').cyl(0, 0, 0.035, 0, 0.012, 0.95, 5); g.color('#FFFFFF').cyl(0, 0, 0.05, 0.2, 0.17, 0.42, 7).cyl(0, 0, 0.17, 0.42, 0.01, 1, 7); }],
     };
+  }
+  // ---- people of the ground crew, x = forward. skin: a smooth tube through oval rings { c centre, a and b the two half axes }
+  function skin(g, rings, n) {
+    const first = g.n, N = n || 9; for (const { c, a, b } of rings) { const la = a[0] * a[0] + a[1] * a[1] + a[2] * a[2] || 1e-6, lb = b[0] * b[0] + b[1] * b[1] + b[2] * b[2] || 1e-6; for (let i = 0; i <= N; i++) { const t = i / N * 6.28319, p = Math.cos(t), q = Math.sin(t), v = [0, 1, 2].map(k => a[k] * p / la + b[k] * q / lb), l = Math.hypot(...v) || 1; g.vert(c[0] + a[0] * p + b[0] * q, c[1] + a[1] * p + b[1] * q, c[2] + a[2] * p + b[2] * q, v[0] / l, v[1] / l, v[2] / l, 0, 9, 0); } }
+    for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < N; i++) { const lo = first + r * (N + 1) + i, up = lo + N + 1; g.tri(lo, up, lo + 1); g.tri(up, up + 1, lo + 1); }
+  }
+  // Arm or leg through points with a thickness each
+  function limb(g, pts, n) {
+    skin(g, pts.map(([x, y, z, r], i) => { const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d) || 1, e = d.map(v => v / l), k = Math.hypot(e[0], e[1]) || 1, a = [e[1] / k, -e[0] / k, 0]; return { c: [x, y, z], a: a.map(v => v * r), b: [a[1] * e[2] - a[2] * e[1], a[2] * e[0] - a[0] * e[2], a[0] * e[1] - a[1] * e[0]].map(v => v * r) }; }), n || 8);
+  }
+  const oval = (x, y, z, rx, rz) => ({ c: [x, y, z], a: [rx, 0, 0], b: [0, 0, rz] });
+  const ball = (g, x, y, z, rx, ry, rz, from, to, n) => { const l = [], a = from ?? -1.5, b = to ?? 1.5; for (let i = 0; i <= 6; i++) { const t = a + (b - a) * i / 6; l.push(oval(x, y + Math.sin(t) * ry, z, rx * Math.cos(t) + 0.0005, rz * Math.cos(t) + 0.0005)); } skin(g, l, n || 10); };
+  // Overalls, white vest with grey bands (the instance colours the vest), gloves, boots, helmet with goggles and ear defenders, a radio on the chest
+  function person(g, p) {
+    const J = '#38465A', BOOT = '#1E1D1C', SKIN = '#C89A78', BAND = '#8D928E', GLOVE = '#3B3A35', [hx, hy] = p.hip, y = v => hy - 0.92 + v;
+    for (const { z, knee, foot, down } of p.legs) {
+      g.color(J); limb(g, [[hx, hy + 0.02, z * 0.9, 0.092], [hx + (knee[0] - hx) * 0.45, hy + (knee[1] - hy) * 0.45, z, 0.086], [knee[0], knee[1], z, 0.064], [knee[0] + (foot[0] - knee[0]) * 0.4, knee[1] + (foot[1] - knee[1]) * 0.4, z, 0.066], [foot[0], foot[1] + (down ? 0 : 0.03), z, 0.05]]);
+      g.color(BOOT); const [fx, fy] = foot; if (down) limb(g, [[fx + 0.05, fy, z, 0.052], [fx - 0.05, fy - 0.01, z, 0.055], [fx - 0.1, fy - 0.045, z, 0.05]]); else { limb(g, [[fx, fy + 0.13, z, 0.06], [fx, fy, z, 0.056]]); skin(g, [[-0.085, 0.03, 0.02], [-0.07, 0.055, 0.045], [0.02, 0.058, 0.05], [0.12, 0.042, 0.05], [0.185, 0.026, 0.035], [0.2, 0.01, 0.015]].map(([x, h, w]) => ({ c: [fx + x, fy - 0.09 + h, z], a: [0, -h, 0], b: [0, 0, w] })), 8); }
+    }
+    g.color(J); skin(g, [oval(hx, y(0.84), 0, 0.075, 0.12), oval(hx, y(0.9), 0, 0.108, 0.155), oval(hx, y(1.02), 0, 0.105, 0.15)]);
+    g.color(BOOT); skin(g, [oval(hx, y(1.0), 0, 0.113, 0.158), oval(hx, y(1.04), 0, 0.113, 0.158)]);
+    g.color('#FFFFFF'); skin(g, [oval(hx, y(0.97), 0, 0.114, 0.16), oval(hx, y(1.1), 0, 0.112, 0.155), oval(hx + 0.01, y(1.24), 0, 0.132, 0.18), oval(hx + 0.008, y(1.36), 0, 0.125, 0.192), oval(hx, y(1.43), 0, 0.098, 0.165), oval(hx, y(1.475), 0, 0.066, 0.085)], 12);
+    g.color(BAND); skin(g, [oval(hx + 0.004, y(1.1), 0, 0.117, 0.16), oval(hx + 0.006, y(1.15), 0, 0.123, 0.166)], 12); skin(g, [oval(hx + 0.01, y(1.24), 0, 0.137, 0.185), oval(hx + 0.01, y(1.285), 0, 0.137, 0.189)], 12);
+    for (const { o, elbow, hand } of p.arms) {
+      const S = [hx, y(1.385), o * 0.19], at = t => [elbow[0] + (hand[0] - elbow[0]) * t, elbow[1] + (hand[1] - elbow[1]) * t, elbow[2] + (hand[2] - elbow[2]) * t];
+      g.color(J); limb(g, [[S[0], S[1] + 0.035, S[2] - o * 0.03, 0.045], [S[0], S[1], S[2], 0.062], [(S[0] + elbow[0]) / 2, (S[1] + elbow[1]) / 2, (S[2] + elbow[2]) / 2, 0.052], [...elbow, 0.045], [...at(0.45), 0.043], [...at(0.85), 0.034]]);
+      g.color(GLOVE); limb(g, [[...at(0.8), 0.041], [...at(0.92), 0.04], [...at(1.02), 0.046], [...at(1.18), 0.04], [...at(1.3), 0.012]]);
+    }
+    const nx = hx + 0.01, ny = y(1.5), cy = ny + 0.145; g.color(SKIN); limb(g, [[nx, ny - 0.05, 0, 0.052], [nx, ny + 0.06, 0, 0.05]]); ball(g, nx + 0.012, cy - 0.01, 0, 0.092, 0.118, 0.076); limb(g, [[nx + 0.09, cy + 0.005, 0, 0.008], [nx + 0.118, cy - 0.028, 0, 0.014], [nx + 0.095, cy - 0.038, 0, 0.008]], 6);
+    g.color('#EDEAE0'); ball(g, nx, cy + 0.018, 0, 0.116, 0.125, 0.1, 0.12, 1.5, 12); skin(g, [oval(nx, cy + 0.012, 0, 0.117, 0.101), oval(nx, cy + 0.04, 0, 0.117, 0.101)], 12);
+    g.color('#1D2326'); skin(g, [{ c: [nx + 0.03, cy - 0.012, 0], a: [0.082, 0, 0], b: [0, 0, 0.074] }, { c: [nx + 0.03, cy + 0.03, 0], a: [0.084, 0, 0], b: [0, 0, 0.076] }], 12);
+    for (const o of [-1, 1]) { g.color('#B5402F'); ball(g, nx - 0.005, cy - 0.02, o * 0.088, 0.036, 0.046, 0.026, undefined, undefined, 8); }
+    g.color('#1A1D1E').box(hx + 0.118, y(1.26), -0.115, hx + 0.155, y(1.37), -0.055).box(hx + 0.13, y(1.37), -0.075, hx + 0.138, y(1.47), -0.067);
   }
   // ---- trucks, x = forward. prof: a side view [x, y] (counter-clockwise, convex) as thick as z0 .. z1. face: a round plate that looks forward (or back)
   const prof = (g, p, z0, z1) => { g.poly(p.map(([x, y]) => [x, y, z1]), 0, 0, 9).poly(p.map(([x, y]) => [x, y, z0]).reverse(), 0, 0, 9); p.forEach(([x, y], i) => { const [X, Y] = p[(i + 1) % p.length]; g.poly([[x, y, z1], [x, y, z0], [X, Y, z0], [X, Y, z1]], 0, 0, 9); }); return g; };
@@ -601,7 +627,7 @@ void main() {
   function addSite(d, asked) {
     let s = st.sites.get(d.key);
     if (s) return s;
-    s = { key: d.key, kind: d.kind, name: d.name || FS.C.SITE[d.kind].name, base: d.base || null, port: d.port || null, fallen: false, x: d.x, z: d.z, y: d.y, r: d.r, range: FS.C.SITE[d.kind].range, asked, known: asked || !!d.base, units: [], road: d.road || null, aware: 0, seen: false, look: Math.random(), wait: 0, guide: 0, left: 0 };
+    s = { key: d.key, kind: d.kind, name: d.name || FS.C.SITE[d.kind].name, base: d.base || null, port: d.port || null, fallen: false, x: d.x, z: d.z, y: d.y, r: d.r, range: FS.C.SITE[d.kind].range, asked, known: asked, units: [], road: d.road || null, aware: 0, seen: false, look: Math.random(), wait: 0, guide: 0, left: 0 };
     for (const u of d.units) { const U = FS.C.UNIT[u.k]; s.units.push({ ground: true, site: s, k: u.k, name: U.name, p: new V3(u.x, u.y + U.h * 0.5, u.z), v: new V3(), y: u.y, rot: u.rot, aim: u.rot, hp: U.hp, full: U.hp, reach: U.r, h: U.h, fuel: !!U.fuel, alive: true, s: u.s || 0, wait: rnd(0, 2), shots: 0, heat: 0, burst: 0 }); }
     s.left = s.units.length; ruin(s); st.sites.set(d.key, s); st.near = 0;
     return s;
@@ -733,7 +759,8 @@ void main() {
   let bang = null;                                         // the explosion that is doing its work right now
   function hurt(o, dmg, dx, dz) {
     const M = MATTER[o.matter], full = M.hp * sizeOf(o);
-    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const part = bang ? chip(o, dmg, M) : -1, left = part === 0 ? 0 : (h === h ? h : full) - (part > 0 ? dmg * 0.75 : bang ? dmg * 1.6 : dmg); c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
+    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const sure = bang && bang.total && dmg > bang.dmg * 0.5 && !['earth', 'bridge'].includes(o.matter), part = sure ? 0 : bang ? chip(o, dmg, M) : -1,      // a missile or bomb that hits brings down a building of any size
+      left = part === 0 ? 0 : (h === h ? h : full) - (part > 0 ? dmg * 0.75 : bang ? dmg * 1.6 : dmg); c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
     else {                                               // farms and trees remember damage in a small table
       const k = o.x * 7 + o.z * 100003, left = (st.worn.has(k) ? st.worn.get(k) : o.type === 3 ? 2 : full) - dmg; if (left > 0) { if (st.worn.size > 300) st.worn.clear(); st.worn.set(k, left); return false; } st.worn.delete(k);
     }
@@ -769,7 +796,7 @@ void main() {
   }
   function later(t, x, y, z, r, dmg) { if (st.later.length < 40) st.later.push({ t, x, y, z, r, dmg }); }
   // Everything within r of a point; the nearer the worse. Works through the squares it touches.
-  function blast(x, y, z, r, dmg) { if (!st) return; const was = bang; bang = { x, y, z, r, dmg }; bangAt(x, y, z, r, dmg); bang = was; }
+  function blast(x, y, z, r, dmg, total) { if (!st) return; const was = bang; bang = { x, y, z, r, dmg, total }; bangAt(x, y, z, r, dmg); bang = was; }
   function bangAt(x, y, z, r, dmg) {
     for (const s of st.around) if (Math.abs(s.x - x) < 700 && Math.abs(s.z - z) < 700) for (const u of s.units) if (u.alive) { const d = Math.hypot(u.p.x - x, u.p.y - y, u.p.z - z) - u.reach * 0.6; if (d < r) hitUnit(u, dmg * (1 - Math.max(0, d) / r)); }
     const S = Q(); let seen = 0;

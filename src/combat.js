@@ -433,7 +433,7 @@ void main() {
       if (m.t > 240) { m.on = false; gone(i, true); continue; }                        // safety net only: by then it has long come down
       if (hit || m.p.y < gnd.h) {
         m.on = false; boom(m.p, hit ? 0.9 : 0.6);
-        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1]); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); if (!gnd.water) for (let i = 0; i < (big ? 34 : 16) * RICH; i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
+        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1], true); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); if (!gnd.water) for (let i = 0; i < (big ? 34 : 16) * RICH; i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
       }
       // Smoke starts behind the camera that rides along: puffs rushing through it would flash on the screen
       const eyeAt = eyeFar(m.p.x, m.p.y, m.p.z), from = eyeAt < 60 ? eyeAt + 14 : 3;
@@ -510,7 +510,7 @@ void main() {
     if (b.k === 'nuke' && !(b.now && high > 700)) { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
     const s = Math.cbrt(b.kg / 227), r = 26 * s, d = b.p.distanceTo(me.p); boom(b.p, 1.5 * s);
     world.ground(b.p.x, b.p.z, gnd); if (!gnd.water && high < 40) for (let i = 0; i < 40 * RICH; i++) { const a = Math.random() * 6.28, q = rnd(4, 26) * s; puff(b.p.x, b.p.y + 1, b.p.z, Math.cos(a) * q, rnd(6, 58) * s, Math.sin(a) * q, rnd(1.6, 4.4), 3 * s, 9 * s, 0.2, 0.17, 0.13, 0.75); }
-    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s); if (high < 40) FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
+    if (FS.ground) { FS.ground.blast(b.p.x, b.p.y, b.p.z, r, 85 * s * s, true); if (high < 40) FS.ground.scorch(b.p.x, b.p.z, 13 * s); world.ground(b.p.x, b.p.z, gnd); if (b.p.y < gnd.h + 3) FS.ground.crater(b.p.x, b.p.z, 5.4 * s); }
     for (const e of enemies) if (e.alive && e.p.distanceTo(b.p) < r) down(e);
     if (me.alive && me.rig && d < r * 1.7) { b1.copy(b.p).sub(me.p).applyQuaternion(qi.copy(me.q).invert()); if (me.rig.nearest(b1, b3)) me.rig.hit(b3.clone(), 1.4, 2.6 * (1 - d / (r * 1.7)), me.v, me.w, true); events.push(['Hit by your own bomb', 'Drop from higher up']); }
   }

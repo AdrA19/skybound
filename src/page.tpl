@@ -162,7 +162,7 @@ button,input,select{font:inherit;color:inherit}
 .set{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:42px;font-size:14.5px;font-weight:600}
 .set+p,.set+.note{font-size:13px;color:var(--dim);margin:-2px 0 8px;max-width:60ch}
 .set input[type=range]{width:min(250px,45%)}.set input[type=range]+span{display:none}
-#sightKm{font-size:13px;color:var(--dim);font-weight:400;margin-left:auto}
+#sightKm,#uiPc{font-size:13px;color:var(--dim);font-weight:400;margin-left:auto}
 .shell input[type=text],.shell input[type=search],.shell select{height:36px;padding:0 10px;background:var(--tile);border:1px solid var(--edge);border-radius:7px;min-width:140px;max-width:100%;font:inherit;font-size:13.5px}
 .page option,.page optgroup{background:#171b1c}
 .shell input[type=checkbox]{appearance:none;flex:none;margin:0;width:88px;height:32px;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--edge);border-radius:7px;overflow:hidden;background:var(--tile);cursor:pointer;font-size:13px;font-weight:600;text-align:center;line-height:30px}
@@ -363,6 +363,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Enemy fighters <input type="checkbox" id="roam"></label>
     <label class="set">Anti-air sites <input type="checkbox" id="aa"></label>
     <h2>On the screen</h2>
+    <label class="set">Size of the display <span id="uiPc"></span><input type="range" id="uiSize" min="0.6" max="1.4" step="0.05"></label>
     <label class="set">Minimap <input type="checkbox" id="miniOn"></label>
     <label class="set">Time passes while you fly <input type="checkbox" id="flow"></label><p>An hour a minute, four times slower in missions.</p>
     </div>

@@ -17,7 +17,7 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { camOff: false, loop: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { ui: 1, camOff: false, loop: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -25,7 +25,7 @@
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.camOff = o.camOff === true; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.camOff = o.camOff === true; if (o.ui >= 0.6 && o.ui <= 1.4) cfg.ui = o.ui; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -1316,6 +1316,7 @@
   document.addEventListener('visibilitychange', () => FS.music.hush(document.hidden));
   menu.addEventListener('click', e => { if (e.target.closest('button')) FS.sound.click(); });
   if (FS.music.has) { $('credit').hidden = false; $('credit').textContent = `Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons By Attribution 4.0, creativecommons.org/licenses/by/4.0: ${FS.music.titles.join(', ')}.`; }
+  { const t = () => { $('uiPc').textContent = `${Math.round($('uiSize').value * 100)} %`; }; $('uiSize').value = cfg.ui; t(); $('uiSize').oninput = t; $('uiSize').onchange = e => { cfg.ui = +e.target.value; save(); resize(); }; }
   $('miniOn').checked = cfg.mini; $('miniOn').onchange = e => { cfg.mini = e.target.checked; save(); };
   $('sens').value = cfg.sens; $('sens').oninput = e => { cfg.sens = +e.target.value; save(); };
   $('aa').checked = cfg.aa; FS.combat.flak = cfg.aa;
@@ -1394,7 +1395,7 @@
     const w = innerWidth, h = innerHeight;
     if (!w || !h) return; // minimised: a zero size gives a NaN camera
     renderer.setSize(w, h, false);
-    uk = clamp(Math.min(w / 1600, h / 900), 0.55, 1.6); uw = w / uk; uh = h / uk; document.body.style.setProperty('--u', uk.toFixed(4));
+    uk = clamp(Math.min(w / 1600, h / 900), 0.55, 1.6) * cfg.ui; uw = w / uk; uh = h / uk; document.body.style.setProperty('--u', uk.toFixed(4));
     ov.width = w; ov.height = h; ovX.setTransform(uk, 0, 0, uk, 0, 0); if (armsUp) armsUp = 0;
     if (cfg.pixel) setPixel();
     camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -1417,15 +1418,17 @@
     } };
   // After a crash in free flight: on a runway again, at a friendly base the player has found, or somewhere at random
   const homeless = () => !startOpts.mission && !startOpts.dogfight, fits = a => !cur.spec.liner || a.paved && a.L >= 1000;
-  function startAt(a) { $('again').hidden = true; back = 0; const o = Object.assign({}, startOpts, { airport: a, mode: 'runway' }); for (const k of ['x', 'z', 'hdg', 'back', 'up']) delete o[k]; resetFlight(o, true); target = a; targetPinned = false; mode = 'fly'; note(a.name, 'On the runway', 3); }
+  function startAt(a) { $('again').hidden = true; back = 0; const o = Object.assign({}, startOpts, { airport: a, mode: 'runway' }); for (const k of ['x', 'z', 'hdg', 'back', 'up']) delete o[k]; resetFlight(o, true); target = a; targetPinned = false; mode = 'fly'; note(a.name || 'Carrier', 'On the runway', 3); }
   function somewhere() {
     const l = []; for (let i = 0; i < 12; i++) { world.airportsNear(cur.p.x + (Math.random() - 0.5) * 90000, cur.p.z + (Math.random() - 0.5) * 90000, 30000, l); const ok = l.filter(a => !a.ship && fits(a) && world.baseOf(a) !== 'enemy'); if (ok.length) return ok[Math.floor(Math.random() * ok.length)]; } return home;
   }
   function askWhere() {                                       // false: nothing found yet
     const l = []; for (const k of FS.ground.met) { const m = /^b(-?\d+),(-?\d+)$/.exec(k), a = m && world.airportInCell(+m[1], +m[2]); if (a && !a.ship && world.baseOf(a) === 'friend' && fits(a) && !FS.ground.isDown(a.id)) l.push([Math.hypot(a.x - cur.p.x, a.z - cur.p.z), a]); }
-    if (!l.length) return false; l.sort((p, q) => p[0] - q[0]); const L = $('againL'); L.textContent = '';
+    // friendly bases that were found come first, then the nearest carrier and the open airfields around; bases nobody has looked at yet stay out of it
+    l.sort((p, q) => p[0] - q[0]); l.length = Math.min(l.length, 4); const near = [], open = []; world.airportsNear(cur.p.x, cur.p.z, 45000, near); for (const a of near) if (fits(a) && (a.ship ? !cur.spec.liner : !world.baseOf(a))) open.push([Math.hypot(a.x - cur.p.x, a.z - cur.p.z), a]);
+    open.sort((p, q) => p[0] - q[0]); const ship = open.find(q => q[1].ship); if (ship) l.push(ship); for (const q of open) if (!q[1].ship && l.length < 8) l.push(q); if (!l.length) return false; const L = $('againL'); L.textContent = '';
     const row = (t, d, go) => { const n = L.children.length + 1, b = make('button'); b.append(make('span', `${n}  ${t}`), make('span', d)); b.onclick = go; L.append(b); };
-    for (const [d, a] of l.slice(0, 7)) row(a.name, `${km(d)} km away`, () => startAt(a)); row('Somewhere at random', '', () => startAt(somewhere()));
+    for (const [d, a] of l) row(a.name || 'Carrier', `${a.ship ? 'carrier, ' : world.baseOf(a) ? 'friendly base, ' : ''}${km(d)} km away`, () => startAt(a)); row('Somewhere at random', '', () => startAt(somewhere()));
     $('again').hidden = false; if (document.exitPointerLock && locked) document.exitPointerLock(); return true;
   }
   function crashedNow() {
