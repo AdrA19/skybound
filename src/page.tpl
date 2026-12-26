@@ -33,11 +33,11 @@ button,input,select{font:inherit;color:inherit}
 #view.film{filter:grayscale(1) contrast(1.25) brightness(1.05)}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.shots figure{margin:0;font-size:14px}.shots canvas{width:100%;border:1px solid var(--line)}
 #inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:flex;align-items:center;justify-content:center;white-space:normal;min-height:2.5em;padding:0 4px;overflow-wrap:anywhere}#p-home{align-content:center}.big{font-size:clamp(38px,5vw,68px);line-height:1.05;margin:0 0 8px}#homeT{font-size:19px;color:var(--amber);font-weight:600;margin:0 0 6px}#homeP{max-width:52ch}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
 @media (max-width:900px){#inv div{width:80px}#inv i{height:36px}#inv span{font-size:11px}}
-#tally{position:absolute;left:32px;bottom:330px;white-space:pre;font-size:15px;font-weight:600;line-height:1.5}#tally.leak{color:#FF9A85}
+#side{position:absolute;left:32px;bottom:322px;display:grid;gap:6px}#tally{white-space:pre;font-size:15px;font-weight:600;line-height:1.5}#tally.leak{color:#FF9A85}
 #arms{position:absolute;left:50%;bottom:204px;transform:translateX(-50%);white-space:pre;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
-#ills{position:absolute;left:32px;bottom:322px;font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
+#ills{font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
 #flash{position:fixed;inset:0;pointer-events:none;background:#fffdf4}
 #lids{position:fixed;inset:0;pointer-events:none;background:#000}
 #dim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent var(--hole,60%),rgba(0,0,0,.99) calc(var(--hole,60%) + 28%))}
@@ -55,6 +55,7 @@ button,input,select{font:inherit;color:inherit}
 @media (max-height:790px){#help.low{top:24px;right:calc(min(220px,30vw) + 44px)}}
 #help dt{font-weight:600}#help dd{margin:0;opacity:.9}
 #mini{position:fixed;right:24px;top:20px;width:min(220px,30vw);height:min(220px,30vw);pointer-events:none}
+#again{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:3;width:min(520px,92vw);max-height:52vh;overflow:auto;padding:16px 20px;background:rgba(12,17,19,.9);border:1px solid var(--line);color:var(--paper)}#again h2{margin:0 0 10px;font-size:18px}#againL{display:grid;gap:6px}#againL button{display:flex;justify-content:space-between;gap:16px;width:100%;height:auto;padding:10px 14px;text-align:left;font:inherit;color:inherit;background:rgba(242,239,230,.08);border:1px solid var(--line);cursor:pointer}#againL button:hover,#againL button:focus-visible{background:rgba(227,154,53,.25)}
 #atlas{position:fixed;inset:0;background:#131c1b;user-select:none}
 #atlas canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
 #atlas canvas:active{cursor:grabbing}
@@ -235,8 +236,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div id="mark" hidden></div>
   <div id="spd" class="read"><b>0</b><span>knots</span><i></i></div>
   <div id="gee"></div>
-  <div id="ills" hidden></div>
-  <div id="tally"></div>
+  <div id="side"><div id="ills" hidden></div><div id="tally"></div></div>
   <div id="arms" hidden></div>
   <div id="inv" hidden></div>
   <div id="heat" hidden><i></i>gun heat</div>
@@ -253,6 +253,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div id="alt" class="read"><b>0</b><span>metres</span><i></i></div>
 </div>
 <canvas id="mini" width="330" height="330" hidden></canvas>
+<section id="again" aria-label="Start again" hidden><h2>Start again at</h2><div id="againL"></div></section>
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
   <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p>Marker: right click any other place. You see it from everywhere, through hills too. Right click it again to remove it.</p><p id="atlasR"></p></header>

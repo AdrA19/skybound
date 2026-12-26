@@ -524,7 +524,7 @@ void main() {
     if (st.plans.size > 1200) if (st.plans.size > 1200) for (const [k, p] of st.plans) if (!p.wait && boxGap(p.i, p.j, cam.x, cam.z) > 60000) st.plans.delete(k);
     st.traffic.length = 0; for (const r of st.roads.values()) if (!r.cut && r.x0 < cam.x + st.q.cars && r.x1 > cam.x - st.q.cars && r.z0 < cam.z + st.q.cars && r.z1 > cam.z - st.q.cars) st.traffic.push(r);
     for (const a of st.world.airportsNear(cam.x, cam.z, 16000, st.ports)) if (!a.ship && !st.sites.has('b' + a.id) && st.world.baseOf(a)) addSite(st.world.baseSite(a), false);
-    st.around.length = st.mates.length = 0; for (const s of st.sites.values()) if (Math.abs(s.x - cam.x) < KNOW && Math.abs(s.z - cam.z) < KNOW) (s.base === 'friend' ? st.mates : st.around).push(s);         // mates: friendly bases, never a target
+    st.around.length = st.mates.length = 0; for (const s of st.sites.values()) if (Math.abs(s.x - cam.x) < KNOW && Math.abs(s.z - cam.z) < KNOW) { if (!s.known) { if (Math.hypot(s.x - cam.x, s.z - cam.z) < NEARBY) { s.known = true; if (s.key) meet(String(s.key)); } else if (s.key && metList().has(String(s.key))) s.known = true; } (s.base === 'friend' ? st.mates : st.around).push(s); }         // mates: friendly bases, never a target
     // rubble, burnt ground: the nearest of all that was broken
     let n = 0; for (const s of st.burns) { if (n >= 64) break; if (Math.abs(s.x - cam.x) > 5000 || Math.abs(s.z - cam.z) > 5000) continue; qt.setFromUnitVectors(UP, va.set(s.nx, s.ny, s.nz)); mt.compose(vb.set(s.x - FS.origin.x, s.y, s.z - FS.origin.z), qt, vc.set(s.r, s.r, s.r)); st.scars.setMatrixAt(n++, mt); }
     st.scars.count = n; st.scars.visible = n > 0; st.scars.instanceMatrix.needsUpdate = true;
@@ -544,6 +544,10 @@ void main() {
   }
 
   // Which enemy bases you have destroyed stays, also after closing the page; one list per world
+  // What the player has flown close to, kept per world: bases and anti-air sites are unknown before
+  const NEARBY = 4000; let met = null; const metKey = () => 'flight-sim-met:' + FS.worldName;
+  function metList() { if (!met) { met = new Set(); try { const a = JSON.parse(localStorage.getItem(metKey()) || '[]'); if (Array.isArray(a)) for (const v of a.slice(0, 2000)) if (typeof v === 'string') met.add(v); } catch (e) { /* none */ } } return met; }
+  function meet(key) { const l = metList(); if (!key || l.has(key)) return; l.add(key); try { localStorage.setItem(metKey(), JSON.stringify([...l])); } catch (e) { /* private mode */ } }
   const warKey = () => 'flight-sim-war:' + FS.worldName; let war = null;
   function warList() { if (!war) { war = []; try { const a = JSON.parse(localStorage.getItem(warKey()) || '[]'); if (Array.isArray(a)) war = a.filter(v => typeof v === 'string').slice(0, 500); } catch (e) { /* none */ } } return war; }
   function keepWar(id) { const l = warList(); if (!l.includes(id)) l.push(id); try { localStorage.setItem(warKey(), JSON.stringify(l)); } catch (e) { /* private mode */ } }
@@ -856,7 +860,7 @@ void main() {
   FS.ground = {
     MATTER, meshCode, jobCode, LOOK,                     // for tools/ground.cjs
     get broken() { return st ? st.broken : 0; }, get razed() { return st ? st.razed : 0; }, get trees() { return st ? st.trees : 0; },
-    get sites() { return st ? st.around : NONE; }, get sitesDown() { return st ? st.sitesDown : 0; }, get fallen() { return warList().length; }, isDown: id => warList().includes(id),
+    get sites() { return st ? st.around : NONE; }, get sitesDown() { return st ? st.sitesDown : 0; }, get fallen() { return warList().length; }, isDown: id => warList().includes(id), meet, knows: key => metList().has(key), get met() { return [...metList()]; },
     newWar() { war = []; try { localStorage.removeItem(warKey()); } catch (e) { /* private mode */ } if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); }, get mates() { return st ? st.mates : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {
