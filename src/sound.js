@@ -222,6 +222,8 @@
     },
     // A nuclear bomb d metres away: a crack if it is near, then rumble for ten seconds
     nuke(d) { if (!ready()) return; const v = 1 / (1 + d / 7000); late = Math.min(d / 340, 25); burst(85, 11, 1.5 * v, 'lowpass', 28); burst(420, 1.6, 1.1 * v, 'lowpass', 55); tone('sine', 44, 20, 7, 0.9 * v); if (d < 4000) burst(1600, 0.3, 0.8 * v); late = 0; },
+    // lightning d metres away: a crack when it is close, a long rumble later when it is far
+    thunder(d) { if (!ready() || d > 14000) return; const v = 1 / (1 + d / 3500); late = Math.min(d / 340, 25); burst(110, 4.5, 1.0 * v, 'lowpass', 34); burst(520, 1.1, 0.55 * v, 'lowpass', 60); if (d < 1800) burst(2400, 0.22, 0.9 * v); late = 0; },
     thud(d) { if (d > 25) { from(d, () => this.thud()); return; } if (ready()) { burst(420, 0.14, 0.9, 'lowpass', 120); tone('triangle', wide(500, 900), 220, 0.18, 0.2); } },
     crunch() { if (!ready() || ctx.currentTime - crunched < 0.09) return; crunched = ctx.currentTime; burst(520, 0.25, 0.9, 'lowpass', 90); tone('triangle', wide(300, 900), wide(120, 260), 0.22, 0.25); burst(2600, 0.12, 0.35); },
     flak(v, d) { if (d > 25) { from(d, () => this.flak(v * 1.6)); return; } if (!ready() || !late && ctx.currentTime - thumped < 0.05) return; thumped = ctx.currentTime; burst(wide(170, 260), 0.35, 0.8 * v, 'lowpass', 60); if (v > 0.5) burst(1500, 0.08, 0.35 * v); },

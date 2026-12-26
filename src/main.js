@@ -785,7 +785,7 @@
     const R = showroom, k = cfg.plane; if (!R.group) R.group = buildRoom();
     if (!R.on || R.type !== k) {                              // moving in, or another plane: it stands there as on a runway
       const o = { arcade: false, type: k, mode: 'runway', airport: fieldFor(F.SPECS[k][0].liner ? 'b747' : 'prop') }, s = F.create(world, o), g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }; world.ground(s.p.x, s.p.z, g);
-      if (!R.on) { FS.sky.setHour(12); for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = 'hidden'; R.spin = true; R.z = 1; }
+      if (!R.on) { FS.sky.indoor = true; FS.sky.setHour(12); for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = 'hidden'; R.spin = true; R.z = 1; }
       world.ground(S.p.x, S.p.z, gnd); R.floor = Math.max(0, gnd.h) + 760; s.p.y = R.floor + s.p.y - g.h; s.p.x = S.p.x; s.p.z = S.p.z; R.S = s; R.P = craft(k); if (FS.craft.livery) FS.craft.livery(R.P, cfg.paint[k]); R.type = k; R.on = true;
       R.size = Math.max(F.SPECS[k][0].B, R.P.rig ? R.P.rig.dim.z : F.SPECS[k][0].B * 1.15, 9); R.group.scale.setScalar(R.size * 3.6); R.group.rotation.y = -s.hdg / DEG;
     }
@@ -798,7 +798,7 @@
     if (Math.abs(camera.fov - 42) > 0.01 || camera.near !== 0.2) { camera.fov = 42; camera.near = 0.2; camera.updateProjectionMatrix(); } camSnap = true; return false;
   }
   function leaveHangar() {
-    const R = showroom; R.on = false; R.type = ''; R.group.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
+    const R = showroom; FS.sky.indoor = false; R.on = false; R.type = ''; R.group.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
   }
   const roomFree = e => showroom.on && !(e.target.closest && e.target.closest('.panel, .bar, .foot'));
   $('menu').addEventListener('pointerdown', e => { if (!roomFree(e)) return; showroom.drag = true; showroom.spin = false; try { $('menu').setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
@@ -1368,6 +1368,7 @@
   }
   function flyMission(m) { mission = m; cat = m.cat; fly(Object.assign(FS.missions.opening(m, fieldFor), { arcade: cfg.mode === 'arcade' })); }
   let doneAt = 0, result = null;
+  FS.worldNow = world;
   FS.missions.create({ world, scene, rig: () => plane.rig, setTarget: a => { target = a; targetPinned = true; }, say: note, ding: last => { FS.sound.beep(last ? 1320 : 990, 0.12); },
     done(m, medal, why) {
       const rank = { Gold: 3, Silver: 2, Bronze: 1 }, had = book.medals[m.id]; const better = !had || rank[medal] > rank[had.medal] || rank[medal] === rank[had.medal];

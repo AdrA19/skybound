@@ -327,7 +327,7 @@ void main() {
     const P = [[0.05, 0, 5, 3.9, 2.4], [0.1, 0.3, 3.6, 2, 0.8], [0.085, 1, 1.6, 0.7, 0.2], [0.004, 2.5, 0, 0, 0]], g = new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[0], p[1])), 12), n = P.length, c = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < c.length / 3; i++) for (let j = 0; j < 3; j++) c[i * 3 + j] = P[i % n][2 + j] * 0.5; g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.rotateX(Math.PI / 2);
     fires = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), MN);
-    fires.frustumCulled = false; fires.renderOrder = 4; fireQ.makeScale(0, 0, 0); for (let i = 0; i < MN; i++) fires.setMatrixAt(i, fireQ); scene.add(fires);
+    fires.frustumCulled = false; fires.renderOrder = 7; fireQ.makeScale(0, 0, 0); for (let i = 0; i < MN; i++) fires.setMatrixAt(i, fireQ); scene.add(fires);
   }
   function gone(i, missile) { bodies[missile ? i : i + MN].visible = false; if (missile) { mt.makeScale(0, 0, 0); mMesh.setMatrixAt(i, mt); fires.setMatrixAt(i, mt); ms[i].glow = 0; } }
   function show(i, m, q) {
