@@ -457,7 +457,7 @@
     if ((portsAt -= 1) <= 0) { portsAt = 20; portsSeen.length = 0; for (const a of world.airportsNear(S.p.x, S.p.z, 14000, [])) { const p = { x: a.x, y: a.y + 25, z: a.z }; const side = sideOf(a); if (side[0] && FS.combat.clear(p)) portsSeen.push({ a, p, side }); } }
     ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.textBaseline = 'alphabetic';
     for (const { a, p, side } of portsSeen) {
-      if (a === target && !ui.mark.hidden) continue; const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > innerWidth || o.y < 60 || o.y > innerHeight) continue;
+      if (a === target && !ui.mark.hidden) continue; const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > uw || o.y < 60 || o.y > uh) continue;
       const y = o.y - 14, t = `${side[0]}${a.ship ? ' carrier' : ''}`; ovX.shadowColor = 'rgba(0,0,0,.6)'; ovX.shadowBlur = 3; ovX.shadowOffsetY = 1; ovX.fillStyle = side[1]; ovX.fillRect(o.x - 5, y, 10, 10);
       ovX.fillText(t, o.x, y - 7); if (d < 6000) { ovX.fillText(a.name, o.x, y - 23); }
       ovX.shadowColor = 'transparent'; ovX.shadowBlur = ovX.shadowOffsetY = 0;
@@ -560,13 +560,13 @@
   }
   const ORIGIN = new THREE.Vector3();
   function spyMarks() {
-    const w = innerWidth, h = innerHeight, c = 'rgba(240,240,232,.85)'; ovX.strokeStyle = ovX.fillStyle = c; ovX.lineWidth = 1.5; ovX.strokeRect(w * 0.12, h * 0.1, w * 0.76, h * 0.72); ovX.beginPath(); ovX.moveTo(w / 2 - 22, h / 2); ovX.lineTo(w / 2 + 22, h / 2); ovX.moveTo(w / 2, h / 2 - 22); ovX.lineTo(w / 2, h / 2 + 22); ovX.stroke();
+    const w = uw, h = uh, c = 'rgba(240,240,232,.85)'; ovX.strokeStyle = ovX.fillStyle = c; ovX.lineWidth = 1.5; ovX.strokeRect(w * 0.12, h * 0.1, w * 0.76, h * 0.72); ovX.beginPath(); ovX.moveTo(w / 2 - 22, h / 2); ovX.lineTo(w / 2 + 22, h / 2); ovX.moveTo(w / 2, h / 2 - 22); ovX.lineTo(w / 2, h / 2 + 22); ovX.stroke();
     ovX.font = `600 15px ${family()}`; ovX.textAlign = 'left'; ovX.fillText(`${Math.round(S.alt / 10) * 10} m high   picture ${Math.round(spy.wide)} m wide   ${spy.shots.length} picture${spy.shots.length === 1 ? '' : 's'}, ${spy.seen.size} targets found`, w * 0.12 + 12, h * 0.1 + 24);
     for (const s of FS.ground.sites || []) for (const u of s.units) if (u.alive && Math.abs(u.p.x - spy.x) < spy.wide && Math.abs(u.p.z - spy.z) < spy.wide && spy.seen.has(u)) { project(u.p.x, u.p.y, u.p.z, mark); if (mark.front) { ovX.strokeStyle = '#FFC163'; ovX.strokeRect(mark.x - 11, mark.y - 11, 22, 22); } }
   }
   function spyShot() {                                         // straight after drawing, while the picture is still there
     spy.snap = false; const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'), e = renderer.domElement, k = Math.min(e.width * 0.76 / 320, e.height * 0.72 / 200); g.filter = 'grayscale(1) contrast(1.25)'; g.drawImage(e, e.width / 2 - 160 * k, e.height * 0.46 - 100 * k, 320 * k, 200 * k, 0, 0, 320, 200);
-    const names = {}, a = camera.aspect; let n = 0; for (const s of FS.ground.sites || []) for (const u of s.units) { if (!u.alive || Math.abs(u.p.z - spy.z) > spy.wide / 2 * a || Math.abs(u.p.x - spy.x) > spy.wide / 2 * a) continue; project(u.p.x, u.p.y, u.p.z, mark); if (!mark.front || mark.x < innerWidth * 0.12 || mark.x > innerWidth * 0.88 || mark.y < innerHeight * 0.1 || mark.y > innerHeight * 0.82) continue; if (spy.wide > 2600) continue; if (!spy.seen.has(u)) { spy.seen.add(u); n++; } s.known = true; names[u.name] = (names[u.name] || 0) + 1; }
+    const names = {}, a = camera.aspect; let n = 0; for (const s of FS.ground.sites || []) for (const u of s.units) { if (!u.alive || Math.abs(u.p.z - spy.z) > spy.wide / 2 * a || Math.abs(u.p.x - spy.x) > spy.wide / 2 * a) continue; project(u.p.x, u.p.y, u.p.z, mark); if (!mark.front || mark.x < uw * 0.12 || mark.x > uw * 0.88 || mark.y < uh * 0.1 || mark.y > uh * 0.82) continue; if (spy.wide > 2600) continue; if (!spy.seen.has(u)) { spy.seen.add(u); n++; } s.known = true; names[u.name] = (names[u.name] || 0) + 1; }
     const text = Object.entries(names).map(([t, q]) => `${q} × ${t.toLowerCase()}`).join(', ') || 'nothing military'; spy.shots.unshift({ c, text: `${Math.round(spy.wide)} m across: ${text}` }); if (spy.shots.length > 12) spy.shots.pop(); FS.sound.click(); note(n ? `${n} new target${n > 1 ? 's' : ''} photographed` : 'Picture taken', text + '. All pictures are in the logbook', 4);
   }
   // ---------- autopilot: flies the route of the map, or straight on. It moves the aim point the way a calm hand would ----------
@@ -734,7 +734,7 @@
   // Small picture at the top left while you watch the missile: your plane in the view you fly it in, from behind or from the seat
   const eye2 = new THREE.PerspectiveCamera(62, 16 / 9, 1, 30000), box2 = { x: 32, y: 24, w: 0, h: 0 }; let turn2 = 0, far2 = 0; const q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
   function planeView() {
-    box2.w = Math.round(clamp(innerWidth * 0.24, 180, 400)); box2.h = Math.round(box2.w * 9 / 16); box2.y = $('goals').hidden ? 24 : 170; const fresh = turn2++ % 3 === 0, seat = view === 1, fov = seat ? 68 : 58, near = seat ? 0.1 : 1;         // a new picture every third time is enough
+    box2.w = Math.round(clamp(uw * 0.24, 180, 400)); box2.h = Math.round(box2.w * 9 / 16); box2.y = $('goals').hidden ? 24 : 170; const fresh = turn2++ % 3 === 0, seat = view === 1, fov = seat ? 68 : 58, near = seat ? 0.1 : 1;         // a new picture every third time is enough
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     if (seat) { t1.copy(plane.eye).applyQuaternion(q); eye2.quaternion.copy(q).multiply(q3.setFromEuler(eul.set(-0.11, 0, 0))); far2 = 0; }
     else {                                                     // behind the plane with a level horizon; close to straight up or down it leans with the plane
@@ -743,8 +743,8 @@
     }
     world.ground(S.p.x + t1.x, S.p.z + t1.z, gnd); eye2.position.set(S.p.x + t1.x - FS.origin.x, seat ? S.p.y + t1.y : Math.max(S.p.y + t1.y, gnd.h + 1.2), S.p.z + t1.z - FS.origin.z);
     if (eye2.far !== camera.far || eye2.fov !== fov) { eye2.far = camera.far; eye2.fov = fov; eye2.near = near; eye2.updateProjectionMatrix(); } eye2.updateMatrixWorld();
-    if (seat && fresh) plane.update(S, 0, true); FS.combat.scale(box2.h * renderer.getPixelRatio() * eye2.projectionMatrix.elements[5] / 2);
-    FS.sky.small(renderer, scene, eye2, box2.x, innerHeight - box2.y - box2.h, box2.w, box2.h, fresh); if (seat && fresh) plane.update(S, 0, false);
+    if (seat && fresh) plane.update(S, 0, true); FS.combat.scale(box2.h * uk * renderer.getPixelRatio() * eye2.projectionMatrix.elements[5] / 2);
+    FS.sky.small(renderer, scene, eye2, box2.x * uk, innerHeight - (box2.y + box2.h) * uk, box2.w * uk, box2.h * uk, fresh); if (seat && fresh) plane.update(S, 0, false);
   }
   function shotView(dt) {
     const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no) { C.no = n.no; watch(n); }               // a new shot takes the camera
@@ -817,7 +817,7 @@
       pitch = 0.2 - Math.asin(clamp(fs.y, -1, 1)) * 0.7 - look.y; dist = far * 1.04;
     }
     pitch = clamp(pitch, -1.55, 1.55);
-    const start = mode === 'menu' && page === 'home' && innerWidth > 860; if (start) dist *= 1.35;       // start page: the plane stands in the gap between the logo and the cards
+    const start = mode === 'menu' && page === 'home' && innerWidth > 470; if (start) dist *= 1.35;       // start page: the plane stands in the gap between the logo and the cards
     // camera sits behind: yaw 0 looks north
     t1.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
     cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y + 0.6; cam.z = S.p.z + t1.z;
@@ -863,6 +863,8 @@
   }
 
   // ---------- aiming marks, drawn over the picture ----------
+  // Everything on the screen is laid out for a window of 1600 x 900 and scaled as a whole: uk = scale (also --u in the page), uw x uh = the window in those units
+  let uk = 1, uw = innerWidth, uh = innerHeight;
   const ov = $('ov'), ovX = ov.getContext('2d');
   const mark = { x: 0, y: 0, front: false };
   function project(x, y, z, o) {
@@ -870,18 +872,18 @@
     o.front = t1.z < -0.5;
     if (Math.abs(t1.z) < 0.5) t1.z = -0.5;
     t1.applyMatrix4(camera.projectionMatrix);
-    o.x = (t1.x + 1) * innerWidth / 2; o.y = (1 - t1.y) * innerHeight / 2;
+    o.x = (t1.x + 1) * uw / 2; o.y = (1 - t1.y) * uh / 2;
     return o;
   }
   const family = () => cfg.pixel ? '"JetBrains Mono", monospace' : '"Source Serif 4", serif';
   let warned = 0, goalsWas = '';
   function damagePicture() {                                    // the plane from above; what is gone is red
-    const R = plane.rig, k = 84 / Math.max(R.dim.x, R.dim.z), x0 = innerWidth - 90, y0 = innerHeight - 210;
+    const R = plane.rig, k = 84 / Math.max(R.dim.x, R.dim.z), x0 = uw - 90, y0 = uh - 210;
     R.plan((x, z, size, left) => { ovX.fillStyle = left > 0.95 ? 'rgba(242,239,230,.75)' : left > 0.05 ? 'rgba(255,193,99,.9)' : 'rgba(229,83,61,.9)'; ovX.fillRect(x0 + x * k, y0 + z * k, size * k + 0.5, size * k + 0.5); });
   }
   // The marker from the map (right click): seen from everywhere, through hills too; at the edge of the picture when it lies outside
   function pin() {
-    const p = FS.map.marker; if (!p) return; const from = watching() && shotCam.m ? shotCam.m.p : S.p, d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z), o = project(p.x, p.y, p.z, mark), w = innerWidth, h = innerHeight; let x = o.x, y = o.y, out = false;
+    const p = FS.map.marker; if (!p) return; const from = watching() && shotCam.m ? shotCam.m.p : S.p, d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z), o = project(p.x, p.y, p.z, mark), w = uw, h = uh; let x = o.x, y = o.y, out = false;
     if (!o.front || x < 40 || x > w - 40 || y < 70 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 70), Math.abs(ay) / (h / 2 - 120)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; out = true; }
     ovX.lineWidth = 2; ovX.strokeStyle = 'rgba(19,28,27,.8)'; ovX.fillStyle = '#FF5FA8'; ovX.beginPath(); ovX.moveTo(x, y); ovX.lineTo(x - 8, y - 14); ovX.arc(x, y - 18, 9, Math.PI - 0.4, 0.4); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.fillStyle = '#131C1B'; ovX.beginPath(); ovX.arc(x, y - 18, 3, 0, 7); ovX.fill();
     if (!out) { ovX.strokeStyle = 'rgba(255,95,168,.45)'; ovX.beginPath(); ovX.moveTo(x, y - 28); ovX.lineTo(x, Math.max(0, y - 150)); ovX.stroke(); }
@@ -890,20 +892,20 @@
   // Helmet of the F-35 (cockpit view): cameras in the skin show the world through the plane, as a picture of heat
   let helmet = true, cssWas = ''; const visor = () => helmet && view === 1 && startOpts.type === 'f35' && mode !== 'menu' && mode !== 'ejected' && mode !== 'crashed' && !watching() && !spy.on;
   function heatSpots() {
-    const h = innerHeight / 2 * camera.projectionMatrix.elements[5], spot = (p, size, k) => {
-      const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 15 || d > 16000) return; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < -50 || o.x > innerWidth + 50 || o.y < -50 || o.y > innerHeight + 50 || !FS.combat.clear(p)) return;
+    const h = uh / 2 * camera.projectionMatrix.elements[5], spot = (p, size, k) => {
+      const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 15 || d > 16000) return; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < -50 || o.x > uw + 50 || o.y < -50 || o.y > uh + 50 || !FS.combat.clear(p)) return;
       const r = clamp(size * h / d * 1.5, 5, 150), g = ovX.createRadialGradient(o.x, o.y, 0, o.x, o.y, r); g.addColorStop(0, `rgba(255,255,255,${k})`); g.addColorStop(0.35, `rgba(255,205,255,${k * 0.55})`); g.addColorStop(1, 'rgba(190,90,255,0)'); ovX.fillStyle = g; ovX.fillRect(o.x - r, o.y - r, 2 * r, 2 * r);
     };
     for (const e of FS.combat.enemies) if (e.alive) spot(e.p, e.reach || 8, 1); for (const m of FS.combat.flying) spot(m.p, 2.5, 1);
     let n = 0; for (const s of FS.ground.sites || []) if (s.known && Math.abs(s.x - S.p.x) < 14000 && Math.abs(s.z - S.p.z) < 14000) for (const u of s.units) if (u.alive && n++ < 40) spot(u.p, u.reach || 5, 0.8);
   }
   // Damaged instruments: a steady word under the radar. The display used to blink on and off, which hurt the eyes
-  function instrumentsHurt() { if (cur.dmg.eyes >= 0.8) return; ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.fillStyle = '#FFC163'; ovX.fillText(cur.dmg.eyes < 0.25 ? 'Instruments out' : 'Instruments damaged', 94, innerHeight - 172); }
+  function instrumentsHurt() { if (cur.dmg.eyes >= 0.8) return; ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.fillStyle = '#FFC163'; ovX.fillText(cur.dmg.eyes < 0.25 ? 'Instruments out' : 'Instruments damaged', 94, uh - 172); }
   function overlay(dt) {
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, ov.width, ov.height); if (spy.on) { spyMarks(); return; } if (visor()) heatSpots(); pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, innerWidth, innerHeight, project, shotCam.m, `600 14px ${family()}`); C.radar(ovX, S, innerHeight, shotCam.m); instrumentsHurt(); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
+    ovX.clearRect(0, 0, uw, uh); if (spy.on) { spyMarks(); return; } if (visor()) heatSpots(); pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, uw, uh, project, shotCam.m, `600 14px ${family()}`); C.radar(ovX, S, uh, shotCam.m); instrumentsHurt(); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     {
       f.set(0, 0, -1).applyQuaternion(q);
       project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
@@ -920,20 +922,20 @@
     drawPorts(); drawPath();
     const way = FS.missions.mark;
     if (way && (!cfg.mini || FS.combat.clear(way))) {                                   // the place the mission wants you to go
-      const o = project(way.x, way.y, way.z, mark), d = Math.hypot(way.x - S.p.x, way.y - S.p.y, way.z - S.p.z); let x = o.x, y = o.y; const w = innerWidth, h = innerHeight;
+      const o = project(way.x, way.y, way.z, mark), d = Math.hypot(way.x - S.p.x, way.y - S.p.y, way.z - S.p.z); let x = o.x, y = o.y; const w = uw, h = uh;
       if (!o.front || x < 30 || x > w - 30 || y < 60 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 60), Math.abs(ay) / (h / 2 - 110)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; }
       ovX.strokeStyle = ovX.fillStyle = '#FFC163'; ovX.lineWidth = 2; ovX.beginPath(); ovX.moveTo(x, y - 11); ovX.lineTo(x + 11, y); ovX.lineTo(x, y + 11); ovX.lineTo(x - 11, y); ovX.closePath(); ovX.stroke();
       ovX.font = `600 14px ${family()}`; ovX.textAlign = 'center'; ovX.fillText(d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`, x, y + 27);
     }
     if (stickMode()) {                             // where the stick is
-      const cx = innerWidth / 2, cy = innerHeight / 2, R = 90; ovX.strokeStyle = 'rgba(242,239,230,.35)'; ovX.lineWidth = 1.5; ovX.strokeRect(cx - R, cy - R, 2 * R, 2 * R);
+      const cx = uw / 2, cy = uh / 2, R = 90; ovX.strokeStyle = 'rgba(242,239,230,.35)'; ovX.lineWidth = 1.5; ovX.strokeRect(cx - R, cy - R, 2 * R, 2 * R);
       ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(cx + vs.x * R, cy + vs.y * R, 7, 0, 7); ovX.stroke();
     }
     if (plane.rig.broken) damagePicture();
     instrumentsHurt();
-    if (!C.armed) C.radar(ovX, S, innerHeight);
-    if (C.armed && cur.dmg.eyes < 0.25) C.radar(ovX, S, innerHeight);          // instruments shot away: no aiming marks
-    else if (C.armed) C.draw(ovX, innerWidth, innerHeight, project, S, `600 14px ${family()}`);
+    if (!C.armed) C.radar(ovX, S, uh);
+    if (C.armed && cur.dmg.eyes < 0.25) C.radar(ovX, S, uh);          // instruments shot away: no aiming marks
+    else if (C.armed) C.draw(ovX, uw, uh, project, S, `600 14px ${family()}`);
     if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); }
   }
 
@@ -1011,7 +1013,7 @@
     t1.applyMatrix4(camera.projectionMatrix);
     const on = inFront && Math.abs(t1.x) < 0.98 && Math.abs(t1.y) < 0.98 && dist > 1500;
     if (ui.mark.hidden === on) ui.mark.hidden = !on;
-    if (on) ui.mark.style.transform = `translate(${((t1.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - t1.y) * innerHeight / 2 - 20).toFixed(1)}px)`;
+    if (on) ui.mark.style.transform = `translate(${((t1.x + 1) * uw / 2).toFixed(1)}px,${((1 - t1.y) * uh / 2 - 20).toFixed(1)}px)`;
     if (!ui.note.hidden && clock > noteUntil) ui.note.hidden = true;
 
     if ((hudT -= dt) > 0) return;
@@ -1342,7 +1344,8 @@
     const w = innerWidth, h = innerHeight;
     if (!w || !h) return; // minimised: a zero size gives a NaN camera
     renderer.setSize(w, h, false);
-    ov.width = w; ov.height = h;
+    uk = clamp(Math.min(w / 1600, h / 900), 0.55, 1.6); uw = w / uk; uh = h / uk; document.body.style.setProperty('--u', uk.toFixed(4));
+    ov.width = w; ov.height = h; ovX.setTransform(uk, 0, 0, uk, 0, 0); if (armsUp) armsUp = 0;
     if (cfg.pixel) setPixel();
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
