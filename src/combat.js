@@ -736,7 +736,7 @@ void main() {
       FS.sound.gun(q.mm, q.rate, b.spin);
     }
     if (fires) count();
-    if (K && K.drop) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallS = fallTo(dropP, dropV, hitAt); fallAt = fallS ? hitAt : null; } else fallAt = null; } else fallAt = null;
+    if (K && K.drop && !S.onGround) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallS = fallTo(dropP, dropV, hitAt); fallAt = fallS ? hitAt : null; } else fallAt = null; } else fallAt = null;
     if (input.missile && shotT <= 0 && !K) { shotT = 1.5; events.push(stores.length ? ['Nothing left', arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up'] : ['No missiles', plan && plan.jam ? 'It was a spy plane: speed, height and the jammer (X)' : 'This plane has guns only']); }
     else if (input.missile && shotT <= 0 && K.drop) { shotT = 0.45; if (release(W)) { W.left--; } }
     else if (input.missile && shotT <= 0) {

@@ -70,6 +70,7 @@ button,input,select{font:inherit;color:inherit}
 .shell{--card:#171b1c;--tile:#222728;--edge:#343a3b;--dim:#a9aca6;position:fixed;left:0;top:0;width:calc(100vw/var(--u));height:calc(100vh/var(--u));transform:scale(var(--u));transform-origin:0 0;display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);color-scheme:dark;accent-color:var(--amber);transition:opacity .25s;background:linear-gradient(90deg,rgba(10,14,15,.72) 0,rgba(10,14,15,.3) 42%,rgba(10,14,15,0) 70%)}
 .shell[data-page=home]:not([data-mode=paused]){background:linear-gradient(90deg,rgba(10,14,15,.82) 0,rgba(10,14,15,.35) 34%,rgba(10,14,15,0) 58%)}
 .shell[data-mode=paused]{background:rgba(10,14,15,.45)}
+.shell[data-page=hangar],.shell[data-page=hangar][data-mode=paused]{background:none}.shell[data-page=hangar] .main{cursor:grab;touch-action:none}.shell[data-page=hangar] .main:active{cursor:grabbing}.shell[data-page=hangar] .panel{cursor:auto}
 .shell button,.shell select,.shell input{color:inherit}
 .shell .bar{display:flex;align-items:stretch;gap:24px;padding:0 clamp(16px,calc(4vw/var(--u)),78px);background:var(--card);border-bottom:1px solid var(--edge)}
 .brand{font-size:19px;font-weight:700;align-self:center}
@@ -347,7 +348,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><p>Every seed is its own world, with its own airports and map.</p>
     <div class="row"><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button><button class="alt" id="bWar">Rebuild all enemy bases</button></div>
   </div>
-  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page panel" id="p-build" hidden></div>
   <div class="page panel wide" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>

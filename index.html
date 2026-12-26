@@ -71,6 +71,7 @@ button,input,select{font:inherit;color:inherit}
 .shell{--card:#171b1c;--tile:#222728;--edge:#343a3b;--dim:#a9aca6;position:fixed;left:0;top:0;width:calc(100vw/var(--u));height:calc(100vh/var(--u));transform:scale(var(--u));transform-origin:0 0;display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);color-scheme:dark;accent-color:var(--amber);transition:opacity .25s;background:linear-gradient(90deg,rgba(10,14,15,.72) 0,rgba(10,14,15,.3) 42%,rgba(10,14,15,0) 70%)}
 .shell[data-page=home]:not([data-mode=paused]){background:linear-gradient(90deg,rgba(10,14,15,.82) 0,rgba(10,14,15,.35) 34%,rgba(10,14,15,0) 58%)}
 .shell[data-mode=paused]{background:rgba(10,14,15,.45)}
+.shell[data-page=hangar],.shell[data-page=hangar][data-mode=paused]{background:none}.shell[data-page=hangar] .main{cursor:grab;touch-action:none}.shell[data-page=hangar] .main:active{cursor:grabbing}.shell[data-page=hangar] .panel{cursor:auto}
 .shell button,.shell select,.shell input{color:inherit}
 .shell .bar{display:flex;align-items:stretch;gap:24px;padding:0 clamp(16px,calc(4vw/var(--u)),78px);background:var(--card);border-bottom:1px solid var(--edge)}
 .brand{font-size:19px;font-weight:700;align-self:center}
@@ -348,7 +349,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><p>Every seed is its own world, with its own airports and map.</p>
     <div class="row"><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button><button class="alt" id="bWar">Rebuild all enemy bases</button></div>
   </div>
-  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page panel" id="p-build" hidden></div>
   <div class="page panel wide" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>
@@ -91602,7 +91603,7 @@ void main() {
     if (d.colors) { C.wing = lin(d.skin === 'liner' && d.airline !== 9 ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
     if (enemy && d.skin) C.wing = C.fin = lin('#7A2A22');
     brick = clamp((d.body[d.body.length - 1][0] - d.body[0][0]) / 42, 0.2, 2);
-    const group = new THREE.Group(), p = { group, d, moving: [], flames: [] };
+    const group = new THREE.Group(), p = { group, d, kind: name, moving: [], flames: [] };
     add(group, once(id, g => shell(g, d, C)), mat);
     if (d.jets || d.pods) add(group, once(name + 'eng', g => trimmings(g, d)), M.parts);
     add(group, once(name + 'more', g => extras(g, d, name)), M.parts);
@@ -91643,12 +91644,13 @@ void main() {
   }
   // flames, propellers, and what damage.js wants to know
   function engines(p, d, group) {
-    if (d.jets) for (const [x, y, z, r] of d.jets) {
+    const slits = ['f117', 'b2'].includes(p.kind || p.name);                  // stealth bombers: thin slits, no round pipe and no flame to see
+    if (d.jets && !slits) for (const [x, y, z, r] of d.jets) {
       const m = add(group, flameShape(), M.flame, { at: [x, y, z - 0.25 * r], cast: false, order: 6 }); p.flames.push(m); m.userData.flat = p.real && p.name === 'f22' ? 0.55 : 1;
       m.add(new THREE.Mesh(glowShape(), M.glow));                 // hot metal deep inside the exhaust
     }
     // Round exhausts get the inside of the F-35's: turbine, tail cone, flame ring, ribbed shield, petals. The F-22's are flat
-    if (d.jets && d.skin !== 'liner' && p.name !== 'f35' && !(p.real && p.name === 'f22')) for (const [x, y, z, r] of d.jets) {
+    if (d.jets && !slits && d.skin !== 'liner' && p.name !== 'f35' && !(p.real && p.name === 'f22')) for (const [x, y, z, r] of d.jets) {
       const k = r / 0.45, deep = p.real && { f16: 0.2, f15: 0.16, mig21: 0.2, typhoon: 0.18 }[p.name] || 0.72;      // some models have a plate close behind the opening: there it is flatter
       add(group, once('burner', g => inside(g)), M.parts, { at: [x, y, z - 0.6 * k * deep - (deep < 0.5 ? 0 : 0.02)], cast: false }).scale.set(k, k, k * deep); if (deep < 0.5) for (const f of p.flames) f.position.z = z + 0.03;      // the glow lies in front of it
     }
@@ -93663,7 +93665,7 @@ void main() {
       FS.sound.gun(q.mm, q.rate, b.spin);
     }
     if (fires) count();
-    if (K && K.drop) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallS = fallTo(dropP, dropV, hitAt); fallAt = fallS ? hitAt : null; } else fallAt = null; } else fallAt = null;
+    if (K && K.drop && !S.onGround) { const s = store(); if (s && s.left) { rackOf(s, dropP, dropV); fallS = fallTo(dropP, dropV, hitAt); fallAt = fallS ? hitAt : null; } else fallAt = null; } else fallAt = null;
     if (input.missile && shotT <= 0 && !K) { shotT = 1.5; events.push(stores.length ? ['Nothing left', arcade ? 'New ones are on the way' : 'Land and stop at an airport to load up'] : ['No missiles', plan && plan.jam ? 'It was a spy plane: speed, height and the jammer (X)' : 'This plane has guns only']); }
     else if (input.missile && shotT <= 0 && K.drop) { shotT = 0.45; if (release(W)) { W.left--; } }
     else if (input.missile && shotT <= 0) {
@@ -95886,7 +95888,57 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     t1.set(0, up, back).applyQuaternion(camera.quaternion); cam.x = C.p.x + t1.x; cam.y = C.p.y + t1.y + lift; cam.z = C.p.z + t1.z; world.ground(cam.x, cam.z, gnd); cam.y = Math.max(cam.y, gnd.h + 2);       // first closer, then a longer lens
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 1) { camera.fov = fov; camera.near = 1; camera.updateProjectionMatrix(); } return true;
   }
+  // ---------- the hangar: a room of its own high above the field, with the chosen plane in it. Drag turns the view, the wheel zooms ----------
+  const showroom = { on: false, group: null, P: null, S: null, type: '', a: 0.7, p: 0.16, z: 1, spin: true, drag: false, floor: 0, size: 20 };
+  const inHangar = () => page === 'hangar' && (mode === 'menu' || mode === 'paused') && !menu.hidden && compiled;
+  function buildRoom() {                                      // one unit wide, 0.42 high; stretched to the plane
+    const paint = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); };
+    const floor = paint(1024, 1024, (g, w, h) => {
+      g.fillStyle = '#6f7474'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '30,34,34' : '170,174,170'},${Math.random() * 0.06})`; const r = 2 + Math.random() * 16; g.fillRect(Math.random() * w, Math.random() * h, r, r * 0.6); }
+      g.strokeStyle = 'rgba(30,34,34,.35)'; g.lineWidth = 2; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
+      g.strokeStyle = '#e39a35'; g.lineWidth = 6; g.strokeRect(w * 0.23, h * 0.23, w * 0.54, h * 0.54); g.fillStyle = '#e39a35'; g.fillRect(w / 2 - 3, 0, 6, h);
+      const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.24); r.addColorStop(0, 'rgba(8,10,10,.62)'); r.addColorStop(0.55, 'rgba(8,10,10,.34)'); r.addColorStop(1, 'rgba(8,10,10,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h);          // the shadow under the plane
+      const e = g.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.72); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = e; g.fillRect(0, 0, w, h);
+    });
+    const wall = paint(1024, 430, (g, w, h) => {
+      const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#2c3334'); v.addColorStop(0.6, '#465052'); v.addColorStop(1, '#333b3c'); g.fillStyle = v; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = x % 16 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.10)'; g.fillRect(x, 0, 4, h); }
+      for (let i = 0; i < 9; i++) { g.fillStyle = '#d6e6ec'; g.fillRect(30 + i * 110, 92, 84, 38); g.fillStyle = '#2a3132'; g.fillRect(71 + i * 110, 92, 3, 38); } g.fillStyle = '#22292a'; for (let i = 0; i <= 9; i++) g.fillRect(i * 110 + 4, 0, 12, h); g.fillStyle = '#e39a35'; g.fillRect(0, h - 46, w, 7); g.fillStyle = '#20262799'; g.fillRect(0, h - 39, w, 39);
+    });
+    const door = paint(1024, 430, (g, w, h) => {
+      const v = g.createLinearGradient(0, 40, 0, h); v.addColorStop(0, '#8fb6cc'); v.addColorStop(0.72, '#dfeaec'); v.addColorStop(0.73, '#5f7a45'); v.addColorStop(0.8, '#7c8482'); v.addColorStop(1, '#8b9290'); g.fillStyle = v; g.fillRect(0, 0, w, h); g.fillStyle = '#2c3334'; g.fillRect(0, 0, w, 52); g.fillRect(0, 0, 130, h); g.fillRect(w - 130, 0, 130, h);
+      g.fillStyle = '#39423f'; for (let i = 0; i < 4; i++) { g.fillRect(8 + i * 30, 52, 26, h); g.fillRect(w - 34 - i * 30, 52, 26, h); }
+    });
+    const roof = paint(1024, 1024, (g, w, h) => { g.fillStyle = '#1b2021'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b3233'; for (let i = 0; i < 9; i++) g.fillRect(0, 56 + i * 113, w, 12); for (let x = 0; x < 4; x++) for (let y = 0; y < 8; y++) { g.fillStyle = '#fff8e6'; g.fillRect(120 + x * 245, 96 + y * 113, 74, 18); } });
+    const G = new THREE.Group(), flat = new THREE.PlaneGeometry(1, 1), tall = new THREE.PlaneGeometry(1, 0.42), add = (g, m, x, y, z, rx, ry) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.rotation.set(rx, ry, 0); q.castShadow = q.receiveShadow = false; q.frustumCulled = false; G.add(q); };
+    add(flat, floor, 0, 0, 0, -Math.PI / 2, 0); add(flat, roof, 0, 0.42, 0, Math.PI / 2, 0); add(tall, door, 0, 0.21, -0.5, 0, 0); add(tall, wall, 0, 0.21, 0.5, 0, Math.PI); add(tall, wall, -0.5, 0.21, 0, 0, Math.PI / 2); add(tall, wall, 0.5, 0.21, 0, 0, -Math.PI / 2);
+    scene.add(G); return G;
+  }
+  function hangarView(dt) {
+    const R = showroom, k = cfg.plane; if (!R.group) R.group = buildRoom();
+    if (!R.on || R.type !== k) {                              // moving in, or another plane: it stands there as on a runway
+      const o = { arcade: false, type: k, mode: 'runway', airport: fieldFor(F.SPECS[k][0].liner ? 'b747' : 'prop') }, s = F.create(world, o), g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }; world.ground(s.p.x, s.p.z, g);
+      if (!R.on) { FS.sky.setHour(12); for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = 'hidden'; R.spin = true; R.z = 1; }
+      world.ground(S.p.x, S.p.z, gnd); R.floor = Math.max(0, gnd.h) + 760; s.p.y = R.floor + s.p.y - g.h; s.p.x = S.p.x; s.p.z = S.p.z; R.S = s; R.P = craft(k); if (FS.craft.livery) FS.craft.livery(R.P, cfg.paint[k]); R.type = k; R.on = true;
+      R.size = Math.max(F.SPECS[k][0].B, R.P.rig ? R.P.rig.dim.z : F.SPECS[k][0].B * 1.15, 9); R.group.scale.setScalar(R.size * 3.6); R.group.rotation.y = -s.hdg / DEG;
+    }
+    if (R.spin && !R.drag) R.a += dt * 0.12;
+    R.group.visible = true; R.group.position.set(R.S.p.x - FS.origin.x, R.floor, R.S.p.z - FS.origin.z);
+    // the plane stands in the free part of the window, right of the panel
+    const d = R.size * 1.35 * R.z, y = R.S.p.y + R.size * 0.02, side = innerWidth > 470 ? 0.3 * d * Math.min(1.2, camera.aspect / 1.9) : 0, c = Math.cos(R.p), h = R.a - R.S.hdg / DEG;
+    camera.quaternion.setFromEuler(eul.set(-R.p, h, 0)); t1.set(-side, 0, 0).applyQuaternion(camera.quaternion);
+    cam.x = R.S.p.x + Math.sin(h) * c * d + t1.x; cam.y = Math.max(R.floor + 0.35, y + Math.sin(R.p) * d); cam.z = R.S.p.z + Math.cos(h) * c * d + t1.z;
+    if (Math.abs(camera.fov - 42) > 0.01 || camera.near !== 0.2) { camera.fov = 42; camera.near = 0.2; camera.updateProjectionMatrix(); } camSnap = true; return false;
+  }
+  function leaveHangar() {
+    const R = showroom; R.on = false; R.type = ''; R.group.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
+  }
+  const roomFree = e => showroom.on && !(e.target.closest && e.target.closest('.panel, .bar, .foot'));
+  $('menu').addEventListener('pointerdown', e => { if (!roomFree(e)) return; showroom.drag = true; showroom.spin = false; try { $('menu').setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
+  $('menu').addEventListener('pointermove', e => { const R = showroom; if (!R.drag) return; R.a -= e.movementX * 0.006; R.p = clamp(R.p + e.movementY * 0.005, 0.02, 1.35); });
+  for (const n of ['pointerup', 'pointercancel']) $('menu').addEventListener(n, () => { showroom.drag = false; });
+  $('menu').addEventListener('wheel', e => { if (!roomFree(e)) return; e.preventDefault(); showroom.z = clamp(showroom.z * Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200) * 0.0012), 0.3, 1.25); }, { passive: false });
   function updateCamera(dt) {
+    if (inHangar()) return hangarView(dt); if (showroom.on) leaveHangar();
     if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n) && cfg.camOff) note(`${n.name}, no lock`, `${keyName('KeyO')} opens its camera to steer it`, 3); else if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, `Mouse or ${steerKeys()} steer it. Hold the right button to look round`, 4); } } }      // one you steer gets the camera, unless the player switched it off by hand (kept for next time)
     if (shotCam.on && mode === 'fly' && (shotCam.hold > 0 || shotCam.m || (FS.combat.mine || { no: 0 }).no > shotCam.no)) { if (shotView(dt)) return false; }
     if (spy.on) { if (mode === 'fly' || mode === 'paused' || mode === 'map') return spyView(); spy.on = false; canvas.classList.remove('film'); }
@@ -96344,7 +96396,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     B.append(bars(K));
     if (F.SPECS[cfg.plane] && cfg.plane !== 'prop') {                       // paint: seen on the plane behind the menu at once
       const row = make('div', undefined, 'tabs'); B.append(make('h3', 'Livery'), row);
-      const own = FS.paints[cfg.plane] || {}; for (const id of ['own', ...Object.keys(own), ...Object.keys(FS.craft.LIVERIES).filter(k => k !== 'own')]) { const b = make('button', own[id] ? '★ ' + own[id].name : FS.craft.LIVERIES[id][0]); b.setAttribute('aria-selected', String((cfg.paint[cfg.plane] || 'own') === id)); b.onclick = () => { if (id === 'own') delete cfg.paint[cfg.plane]; else cfg.paint[cfg.plane] = id; save(); if (startOpts.type === cfg.plane) FS.craft.livery(plane, id); drawHangar(); }; row.append(b); }
+      const own = FS.paints[cfg.plane] || {}; for (const id of ['own', ...Object.keys(own), ...Object.keys(FS.craft.LIVERIES).filter(k => k !== 'own')]) { const b = make('button', own[id] ? '★ ' + own[id].name : FS.craft.LIVERIES[id][0]); b.setAttribute('aria-selected', String((cfg.paint[cfg.plane] || 'own') === id)); b.onclick = () => { if (id === 'own') delete cfg.paint[cfg.plane]; else cfg.paint[cfg.plane] = id; save(); if (startOpts.type === cfg.plane) FS.craft.livery(plane, id); if (showroom.on) FS.craft.livery(showroom.P, id); drawHangar(); }; row.append(b); }
     }
     if (group === FS.builder.GROUP) B.append(FS.builder.buttons(cfg.plane, ownPlane));
     if (started) B.append(make('p', 'Your current flight keeps its plane. The next one uses this.'));
@@ -96607,6 +96659,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     FS.airports.update(cam, S, shownDt);
     FS.ground.update(cam, S, shownDt, camera);
     plane.update(S, shownDt, cockpit);
+    if (showroom.on) { const P = showroom.P; P.update(showroom.S, dt, false); for (const k in crafts) crafts[k].group.visible = crafts[k] === P; for (const r of P.racks || []) r.visible = !r.userData.own && !!FS.arms.PLANES[showroom.type]; }
     FS.combat.scale(renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
     FS.sky.setLanding(light, S);
     FS.sky.update(shownDt, cam, S, camera);

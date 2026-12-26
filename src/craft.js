@@ -901,7 +901,7 @@ void main() {
     if (d.colors) { C.wing = lin(d.skin === 'liner' && d.airline !== 9 ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
     if (enemy && d.skin) C.wing = C.fin = lin('#7A2A22');
     brick = clamp((d.body[d.body.length - 1][0] - d.body[0][0]) / 42, 0.2, 2);
-    const group = new THREE.Group(), p = { group, d, moving: [], flames: [] };
+    const group = new THREE.Group(), p = { group, d, kind: name, moving: [], flames: [] };
     add(group, once(id, g => shell(g, d, C)), mat);
     if (d.jets || d.pods) add(group, once(name + 'eng', g => trimmings(g, d)), M.parts);
     add(group, once(name + 'more', g => extras(g, d, name)), M.parts);
@@ -942,12 +942,13 @@ void main() {
   }
   // flames, propellers, and what damage.js wants to know
   function engines(p, d, group) {
-    if (d.jets) for (const [x, y, z, r] of d.jets) {
+    const slits = ['f117', 'b2'].includes(p.kind || p.name);                  // stealth bombers: thin slits, no round pipe and no flame to see
+    if (d.jets && !slits) for (const [x, y, z, r] of d.jets) {
       const m = add(group, flameShape(), M.flame, { at: [x, y, z - 0.25 * r], cast: false, order: 6 }); p.flames.push(m); m.userData.flat = p.real && p.name === 'f22' ? 0.55 : 1;
       m.add(new THREE.Mesh(glowShape(), M.glow));                 // hot metal deep inside the exhaust
     }
     // Round exhausts get the inside of the F-35's: turbine, tail cone, flame ring, ribbed shield, petals. The F-22's are flat
-    if (d.jets && d.skin !== 'liner' && p.name !== 'f35' && !(p.real && p.name === 'f22')) for (const [x, y, z, r] of d.jets) {
+    if (d.jets && !slits && d.skin !== 'liner' && p.name !== 'f35' && !(p.real && p.name === 'f22')) for (const [x, y, z, r] of d.jets) {
       const k = r / 0.45, deep = p.real && { f16: 0.2, f15: 0.16, mig21: 0.2, typhoon: 0.18 }[p.name] || 0.72;      // some models have a plate close behind the opening: there it is flatter
       add(group, once('burner', g => inside(g)), M.parts, { at: [x, y, z - 0.6 * k * deep - (deep < 0.5 ? 0 : 0.02)], cast: false }).scale.set(k, k, k * deep); if (deep < 0.5) for (const f of p.flames) f.position.z = z + 0.03;      // the glow lies in front of it
     }
