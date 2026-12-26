@@ -460,6 +460,19 @@
       for (let i = 0; i < 8; i++) { const z = z0 + 0.12 + i * 0.075, x = x0 + w * (i % 2 ? 0.74 : 0.26); g.color('#C3C6C6').rod([x, y, z], [x, y + 0.018, z + 0.004], 0.0026, 0.0036, 6); }
     }
     // canopy: bows across, posts of the windscreen, long bars, mirrors
+    // Planes whose canopy is metal on top (F-117, SR-71, B-1): a roof over the seat, windows only in front and at the sides up to z = win
+    const R = P.lid; if (R) {
+      g.color(c.wall); const rear = 0.75, both = (...p) => { g.poly(p); g.poly(p.slice().reverse()); };
+      if (R.flat) {
+        const [f, m] = R.flat, S = s => p => [p[0] * s, p[1], p[2]], w = [W, sill, R.win], v = [W, sill, rear], t = [m[0], m[1] + 0.02, R.win], u = [m[0], m[1] + 0.02, rear], L = S(-1);
+        both(L(f), f, m, L(m)); both(L(m), m, t, L(t)); both(L(t), t, u, L(u)); both(t, w, v, u); both(L(t), L(u), L(v), L(w)); both(L(v), v, u, L(u));
+        g.color(c.frame || '#3E4447'); for (const s of [-1, 1]) { const q = S(s); pipe(g, [q(m), q(t), q(u)], 0.02); pipe(g, [q(t), q(w)], 0.021); }
+      } else {
+        const a = arc(R.z, R.w, R.h, sill, R.lean, -R.t, R.t), b = arc(R.win, R.w, R.h, sill, R.lean, -R.t, R.t), d = arc(R.win, R.w, R.h, sill, R.lean), e = arc(rear, R.w, R.h, sill, R.lean);
+        for (let i = 0; i < 26; i++) { both(a[i], a[i + 1], b[i + 1], b[i]); both(d[i], d[i + 1], e[i + 1], e[i]); both(e[i], e[i + 1], [e[i + 1][0], sill, rear], [e[i][0], sill, rear]); }
+        g.color(c.frame || '#3E4447'); pipe(g, d, 0.016); pipe(g, [a[0], b[0]], 0.014); pipe(g, [a[26], b[26]], 0.014);
+      }
+    }
     const N = P.frame || {}; g.color(c.frame || '#3E4447');
     for (const b of N.bows || []) pipe(g, arc(b.z, b.w, b.h, sill, b.lean), b.r || 0.011);
     for (const p of N.posts || []) { const l = p.p.slice(); if (N.bows && l.length === 2) l[1] = bowAt(N.bows[0], sill, l[1][0]); for (const s of [-1, 1]) pipe(g, l.map(q => [q[0] * s, q[1], q[2]]), p.r || 0.011); }   // the posts end at the first bow
@@ -479,6 +492,7 @@
     const inner = [o.cx, -0.2, -0.2];
     // panels always face the inside
     const wall = (a, b, c, d) => {
+      if (b[0] === c[0] && b[2] === c[2]) { if (a[0] < d[0]) g.poly([a, d, b]); else g.poly([d, a, b]); g.poly(a[0] < d[0] ? [a, b, d] : [d, b, a]); return; }          // the front tip of the roof is a triangle, closed from both sides
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const k = (uy * vz - uz * vy) * (inner[0] - a[0]) + (uz * vx - ux * vz) * (inner[1] - a[1]) + (ux * vy - uy * vx) * (inner[2] - a[2]);
       if (k > 0) quad(g, a, b, c, d); else quad(g, a, d, c, b);
@@ -600,8 +614,8 @@
   let hue = null;
   function tint(c) {
     if (c !== undefined) hue = c; if (!M) return; const k = new THREE.Color(hue || 0x000000), most = Math.max(k.r, k.g, k.b, 0.001), dark = !hue || most < 0.09;
-    if (dark) k.setRGB(0.07, 0.07, 0.073); else k.multiplyScalar(0.5 / most);
-    for (const [m, a] of dark ? [[M.cabin, 0.86], [M.deco, 0.67]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);
+    M.black = dark; if (dark) k.setRGB(0.045, 0.045, 0.047); else k.multiplyScalar(0.5 / most);
+    for (const [m, a] of dark ? [[M.cabin, 0.94], [M.deco, 0.84]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);
   }
   // The F-35's helmet looks through the plane: the cabin is only a faint outline, the screens a little more
   let ghostly = false;
@@ -635,7 +649,7 @@
         else m.rotation.x = -0.4;                              // propeller, mixture and fuel levers stay forward
       }
       const night = FS.sky.night || 0;
-      M.screen.emissiveIntensity = 0.85 - 0.35 * night; M.deco.emissiveIntensity = 0.03 + 0.03 * night; M.pane.opacity = 0.05 - 0.046 * night; M.cabin.emissiveIntensity = 0.012 + 0.02 * night; M.dial.emissiveIntensity = 0.3 + 0.2 * night;
+      M.screen.emissiveIntensity = 0.85 - 0.35 * night; M.deco.emissiveIntensity = 0.03 + 0.03 * night; M.pane.opacity = 0.05 - 0.046 * night; M.cabin.emissiveIntensity = (0.012 + 0.02 * night) * (M.black ? 0.25 : 1); M.dial.emissiveIntensity = 0.3 + 0.2 * night;
       const mine = M.owner === me; if (!mine) take(); else if ((wait -= dt) > 0) return;
       wait = 0.05; turn ^= 1; XS = s.xs;                      // displays and head-up display take turns, each 10 times a second
       if ((turn || !mine) && hud) { (hud.k ? sight : headUp)(M.hc, S, hud); M.hx.needsUpdate = true; if (mine) return; }
