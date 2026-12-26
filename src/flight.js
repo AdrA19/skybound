@@ -645,7 +645,7 @@ function step(S, input, world) {
   S.t += dt; S.mach = mach;
   // Blood leaves the head: a hard turn at 8 to 11 g, held for about 3 seconds, ends in a blackout (a plane loses speed in such a turn, so it must not take longer); then the pilot is out until it comes back.
   // The same in Arcade, only later: the plane may pull more there
-  const pull = S.g - (K.arcade ? (K.fighter ? 7 : 4) : K.fighter ? 5.2 : 3.2);
+  const pull = S.g - (K.arcade ? (K.fighter && K.jet ? 7 : 4) : K.fighter && K.jet ? 5.2 : 2.6);
   const flick = S.cob > 0 || S.cobT > 1.2 && pull > 0;           // a cobra darkens the view to about half, never further: it is over too soon to pass out
   S.dim = clamp(S.dim + (flick ? S.dim < 0.56 ? Math.min(0.75, (0.56 - S.dim) / dt) : 0 : pull > 0 ? pull * 0.12 : S.out > 0 ? -0.16 : -0.24) * dt, 0, 1);
   if (S.dim >= 1) S.out = 1; else if (S.dim < 0.5) S.out = 0;

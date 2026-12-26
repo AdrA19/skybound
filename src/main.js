@@ -507,7 +507,7 @@
       if (on && mouse() && !C.hand && axis('ArrowRight', 'ArrowLeft')) aim.h = cur.hdg / DEG;
     }
     // The darker it gets, the weaker and later the hands (only weaker with the mouse: a delay inside that steering would make it swing and roll over); out cold there is nothing. Afterwards the strength comes back in about three seconds
-    const able = cur.out > 0 ? 0 : 1 - clamp((cur.dim - 0.25) / 0.7, 0, 1); grip = able < grip ? able : Math.min(able, grip + dt * 0.33);
+    const able = cur.out > 0 ? 0 : 1 - clamp((cur.dim - 0.72) / 1.1, 0, 1); grip = able < grip ? able : Math.min(able, grip + dt * 0.33);
     if (grip < 0.999) {
       const w = grip * grip * (3 - 2 * grip), lag = 1 - Math.exp(-dt / (0.03 + (mouse() || auto ? 0 : 1.1 * (1 - w)))), rest = cur.spec.fbw || mouse() ? 1 : null;
       for (const k of ['e', 'a', 'r']) { weak[k] += (input[k] * w - weak[k]) * lag; input[k] = weak[k]; }
