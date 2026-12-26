@@ -300,6 +300,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label>
+      <label class="check"><input type="checkbox" id="mirror"> Reflections in water (High and Medium)</label>
       <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
     <p id="reloadNote" hidden>Quality, Render distance and Shaders reload the world and end this flight.</p>
     <h2>Steering</h2><div class="row">

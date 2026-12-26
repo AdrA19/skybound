@@ -803,6 +803,8 @@ void main() {
 
   // ---------- rounds ----------
   // ---------- the air war in free flight: enemy fighters start from enemy air bases, as long as those still have hangars ----------
+  // on: at work, t of need seconds; out: how far the crew has come out of its truck, for the picture (ground.js)
+  const crew = { on: false, t: 0, need: 1, out: 0 };
   const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
   function takeOff(b, i) {
     spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port, w = Math.random() < 0.5 ? 1 : -1;
@@ -934,7 +936,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     get free() { return !custom; }, get drop() { return fallAt; },          // where a bomb let go now would land
     arm(p) { armed = true; plan = p; fill(); },              // a small plane in Normal, when the player asks for a fight
     // calls fighters from the nearest enemy base; returns its distance in metres, 0 when none is left within reach
-    pals, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
+    pals, crew, me, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
     scramble() { const b = enemyBase(1e9); if (!b) return 0; airbase.call = 40; if (b.air) { b.air.wait = Math.min(b.air.wait, 2); if (b.air.stock < 1) return -1; } return Math.hypot(b.x - me.p.x, b.z - me.p.z); },
     baseDown(s) { events.push(['Base destroyed', `${s.name} is out of the war: no more fighters, and you can land there`]); FS.sound.beep(980, 0.5); },
     begin() { peace = false; if (armed && !on) { on = true; waveT = 0.5; } },
@@ -970,9 +972,14 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         const field = !on && S.onGround && me.v.lengthSq() < 9 ? world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)) : null, foe = field && !custom && world.baseOf(field) === 'enemy' && !FS.ground.sites.some(s => s.port === field && s.fallen);
         if (foe) { if (airbase.told !== field.id) { airbase.told = field.id; events.push(['Enemy base', 'No repairs here. Destroy its hangars and bunker first']); } }
         else if (!on && S.onGround && me.v.lengthSq() < 9) {
-          if (me.rig && me.rig.broken && world.padW(S.p.x, S.p.z) > 0.9) { me.rig.repair(); S.dmg = me.rig.state; events.push(['Repaired', 'The ground crew fixed your plane']); }
-          if (armed && !rearmed && world.padW(S.p.x, S.p.z) > 0.9) { rearmed = true; fill(); events.push(['Rearmed', 'Everything is loaded again']); }
-        } else if (!S.onGround) rearmed = false;
+          // The ground crew comes with a truck, walks round the plane and works on it: repairs take longer than loading
+          const hurt = me.rig && me.rig.broken, load = armed && !rearmed;
+          if ((hurt || load) && world.padW(S.p.x, S.p.z) > 0.9) {
+            if (!crew.on) { crew.on = true; crew.t = 0; crew.need = hurt ? 14 : 7; events.push([hurt ? 'Repairing' : 'Loading', 'The ground crew is at work. Stay here']); }
+            crew.t += dt; crew.need = Math.max(crew.need, hurt ? 14 : 7);
+            if (crew.t >= crew.need) { if (hurt) { me.rig.repair(); S.dmg = me.rig.state; } if (load) { rearmed = true; fill(); } crew.on = false; events.push([hurt ? 'Repaired' : 'Rearmed', load ? 'Everything is loaded again' : 'Good as new']); }
+          } else crew.on = false;
+        } else { crew.on = false; if (!S.onGround) rearmed = false; }
         if (FS.nuke) {                                           // the pressure front reaches the player, and every enemy in its way
           const blow = FS.nuke.update(dt, me.p), n = FS.nuke.now;
           if (blow === 2) end = 'Caught by your own nuclear bomb';

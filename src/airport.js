@@ -546,7 +546,7 @@ uniform vec4 uRect[${RECTS}];
         }
       }
       if (next) STEPS[next.step++](next);
-      if (grass) moveGrass(cam, near.length ? near[0] : null);
+      if (grass) moveGrass(cam, near.find(a => !a.ship) || null);
     },
   };
 })();

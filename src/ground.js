@@ -368,6 +368,7 @@ void main() {
   // which models show a unit: [model, turns with 'aim' | 'spin' | nothing]
   const LOOK = { gun: [['gun', 'aim']], short: [['carrier'], ['turret', 'aim']], long: [['launcher', 'aim']], radar: [['radar'], ['dish', 'spin']], van: [['van']], truck: [['truck']], tank: [['armour']], bunker: [['bunker']], fuel: [['fuel']], shelter: [], hq: [], tanks: [], parked: [['parked']] };
   function models(M, WALL) {
+    const man = (g, k) => { g.color('#2B3138').box(k - 0.09, 0, -0.17, k + 0.09, 0.45, -0.03).box(k / 2 - 0.09, 0.42, -0.17, k / 2 + 0.09, 0.88, -0.03).box(-k - 0.09, 0, 0.03, -k + 0.09, 0.45, 0.17).box(-k / 2 - 0.09, 0.42, 0.03, -k / 2 + 0.09, 0.88, 0.17); g.color('#FFFFFF').box(-0.13, 0.86, -0.22, 0.13, 1.42, 0.22); g.color('#3A4148').box(-k * 0.8 - 0.06, 0.82, -0.32, -k * 0.8 + 0.08, 1.38, -0.22).box(k * 0.8 - 0.06, 0.82, 0.22, k * 0.8 + 0.08, 1.38, 0.32); g.color('#C79B78').box(-0.1, 1.44, -0.1, 0.12, 1.7, 0.1); g.color('#D8D2C2').box(-0.14, 1.66, -0.13, 0.17, 1.8, 0.13); };
     const OLIVE = '#5C6142', DARK = '#3C4030', wheels = (g, l, w, n) => { g.color('#1B1B1A'); for (let k = 0; k < n; k++) { const x = -l / 2 + l * (k + 0.5) / n; g.box(x - 0.5, 0, -w / 2, x + 0.5, 1, w / 2); } };
     return {
       rotor: [48, g => { for (let k = 0; k < 3; k++) { const a = k * 2.0944, c = Math.cos(a), s = Math.sin(a), at = (r, o) => [c * r - s * o, s * r + c * o, 3.6]; g.color('#E2E4E3'); const p = [at(1, -0.6), at(8, -1.7), at(38, -0.3), at(38, 0.15), at(8, 0.9), at(1, 0.6)]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#C9CCCB').box(-1.1, -1.1, 3, 1.1, 1.1, 4.8); }],
@@ -377,6 +378,9 @@ void main() {
       trawler: [12, g => { g.color('#2F5468').poly([[-11, -1, 3], [7, -1, 3], [8, 2.6, 3.4], [-12, 2.2, 3.4]], 0, 0, 3).poly([[7, -1, -3], [-11, -1, -3], [-12, 2.2, -3.4], [8, 2.6, -3.4]], 0, 0, 3).poly([[-11, -1, -3], [-11, -1, 3], [-12, 2.2, 3.4], [-12, 2.2, -3.4]], 0, 0, 3).poly([[7, -1, 3], [12, -1, 0], [14.5, 3.6, 0], [8, 2.6, 3.4]], 0, 0, 3).poly([[12, -1, 0], [7, -1, -3], [8, 2.6, -3.4], [14.5, 3.6, 0]], 0, 0, 3); g.color('#A58F6C').poly([[-12, 2.1, 3.3], [8, 2.3, 3.3], [14, 3.3, 0], [8, 2.3, -3.3], [-12, 2.1, -3.3]], 0, 0, 9); g.color('#E0DED6').box(0, 2.2, -2, 5, 6, 2, WALL.windows); g.color('#6B6F70').bar([-4, 2, 0], [-4, 11, 0], 0.3).bar([-4, 9, 0], [-11, 5, 0], 0.2); g.color('#E8EEF0').poly([[-12, 0.12, 2.5], [-38, 0.12, 8], [-38, 0.12, -8], [-12, 0.12, -2.5]].reverse(), 0, 0, 9); }],
       sail: [12, g => { g.color('#E9E7E0').poly([[-5, -0.6, 1.4], [3, -0.6, 1.4], [3, 1.1, 1.6], [-5, 1.1, 1.6]], 0, 0, 3).poly([[3, -0.6, -1.4], [-5, -0.6, -1.4], [-5, 1.1, -1.6], [3, 1.1, -1.6]], 0, 0, 3).poly([[3, -0.6, 1.4], [6.4, 1.2, 0], [3, 1.1, 1.6]], 0, 0, 3).poly([[6.4, 1.2, 0], [3, -0.6, -1.4], [3, 1.1, -1.6]], 0, 0, 3).poly([[-5, 1.1, 1.6], [3, 1.1, 1.6], [6.4, 1.2, 0], [3, 1.1, -1.6], [-5, 1.1, -1.6]], 0, 0, 9); g.bar([0.6, 1, 0], [0.6, 14, 0], 0.22); const a = [[0.3, 2.2, 0], [0.3, 13.6, 0], [-4.8, 2.2, 0.6]], b = [[1, 1.8, 0], [6, 1.4, 0], [1, 12, 0]]; for (const s of [a, b]) g.poly(s, 0, 0, 9).poly(s.slice().reverse(), 0, 0, 9); }],
       gun: [90, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
+      // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
+      manA: [8, g => { man(g, 0.28); }], manB: [8, g => { man(g, -0.28); }],
+      manC: [8, g => { g.color('#2B3138').box(-0.32, 0, -0.17, 0.12, 0.28, -0.03).box(-0.1, 0, 0.03, 0.26, 0.5, 0.17); g.color('#FFFFFF').box(-0.16, 0.45, -0.22, 0.14, 1.05, 0.22); g.color('#3A4148').box(0.05, 0.75, -0.3, 0.66, 0.87, -0.18).box(0.05, 0.75, 0.18, 0.66, 0.87, 0.3); g.color('#C79B78').box(-0.1, 1.07, -0.1, 0.12, 1.32, 0.1); g.color('#D8D2C2').box(-0.14, 1.28, -0.13, 0.17, 1.42, 0.13); g.color('#8E9498').box(0.62, 0.74, -0.1, 0.86, 0.86, 0.02); }],
       carrier: [50, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
       turret: [50, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
       launcher: [44, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
@@ -732,6 +736,22 @@ void main() {
     return true;
   }
 
+  // ---------- ground crew: a truck drives up, five people walk from place to place round the plane, kneel, weld and load ----------
+  const VEST = [[1, 0.8, 0.25], [1, 0.55, 0.3], [0.95, 0.95, 0.9], [1, 0.9, 0.45], [0.95, 0.65, 0.45]];
+  function groundCrew(cam, dt, m) {
+    const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return; K.out = clamp(K.out + (K.on ? dt / 2.2 : -dt / 2.5), 0, 1); if (K.out <= 0) return;
+    if (K.on) { K.x = me.p.x; K.z = me.p.z; K.a = Math.atan2(me.f.z, me.f.x); K.B = (me.rig ? me.rig.dim.x : 12) / 2; K.L = (me.rig ? me.rig.dim.z : 15) / 2; } if (K.x === undefined) return;
+    const c = Math.cos(K.a), s = Math.sin(K.a), at = (u, v) => [K.x + u * c - v * s, K.z + u * s + v * c], foot = (x, z) => { st.world.ground(x, z, gnd); return Math.max(0, gnd.h); }, ease = K.out * K.out * (3 - 2 * K.out);
+    { const [x, z] = at(-K.L * 0.2 - (1 - ease) * 55, K.B + 6); put(m.truck, x, foot(x, z), z, K.a, 1, 1, 1, 1, 1, 1); }
+    const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]];
+    for (let i = 0; i < 5; i++) {
+      const t = K.t * 0.24 + i * 1.37, n = Math.floor(t), f = t - n, A = spots[(n + i) % 6], B = spots[(n + i + 1) % 6], go = clamp((f - 0.62) / 0.38, 0, 1), side = Math.abs(A[1] - B[1]) > 3 && A[1] * B[1] < 0;
+      let u = A[0] + (B[0] - A[0]) * go, v = A[1] + (B[1] - A[1]) * go; if (side && go > 0 && go < 1) u += Math.sin(go * 3.14) * (K.L * 0.75) * (A[0] + B[0] > 0 ? 1 : -1);        // round the nose or the tail, not through the plane
+      u += (-K.L * 0.2 - u) * (1 - ease); v += (K.B + 5 - v) * (1 - ease); const [x, z] = at(u, v), y = foot(x, z), walk = go > 0 && go < 1 || K.out < 1, q = VEST[i], face = walk ? Math.atan2((B[0] - A[0]) * s + (B[1] - A[1]) * c, (B[0] - A[0]) * c - (B[1] - A[1]) * s) : Math.atan2(K.z - z, K.x - x);
+      put(walk ? (Math.floor(clock * 5 + i) & 1 ? m.manA : m.manB) : i % 2 ? m.manC : m.manA, x, y, z, face, 1, 1, 1, q[0], q[1], q[2]);
+      if (!walk && i % 2 && K.on && Math.random() < dt * 14) for (let k = 0; k < 3; k++) FS.combat.puff(x + Math.cos(face) * 0.9, y + 1.3, z + Math.sin(face) * 0.9, rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), rnd(0.15, 0.4), 0.09, -0.05, 9, 7, 4, 1);      // welding sparks
+    }
+  }
   // ---------- every frame ----------
   let clock = 0;
   function moveThings(cam, dt) {
@@ -756,6 +776,7 @@ void main() {
       if (Math.abs(s.x - cam.x) > 6500 || Math.abs(s.z - cam.z) > 6500) continue;
       for (const u of s.units) for (const [name, how] of LOOK[u.k]) { if (!u.alive && how === 'spin') continue; const t = u.alive ? 1 : 0.09; put(m[name], u.p.x, u.alive ? u.y : u.y - 0.4, u.p.z, how === 'aim' ? u.aim : how === 'spin' ? clock * 1.5 : u.rot, 1, u.alive ? 1 : 0.75, 1, t, t, t); }
     }
+    groundCrew(cam, dt, m);
     moveJunk(cam, dt);
     for (const k in m) { const e = m[k]; e.mesh.count = e.n; e.mesh.visible = e.n > 0; if (e.n) { flag(e.mesh.instanceMatrix, e.n * 16); flag(e.mesh.instanceColor, e.n * 3); } }
   }

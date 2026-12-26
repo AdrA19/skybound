@@ -301,6 +301,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label>
+      <label class="check"><input type="checkbox" id="mirror"> Reflections in water (High and Medium)</label>
       <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
     <p id="reloadNote" hidden>Quality, Render distance and Shaders reload the world and end this flight.</p>
     <h2>Steering</h2><div class="row">
@@ -84105,7 +84106,7 @@ FS.flight = { K: PROP, SPECS, create, reset, step, level, copy, lerp, bestEnd, c
     uDisc: v3(0, 0, 0), uAmb: v3(1, 1, 1), uCloudFog: v3(0.6, 0.6, 0.6),
     uNight: { value: 0 }, uTime: { value: 0 }, uCamH: { value: 0 },
     uBeta: { value: 1.1e-4 }, uHazeH: { value: 2500 }, uViewR: { value: 24000 },
-    uInCloud: { value: 0 }, uResY: { value: 1080 }, uCloudY: { value: CLOUD_Y },
+    uInCloud: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uResY: { value: 1080 }, uCloudY: { value: CLOUD_Y },
     uOrigin: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
     uCover: { value: null }, uSkyNoise: { value: null },
     uEye: v3(0, 0, 0),         // the real camera; in the shadow pass cameraPosition is the light
@@ -84195,7 +84196,7 @@ float fsShadow() {
 #endif
 `;
   const LIT_UNIFORMS = ['uSunDir', 'uSunCol', 'uGlowDir', 'uZenith', 'uHorizon', 'uGlow', 'uAmb', 'uCloudFog', 'uNight', 'uTime',
-    'uCamH', 'uBeta', 'uHazeH', 'uViewR', 'uInCloud', 'uLow', 'uCover', 'uDrift', 'uOrigin', 'uCloudY', 'uEye'];
+    'uCamH', 'uBeta', 'uHazeH', 'uViewR', 'uInCloud', 'uLow', 'uCover', 'uDrift', 'uOrigin', 'uCloudY', 'uEye', 'uMirror', 'uMirrorM', 'uMirrorOn'];
 
   // ---------- patchLit ----------
   function put(src, token, text, before) {
@@ -84285,9 +84286,15 @@ vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   return mix(lit, fsSky(vec3(v.x, abs(v.y), v.z)), 0.03 + 0.55 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 4.0));
 }
 `;
+  // uMirror: the world upside down, drawn by mirrorPass; its alpha is 0 where there is only sky
   // FS_WATER 1: one layer of waves. 2: three layers, gusts, sun glint that widens. 3: foam as well.
   const GLSL_WATER = `
 uniform sampler2D uSkyNoise;
+#ifndef FS_NOMIRROR
+uniform sampler2D uMirror;
+uniform mat4 uMirrorM;
+uniform float uMirrorOn;
+#endif
 vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   float d = length(rel);
   vec3 v = rel / max(d, 0.001);
@@ -84312,7 +84319,14 @@ vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   vec3 hv = normalize(uSunDir - v + vec3(0.0, 0.0001, 0.0));
   float e = mix(mix(800.0, 350.0, gust), 60.0, smoothstep(200.0, 6000.0, d));
   float hf = 0.02 + 0.98 * pow(1.0 - clamp(dot(hv, -v), 0.0, 1.0), 5.0);
-  vec3 c = mix(lit, fsSky(r), min(fres, mix(0.8, 0.6, gust)));
+  vec3 far = fsSky(r); float part = min(fres, mix(0.8, 0.6, gust));
+  if (uMirrorOn > 0.0) {
+    vec4 q = uMirrorM * vec4(vW.x - uOrigin.x, 0.0, vW.z - uOrigin.y, 1.0);
+    vec2 uv = q.xy / max(q.w, 0.001) + n.xz * vec2(0.22, 0.5) * (0.35 + 0.65 * exp(-d / 400.0));
+    vec2 edge = smoothstep(vec2(0.0), vec2(0.04), uv) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - uv);
+    vec4 m = textureLod(uMirror, clamp(uv, 0.002, 0.998), 0.0); float k = m.a * edge.x * edge.y * uMirrorOn; far = mix(far, m.rgb, k); part = mix(part, min(1.0, part * 1.5 + 0.1), k);
+  }
+  vec3 c = mix(lit, far, part);
   c += uSunCol * (pow(max(dot(n, hv), 0.0), e) * (e * 0.04 + 0.3) * hf * shade);
   #if FS_WATER > 2
   float foam = smoothstep(-0.9, -0.05, h) * smoothstep(0.45, 0.7, w1.z) * (1.0 - smoothstep(800.0, 3000.0, d));
@@ -85036,9 +85050,35 @@ void main() {
     renderer.render(post.sc, post.cam);
   }
 
+  // ---------- mirror: land, trees, buildings, ships and planes seen from under the water, drawn small, every second picture, only with water ahead ----------
+  let mir = null, mirT = 0, mirSee = 0;
+  function waterAhead(cam) {
+    const w = FS.world; if (!w || cam.position.y > 900) return false; const e = cam.matrixWorld.elements, h = Math.atan2(-e[8], e[10]); let n = 0;
+    for (const a of [-0.5, -0.17, 0.17, 0.5]) for (const d of [120, 350, 900, 2000]) if (w.H(cam.position.x + FS.origin.x + Math.sin(h + a) * d, cam.position.z + FS.origin.z - Math.cos(h + a) * d) < 0) n++;
+    return n > 0;
+  }
+  function mirrorPass(sc, cam) {
+    if (!FS.mirror || !post || U.uInCloud.value > 0.5) { U.uMirrorOn.value = 0; return; }
+    if (mirT++ % 20 === 0) mirSee = waterAhead(cam) ? 1 : 0;
+    U.uMirrorOn.value += (mirSee * Math.min(1, Math.max(0, (900 - cam.position.y) / 300)) - U.uMirrorOn.value) * 0.12; if (!mirSee && U.uMirrorOn.value < 0.02) { U.uMirrorOn.value = 0; return; }
+    if (mirT % 2 && mir && mir.done) return;
+    const W = Math.max(64, Math.round(post.w * 0.4)), H = Math.max(36, Math.round(post.h * 0.4));
+    if (!mir) mir = { t: new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: true }), c: new THREE.PerspectiveCamera(), p: new THREE.Vector4(), q: new THREE.Vector4(), a: new V3(), b: new V3() };
+    if (mir.t.width !== W || mir.t.height !== H) mir.t.setSize(W, H);
+    const c = mir.c, E = cam.matrixWorld.elements; c.fov = cam.fov; c.aspect = cam.aspect; c.near = cam.near; c.far = Math.min(cam.far, 9000); c.updateProjectionMatrix();
+    c.position.set(cam.position.x, -cam.position.y, cam.position.z); c.up.set(E[4], -E[5], E[6]).negate(); mir.a.set(-E[8], E[9], -E[10]); mir.b.copy(c.position).add(mir.a); c.up.negate(); c.lookAt(mir.b); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert();
+    // the picture comes out mirrored left to right: the water looks it up with the same matrix, so that does not matter
+    U.uMirrorM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+    // near plane = just above the water (Lengyel), so nothing below it is drawn
+    const n = mir.a.set(0, 1, 0).transformDirection(c.matrixWorldInverse), at = mir.b.set(c.position.x, 0.15, c.position.z).applyMatrix4(c.matrixWorldInverse), P = c.projectionMatrix.elements, pl = mir.p.set(n.x, n.y, n.z, -at.dot(n)), q = mir.q;
+    q.set((Math.sign(pl.x) + P[8]) / P[0], (Math.sign(pl.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); pl.multiplyScalar(2 / pl.dot(q)); P[2] = pl.x; P[6] = pl.y; P[10] = pl.z + 1; P[14] = pl.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    const sh = renderer.shadowMap.autoUpdate, on = U.uMirrorOn.value, high = U.uCamH.value; renderer.shadowMap.autoUpdate = false; U.uMirrorOn.value = 0; U.uMirror.value = null; renderer.setRenderTarget(mir.t); renderer.render(sc, c); renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = sh; U.uMirrorOn.value = on; U.uCamH.value = high; U.uMirror.value = mir.t.texture; mir.done = true;
+  }
+
   function drawPost(sc, camera) {
     const p = post, G = p.glow, auto = renderer.autoClear, onError = renderer.debug.onShaderError;
-    sizePost();
+    sizePost(); if (p.checked) mirrorPass(sc, camera);
     renderer.setRenderTarget(p.main);
     if (!p.checked) {
       const gl = renderer.getContext();
@@ -85613,6 +85653,7 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   const WALL = { plain: 0, steel: 1, windows: 2, roof: 3, glass: 4, door: 5 };
   const mason = () => GLSL_BOX + glslTile() + `
 varying vec3 vT;
+float fsPane = 0.0;                                          // 1 on window glass
 void fsMason(vec3 t, inout vec3 col, out float glow) {
   vec2 fw = max(vec2(length(vec2(dFdx(t.x), dFdy(t.x))), length(vec2(dFdx(t.y), dFdy(t.y)))), vec2(0.01));
   float kind = floor(t.z + 0.5);
@@ -85634,7 +85675,7 @@ void fsMason(vec3 t, inout vec3 col, out float glow) {
     float win = fsDash(t.x - 0.8, 3.0, 1.4, fw.x) * fsDash(t.y - 0.9, 3.2, 1.3, fw.y);
     float edge = fsDash(t.x - 0.7, 3.0, 1.6, fw.x) * fsDash(t.y - 0.8, 3.2, 1.5, fw.y);
     col = mix(col, vec3(0.62), max(edge - win, 0.0) * 0.7);
-    col = mix(col, vec3(0.022, 0.034, 0.042), win);
+    col = mix(col, vec3(0.022, 0.034, 0.042), win); fsPane = win;
     glow = win * step(0.45, fract(floor(t.x / 3.0) * 0.618 + floor(t.y / 3.2) * 0.371));
   }
   if (kind == 4.0) {
@@ -85652,6 +85693,10 @@ void fsMason(vec3 t, inout vec3 col, out float glow) {
   float masonGlow = 0.0;
   fsMason(vT, diffuseColor.rgb, masonGlow);
   totalEmissiveRadiance += masonGlow * uNight * vec3(0.9, 0.62, 0.32);
+  if (fsPane > 0.01) {                          // window glass mirrors the sky, most when seen at a flat angle
+    vec3 pn = normalize(vNormal) * mat3(viewMatrix), pv = normalize(vRel); if (dot(pn, pv) > 0.0) pn = -pn; vec3 pr = reflect(pv, pn); pr.y = abs(pr.y);
+    totalEmissiveRadiance += fsPane * fsSky(pr) * (0.1 + 0.75 * pow(1.0 - clamp(-dot(pn, pv), 0.0, 1.0), 4.0));
+  }
 `;
 
   // ---------- mesh builder ----------
@@ -87503,7 +87548,7 @@ uniform vec4 uRect[${RECTS}];
         }
       }
       if (next) STEPS[next.step++](next);
-      if (grass) moveGrass(cam, near.length ? near[0] : null);
+      if (grass) moveGrass(cam, near.find(a => !a.ship) || null);
     },
   };
 })();
@@ -87879,6 +87924,7 @@ void main() {
   // which models show a unit: [model, turns with 'aim' | 'spin' | nothing]
   const LOOK = { gun: [['gun', 'aim']], short: [['carrier'], ['turret', 'aim']], long: [['launcher', 'aim']], radar: [['radar'], ['dish', 'spin']], van: [['van']], truck: [['truck']], tank: [['armour']], bunker: [['bunker']], fuel: [['fuel']], shelter: [], hq: [], tanks: [], parked: [['parked']] };
   function models(M, WALL) {
+    const man = (g, k) => { g.color('#2B3138').box(k - 0.09, 0, -0.17, k + 0.09, 0.45, -0.03).box(k / 2 - 0.09, 0.42, -0.17, k / 2 + 0.09, 0.88, -0.03).box(-k - 0.09, 0, 0.03, -k + 0.09, 0.45, 0.17).box(-k / 2 - 0.09, 0.42, 0.03, -k / 2 + 0.09, 0.88, 0.17); g.color('#FFFFFF').box(-0.13, 0.86, -0.22, 0.13, 1.42, 0.22); g.color('#3A4148').box(-k * 0.8 - 0.06, 0.82, -0.32, -k * 0.8 + 0.08, 1.38, -0.22).box(k * 0.8 - 0.06, 0.82, 0.22, k * 0.8 + 0.08, 1.38, 0.32); g.color('#C79B78').box(-0.1, 1.44, -0.1, 0.12, 1.7, 0.1); g.color('#D8D2C2').box(-0.14, 1.66, -0.13, 0.17, 1.8, 0.13); };
     const OLIVE = '#5C6142', DARK = '#3C4030', wheels = (g, l, w, n) => { g.color('#1B1B1A'); for (let k = 0; k < n; k++) { const x = -l / 2 + l * (k + 0.5) / n; g.box(x - 0.5, 0, -w / 2, x + 0.5, 1, w / 2); } };
     return {
       rotor: [48, g => { for (let k = 0; k < 3; k++) { const a = k * 2.0944, c = Math.cos(a), s = Math.sin(a), at = (r, o) => [c * r - s * o, s * r + c * o, 3.6]; g.color('#E2E4E3'); const p = [at(1, -0.6), at(8, -1.7), at(38, -0.3), at(38, 0.15), at(8, 0.9), at(1, 0.6)]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#C9CCCB').box(-1.1, -1.1, 3, 1.1, 1.1, 4.8); }],
@@ -87888,6 +87934,9 @@ void main() {
       trawler: [12, g => { g.color('#2F5468').poly([[-11, -1, 3], [7, -1, 3], [8, 2.6, 3.4], [-12, 2.2, 3.4]], 0, 0, 3).poly([[7, -1, -3], [-11, -1, -3], [-12, 2.2, -3.4], [8, 2.6, -3.4]], 0, 0, 3).poly([[-11, -1, -3], [-11, -1, 3], [-12, 2.2, 3.4], [-12, 2.2, -3.4]], 0, 0, 3).poly([[7, -1, 3], [12, -1, 0], [14.5, 3.6, 0], [8, 2.6, 3.4]], 0, 0, 3).poly([[12, -1, 0], [7, -1, -3], [8, 2.6, -3.4], [14.5, 3.6, 0]], 0, 0, 3); g.color('#A58F6C').poly([[-12, 2.1, 3.3], [8, 2.3, 3.3], [14, 3.3, 0], [8, 2.3, -3.3], [-12, 2.1, -3.3]], 0, 0, 9); g.color('#E0DED6').box(0, 2.2, -2, 5, 6, 2, WALL.windows); g.color('#6B6F70').bar([-4, 2, 0], [-4, 11, 0], 0.3).bar([-4, 9, 0], [-11, 5, 0], 0.2); g.color('#E8EEF0').poly([[-12, 0.12, 2.5], [-38, 0.12, 8], [-38, 0.12, -8], [-12, 0.12, -2.5]].reverse(), 0, 0, 9); }],
       sail: [12, g => { g.color('#E9E7E0').poly([[-5, -0.6, 1.4], [3, -0.6, 1.4], [3, 1.1, 1.6], [-5, 1.1, 1.6]], 0, 0, 3).poly([[3, -0.6, -1.4], [-5, -0.6, -1.4], [-5, 1.1, -1.6], [3, 1.1, -1.6]], 0, 0, 3).poly([[3, -0.6, 1.4], [6.4, 1.2, 0], [3, 1.1, 1.6]], 0, 0, 3).poly([[6.4, 1.2, 0], [3, -0.6, -1.4], [3, 1.1, -1.6]], 0, 0, 3).poly([[-5, 1.1, 1.6], [3, 1.1, 1.6], [6.4, 1.2, 0], [3, 1.1, -1.6], [-5, 1.1, -1.6]], 0, 0, 9); g.bar([0.6, 1, 0], [0.6, 14, 0], 0.22); const a = [[0.3, 2.2, 0], [0.3, 13.6, 0], [-4.8, 2.2, 0.6]], b = [[1, 1.8, 0], [6, 1.4, 0], [1, 12, 0]]; for (const s of [a, b]) g.poly(s, 0, 0, 9).poly(s.slice().reverse(), 0, 0, 9); }],
       gun: [90, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
+      // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
+      manA: [8, g => { man(g, 0.28); }], manB: [8, g => { man(g, -0.28); }],
+      manC: [8, g => { g.color('#2B3138').box(-0.32, 0, -0.17, 0.12, 0.28, -0.03).box(-0.1, 0, 0.03, 0.26, 0.5, 0.17); g.color('#FFFFFF').box(-0.16, 0.45, -0.22, 0.14, 1.05, 0.22); g.color('#3A4148').box(0.05, 0.75, -0.3, 0.66, 0.87, -0.18).box(0.05, 0.75, 0.18, 0.66, 0.87, 0.3); g.color('#C79B78').box(-0.1, 1.07, -0.1, 0.12, 1.32, 0.1); g.color('#D8D2C2').box(-0.14, 1.28, -0.13, 0.17, 1.42, 0.13); g.color('#8E9498').box(0.62, 0.74, -0.1, 0.86, 0.86, 0.02); }],
       carrier: [50, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
       turret: [50, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
       launcher: [44, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
@@ -88243,6 +88292,22 @@ void main() {
     return true;
   }
 
+  // ---------- ground crew: a truck drives up, five people walk from place to place round the plane, kneel, weld and load ----------
+  const VEST = [[1, 0.8, 0.25], [1, 0.55, 0.3], [0.95, 0.95, 0.9], [1, 0.9, 0.45], [0.95, 0.65, 0.45]];
+  function groundCrew(cam, dt, m) {
+    const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return; K.out = clamp(K.out + (K.on ? dt / 2.2 : -dt / 2.5), 0, 1); if (K.out <= 0) return;
+    if (K.on) { K.x = me.p.x; K.z = me.p.z; K.a = Math.atan2(me.f.z, me.f.x); K.B = (me.rig ? me.rig.dim.x : 12) / 2; K.L = (me.rig ? me.rig.dim.z : 15) / 2; } if (K.x === undefined) return;
+    const c = Math.cos(K.a), s = Math.sin(K.a), at = (u, v) => [K.x + u * c - v * s, K.z + u * s + v * c], foot = (x, z) => { st.world.ground(x, z, gnd); return Math.max(0, gnd.h); }, ease = K.out * K.out * (3 - 2 * K.out);
+    { const [x, z] = at(-K.L * 0.2 - (1 - ease) * 55, K.B + 6); put(m.truck, x, foot(x, z), z, K.a, 1, 1, 1, 1, 1, 1); }
+    const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]];
+    for (let i = 0; i < 5; i++) {
+      const t = K.t * 0.24 + i * 1.37, n = Math.floor(t), f = t - n, A = spots[(n + i) % 6], B = spots[(n + i + 1) % 6], go = clamp((f - 0.62) / 0.38, 0, 1), side = Math.abs(A[1] - B[1]) > 3 && A[1] * B[1] < 0;
+      let u = A[0] + (B[0] - A[0]) * go, v = A[1] + (B[1] - A[1]) * go; if (side && go > 0 && go < 1) u += Math.sin(go * 3.14) * (K.L * 0.75) * (A[0] + B[0] > 0 ? 1 : -1);        // round the nose or the tail, not through the plane
+      u += (-K.L * 0.2 - u) * (1 - ease); v += (K.B + 5 - v) * (1 - ease); const [x, z] = at(u, v), y = foot(x, z), walk = go > 0 && go < 1 || K.out < 1, q = VEST[i], face = walk ? Math.atan2((B[0] - A[0]) * s + (B[1] - A[1]) * c, (B[0] - A[0]) * c - (B[1] - A[1]) * s) : Math.atan2(K.z - z, K.x - x);
+      put(walk ? (Math.floor(clock * 5 + i) & 1 ? m.manA : m.manB) : i % 2 ? m.manC : m.manA, x, y, z, face, 1, 1, 1, q[0], q[1], q[2]);
+      if (!walk && i % 2 && K.on && Math.random() < dt * 14) for (let k = 0; k < 3; k++) FS.combat.puff(x + Math.cos(face) * 0.9, y + 1.3, z + Math.sin(face) * 0.9, rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), rnd(0.15, 0.4), 0.09, -0.05, 9, 7, 4, 1);      // welding sparks
+    }
+  }
   // ---------- every frame ----------
   let clock = 0;
   function moveThings(cam, dt) {
@@ -88267,6 +88332,7 @@ void main() {
       if (Math.abs(s.x - cam.x) > 6500 || Math.abs(s.z - cam.z) > 6500) continue;
       for (const u of s.units) for (const [name, how] of LOOK[u.k]) { if (!u.alive && how === 'spin') continue; const t = u.alive ? 1 : 0.09; put(m[name], u.p.x, u.alive ? u.y : u.y - 0.4, u.p.z, how === 'aim' ? u.aim : how === 'spin' ? clock * 1.5 : u.rot, 1, u.alive ? 1 : 0.75, 1, t, t, t); }
     }
+    groundCrew(cam, dt, m);
     moveJunk(cam, dt);
     for (const k in m) { const e = m[k]; e.mesh.count = e.n; e.mesh.visible = e.n > 0; if (e.n) { flag(e.mesh.instanceMatrix, e.n * 16); flag(e.mesh.instanceColor, e.n * 3); } }
   }
@@ -91354,6 +91420,11 @@ void main() {
     P.now = { e: 0, a: 0, r: 0, f: 0, b: 0, open: 1, hy: 0, hp: 0 };                  // what the moving parts show; they chase the controls
     P.dash = node(G, d.eye); P.dash.name = 'cockpit';
     P.inside = bare ? { update() {} } : FS.cockpit.create(name, P.dash);
+    // Tail hook: a striped bar under the tail that swings down on the way in to a carrier (FS.hook)
+    if (K.jet && !K.liner && d.body) {
+      const z = d.model ? d.model.hi[2] * 0.62 : d.body[d.body.length - 1][0] * 0.62, y0 = d.low ? d.low(0, z) : -9, y = y0 > -8 && y0 < 8 ? y0 : -0.5, l = clamp((K.GEAR_H || 2) * 1.25, 1.8, 3.4), n = node(G, [0, y + 0.05, z]);
+      P.hook = add(n, once('hook' + l.toFixed(1), g => { for (let i = 0; i < 6; i++) g.color(i & 1 ? '#1B1D1F' : '#E8E4D8').rod([0, 0, l * i / 6], [0, 0, l * (i + 1) / 6], 0.055, 0.055, 8); g.color('#4A4F52').box(-0.13, -0.16, l - 0.12, 0.13, 0.06, l + 0.12); }), M.parts, { cast: false }); P.hook.visible = false; P.hook.userData.loose = true; n.userData.loose = true;
+    }
     G.visible = false;
     scene.add(G);
     P.update = (S, dt, cockpit) => update(P, S, dt, cockpit);
@@ -91407,6 +91478,7 @@ void main() {
     }
     if (P.props) for (const q of P.props) q.update(S.crashed ? 0 : S.rpm, dt, cockpit);
     P.dash.visible = !!cockpit;
+    if (P.hook) { P.hookK = (P.hookK || 0) + ((FS.hook ? 1 : 0) - (P.hookK || 0)) * (1 - Math.exp(-dt * 2.5)); P.hook.visible = P.hookK > 0.03; P.hook.rotation.x = 0.72 * P.hookK; }
     P.unlit = !!FS.unlit;
     P.cold = S.eng > 0.12 && !S.crashed ? 0 : 1;
     if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
@@ -93247,6 +93319,8 @@ void main() {
 
   // ---------- rounds ----------
   // ---------- the air war in free flight: enemy fighters start from enemy air bases, as long as those still have hangars ----------
+  // on: at work, t of need seconds; out: how far the crew has come out of its truck, for the picture (ground.js)
+  const crew = { on: false, t: 0, need: 1, out: 0 };
   const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
   function takeOff(b, i) {
     spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port, w = Math.random() < 0.5 ? 1 : -1;
@@ -93378,7 +93452,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     get free() { return !custom; }, get drop() { return fallAt; },          // where a bomb let go now would land
     arm(p) { armed = true; plan = p; fill(); },              // a small plane in Normal, when the player asks for a fight
     // calls fighters from the nearest enemy base; returns its distance in metres, 0 when none is left within reach
-    pals, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
+    pals, crew, me, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
     scramble() { const b = enemyBase(1e9); if (!b) return 0; airbase.call = 40; if (b.air) { b.air.wait = Math.min(b.air.wait, 2); if (b.air.stock < 1) return -1; } return Math.hypot(b.x - me.p.x, b.z - me.p.z); },
     baseDown(s) { events.push(['Base destroyed', `${s.name} is out of the war: no more fighters, and you can land there`]); FS.sound.beep(980, 0.5); },
     begin() { peace = false; if (armed && !on) { on = true; waveT = 0.5; } },
@@ -93414,9 +93488,14 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         const field = !on && S.onGround && me.v.lengthSq() < 9 ? world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)) : null, foe = field && !custom && world.baseOf(field) === 'enemy' && !FS.ground.sites.some(s => s.port === field && s.fallen);
         if (foe) { if (airbase.told !== field.id) { airbase.told = field.id; events.push(['Enemy base', 'No repairs here. Destroy its hangars and bunker first']); } }
         else if (!on && S.onGround && me.v.lengthSq() < 9) {
-          if (me.rig && me.rig.broken && world.padW(S.p.x, S.p.z) > 0.9) { me.rig.repair(); S.dmg = me.rig.state; events.push(['Repaired', 'The ground crew fixed your plane']); }
-          if (armed && !rearmed && world.padW(S.p.x, S.p.z) > 0.9) { rearmed = true; fill(); events.push(['Rearmed', 'Everything is loaded again']); }
-        } else if (!S.onGround) rearmed = false;
+          // The ground crew comes with a truck, walks round the plane and works on it: repairs take longer than loading
+          const hurt = me.rig && me.rig.broken, load = armed && !rearmed;
+          if ((hurt || load) && world.padW(S.p.x, S.p.z) > 0.9) {
+            if (!crew.on) { crew.on = true; crew.t = 0; crew.need = hurt ? 14 : 7; events.push([hurt ? 'Repairing' : 'Loading', 'The ground crew is at work. Stay here']); }
+            crew.t += dt; crew.need = Math.max(crew.need, hurt ? 14 : 7);
+            if (crew.t >= crew.need) { if (hurt) { me.rig.repair(); S.dmg = me.rig.state; } if (load) { rearmed = true; fill(); } crew.on = false; events.push([hurt ? 'Repaired' : 'Rearmed', load ? 'Everything is loaded again' : 'Good as new']); }
+          } else crew.on = false;
+        } else { crew.on = false; if (!S.onGround) rearmed = false; }
         if (FS.nuke) {                                           // the pressure front reaches the player, and every enemy in its way
           const blow = FS.nuke.update(dt, me.p), n = FS.nuke.now;
           if (blow === 2) end = 'Caught by your own nuclear bomb';
@@ -94451,7 +94530,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -94459,7 +94538,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; cfg.ease = o.ease !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -94484,7 +94563,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function loadSeed(s) { location.hash = encodeURIComponent(s); location.reload(); }
 
   // ---------- renderer ----------
-  FS.block = cfg.block; FS.quality = cfg.block ? 'potato' : cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays;
+  FS.block = cfg.block; FS.quality = cfg.block ? 'potato' : cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays; FS.mirror = cfg.mirror;
   FS.origin = { x: 0, z: 0 };
   const canvas = $('view'), LOAD = window.LOAD || (() => {});
   let renderer;
@@ -94513,6 +94592,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // ---------- world ----------
   const seed = FS.C.hashStr(seedText);
   const world = FS.C.makeWorld(seed);
+  FS.world = world;
   const home = world.firstAirport();
   if (!home) { loadSeed(randomSeed()); return; }
 
@@ -94855,6 +94935,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         if (gap < -a.L * 0.7 || gap > bd || along < 0.75 || Math.abs(side) > 120 + Math.max(0, gap) * 0.3 || c.p.y - a.y > 260 + Math.max(0, gap) * 0.14) continue; bd = Math.max(gap, 0); best = { a, e, gap, side, aim };
       }
     }
+    FS.hook = !!(best && best.a.ship && best.gap < 5000) || c.wire > 0;
     if (!best) return; const w = best, over = c.p.y - w.a.y; if (c.gearPos < 0.5 && K.RETRACT && over > 330) { down.way = w; return; } down.way = w;
     if (input.thr > 0.8 && down.hand > 0) return;               // the player climbs away
     if (over < 700) { const path = Math.asin(clamp(c.v.y / Math.max(20, c.tas), -1, 1)); down.lift = old + (clamp(c.pitch / DEG - path, 0, 0.26) - old) * (1 - Math.exp(-dt * 1.5)); }
@@ -95441,7 +95522,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ui.arms.hidden = ui.inv.hidden = !C.armed; if (C.armed) { inventory(C); const up = 106 + (ui.inv.offsetHeight || 84) + 34; if (up !== armsUp) { armsUp = up; ui.arms.style.bottom = `${up}px`; } } const heat = C.armed ? C.heat : 0; ui.heat.hidden = heat < 0.02;
     ui.heat.className = C.hot ? 'hot' : heat > 0.6 ? 'warm' : ''; ui.heat.firstElementChild.style.width = `${Math.round(heat * 100)}%`;
     helpList();
-    { const R = plane.rig, tank = R ? R.tank : 1, t = $('tally'); put(t, `${C.armed || C.kills ? `Kills ${C.kills}   Sites destroyed ${C.sitesDown}` : ''}${tank < 0.995 || R && R.leak > 0 ? `${C.armed ? '\n' : ''}Fuel ${Math.ceil(tank * 100)} %${R.leak > 0 ? ', leaking' : ''}` : ''}`); t.className = R && R.leak > 0 ? 'leak' : ''; }
+    { const R = plane.rig, tank = R ? R.tank : 1, t = $('tally'); put(t, `${C.armed || C.kills ? `Kills ${C.kills}   Sites destroyed ${C.sitesDown}` : ''}${tank < 0.995 || R && R.leak > 0 ? `${C.armed ? '\n' : ''}Fuel ${Math.ceil(tank * 100)} %${R.leak > 0 ? ', leaking' : ''}` : ''}${C.crew.on ? `\nGround crew ${Math.floor(C.crew.t / C.crew.need * 100)} %` : ''}`); t.className = R && R.leak > 0 ? 'leak' : ''; }
     if (C.armed) put(ui.arms, statusLine(C) + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}` : !C.fight ? `  fighting off (${keyName('Comma')})` : `  ${keyName('KeyJ')} calls enemy fighters`));
     const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
     if (key !== goalsWas) {
@@ -95638,6 +95719,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('ease').checked = cfg.ease; $('ease').onchange = e => { cfg.ease = e.target.checked; save(); };
   $('block').checked = cfg.block; $('block').onchange = e => { cfg.block = e.target.checked; save(); location.reload(); };
   $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
+  $('mirror').checked = cfg.mirror; $('mirror').onchange = e => { cfg.mirror = FS.mirror = e.target.checked; save(); };
   $('rays').value = String(cfg.rays); $('rays').onchange = e => { cfg.rays = FS.rays = +e.target.value; save(); };
   $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
 

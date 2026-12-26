@@ -1106,6 +1106,11 @@ void main() {
     P.now = { e: 0, a: 0, r: 0, f: 0, b: 0, open: 1, hy: 0, hp: 0 };                  // what the moving parts show; they chase the controls
     P.dash = node(G, d.eye); P.dash.name = 'cockpit';
     P.inside = bare ? { update() {} } : FS.cockpit.create(name, P.dash);
+    // Tail hook: a striped bar under the tail that swings down on the way in to a carrier (FS.hook)
+    if (K.jet && !K.liner && d.body) {
+      const z = d.model ? d.model.hi[2] * 0.62 : d.body[d.body.length - 1][0] * 0.62, y0 = d.low ? d.low(0, z) : -9, y = y0 > -8 && y0 < 8 ? y0 : -0.5, l = clamp((K.GEAR_H || 2) * 1.25, 1.8, 3.4), n = node(G, [0, y + 0.05, z]);
+      P.hook = add(n, once('hook' + l.toFixed(1), g => { for (let i = 0; i < 6; i++) g.color(i & 1 ? '#1B1D1F' : '#E8E4D8').rod([0, 0, l * i / 6], [0, 0, l * (i + 1) / 6], 0.055, 0.055, 8); g.color('#4A4F52').box(-0.13, -0.16, l - 0.12, 0.13, 0.06, l + 0.12); }), M.parts, { cast: false }); P.hook.visible = false; P.hook.userData.loose = true; n.userData.loose = true;
+    }
     G.visible = false;
     scene.add(G);
     P.update = (S, dt, cockpit) => update(P, S, dt, cockpit);
@@ -1159,6 +1164,7 @@ void main() {
     }
     if (P.props) for (const q of P.props) q.update(S.crashed ? 0 : S.rpm, dt, cockpit);
     P.dash.visible = !!cockpit;
+    if (P.hook) { P.hookK = (P.hookK || 0) + ((FS.hook ? 1 : 0) - (P.hookK || 0)) * (1 - Math.exp(-dt * 2.5)); P.hook.visible = P.hookK > 0.03; P.hook.rotation.x = 0.72 * P.hookK; }
     P.unlit = !!FS.unlit;
     P.cold = S.eng > 0.12 && !S.crashed ? 0 : 1;
     if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }

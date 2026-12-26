@@ -28,7 +28,7 @@
     uDisc: v3(0, 0, 0), uAmb: v3(1, 1, 1), uCloudFog: v3(0.6, 0.6, 0.6),
     uNight: { value: 0 }, uTime: { value: 0 }, uCamH: { value: 0 },
     uBeta: { value: 1.1e-4 }, uHazeH: { value: 2500 }, uViewR: { value: 24000 },
-    uInCloud: { value: 0 }, uResY: { value: 1080 }, uCloudY: { value: CLOUD_Y },
+    uInCloud: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uResY: { value: 1080 }, uCloudY: { value: CLOUD_Y },
     uOrigin: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
     uCover: { value: null }, uSkyNoise: { value: null },
     uEye: v3(0, 0, 0),         // the real camera; in the shadow pass cameraPosition is the light
@@ -118,7 +118,7 @@ float fsShadow() {
 #endif
 `;
   const LIT_UNIFORMS = ['uSunDir', 'uSunCol', 'uGlowDir', 'uZenith', 'uHorizon', 'uGlow', 'uAmb', 'uCloudFog', 'uNight', 'uTime',
-    'uCamH', 'uBeta', 'uHazeH', 'uViewR', 'uInCloud', 'uLow', 'uCover', 'uDrift', 'uOrigin', 'uCloudY', 'uEye'];
+    'uCamH', 'uBeta', 'uHazeH', 'uViewR', 'uInCloud', 'uLow', 'uCover', 'uDrift', 'uOrigin', 'uCloudY', 'uEye', 'uMirror', 'uMirrorM', 'uMirrorOn'];
 
   // ---------- patchLit ----------
   function put(src, token, text, before) {
@@ -208,9 +208,15 @@ vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   return mix(lit, fsSky(vec3(v.x, abs(v.y), v.z)), 0.03 + 0.55 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 4.0));
 }
 `;
+  // uMirror: the world upside down, drawn by mirrorPass; its alpha is 0 where there is only sky
   // FS_WATER 1: one layer of waves. 2: three layers, gusts, sun glint that widens. 3: foam as well.
   const GLSL_WATER = `
 uniform sampler2D uSkyNoise;
+#ifndef FS_NOMIRROR
+uniform sampler2D uMirror;
+uniform mat4 uMirrorM;
+uniform float uMirrorOn;
+#endif
 vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   float d = length(rel);
   vec3 v = rel / max(d, 0.001);
@@ -235,7 +241,14 @@ vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   vec3 hv = normalize(uSunDir - v + vec3(0.0, 0.0001, 0.0));
   float e = mix(mix(800.0, 350.0, gust), 60.0, smoothstep(200.0, 6000.0, d));
   float hf = 0.02 + 0.98 * pow(1.0 - clamp(dot(hv, -v), 0.0, 1.0), 5.0);
-  vec3 c = mix(lit, fsSky(r), min(fres, mix(0.8, 0.6, gust)));
+  vec3 far = fsSky(r); float part = min(fres, mix(0.8, 0.6, gust));
+  if (uMirrorOn > 0.0) {
+    vec4 q = uMirrorM * vec4(vW.x - uOrigin.x, 0.0, vW.z - uOrigin.y, 1.0);
+    vec2 uv = q.xy / max(q.w, 0.001) + n.xz * vec2(0.22, 0.5) * (0.35 + 0.65 * exp(-d / 400.0));
+    vec2 edge = smoothstep(vec2(0.0), vec2(0.04), uv) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - uv);
+    vec4 m = textureLod(uMirror, clamp(uv, 0.002, 0.998), 0.0); float k = m.a * edge.x * edge.y * uMirrorOn; far = mix(far, m.rgb, k); part = mix(part, min(1.0, part * 1.5 + 0.1), k);
+  }
+  vec3 c = mix(lit, far, part);
   c += uSunCol * (pow(max(dot(n, hv), 0.0), e) * (e * 0.04 + 0.3) * hf * shade);
   #if FS_WATER > 2
   float foam = smoothstep(-0.9, -0.05, h) * smoothstep(0.45, 0.7, w1.z) * (1.0 - smoothstep(800.0, 3000.0, d));
@@ -959,9 +972,35 @@ void main() {
     renderer.render(post.sc, post.cam);
   }
 
+  // ---------- mirror: land, trees, buildings, ships and planes seen from under the water, drawn small, every second picture, only with water ahead ----------
+  let mir = null, mirT = 0, mirSee = 0;
+  function waterAhead(cam) {
+    const w = FS.world; if (!w || cam.position.y > 900) return false; const e = cam.matrixWorld.elements, h = Math.atan2(-e[8], e[10]); let n = 0;
+    for (const a of [-0.5, -0.17, 0.17, 0.5]) for (const d of [120, 350, 900, 2000]) if (w.H(cam.position.x + FS.origin.x + Math.sin(h + a) * d, cam.position.z + FS.origin.z - Math.cos(h + a) * d) < 0) n++;
+    return n > 0;
+  }
+  function mirrorPass(sc, cam) {
+    if (!FS.mirror || !post || U.uInCloud.value > 0.5) { U.uMirrorOn.value = 0; return; }
+    if (mirT++ % 20 === 0) mirSee = waterAhead(cam) ? 1 : 0;
+    U.uMirrorOn.value += (mirSee * Math.min(1, Math.max(0, (900 - cam.position.y) / 300)) - U.uMirrorOn.value) * 0.12; if (!mirSee && U.uMirrorOn.value < 0.02) { U.uMirrorOn.value = 0; return; }
+    if (mirT % 2 && mir && mir.done) return;
+    const W = Math.max(64, Math.round(post.w * 0.4)), H = Math.max(36, Math.round(post.h * 0.4));
+    if (!mir) mir = { t: new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: true }), c: new THREE.PerspectiveCamera(), p: new THREE.Vector4(), q: new THREE.Vector4(), a: new V3(), b: new V3() };
+    if (mir.t.width !== W || mir.t.height !== H) mir.t.setSize(W, H);
+    const c = mir.c, E = cam.matrixWorld.elements; c.fov = cam.fov; c.aspect = cam.aspect; c.near = cam.near; c.far = Math.min(cam.far, 9000); c.updateProjectionMatrix();
+    c.position.set(cam.position.x, -cam.position.y, cam.position.z); c.up.set(E[4], -E[5], E[6]).negate(); mir.a.set(-E[8], E[9], -E[10]); mir.b.copy(c.position).add(mir.a); c.up.negate(); c.lookAt(mir.b); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert();
+    // the picture comes out mirrored left to right: the water looks it up with the same matrix, so that does not matter
+    U.uMirrorM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+    // near plane = just above the water (Lengyel), so nothing below it is drawn
+    const n = mir.a.set(0, 1, 0).transformDirection(c.matrixWorldInverse), at = mir.b.set(c.position.x, 0.15, c.position.z).applyMatrix4(c.matrixWorldInverse), P = c.projectionMatrix.elements, pl = mir.p.set(n.x, n.y, n.z, -at.dot(n)), q = mir.q;
+    q.set((Math.sign(pl.x) + P[8]) / P[0], (Math.sign(pl.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); pl.multiplyScalar(2 / pl.dot(q)); P[2] = pl.x; P[6] = pl.y; P[10] = pl.z + 1; P[14] = pl.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    const sh = renderer.shadowMap.autoUpdate, on = U.uMirrorOn.value, high = U.uCamH.value; renderer.shadowMap.autoUpdate = false; U.uMirrorOn.value = 0; U.uMirror.value = null; renderer.setRenderTarget(mir.t); renderer.render(sc, c); renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = sh; U.uMirrorOn.value = on; U.uCamH.value = high; U.uMirror.value = mir.t.texture; mir.done = true;
+  }
+
   function drawPost(sc, camera) {
     const p = post, G = p.glow, auto = renderer.autoClear, onError = renderer.debug.onShaderError;
-    sizePost();
+    sizePost(); if (p.checked) mirrorPass(sc, camera);
     renderer.setRenderTarget(p.main);
     if (!p.checked) {
       const gl = renderer.getContext();

@@ -323,6 +323,7 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   const WALL = { plain: 0, steel: 1, windows: 2, roof: 3, glass: 4, door: 5 };
   const mason = () => GLSL_BOX + glslTile() + `
 varying vec3 vT;
+float fsPane = 0.0;                                          // 1 on window glass
 void fsMason(vec3 t, inout vec3 col, out float glow) {
   vec2 fw = max(vec2(length(vec2(dFdx(t.x), dFdy(t.x))), length(vec2(dFdx(t.y), dFdy(t.y)))), vec2(0.01));
   float kind = floor(t.z + 0.5);
@@ -344,7 +345,7 @@ void fsMason(vec3 t, inout vec3 col, out float glow) {
     float win = fsDash(t.x - 0.8, 3.0, 1.4, fw.x) * fsDash(t.y - 0.9, 3.2, 1.3, fw.y);
     float edge = fsDash(t.x - 0.7, 3.0, 1.6, fw.x) * fsDash(t.y - 0.8, 3.2, 1.5, fw.y);
     col = mix(col, vec3(0.62), max(edge - win, 0.0) * 0.7);
-    col = mix(col, vec3(0.022, 0.034, 0.042), win);
+    col = mix(col, vec3(0.022, 0.034, 0.042), win); fsPane = win;
     glow = win * step(0.45, fract(floor(t.x / 3.0) * 0.618 + floor(t.y / 3.2) * 0.371));
   }
   if (kind == 4.0) {
@@ -362,6 +363,10 @@ void fsMason(vec3 t, inout vec3 col, out float glow) {
   float masonGlow = 0.0;
   fsMason(vT, diffuseColor.rgb, masonGlow);
   totalEmissiveRadiance += masonGlow * uNight * vec3(0.9, 0.62, 0.32);
+  if (fsPane > 0.01) {                          // window glass mirrors the sky, most when seen at a flat angle
+    vec3 pn = normalize(vNormal) * mat3(viewMatrix), pv = normalize(vRel); if (dot(pn, pv) > 0.0) pn = -pn; vec3 pr = reflect(pv, pn); pr.y = abs(pr.y);
+    totalEmissiveRadiance += fsPane * fsSky(pr) * (0.1 + 0.75 * pow(1.0 - clamp(-dot(pn, pv), 0.0, 1.0), 4.0));
+  }
 `;
 
   // ---------- mesh builder ----------
