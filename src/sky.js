@@ -30,7 +30,7 @@
     uBeta: { value: 1.1e-4 }, uHazeH: { value: 2500 }, uViewR: { value: 24000 },
     uInCloud: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uResY: { value: 1080 }, uCloudY: { value: CLOUD_Y },
     uOrigin: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
-    uFlash: { value: new THREE.Vector2() }, uCover: { value: null }, uSkyNoise: { value: null },
+    uFlash: { value: new THREE.Vector3() }, uStorm: { value: 0 }, uCover: { value: null }, uSkyNoise: { value: null },
     uEye: v3(0, 0, 0),         // the real camera; in the shadow pass cameraPosition is the light
     uLow: { value: 0 },        // 1 = sun near the horizon
     uPost: { value: 0 },       // 1 = drawing into the HDR target, 0 = straight to the screen
@@ -360,21 +360,21 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
 
   // ---------- clouds ----------
   const CELLS = 7, MAX_PUFFS = 3900;                          // below 4096: sortClouds packs the number into 12 bits
-  const storms = [];
+  // Weather: every flight starts clear; every CHANCE seconds one time in four a storm builds up over the whole sky (front 0 clear .. 1 closed)
+  const CHANCE = 180, BUILD = 100, fill = []; let front = 0, goal = 0, wait = CHANCE;
   let clouds, cloudMesh, puffP, puffQ, puffCount = 0, sortKeys, tmpP, tmpQ, sinceSort = 1e9, builtOX = 0, builtOZ = 0, builtDX = 0, builtDZ = 0;
 
   // Clouds of one repeating 16 km square. The same puffs draw the map that darkens the ground.
   function makeClouds(perCloud) {
     const N = 256, cover = new Uint8Array(N * N), m = TILE / N, list = [];
     for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
-      const big = [16, 40].indexOf(j * CELLS + i); if (big < 0 && rnd(i, j, 21) < 0.14) continue;      // big: a thunderstorm, two in every 16 km square
+      if (rnd(i, j, 21) < 0.14) continue;
       const cell = TILE / CELLS, cx = (i + 0.2 + 0.6 * rnd(i, j, 22)) * cell, cz = (j + 0.2 + 0.6 * rnd(i, j, 23)) * cell;
-      const R = big < 0 ? 320 + 620 * rnd(i, j, 24) : 1500 + 400 * rnd(i, j, 24), H = big < 0 ? R * (0.45 + 0.4 * rnd(i, j, 25)) : 2700, puffs = [], tower = big < 0 ? perCloud : perCloud * 6, many = big < 0 ? tower : tower + perCloud * 7;      // a storm also has a wide, low roof of dark cloud: it rains only below that
-      for (let k = 0; k < many; k++) {
-        const id = j * CELLS + i, a = k * 2.39996 + rnd(id, k, 26), q = Math.sqrt((k + 0.4) / tower); let up2 = 0, r2 = 0;
-        const up = H * Math.max(0, 1 - q * q) * rnd(id, k, 27), r1 = big < 0 ? R * (0.5 - 0.18 * q) * (0.8 + 0.4 * rnd(id, k, 28)) : 520 + 280 * rnd(id, k, 28);
-        const roof = k >= tower, wq = roof ? 4300 * Math.sqrt((k - tower + 0.5) / (many - tower)) : q * R; if (roof) { up2 = 60 + 170 * rnd(id, k, 27); r2 = 640 + 260 * rnd(id, k, 28); }
-        const r = roof ? r2 : r1, p = { x: Math.cos(a) * wq, y: roof ? up2 : up + r * 0.35, z: Math.sin(a) * wq, r, h: roof ? 0.12 + 0.2 * rnd(id, k, 32) : Math.min(1, (up + r * 0.35) / (H + R * 0.2)), s: rnd(id, k, 29) * 0.99 + (big < 0 ? 0 : 2 + big) };           // the seed also says: 2 and up belongs to a storm
+      const R = 320 + 620 * rnd(i, j, 24), H = R * (0.45 + 0.4 * rnd(i, j, 25)), puffs = [];
+      for (let k = 0; k < perCloud; k++) {
+        const id = j * CELLS + i, a = k * 2.39996 + rnd(id, k, 26), q = Math.sqrt((k + 0.4) / perCloud);
+        const up = H * (1 - q * q) * rnd(id, k, 27), r = R * (0.5 - 0.18 * q) * (0.8 + 0.4 * rnd(id, k, 28));
+        const p = { x: Math.cos(a) * q * R, y: up + r * 0.35, z: Math.sin(a) * q * R, r, h: Math.min(1, (up + r * 0.35) / (H + R * 0.2)), s: rnd(id, k, 29) };
         puffs.push(p);
         const px = (cx + p.x) / m, pz = (cz + p.z) / m, pr = r / m, n = Math.ceil(pr);
         for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
@@ -385,12 +385,14 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
           cover[o] = Math.max(cover[o], Math.min(1, (1 - d) * 1.8) * 255);
         }
       }
-      const cloud = { x: cx, z: cz, R, H, puffs }; list.push(cloud); if (big >= 0) storms.push(Object.assign(cloud, { wait: 3 + 5 * big, on: 0, no: big }));
+      list.push({ x: cx, z: cz, R, H, puffs });
     }
     const t = new THREE.DataTexture(cover, N, N, THREE.RedFormat, THREE.UnsignedByteType);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
     U.uCover.value = t;
     clouds = list;
+    fill.length = 0; const G = 18;        // what closes the gaps when a storm builds up
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) fill.push({ x: (i + rnd(i, j, 41)) * TILE / G, z: (j + rnd(i, j, 42)) * TILE / G, y: 60 + 190 * rnd(i, j, 43), r: 1000 + 320 * rnd(i, j, 44), h: 0.1 + 0.3 * rnd(i, j, 45), s: rnd(i, j, 46) });
 
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -403,7 +405,7 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
     sortKeys = new Float64Array(MAX_PUFFS); tmpP = new Float32Array(MAX_PUFFS * 4); tmpQ = new Float32Array(MAX_PUFFS * 4);
 
     const mat = new THREE.ShaderMaterial({
-      uniforms: pick(HAZE_UNIFORMS.concat('uSkyNoise', 'uFlash')), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+      uniforms: pick(HAZE_UNIFORMS.concat('uSkyNoise', 'uFlash', 'uStorm')), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       vertexShader: `
 attribute vec4 iP;
 attribute vec4 iQ;   // seed, height 0..1, fade, lit by the sun 0..1
@@ -427,7 +429,8 @@ void main() {
 }`,
       fragmentShader: GLSL_HAZE + `
 uniform sampler2D uSkyNoise;
-uniform vec2 uFlash;
+uniform vec3 uFlash;
+uniform float uStorm;
 varying vec3 vRel;
 varying vec2 vUv;
 varying vec3 vRt;
@@ -453,9 +456,11 @@ void main() {
   col += uAmb * (0.318 * mix(vec3(0.5, 0.52, 0.58), vec3(1.05), hgt));
   float mu = max(dot(normalize(vRel), uSunDir), 0.0);
   col += uSunCol * (0.22 * pow(mu, 12.0) * (1.0 - a));
-  if (vA.x > 1.5) {                              // thunderstorm: dark below, lit up from inside by its lightning
-    col *= mix(vec3(0.26, 0.28, 0.33), vec3(0.85), hgt * hgt);
-    col += vec3(0.75, 0.82, 1.0) * (vA.x < 2.995 ? uFlash.x : uFlash.y) * (0.35 + 0.65 * f) * (1.1 - 0.7 * hgt);
+  if (uStorm > 0.0) {                            // storm: grey, dark below, lit up from inside where the lightning is
+    col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))) * vec3(0.96, 1.0, 1.06), 0.85 * uStorm);
+    col *= mix(vec3(1.0), mix(vec3(0.42), vec3(0.9), hgt * hgt) * (0.7 + 0.6 * f), uStorm);
+    vec2 away = (vRel.xz - uFlash.xy) / 2600.0;
+    col += vec3(0.75, 0.82, 1.0) * uFlash.z * exp(-dot(away, away)) * (0.35 + 0.65 * f) * (1.1 - 0.7 * hgt);
   }
   gl_FragColor = vec4(fsHaze(col, vRel), a);
   #include <tonemapping_fragment>
@@ -483,13 +488,23 @@ void main() {
         const fade = Math.min(1, (FAR - d) / (FAR - NEAR));
         for (let k = 0; k < cl.puffs.length && n < MAX_PUFFS; k++) {
           const p = cl.puffs[k], px = x + p.x, py = CLOUD_Y + p.y, pz = z + p.z, ey = py - cam.y;
-          tmpP[n * 4] = px + cam.x - FS.origin.x; tmpP[n * 4 + 1] = py; tmpP[n * 4 + 2] = pz + cam.z - FS.origin.z; tmpP[n * 4 + 3] = p.r;
+          tmpP[n * 4] = px + cam.x - FS.origin.x; tmpP[n * 4 + 1] = py; tmpP[n * 4 + 2] = pz + cam.z - FS.origin.z; tmpP[n * 4 + 3] = p.r * (1 + 0.3 * front);
           // How far the puff sits toward the sun inside its cloud: the far side lies in shade.
           const lit = 0.5 + 0.5 * (p.x * sun.x + (p.y - cl.H * 0.5) * sun.y + p.z * sun.z) / (cl.R * 0.85);
           tmpQ[n * 4] = p.s; tmpQ[n * 4 + 1] = p.h; tmpQ[n * 4 + 2] = fade; tmpQ[n * 4 + 3] = lit < 0 ? 0 : lit > 1 ? 1 : lit;
           sortKeys[n] = Math.floor(40000 - Math.min(39000, Math.sqrt(px * px + ey * ey + pz * pz))) * 4096 + n;
           n++;
         }
+      }
+    }
+    if (front > 0.02) for (const p of fill) {
+      const show = Math.min(1, front * 1.9 - p.s * 0.9); if (show < 0.02) continue;
+      let x0 = p.x + dx0 - cam.x, z0 = p.z + dz0 - cam.z; x0 -= Math.round(x0 / TILE) * TILE; z0 -= Math.round(z0 / TILE) * TILE;
+      for (let i = 0; i < 4 && n < MAX_PUFFS; i++) {
+        const x = i & 1 ? x0 - Math.sign(x0 || 1) * TILE : x0, z = i & 2 ? z0 - Math.sign(z0 || 1) * TILE : z0, d = Math.sqrt(x * x + z * z); if (d > FAR) continue;
+        const py = CLOUD_Y + p.y, ey = py - cam.y; tmpP[n * 4] = x + cam.x - FS.origin.x; tmpP[n * 4 + 1] = py; tmpP[n * 4 + 2] = z + cam.z - FS.origin.z; tmpP[n * 4 + 3] = p.r;
+        tmpQ[n * 4] = p.s; tmpQ[n * 4 + 1] = p.h; tmpQ[n * 4 + 2] = show * Math.min(1, (FAR - d) / (FAR - NEAR)); tmpQ[n * 4 + 3] = 0.4;
+        sortKeys[n] = Math.floor(40000 - Math.min(39000, Math.sqrt(d * d + ey * ey))) * 4096 + n; n++;
       }
     }
     sortKeys.fill(Infinity, n);
@@ -516,11 +531,11 @@ void main() {
     }
     cloudMesh.position.set(D.x - builtDX, 0, D.y - builtDZ);
     let want = 0;
-    if (cam.y > CLOUD_Y - 400 && cam.y < CLOUD_Y + 3900) {
+    if (cam.y > CLOUD_Y - 400 && cam.y < CLOUD_Y + 1700) {
       const P = puffP.array, x = cam.x - FS.origin.x - cloudMesh.position.x, z = cam.z - FS.origin.z - cloudMesh.position.z;
       for (let i = 0; i < puffCount; i++) {
         const a = P[i * 4] - x, b = P[i * 4 + 1] - cam.y, c = P[i * 4 + 2] - z, r = P[i * 4 + 3];
-        const q = 1 - Math.sqrt(a * a + b * b + c * c) / (r * 0.8);
+        const q = (1 - Math.sqrt(a * a + b * b + c * c) / (r * 0.8)) * puffQ.array[i * 4 + 2];
         if (q > want) want = q;
       }
     }
@@ -529,7 +544,7 @@ void main() {
     U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * 0.012;
   }
 
-  // ---------- thunderstorms: lightning, thunder and rain under the two dark towers of every square ----------
+  // ---------- storm: lightning, thunder and rain below the closed sky ----------
   let bolt = null, rain = null, wet = 0; const rainOff = new THREE.Vector3();
   function makeStorm(scene) {
     bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 8, 12), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -550,47 +565,33 @@ uniform float uA;
 uniform vec3 uCol;
 varying float vK;
 void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
-    // seen from outside: grey curtains of rain between the cloud and the ground, two rings one inside the other
-    const veil = new THREE.ShaderMaterial({ uniforms: pick(HAZE_UNIFORMS.concat('uSkyNoise')), transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: `
-varying vec3 vRel;
-varying vec2 vUv;
-void main() { vec4 w = modelMatrix * vec4(position, 1.0); vRel = w.xyz - cameraPosition; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: GLSL_HAZE + `
-uniform sampler2D uSkyNoise;
-varying vec3 vRel;
-varying vec2 vUv;
-void main() {
-  float s = textureLod(uSkyNoise, vec2(vUv.x * 9.0, vUv.y * 0.22 + uTime * 0.02), 1.0).b * 0.6 + textureLod(uSkyNoise, vec2(vUv.x * 2.0 + 0.3, vUv.y * 0.1), 1.0).b * 0.4;
-  float a = 0.42 * smoothstep(0.28, 0.72, s) * smoothstep(0.0, 0.05, vUv.y) * smoothstep(300.0, 1800.0, length(vRel));
-  if (a < 0.004) discard;
-  gl_FragColor = vec4(fsHaze(uCloudFog * 0.5 + uAmb * 0.07, vRel), a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}` });
-    for (const c of storms) { c.veil = new THREE.Group(); for (const r of [3500, 2100]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.94, CLOUD_Y + 200, 40, 1, true), veil); m.position.y = (CLOUD_Y + 200) / 2; m.frustumCulled = false; m.renderOrder = 4.5; c.veil.add(m); } c.veil.visible = false; scene.add(c.veil); }
     rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8; scene.add(rain);
   }
-  function strike(c, x, z, cam) {                             // a jagged ribbon that faces the camera, with a few branches
-    const A = bolt.geometry.attributes.position, g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }, X = x + (Math.random() - 0.5) * c.R * 1.3, Z = z + (Math.random() - 0.5) * c.R * 1.3; if (FS.worldNow) FS.worldNow.ground(X, Z, g);
+  function strike(x, z, cam) {                             // a jagged ribbon that faces the camera, with a few branches
+    const A = bolt.geometry.attributes.position, g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }, X = x, Z = z; if (FS.worldNow) FS.worldNow.ground(X, Z, g);
     const top = CLOUD_Y + 60, low = Math.max(0, g.h), l = Math.hypot(X - cam.x, Z - cam.z) || 1, rx = -(Z - cam.z) / l, rz = (X - cam.x) / l, wide = Math.max(3, l * 0.0011); let n = 0;
     const bit = (a, b, w) => { if (n >= 40) return; const o = n++ * 18, q = (i, p, s) => { A.array[o + i * 3] = p[0] + rx * w * s - FS.origin.x; A.array[o + i * 3 + 1] = p[1]; A.array[o + i * 3 + 2] = p[2] + rz * w * s - FS.origin.z; }; q(0, a, -1); q(1, a, 1); q(2, b, 1); q(3, a, -1); q(4, b, 1); q(5, b, -1); };
     const path = (p, end, k, w, down) => { for (let i = 1; i <= k; i++) { const t = i / k, j = i < k ? 90 : 0, q = [p[0] + (end[0] - p[0]) / (k - i + 1) + (Math.random() - 0.5) * j, p[1] + (end[1] - p[1]) / (k - i + 1), p[2] + (end[2] - p[2]) / (k - i + 1) + (Math.random() - 0.5) * j]; bit(p, q, w * (1 - 0.5 * t)); if (down && Math.random() < 0.25) path(q, [q[0] + (Math.random() - 0.5) * 700, q[1] - 350 - Math.random() * 300, q[2] + (Math.random() - 0.5) * 700], 4, w * 0.45, false); p = q; } };
     path([X + (Math.random() - 0.5) * 300, top, Z + (Math.random() - 0.5) * 300], [X, low, Z], 16, wide, true); bolt.geometry.setDrawRange(0, n * 6); A.needsUpdate = true; bolt.userData.left = 0.32;
     if (FS.sound && FS.sound.thunder) FS.sound.thunder(l);
   }
+  const bang = { x: 0, z: 0, on: 0, wait: 2 };
+  // k 0: a clear sky and a new start of the clock (every flight begins so); 1: storm at once and for good (for pictures)
+  function setStorm(k) { front = goal = k; wait = k ? 1e9 : CHANCE; gloom = k; bang.on = 0; bang.wait = 2; wet = k; sinceSort = 1e9; if (hemi) shut(gloom); }
   function updateStorms(dt, cam, S) {
-    if (!rain) return; const D = U.uDrift.value, F = [0, 0]; let under = 0, light = 0, cover = 0;
-    for (const c of storms) {
-      let x = c.x + D.x - cam.x, z = c.z + D.y - cam.z; x -= Math.round(x / TILE) * TILE; z -= Math.round(z / TILE) * TILE; const d = Math.hypot(x, z);
-      if (dt > 0 && (c.wait -= dt) <= 0) { c.wait = 2.5 + Math.random() * 9; c.on = 0.7; if (Math.random() < 0.6 && d < 14000 && !FS.sky.indoor) strike(c, cam.x + x, cam.z + z, cam); else if (d < 9000 && FS.sound && FS.sound.thunder) FS.sound.thunder(d + 2500); }
-      if (c.veil) { c.veil.visible = !FS.sky.indoor && d < 24000; c.veil.position.set(cam.x + x - FS.origin.x, 0, cam.z + z - FS.origin.z); }
-      c.on = Math.max(0, c.on - dt); const k = c.on > 0 ? c.on / 0.7 * (0.55 + 0.45 * Math.sin(c.on * 47)) : 0; F[c.no] = k; light = Math.max(light, k * Math.max(0, 1 - d / 9000)); under = Math.max(under, Math.min(1, Math.max(0, (3900 - d) / 900))); cover = Math.max(cover, Math.min(1, Math.max(0, (4700 - d) / 1400)));
+    if (!rain) return; const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, inside = !!FS.sky.indoor;
+    if (!inside && (wait -= dt) <= 0) { if (goal) { goal = 0; wait = BUILD + CHANCE; } else if (Math.random() < 0.25) { goal = 1; wait = BUILD + 180 + Math.random() * 120; } else wait = CHANCE; }
+    if (!inside) front += Math.max(-dt / BUILD, Math.min(dt / BUILD, goal - front));
+    const above = ramp(CLOUD_Y + 100, CLOUD_Y + 900, cam.y), F = U.uFlash.value; U.uStorm.value = inside ? 0 : front * (1 - 0.75 * above);
+    if (front > 0.85 && !inside && dt > 0 && (bang.wait -= dt) <= 0) {
+      const a = Math.random() * 6.283, d = 1500 + 9500 * Math.random(); bang.x = cam.x + Math.cos(a) * d; bang.z = cam.z + Math.sin(a) * d; bang.wait = 3 + Math.random() * 11; bang.on = 0.7;
+      if (Math.random() < 0.6) strike(bang.x, bang.z, cam); else if (FS.sound && FS.sound.thunder) FS.sound.thunder(d + 2500);
     }
-    const close = FS.sky.indoor ? 0 : cover * Math.max(0, Math.min(1, (CLOUD_Y + 500 - cam.y) / 500)); gloom += (close - gloom) * Math.min(1, dt * 0.9); if (FS.sky.indoor) gloom = 0; shut(gloom);
-    U.uFlash.value.set(F[0], F[1]); hemi.intensity = 1 + 2.2 * light * (0.35 + 0.65 * (sky.night || 0));
+    bang.on = Math.max(0, bang.on - dt); const k = bang.on > 0 ? bang.on / 0.7 * (0.55 + 0.45 * Math.sin(bang.on * 47)) : 0; F.set(bang.x - cam.x, bang.z - cam.z, k);
+    const light = inside ? 0 : k * Math.max(0, 1 - Math.hypot(F.x, F.y) / 11000), close = inside ? 0 : ramp(0.25, 1, front) * (1 - ramp(CLOUD_Y, CLOUD_Y + 500, cam.y)); gloom += (close - gloom) * Math.min(1, dt * 0.9); if (inside) gloom = 0; shut(gloom);
+    hemi.intensity = 1 + 2.2 * light * (0.35 + 0.65 * (sky.night || 0));
     if (bolt.userData.left > 0) { bolt.userData.left -= dt; bolt.visible = bolt.userData.left > 0 && Math.sin(bolt.userData.left * 60) > -0.6; } else bolt.visible = false;
-    const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : under; wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
+    const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : ramp(0.72, 0.95, front); wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
     const v = S && S.v || { x: 0, y: 0, z: 0 }, w = S && S.wind || { x: 0, z: 0 }, wx = w.x - v.x, wy = -13 - v.y, wz = w.z - v.z, l = Math.hypot(wx, wy, wz), s = Math.min(0.03, 1.2 / l); rain.material.uniforms.uWay.value.set(wx * s, wy * s, wz * s);
     rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.17 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(0.75).addScalar(0.02);
   }
@@ -828,7 +829,7 @@ void main() {
       scene.add(spot, spot.target);
     }
     scene.add(makeSky(), makeStars());
-    if (L.puffs) { storms.length = 0; scene.add(makeClouds(L.puffs)); makeStorm(scene); }
+    if (L.puffs) { scene.add(makeClouds(L.puffs)); makeStorm(scene); }
     applyHour(target);
     if (L.post) startPost();
   }
@@ -1328,5 +1329,5 @@ void main() {
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };
-  FS.sky = sky;
+  sky.storm = setStorm; FS.sky = sky;
 })();

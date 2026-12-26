@@ -27,7 +27,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled=t
 renderer.debug.onShaderError=(gl,p,vs,fs)=>{for(const s of [vs,fs]){const l=gl.getShaderInfoLog(s);if(l){const n=+(/ERROR: \\d+:(\\d+)/.exec(l)||[0,1])[1];say('SHADER '+l.slice(0,500)+' >> '+gl.getShaderSource(s).split('\\n').slice(n-2,n+1).join(' // '))}}};
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,16/9,1,Math.max(30000,FS.terrain.reach(FS.sight)[0]*1.25));scene.add(camera);
 const seed=FS.C.hashStr('heron-maple-123'),world=FS.C.makeWorld(seed),home=world.firstAirport();FS.world=world;FS.mirror=${process.env.MIRROR==='0'?0:1};
-FS.sky.create(scene,renderer);FS.sky.setHour(${+(process.env.HOUR||15)});FS.surfaces.create(renderer);FS.terrain.create(scene,world,seed);FS.airports.create(scene,world);if(FS.ground)FS.ground.create(scene,world);
+FS.sky.create(scene,renderer);FS.sky.setHour(${+(process.env.HOUR||15)});if(${+(process.env.STORM||0)})FS.sky.storm(${+(process.env.STORM||0)});FS.surfaces.create(renderer);FS.terrain.create(scene,world,seed);FS.airports.create(scene,world);if(FS.ground)FS.ground.create(scene,world);
 const plane=FS.craft.create(scene,'f16');FS.damage.create(scene,world);FS.combat.create(scene,world);
 await FS.models.load();${process.env.OWN?'FS.builder.use('+process.env.OWN+');':''}const PL='${process.env.PLANES||''}'.split(',').filter(Boolean);
 if(PL.length){const cols=3,cw=640,ch=360,sheet=document.createElement('canvas');sheet.width=cols*cw;sheet.height=Math.ceil(PL.length/cols)*ch;const sg=sheet.getContext('2d');renderer.setSize(cw,ch,false);camera.aspect=16/9;camera.fov=30;camera.updateProjectionMatrix();FS.combat.reset({kind:'jet',arcade:false,armed:true,quiet:true});
