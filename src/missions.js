@@ -152,7 +152,6 @@
     const [type, q] = M.steps[step]; now = Object.assign({ type }, q); const d = DO[type]; if (d.begin) d.begin(now, S);
   }
   function finish() {
-    if (M.job) { const m = M; state = 'off'; now = null; FS.jobs.over(m, time); return; }
     state = 'done'; let medal = 'Bronze', why = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
     if (M.sink) { medal = sink <= M.sink[0] ? 'Gold' : sink <= M.sink[1] ? 'Silver' : 'Bronze'; why = `touchdown at ${sink.toFixed(1)} m/s`; } else if (M.par) medal = time <= M.par[0] ? 'Gold' : time <= M.par[1] ? 'Silver' : 'Bronze'; else medal = damaged > 0.985 ? 'Gold' : damaged > 0.9 ? 'Silver' : 'Bronze';
     o.done(M, medal, why, time);
@@ -188,7 +187,7 @@
     LIST, cats: [...new Set(LIST.map(m => m.cat))], byId: id => LIST.find(m => m.id === id),
     // opts: {world, scene, rig(), setTarget(airport), say(title, text, seconds), ding(last), done(mission, medal, why, time)}
     create(opts) { o = opts; },
-    get on() { return state === 'on'; }, get job() { return state === 'on' && !!M.job; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },
+    get on() { return state === 'on'; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },
     get mark() { return state === 'on' && now ? now.mark || (now.port ? { x: now.port.x, y: now.port.y + 15, z: now.port.z } : null) : null; },
     // How the flight must begin: options for main.js
     opening(m, fieldFor) { const a = fieldFor(m.plane); return { mission: m.id, type: m.plane, airport: a, mode: m.at === 'final' ? 'final' : m.at === 'runway' ? 'runway' : 'air', back: m.near || 0, up: m.up || 0 }; },
@@ -199,7 +198,7 @@
       next(S);
     },
     end() { state = 'off'; now = null; if (o) rings(); },
-    failed(why) { if (state === 'on' && M.job) { const m = M; this.end(); FS.jobs.lost(m, why); } else if (state === 'on') { state = 'failed'; now = null; } },
+    failed(why) { if (state === 'on') { state = 'failed'; now = null; } },
     landed(l) { lastLanding++; sink = l.sink; },
     update(dt, S) {
       if (state === 'on' && dt > 0 && !S.crashed) {
@@ -212,97 +211,4 @@
     lines() { return !M || state === 'off' ? [] : M.steps.map((q, i) => [DO[q[0]].text(i === step && now ? now : Object.assign({}, q[1])), i < step || state === 'done' ? 'done' : i === step ? 'now' : 'later']); },
   };
 
-  // ---------- missions of free flight: offered on the way, taken or left with one key, the world goes on around them ----------
-  // What each plane is for. at: 'foe' an enemy base, 'own' an airfield, 'ship' a carrier; {p} in the text becomes its name and distance
-  const foe = 'foe', own = 'own', ship = 'ship', fly = (name, text, ...steps) => ({ name, text, steps });
-  const SPECIAL = {
-    prop: [fly('Village doctor', 'Bring the doctor to {p}. Stay low, the clouds are bad.', ['low', { up: 200, km: 4 }], ['land', { at: own }]), fly('Flying lesson', 'Show a pupil a full circle, then land at {p}.', ['circle'], ['land', { at: own }])],
-    sport: [fly('Air show', 'A loop, two rolls and a low pass.', ['loop'], ['roll', { n: 2 }], ['low', { up: 60, km: 2 }])],
-    extra: [fly('Aerobatic cup', 'Two loops, four rolls, six g.', ['loop'], ['roll', { n: 4 }], ['loop'], ['pull', { g: 6 }]), fly('Pylon race', 'Fourteen narrow rings.', ['rings', { n: 14, gap: 650, r: 30, wild: 34, up: 40 }])],
-    sr22: [fly('Business trip', 'Two passengers want to be at {p}.', ['climb', { up: 900 }], ['land', { at: own }])],
-    caravan: [fly('Parcel round', 'Parcels for {p}.', ['land', { at: own }]), fly('Skydivers', 'Climb 1,200 metres, circle once, then land at {p}.', ['climb', { up: 1200 }], ['circle'], ['land', { at: own }])],
-    pc12: [fly('Air ambulance', 'A patient has to reach {p} quickly.', ['speed', { kt: 200 }], ['land', { at: own }])],
-    kingair: [fly('Weather flight', 'Measure the air 2,500 metres further up, then land at {p}.', ['climb', { up: 2500 }], ['land', { at: own }])],
-    beaver: [fly('Bush supplies', 'Follow the ground for six kilometres and land at {p}.', ['low', { up: 120, km: 6 }], ['land', { at: own }])],
-    twin: [fly('Survey flight', 'Photograph eight kilometres of land from low down.', ['low', { up: 180, km: 8 }], ['land', { at: own }])],
-    spitfire: [fly('Scramble', 'Bandits! Climb and meet them.', ['climb', { up: 500 }], ['down', { n: 2 }]), fly('Victory roll', 'Shoot one down, then roll twice.', ['down', { n: 1 }], ['roll', { n: 2 }])],
-    mustang: [fly('Long escort', 'Clear the sky, then land at {p}.', ['down', { n: 2 }], ['land', { at: own }])],
-    bf109: [fly('Free hunt', 'Three enemies, one after another.', ['down', { n: 3 }])],
-    lightning: [fly('Fighter sweep', 'Stay low, then hit two fighters.', ['low', { up: 150, km: 4 }], ['down', { n: 2 }])],
-    atr72: [fly('Island hopper', 'Short flight with 70 passengers to {p}.', ['land', { at: own }])],
-    crj: [fly('Regional flight', 'Passengers for {p}. Climb 1,500 metres first.', ['climb', { up: 1500 }], ['land', { at: own }])],
-    b737: [fly('Holiday flight', 'Bring the holidaymakers to {p}.', ['climb', { up: 1500 }], ['land', { at: own }])],
-    a320: [fly('City flight', '180 passengers for {p}.', ['climb', { up: 1500 }], ['land', { at: own }]), fly('Engine trouble', 'One engine is about to quit. Land at {p}.', ['engine', { i: 0 }], ['land', { at: own }])],
-    b787: [fly('Long haul', 'Climb 3,000 metres, then land at {p}.', ['climb', { up: 3000 }], ['land', { at: own }])],
-    b777: [fly('Heavy freight', 'Freight for {p}.', ['climb', { up: 2000 }], ['land', { at: own }])],
-    b747: [fly('Queen of the skies', 'Fly a full circle for the cameras, then land at {p}.', ['circle'], ['land', { at: own }])],
-    a380: [fly('500 passengers', 'Bring all of them gently to {p}.', ['climb', { up: 1500 }], ['land', { at: own }])],
-    concorde: [fly('Supersonic service', 'Go past Mach 1.5, then land at {p}.', ['mach', { m: 1.5 }], ['land', { at: own }])],
-    g650: [fly('Private guest', 'Your guest is late: 400 knots, then land at {p}.', ['speed', { kt: 400 }], ['land', { at: own }])],
-    c130: [
-      fly('Food aid', 'Twelve pallets of rice and water for {p}. Drop them from low down.', ['drop', { port: own, what: 'food aid' }]), fly('Jeep on a parachute', 'An off-road car has to land near {p}. Stay under the radar on the way.', ['low', { up: 200, km: 5 }], ['drop', { port: own, what: 'jeep' }]),
-      fly('Field hospital', 'Tents, beds and doctors for {p}. Land softly.', ['land', { at: own }]), fly('Spare engine', 'A grounded jet is waiting for its new engine at {p}.', ['climb', { up: 900 }], ['land', { at: own }]),
-      fly('Rescue helicopter', 'A helicopter with folded blades fills the hold. Bring it to {p}.', ['land', { at: own }]), fly('Ammunition run', 'Ammunition for {p}. No hard turns, and stay low for eight kilometres.', ['low', { up: 150, km: 8 }], ['land', { at: own }])],
-    f16: [fly('Wild Weasel', 'Hit the defences of {p}.', ['base', { port: foe, n: 5 }]), fly('Dogfight', 'Three fighters are coming.', ['down', { n: 3 }])],
-    f22: [fly('First look, first kill', 'Four fighters. They hardly see you.', ['down', { n: 4 }]), fly('Supercruise', 'Go past Mach 1.5, then shoot down two.', ['mach', { m: 1.5 }], ['down', { n: 2 }])],
-    f15: [fly('Air superiority', 'Four fighters have to go.', ['down', { n: 4 }])],
-    typhoon: [fly('Quick reaction', 'Climb 3,000 metres and stop two intruders.', ['climb', { up: 3000 }], ['down', { n: 2 }])],
-    fa18: [fly('Carrier strike', 'Hit {p}, then land on the carrier.', ['base', { port: foe, n: 4 }], ['land', { at: ship }])],
-    f35: [fly('Silent strike', 'Hit {p} before they see you.', ['base', { port: foe, n: 5 }]), fly('Hover check', 'Stand in the air for ten seconds.', ['hover', { s: 10 }])],
-    f14: [fly('Fleet defence', 'Stop three fighters, then land on the carrier.', ['down', { n: 3 }], ['land', { at: ship }])],
-    su27: [fly('Show of force', 'Two cobras, then two fighters.', ['cobra', { n: 2 }], ['down', { n: 2 }])],
-    mig29: [fly('Point defence', 'Three attackers, four minutes.', ['down', { n: 3, time: 240 }])],
-    mig21: [fly('Hit and run', 'Go supersonic, shoot one down, get low.', ['mach', { m: 1.1 }], ['down', { n: 1 }], ['low', { up: 200, km: 4 }])],
-    rafale: [fly('Do everything', 'Shoot down two, then hit {p}.', ['down', { n: 2 }], ['base', { port: foe, n: 3 }])],
-    gripen: [fly('Hit and hide', 'Two fighters, then land at {p}.', ['down', { n: 2 }], ['land', { at: own }])],
-    mirage: [fly('Interceptor', 'Climb 4,000 metres, pass Mach 1.3, stop two fighters.', ['climb', { up: 4000 }], ['mach', { m: 1.3 }], ['down', { n: 2 }])],
-    f4: [fly('Phantom strike', 'Low to the target, then hit {p}.', ['low', { up: 200, km: 4 }], ['base', { port: foe, n: 4 }])],
-    f117: [fly('Night hawk', 'Sneak up on {p} and hit three targets.', ['base', { port: foe, n: 3 }])],
-    a10: [fly('Tank buster', 'Eight targets on the ground, any of them.', ['wreck', { n: 8 }]), fly('Close support', 'Stay below 150 metres, then hit {p}.', ['low', { up: 150, km: 4 }], ['base', { port: foe, n: 7 }])],
-    sr71: [fly('Spy flight', 'Mach 2.5, then over {p} above 9,000 metres.', ['mach', { m: 2.5 }], ['high', { port: foe, over: 9000 }])],
-    b1: [fly('Low-level raid', 'Under the radar, then flatten {p}.', ['low', { up: 250, km: 6 }], ['base', { port: foe, n: 12 }])],
-    b2: [fly('Ghost bomber', 'Unseen to {p}: twelve targets.', ['base', { port: foe, n: 12 }])],
-    b52: [fly('Carpet', 'From above 3,000 metres: fifteen targets at {p}.', ['climb', { up: 1500 }], ['base', { port: foe, n: 15 }])],
-  };
-  let b = null, wait = 25, offer = null, last = '', number = 0; const ports = [], km = d => `${Math.round(d / 1000)} km`;
-  function find(S) {                                         // one that fits the plane and the place
-    const k = b.kind(), out = [], at = a => Math.hypot(a.x - S.p.x, a.z - S.p.z), W = b.world, one = l => l[Math.floor(Math.random() * l.length)]; W.airportsNear(S.p.x, S.p.z, 38000, ports);
-    const far = ports.filter(a => at(a) > 4000), foes = far.filter(a => W.baseOf(a) === 'enemy' && !FS.ground.isDown(a.id)).slice(0, 2), fields = far.filter(a => !a.ship && W.baseOf(a) !== 'enemy' && (!k.liner || a.paved && a.L >= 1500)).slice(0, 4), mate = ports.filter(a => !a.ship && W.baseOf(a) === 'friend'), ships = ports.filter(a => a.ship && at(a) > 3000);
-    const put = (kind, name, text, steps, weight = 1) => { if (kind !== last) for (let i = 0; i < weight; i++) out.push({ kind, name, text, steps }); };
-    if (k.armed) {
-      if (foes.length) { const a = one(foes), n = 4 + Math.floor(Math.random() * 3); put('base', 'Air strike', `Hit ${a.name}, ${km(at(a))} away.`, [['base', { port: a, n }]], 2); put('spy', 'Spy flight', `Fly over ${a.name}, ${km(at(a))} away, and come out alive.`, [['over', { port: a, name: a.name, x: a.x, y: a.y, z: a.z, up: 1500 }]]); }
-      { const n = 2 + Math.floor(Math.random() * 2); put('down', 'Intercept', `${n} enemy fighters are coming for you.`, [['down', { n }]], 2); }
-      if (mate.length) { const a = mate[0]; put('guard', `Defend ${a.name}`, 'Shoot down the attackers before the time is up.', [['down', { n: 2, time: 240, port: a }]]); }
-    }
-    if (fields.length) { const a = one(fields); put('post', 'Special delivery', `Bring a parcel to ${a.name}, ${km(at(a))} away.`, [['land', { at: a }]], k.armed ? 1 : 2); }
-    if (k.deck && ships.length) put('deck', 'Carrier landing', `Land on the carrier, ${km(at(ships[0]))} away.`, [['land', { at: ships[0] }]]);
-    if (!k.liner) { put('low', 'Below the radar', 'Stay close to the ground for eight kilometres.', [['low', { up: 150, km: 8 }]]); const v = Math.max(50, S.tas); put('rings', 'Ring course', 'Ten rings ahead of you.', [['rings', { n: 10, gap: clamp(v * 7, 600, 1900), r: clamp(26 + v * 0.16, 34, 75), wild: 24, up: 60 }]]); }
-    // the ones made for this plane come up most of the time
-    const mine = []; for (const q of SPECIAL[k.type] || []) {
-      let place = null, ok = true; const steps = q.steps.map(([t, x]) => {
-        x = Object.assign({}, x); const w = x.at || x.port; if (!w) { if (t === 'down' && !k.armed) ok = false; return [t, x]; }
-        const l = w === foe ? k.armed ? foes : [] : w === ship ? ships : fields; if (!l.length) { ok = false; return [t, x]; } const a = one(l); if (w !== ship || !place) place = a;
-        if (t === 'high' || t === 'drop') return [t, { over: x.over, what: x.what, port: a, name: a.name, x: a.x, y: a.y, z: a.z }]; return [t, Object.assign(x, x.at ? { at: a } : { port: a })];
-      });
-      if (ok && q.name !== last) mine.push({ kind: q.name, name: q.name, text: q.text.replace('{p}', place ? `${place.name || 'the carrier'}, ${km(at(place))} away` : ''), steps });
-    }
-    if (mine.length && (Math.random() < 0.75 || !out.length)) return one(mine);
-    return out.length ? one(out) : null;
-  }
-  const make = S => { const j = find(S); if (!j) { wait = 30; return false; } offer = Object.assign(j, { job: true, id: 'job-' + ++number, left: 30 }); b.say(`Mission: ${j.name}`, j.text, 6); return true; };
-  FS.jobs = {
-    create(x) { b = x; }, get offer() { return offer; },
-    update(dt, S, free) {
-      if (!free) { offer = null; return; } if (FS.missions.on || dt <= 0) return;
-      if (offer) { if ((offer.left -= dt) <= 0) { last = offer.kind; offer = null; wait = 120; } }
-      else if (!S.onGround && (wait -= dt) <= 0) make(S);
-    },
-    press(S) {
-      if (FS.missions.job) { FS.missions.end(); wait = 90; b.say('Mission dropped', '', 3); return; }
-      if (!offer) { if (!make(S)) b.say('No mission here', 'Fly on a little', 3); return; }
-      const m = offer, a = b.world.airportsNear(S.p.x, S.p.z, 38000, ports)[0] || b.world.firstAirport(); offer = null; last = m.kind; for (const [, x] of m.steps) { const q = x && (x.port || x.at); if (q && !q.ship) FS.ground.meet('b' + q.id); } FS.missions.begin(m, S, a); b.say(m.name, `${m.text} ${b.key()} drops it`, 5);
-    },
-    over(m, time) { wait = 60; b.done(m, time); },
-    lost(m, why) { wait = 60; b.say('Mission failed', why || m.name, 4); },
-  };
 })();
