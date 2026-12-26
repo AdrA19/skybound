@@ -295,6 +295,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div class="page" id="p-options" hidden><h1>Options</h1>
     <h2>Graphics</h2><div class="row">
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
+      <label class="check"><input type="checkbox" id="block"> Block mode: the whole world in simple blocks, much faster</label>
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label>
@@ -84285,6 +84286,15 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
     });
   }
 
+  // Block mode: one colour per block, made by the workers (aC, last number 1 = water); aB height, aN which way the face looks
+  function makeBlockMaterial() {
+    return patchLit(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), {
+      key: 'blocks', pits: true, vertexPars: '\nattribute float aB;\nattribute vec4 aN;\nattribute vec4 aC;\nvarying vec4 vBC;\nvarying vec3 vBN;\n',
+      vertexMain: '\nvBC = aC; vBN = aN.xyz;\ntransformed = vec3(position.x, aB, position.z);\n', fragPars: '\nvarying vec4 vBC;\nvarying vec3 vBN;\n',
+      fragColor: '\n  diffuseColor.rgb = vBC.rgb * vBC.rgb;\n  if (vBC.a > 0.5) { vec2 bq = floor(vW.xz / 16.0); float bs = fract(sin(dot(bq, vec2(12.9898, 78.233))) * 43758.5); diffuseColor.rgb *= 0.86 + 0.28 * abs(fract(bs + uTime * 0.12) * 2.0 - 1.0); }\n',
+      fragNormal: '\n  normal = normalize((viewMatrix * vec4(vBN, 0.0)).xyz);\n' });
+  }
+
   // ---------- textures made at start ----------
   const rnd = (x, y, s) => FS.C.hash2i(x, y, s) / 4294967296;
 
@@ -84515,7 +84525,8 @@ void main() {
   float clear = 1.0 - uInCloud;
   float up = smoothstep(-0.02, 0.0, rd.y);
   float s = dot(rd, uGlowDir);
-  c += uDisc * ((smoothstep(0.99990, 0.99994, s) + 0.03 * pow(max(s, 0.0), 700.0)) * up * clear);
+  ${FS.block ? `vec3 qa = normalize(cross(uGlowDir, vec3(0.0, 1.0, 0.01))), qb = cross(uGlowDir, qa); float sq = step(max(abs(dot(rd, qa)), abs(dot(rd, qb))), 0.022) * step(0.0, s);        // a square sun` : ''}
+  c += uDisc * ((${FS.block ? 'sq' : 'smoothstep(0.99990, 0.99994, s)'} + 0.03 * pow(max(s, 0.0), 700.0)) * up * clear);
   float m = dot(rd, uMoonDir);
   float moon = smoothstep(0.99991, 0.99994, m);
   c += vec3(0.75, 0.8, 0.9) * ((0.5 * moon + 0.012 * pow(max(m, 0.0), 300.0)) * uNight * up * clear);
@@ -84525,9 +84536,9 @@ void main() {
   float ci = smoothstep(0.5, 0.95, n) * smoothstep(0.03, 0.3, rd.y) * 0.4 * clear;
   c = mix(c, uSunCol * 0.2 + uAmb * 0.25, ci);
   ${L.puffs ? '' : `// No cloud meshes at this level: paint them on the sky.
-  vec2 cp = rd.xz / max(rd.y, 0.05);
+  vec2 cp = rd.xz / max(rd.y, 0.05);${FS.block ? ' cp = (floor(cp * 7.0) + 0.5) / 7.0;' : ''}
   float cn = textureLod(uSkyNoise, cp * 0.09 + uTime * 0.0003, 0.0).b * 0.7 + textureLod(uSkyNoise, cp * 0.31 + uTime * 0.0004, 0.0).b * 0.3;
-  c = mix(c, uSunCol * 0.2 + uAmb * 0.27, smoothstep(0.52, 0.7, cn) * smoothstep(0.04, 0.22, rd.y) * 0.85);`}
+  c = mix(c, uSunCol * 0.2 + uAmb * 0.27, ${FS.block ? 'step(0.6, cn)' : 'smoothstep(0.52, 0.7, cn)'} * smoothstep(0.04, 0.22, rd.y) * 0.85);`}
   gl_FragColor = vec4(c, 1.0 - uPost);   // alpha 0 marks open sky for the sun shafts
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -85179,7 +85190,7 @@ void main() {
   const sky = {
     U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
     // heat picture on or off; false when this quality has no last step that could do it
-    thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeAirportLights,
+    thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeBlockMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
     hour: 16.5, night: 0, elevation: 0, env: null,
   };
@@ -85765,8 +85776,8 @@ varying vec2 vLeaf;
       vertexMain: `
   {
     float r = fract(aI.x * 0.7317 + aI.y * 0.3719);
-    float c = cos(r * 6.2832);
-    float s = sin(r * 6.2832);
+    float c = ${FS.block ? '1.0' : 'cos(r * 6.2832)'};        // blocks stand in line
+    float s = ${FS.block ? '0.0' : 'sin(r * 6.2832)'};
     vec3 foot = vec3(aI.x, aI.z, aI.y);
     float size = fract(aI.w) * 10.0;
     vFade = fsFade(distance((modelMatrix * vec4(foot, 1.0)).xyz, uEye));
@@ -85882,7 +85893,51 @@ varying vec2 vLeaf;
   }
   // depth: the material for the shadow pass, if patchLit made one for this level
   const model = (geometry, material) => ({ geometry, material, depth: material.userData.depthMaterial || null });
-  const tree = far => kind => model(full() ? leafyTree(kind, far) : plainTree(kind, far), treeMaterial(kind, far));
+  // Block mode: trees and houses out of a few boxes. Heights follow C.TREE_H and C.HOUSE like the others
+  function boxTree(kind) {
+    const g = new Mesher(), wood = '#6B4E37', a = '#4F7A3A', b = '#5D8A43', f = '#2F5A3C', f2 = '#3A6A47';
+    if (kind === 0) g.color(wood).box(-0.45, -0.6, -0.45, 0.45, 4.6, 0.45).color(a).box(-2.9, 4, -2.9, 2.9, 8, 2.9).color(b).box(-1.8, 8, -1.8, 1.8, 11, 1.8);
+    else if (kind === 1) g.color(wood).box(-0.4, -0.6, -0.4, 0.4, 2.4, 0.4).color(f).box(-2.2, 2, -2.2, 2.2, 5.6, 2.2).color(f2).box(-1.5, 5.6, -1.5, 1.5, 10, 1.5).color(f).box(-0.75, 10, -0.75, 0.75, 15, 0.75);
+    else g.color(b).box(-1.1, -0.3, -1.1, 1.1, 1.9, 1.1);
+    return g.build();
+  }
+  function boxHouse(kind) {
+    const g = new Mesher(), F = -4;
+    if (kind === 0) g.color('#D2C8B4').box(-5.5, F, -4.1, 5.5, 3.4, 4.1, WALL.windows).color('#8E4F3C').box(-6, 3.4, -4.6, 6, 4.8, 4.6, WALL.roof).box(-6, 4.8, -2.6, 6, 6.6, 2.6, WALL.roof);
+    else if (kind === 1) g.color('#8B5348').box(-10.5, F, -5.5, 10.5, 5, 5.5, WALL.steel).color('#6A6B68').box(-11, 5, -6, 11, 7, 6, WALL.roof).box(-11, 7, -3.4, 11, 9, 3.4, WALL.roof);
+    else g.color('#B4B6B1').box(-2.8, F, -2.8, 2.8, 12, 2.8, WALL.steel).color('#A0A3A1').box(-1.7, 12, -1.7, 1.7, 14, 1.7, WALL.steel);
+    return g.build();
+  }
+  // Any shape as blocks of the given size: the blocks its skin passes through, only the faces seen from outside. Each takes paint (uv) and colour from the skin there
+  const blockOf = new WeakMap();
+  function blocky(geo, size) {
+    const had = blockOf.get(geo); if (had) return had; const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count; if (n < 36) return geo;
+    if (!geo.boundingBox) geo.computeBoundingBox(); const B = geo.boundingBox, L = B.min.toArray(), H = B.max.toArray(), big = Math.max(...L.map((v, k) => H[k] - v)), s = Math.min(size, Math.max(big / 9, size / 6)); if (!(big > 0)) return geo;           // small things get small blocks
+    const lo = L.map(v => Math.floor(v / s) - 1), N = H.map((v, k) => Math.floor(v / s) + 2 - lo[k]), at = (x, y, z) => x + N[0] * (y + N[1] * z), tot = N[0] * N[1] * N[2]; if (tot > 4e6) return geo;
+    const full = new Uint8Array(tot), near = new Map(), A = geo.attributes, vert = k => I ? I.getX(k) : k, p = [0, 0, 0], a = [], q = [0, 0, 0];
+    for (let t = 0; t < n; t += 3) {
+      const v = [vert(t), vert(t + 1), vert(t + 2)]; for (let k = 0; k < 3; k++) a[k] = [P.getX(v[k]), P.getY(v[k]), P.getZ(v[k])];
+      const len = Math.max(Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1], a[1][2] - a[0][2]), Math.hypot(a[2][0] - a[0][0], a[2][1] - a[0][1], a[2][2] - a[0][2]), Math.hypot(a[2][0] - a[1][0], a[2][1] - a[1][1], a[2][2] - a[1][2])), m = Math.min(80, Math.ceil(len / (s * 0.6)));
+      for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) {
+        const u = m ? i / m : 1 / 3, w = m ? j / m : 1 / 3; let d = 0; for (let k = 0; k < 3; k++) { p[k] = a[0][k] + (a[1][k] - a[0][k]) * u + (a[2][k] - a[0][k]) * w; q[k] = Math.floor(p[k] / s) - lo[k]; d += (p[k] / s - Math.floor(p[k] / s) - 0.5) ** 2; }
+        const c = at(q[0], q[1], q[2]), old = near.get(c); full[c] = 1; if (!old || d < old[0]) near.set(c, [d, v, u, w]);
+      }
+    }
+    const out = new Uint8Array(tot), stack = [0]; out[0] = 1; const dirs = [1, -1, N[0], -N[0], N[0] * N[1], -N[0] * N[1]];          // the air outside, from a corner on
+    while (stack.length) { const c = stack.pop(), x = c % N[0], y = Math.floor(c / N[0]) % N[1], z = Math.floor(c / N[0] / N[1]); for (let k = 0; k < 6; k++) { if (k === 0 && x === N[0] - 1 || k === 1 && x === 0 || k === 2 && y === N[1] - 1 || k === 3 && y === 0 || k === 4 && z === N[2] - 1 || k === 5 && z === 0) continue; const e = c + dirs[k]; if (!out[e] && !full[e]) { out[e] = 1; stack.push(e); } } }
+    const FACE = [[[1, 0, 0], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]]], [[-1, 0, 0], [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]]], [[0, 1, 0], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]]], [[0, -1, 0], [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]]], [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]]];
+    const pos = [], nor = [], idx = [], more = {}; for (const k in A) if (k !== 'position' && k !== 'normal') more[k] = [];
+    for (const [c, [, v, u, w]] of near) {
+      const x = c % N[0], y = Math.floor(c / N[0]) % N[1], z = Math.floor(c / N[0] / N[1]);
+      for (let k = 0; k < 6; k++) if (out[c + dirs[k]]) {
+        const [nn, cs] = FACE[k], o = pos.length / 3; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        for (const e of cs) { pos.push((x + lo[0] + e[0]) * s, (y + lo[1] + e[1]) * s, (z + lo[2] + e[2]) * s); nor.push(nn[0], nn[1], nn[2]); for (const f in more) { const F = A[f]; for (let g = 0; g < F.itemSize; g++) more[f].push(F.getComponent(v[0], g) * (1 - u - w) + F.getComponent(v[1], g) * u + F.getComponent(v[2], g) * w); } }
+      }
+    }
+    if (!idx.length) return geo; const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); for (const f in more) r.setAttribute(f, new THREE.Float32BufferAttribute(more[f], A[f].itemSize));
+    r.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); r.userData = geo.userData; r.computeBoundingSphere(); r.computeBoundingBox(); blockOf.set(geo, r); blockOf.set(r, r); return r;
+  }
+  const tree = far => kind => model(FS.block ? boxTree(kind) : full() ? leafyTree(kind, far) : plainTree(kind, far), treeMaterial(kind, far));
 
   // ---------- houses: sizes follow C.HOUSE ----------
   // Gabled building, ridge along x, front at z = +d/2, standing on y = 0 with a foot below it for slopes.
@@ -85975,7 +86030,8 @@ varying vec3 vT;
     get terrainUniforms() { return tileUniforms(); },
     tree: once(tree(false)),
     treeFar: once(tree(true)),
-    house: once(kind => model(houseGeometry(kind), houseMaterial())),
+    house: once(kind => model(FS.block ? boxHouse(kind) : houseGeometry(kind), houseMaterial())),
+    blocky,
     wallMaterial: once(wallMaterial),
     Mesher, WALL, TILE, lin, glCol, full, tileUniforms,
     glsl: { hash: GLSL_HASH, box: GLSL_BOX, tile: glslTile },
@@ -86035,7 +86091,7 @@ varying vec3 vT;
       return m;
     },
     async load() {
-      if (FS.quality === 'potato' || typeof DecompressionStream === 'undefined') return;             // the simple shapes stay
+      if (FS.quality === 'potato' && !FS.block || typeof DecompressionStream === 'undefined') return;             // the simple shapes stay
       await Promise.all([...document.querySelectorAll('script[id^="model-"]')].map(async el => {
         try {
           const s = atob(el.textContent), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
@@ -86064,25 +86120,64 @@ varying vec3 vT;
     low: { ...COARSE, view: 18000, tiles: 340, near: 150, far: 2000, bush: 700, keep: 0.45, house: 2000, scale: [0.7, 0.5, 0.85] },
     potato: { ...COARSE, split: 1, morph: [1.4, 1.8], view: 12000, tiles: 220, near: 0, far: 800, bush: 400, keep: 0.12, house: 1000, scale: [0.5, 0.35, 0.6] },
   };
+  // Block mode (FS.block): every tile is 16 x 16 blocks, 16 m wide near the plane and wider further out
+  QUALITY.block = { quads: 16, leaf: 256, top: 5, split: 1.5, morph: [1.2, 1.7], view: 16000, tiles: 420, near: 0, far: 1200, bush: 450, keep: 0.28, house: 2400, scale: [0.85, 0.5, 1] };
+  const level = () => FS.block ? QUALITY.block : QUALITY[FS.quality] || QUALITY.medium;
   const NEAR = 9000;                                          // most full tree models of one kind in one cell
   const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
   // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
   let wide = null; const landOf = k => k < 1 ? k : 1 + (k - 1) * 0.45;
   const settings = () => {
-    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = QUALITY[FS.quality] || QUALITY.medium, s = FS.sight || 1, k = Math.min(s, 2.2), land = landOf(s);          // trees and houses stop at 2.2: beyond that they only cost speed
+    if (wide && wide.of === FS.quality && wide.k === FS.sight) return wide.q; const q = level(), s = FS.sight || 1, k = Math.min(s, 2.2), land = landOf(s);          // trees and houses stop at 2.2: beyond that they only cost speed
     wide = { of: FS.quality, k: FS.sight, q: s === 1 ? q : Object.assign({}, q, { view: q.view * land, tiles: Math.round(q.tiles * Math.max(1, land * 1.1)), far: q.far * k, bush: q.bush * Math.min(k, 1.5), house: q.house * k }) }; return wide.q;
   };
 
   // Self-contained: its text is also sent to the workers. Turns a job into buffers, in slices if asked.
-  function jobCode(N) {
+  function jobCode(N, blocks) {
     const V = N + 1, G = V + 4, COUNT = V * V + 4 * V;
     const g = new Float64Array(G * G);       // heights with 2 extra rows on every side
     const m = { temp: 0, moist: 0, forest: 0, pad: 0 }, bu = { own: 0, paved: 0 };
     const i8 = v => Math.max(-127, Math.min(127, Math.round(v * 127)));
     const u8 = v => Math.max(0, Math.min(255, Math.round(v * 255)));
 
+    // ---------- block mode: each block a flat top as low as its lowest corner (so roads, trees and vehicles are never buried), with walls to its neighbours ----------
+    const rgb = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)], dice = (x, z, k) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(k, 2246822519); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+    const DRY = rgb('#A39A5C'), LUSH = rgb('#5F9140'), WOOD = rgb('#35592F'), ROCK = rgb('#827D76'), RED = rgb('#A8714A'), SNOW = rgb('#EEF3F7'), DUNE = rgb('#DDB97E'), SAND = rgb('#D2C08C'), PAVED = rgb('#8C8A84'), PAD = rgb('#6F9648'), SEA = rgb('#2E6C93'), SHALLOW = rgb('#4F9DB0'), CROPS = ['#C9B45C', '#8FA645', '#6E9A3E', '#B79A5A', '#7C6A48'].map(rgb);
+    function blockColour(x, z, step, h, slope) {
+      const cx = Math.floor(x / step), cz = Math.floor(z / step); let c = DRY.map((v, i) => v + (LUSH[i] - v) * Math.max(0, Math.min(1, (m.moist - 0.2) / 0.4)));
+      const desert = m.temp > 0.88 && m.moist < 0.15;
+      if (m.pad > 0.55) c = m.forest > 0.35 ? PAVED : PAD; else if (h < 3) c = SAND; else if (m.temp < 0.13 && slope < 0.95) c = SNOW; else if (slope > 0.68) c = desert ? RED : ROCK; else if (desert) c = DUNE; else if (m.forest > 0.38) c = WOOD;
+      else if (slope < 0.12 && m.moist > 0.3 && m.moist < 0.82 && m.temp > 0.42 && h > 6 && dice(Math.floor(x / 512), Math.floor(z / 512), 5) > 0.4) c = CROPS[Math.floor(dice(Math.floor(x / 128), Math.floor(z / 192), 7) * 5)];
+      const k = 0.92 + 0.16 * dice(cx, cz, 3); return [c[0] * k, c[1] * k, c[2] * k];
+    }
+    function startBlocks(job) {
+      const n = N * N * 12 + N * 8, buf = new ArrayBuffer(n * 12);
+      return { job, row: 0, buf, n, lo: Infinity, hi: -Infinity, aB: new Float32Array(buf, 0, n), aN: new Int8Array(buf, n * 4, n * 4), aC: new Uint8Array(buf, n * 8, n * 4), h: new Float32Array(N * N), c: new Uint8Array(N * N * 4) };
+    }
+    function rowBlocks(W, t) {
+      const { x, z, size } = t.job, step = size / N, j = t.row++;
+      if (j < V) { for (let i = 0; i < V; i++) g[j * V + i] = W.H(x + i * step, z + j * step); return; }
+      const r = j - V, wz = z + (r + 0.5) * step;
+      for (let i = 0; i < N; i++) {
+        const a = g[r * V + i], b = g[r * V + i + 1], c = g[r * V + V + i], d = g[r * V + V + i + 1], mid = (a + b + c + d) / 4, wet = mid < 0, wx = x + (i + 0.5) * step, o = (r * N + i) * 4, h = wet ? 0 : Math.max(0.25, Math.min(a, b, c, d));
+        const h0 = W.H(wx, wz), slope = Math.hypot(W.H(wx + 8, wz) - h0, W.H(wx, wz + 8) - h0) / 8; t.h[r * N + i] = h; t.lo = Math.min(t.lo, h); t.hi = Math.max(t.hi, h); let k;
+        if (wet) { const q = Math.min(1, -mid / 14), s = 0.95 + 0.1 * dice(wx / step, wz / step, 9); k = SHALLOW.map((v, e) => (v + (SEA[e] - v) * q) * s); }
+        else { W.masks(wx, wz, h0, slope, m); if (m.pad <= 0) { W.built(wx, wz, bu); if (bu.own > 0) { m.pad = bu.own; m.forest = m.forest * (1 - bu.own) + bu.paved * bu.own; } } k = blockColour(wx, wz, step, h0, slope); }
+        for (let e = 0; e < 3; e++) t.c[o + e] = Math.max(0, Math.min(255, k[e])); t.c[o + 3] = wet ? 255 : 0;
+      }
+    }
+    function finishBlocks(t) {
+      const step = t.job.size / N, deep = step * 2.5 + 10; let v = 0;
+      const put4 = (h0, h1, h2, h3, nx, ny, nz, cell, shade) => { const hs = [h0, h1, h2, h3]; for (let e = 0; e < 4; e++, v++) { t.aB[v] = hs[e]; t.aN[v * 4] = nx * 127; t.aN[v * 4 + 1] = ny * 127; t.aN[v * 4 + 2] = nz * 127; for (let q = 0; q < 3; q++) t.aC[v * 4 + q] = t.c[cell * 4 + q] * shade; t.aC[v * 4 + 3] = ny ? t.c[cell * 4 + 3] : 0; } };
+      const wall = (a, b, x) => { const ha = t.h[a], hb = b < 0 ? ha - deep : t.h[b], s = ha >= hb ? 1 : -1; put4(ha, ha, hb, hb, x ? s : 0, 0, x ? 0 : s, s > 0 ? a : b, 0.8); };
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, h = t.h[k]; put4(h, h, h, h, 0, 1, 0, k, 1); wall(k, i + 1 < N ? k + 1 : -1, true); wall(k, j + 1 < N ? k + N : -1, false); }
+      for (let i = 0; i < N; i++) { const h = t.h[i * N]; put4(h, h, h - deep, h - deep, -1, 0, 0, i * N, 0.8); }
+      for (let i = 0; i < N; i++) { const h = t.h[i]; put4(h, h, h - deep, h - deep, 0, 0, -1, i, 0.8); }
+      return { out: { type: 0, key: t.job.key, level: t.job.level, ix: t.job.ix, iz: t.job.iz, buf: t.buf, lo: t.lo, hi: t.hi }, bufs: [t.buf] };
+    }
+
     function start(job) {
-      if (job.type === 1) return { job, row: 0 };
+      if (job.type === 1) return { job, row: 0 }; if (blocks) return startBlocks(job);
       const buf = new ArrayBuffer(COUNT * 20);
       return {
         job, row: 0, buf, lo: Infinity, hi: -Infinity,
@@ -86175,6 +86270,7 @@ varying vec3 vT;
     // Works until the clock passes `until`; returns null while the job is unfinished.
     function run(W, t, until) {
       if (t.job.type === 1) return cell(W, t.job);
+      if (blocks) { while (t.row < V + N) { rowBlocks(W, t); if (performance.now() > until) return null; } return finishBlocks(t); }
       while (t.row < G + V) {
         row(W, t);
         if (performance.now() > until) return null;
@@ -86184,8 +86280,8 @@ varying vec3 vT;
     return { start, run };
   }
 
-  function workerCode(core, jobs, quads) {
-    const C = core(), J = jobs(quads);
+  function workerCode(core, jobs, quads, blocks) {
+    const C = core(), J = jobs(quads, blocks);
     let W = null;
     self.onmessage = e => {
       const d = e.data;
@@ -86197,6 +86293,22 @@ varying vec3 vT;
   }
 
   // ---------- shared tile grid ----------
+  // Block mode: 4 corners for each top and each wall, in the order finishBlocks writes their heights
+  function makeBlockGrid(N) {
+    const n = N * N * 12 + N * 8, pos = new Float32Array(n * 3), idx = new Uint16Array(n / 4 * 6); let v = 0, q = 0;
+    const quad = (...p) => { for (const k of [0, 1, 2, 2, 1, 3]) idx[q++] = v + k; for (const [x, z] of p) { pos[v * 3] = x / N; pos[v * 3 + 2] = z / N; v++; } };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { quad([i, j], [i, j + 1], [i + 1, j], [i + 1, j + 1]); quad([i + 1, j], [i + 1, j + 1], [i + 1, j], [i + 1, j + 1]); quad([i, j + 1], [i + 1, j + 1], [i, j + 1], [i + 1, j + 1]); }
+    for (let i = 0; i < N; i++) quad([0, i], [0, i + 1], [0, i], [0, i + 1]);
+    for (let i = 0; i < N; i++) quad([i, 0], [i + 1, 0], [i, 0], [i + 1, 0]);
+    return { position: new THREE.BufferAttribute(pos, 3), index: new THREE.BufferAttribute(idx, 1), count: n };
+  }
+  // The same tile with every second vertex. A tile that has fully turned into its parent's shape looks the same with it, for a quarter of the triangles
+  function halfIndex(N) {
+    const V = N + 1, idx = [];
+    for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) { const a = j * V + i, b = a + 2 * V, c = b + 2, d = a + 2; idx.push(a, b, c, a, c, d); }
+    for (let e = 0; e < 4; e++) for (let i = 0; i < N; i += 2) { const s = e === 0 ? i : e === 1 ? N * V + i : e === 2 ? i * V : i * V + N, v = V * V + e * V + i, s2 = s + (e < 2 ? 2 : 2 * V), v2 = v + 2; if (e === 0 || e === 3) idx.push(s, s2, v, s2, v2, v); else idx.push(s, v, s2, s2, v, v2); }
+    return new THREE.BufferAttribute(new Uint16Array(idx), 1);
+  }
   function makeGrid(N) {
     const V = N + 1, pos = new Float32Array((V * V + 4 * V) * 3), idx = [];
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
@@ -86244,6 +86356,8 @@ varying vec3 vT;
     // Three's own shadow material does not know the instance attributes, so only models that bring one cast.
     if (depth && FS.fx && st.q.quads === 64) { mesh.castShadow = true; mesh.customDepthMaterial = depth; }
     st.group.add(mesh);
+    // The land comes after trees, houses and planes: its surface is the costliest, and what they hide of it then costs nothing (15 % of a picture)
+    if (material === st.material) mesh.renderOrder = 1;
     return mesh;
   }
 
@@ -86252,7 +86366,7 @@ varying vec3 vT;
     const cores = navigator.hardwareConcurrency || 4;
     const n = Math.max(1, Math.min(6, cores - 2));               // all of them while loading, later only a few (dispatch)
     try {
-      const src = `'use strict';(${workerCode})(${FS.coreFn},${jobCode},${st.q.quads});`;
+      const src = `'use strict';(${workerCode})(${FS.coreFn},${jobCode},${st.q.quads},${!!FS.block});`;
       st.url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       for (let i = 0; i < n; i++) {
         const w = { worker: new Worker(st.url), busy: 0, alive: false }, own = st;
@@ -86336,6 +86450,10 @@ varying vec3 vT;
     const geo = new THREE.BufferGeometry(), n = st.grid.count;
     geo.setIndex(st.grid.index);
     geo.setAttribute('position', st.grid.position);
+    if (FS.block) {
+      geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true)); geo.setAttribute('aC', new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true));
+      geo.boundingSphere = new THREE.Sphere(); st.slots++; return addMesh(geo, st.material);
+    }
     geo.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     geo.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true));
     geo.setAttribute('aNP', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true));
@@ -86366,12 +86484,15 @@ varying vec3 vT;
     if (known && known.state !== PENDING) return;
     const size = st.q.leaf << d.level, x = d.ix * size, z = d.iz * size;
     const mesh = takeSlot(), geo = mesh.geometry, n = st.grid.count;
-    setArray(geo, 'aH', new Float32Array(d.buf, 0, n * 2));
-    setArray(geo, 'aN', new Int8Array(d.buf, n * 8, n * 4));
-    setArray(geo, 'aNP', new Int8Array(d.buf, n * 12, n * 4));
-    setArray(geo, 'aM', new Uint8Array(d.buf, n * 16, n * 4));
+    if (FS.block) { setArray(geo, 'aB', new Float32Array(d.buf, 0, n)); setArray(geo, 'aN', new Int8Array(d.buf, n * 4, n * 4)); setArray(geo, 'aC', new Uint8Array(d.buf, n * 8, n * 4)); }
+    else {
+      setArray(geo, 'aH', new Float32Array(d.buf, 0, n * 2));
+      setArray(geo, 'aN', new Int8Array(d.buf, n * 8, n * 4));
+      setArray(geo, 'aNP', new Int8Array(d.buf, n * 12, n * 4));
+      setArray(geo, 'aM', new Uint8Array(d.buf, n * 16, n * 4));
+    }
     // Water is drawn at 0. The mesh is scaled by its size, and Three scales the sphere's radius by the largest axis.
-    const lo = Math.min(d.lo, 0) - size * SKIRT, hi = Math.max(d.hi, 0), half = (hi - lo) / 2;
+    const lo = Math.min(d.lo, 0) - (FS.block ? size / 6 + 10 : size * SKIRT), hi = Math.max(d.hi, 0), half = (hi - lo) / 2;
     geo.boundingSphere.center.set(0.5, (hi + lo) / 2, 0.5);
     geo.boundingSphere.radius = Math.sqrt(size * size / 2 + half * half) / size + 0.01;
     place(mesh, x, z, size);
@@ -86453,7 +86574,11 @@ varying vec3 vT;
         if (boxDist(ix * size, iz * size, size, cam.x, cam.z) < view) collect(st.q.top, ix, iz);
       }
     }
-    for (const t of st.draw) { t.shown = st.pass; t.mesh.visible = true; }
+    // far = how far a tile must be to have its parent's shape everywhere; the camera moves up to st.step until the next choice
+    for (const t of st.draw) {
+      t.shown = st.pass; t.mesh.visible = true;
+      if (st.half) { const d = boxDist(t.x, t.z, t.size, cam.x, cam.z), want = t.size < size && d > st.q.morph[1] * t.size + st.step + 4 ? st.half : st.grid.index; if (t.mesh.geometry.index !== want) t.mesh.geometry.setIndex(want); }
+    }
     for (const t of before) if (t.shown !== st.pass) t.mesh.visible = false;
 
     chooseCells(cam);
@@ -86612,7 +86737,7 @@ varying vec3 vT;
     ready: 0,
     get viewRadius() { return settings().view; },
     // metres of land and of trees at render distance k, for the options
-    reach(k) { const q = QUALITY[FS.quality] || QUALITY.medium; return [q.view * landOf(k), q.far * Math.min(k, 2.2)]; },
+    reach(k) { const q = level(); return [q.view * landOf(k), q.far * Math.min(k, 2.2)]; },
     get morph() { return settings().morph; },
     // The trees that are really drawn in a cell (x, z, y, kind + scale / 10), or null while it is not loaded.
     treesIn(ix, iz) { const c = st && st.cells.get(cellKey(ix, iz)); return c && c.state === READY ? c.trees : null; },
@@ -86625,9 +86750,9 @@ varying vec3 vT;
       if (st) api.dispose();
       const q = settings();
       st = {
-        q, world, seed, onReady, scene, group: new THREE.Group(), step: q.leaf / 16, grid: makeGrid(q.quads), material: FS.sky.makeTerrainMaterial(),
+        q, world, seed, onReady, scene, group: new THREE.Group(), step: q.leaf / 16, grid: FS.block ? makeBlockGrid(q.quads) : makeGrid(q.quads), half: FS.block ? null : halfIndex(q.quads), material: FS.block ? FS.sky.makeBlockMaterial() : FS.sky.makeTerrainMaterial(),
         tiles: new Map(), cells: new Map(), slots: 0, wants: [], inbox: [], uploading: [], draw: [], spare: [], near: [],
-        workers: [], url: null, jobs: jobCode(q.quads), task: null, born: performance.now(), frames: 0,
+        workers: [], url: null, jobs: jobCode(q.quads, !!FS.block), task: null, born: performance.now(), frames: 0,
         pass: 0, full: false, lacks: 0, dirty: true, nearDirty: true, total: 0, have: 0, px: 0, py: 0, pz: 0, ax: 0, az: 0, nx: 0, ny: 0, nz: 0,
         ox: FS.origin.x, oz: FS.origin.z, tree: [], treeFar: [], house: [],
         farRange: [q.far, q.far, q.bush], cellRadius: Math.max(q.far, q.house),
@@ -90339,7 +90464,10 @@ void main() {
   const build = (...fns) => { const g = new FS.surfaces.Mesher(); for (const f of fns) f(g); return g.build(); };
   const shared = {};
   const once = (k, make) => shared[k] || (shared[k] = build(make));
+  // Block mode: everything with paint on it is turned into blocks; glass, flames, lamps and signs stay
+  let brick = 0.45; const solidMat = m => m === M.panel || m === M.parts || m === M.cabin || !!(m.map && 'livery' in m.userData) || !!m.userData.livery;
   function add(to, geo, mat, o) {
+    if (FS.block && solidMat(mat) && !mat.transparent && !(o && o.smooth)) geo = FS.surfaces.blocky(geo, brick);
     const m = new THREE.Mesh(geo, mat); o = o || {};
     if (o.at) m.position.fromArray(o.at);
     m.castShadow = o.cast !== false; m.receiveShadow = true;
@@ -90686,6 +90814,8 @@ void main() {
     return out;
   }
   // Second seat, metres behind and above the first
+  // Where the pilot's eye really is in models that do not say so; null: the canopy is a closed, painted part of the hull, nobody can be seen
+  const SEAT = { f4: null, mirage: null, sr71: null, beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
   const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
   function headShape(g, modern) {
@@ -90725,9 +90855,9 @@ void main() {
     else { g.color('#D9C48F').ball([0, -0.17, 0.03], 0.1, 0.045, 0.09, 14, 8); both(s => S.soft(g.color('#D9C23A'), s * 0.09 - 0.045, -0.45, -0.1, s * 0.09 + 0.045, -0.2, -0.02, 0.03)); }       // fur collar and life vest
     g.color('#A8ADAE').box(-0.028, -0.555, -0.115, 0.028, -0.51, -0.095);
   }
-  function crewOf(group, d, rear) {
-    const w = d.jets ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
-    for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, !!d.jets)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, !!d.jets)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
+  function crewOf(group, d, rear, name) {
+    const spec = FS.flight.SPECS[name], now = !!(d.jets || spec && spec[0].jet), w = now ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
+    for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, now)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, now)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
     for (const m of out) m.userData.loose = true; return out;
   }
   function realShape(name) {                                   // the table of this plane with the places taken from the model
@@ -90747,7 +90877,8 @@ void main() {
   // The same picture without a livery: wheels, legs and the inside of the cabin keep their own colours
   function plainOf(id, m, enemy) { const k = 'plain' + id; if (!M[k]) { M[k] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), 0.6); M[k].userData.livery = null; } return M[k]; }
   function realBody(name, enemy) {
-    const d = realShape(name), m = d.model, group = new THREE.Group(), p = { group, d, moving: [], flames: [], fans: [], real: true, name, hide: [] }, id = 'real' + name + (enemy ? '!' : '');
+    const d = realShape(name), m = d.model; brick = clamp((m.hi[2] - m.lo[2]) / 42, 0.22, 2);
+    const group = new THREE.Group(), p = { group, d, moving: [], flames: [], fans: [], real: true, name, hide: [] }, id = 'real' + name + (enemy ? '!' : '');
     const mat = M[id] || (M[id] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), d.skin === 'liner' ? 0.34 : 0.5));
     if (!enemy) {                                                // the cabin of an airliner reaches to the nose
       const e = d.eye, l = d.skin === 'liner'; p.cut = { lo: new THREE.Vector3(), hi: new THREE.Vector3(), box: l ? [[-3.6, -9, -99], [3.6, 9, e[2] + 1.8]] : (CUTS[name] || (q => q))([[-0.8, e[1] - 1.5, e[2] - 1.45], [0.8, e[1] + 0.8, e[2] + 1.3]]) };
@@ -90763,7 +90894,7 @@ void main() {
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
       if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
         const e = d.eye[2] + (d.skin === 'liner' ? 1.8 : 0.42), m = lit({ color: 0x14181a, side: THREE.BackSide }, 0.9, { lo: new THREE.Vector3(-99, -99, -99), hi: new THREE.Vector3(99, 99, e) });
-        p.back = add(group, q.geo, m, { at: q.at, cast: false }); p.back.receiveShadow = false; p.back.visible = false; p.back.userData.loose = true;
+        p.back = add(group, q.geo, m, { at: q.at, cast: false, smooth: true }); p.back.receiveShadow = false; p.back.visible = false; p.back.userData.loose = true;
       }
     }
     const k = d.skin === 'liner' ? (m.tip[0] > 25 ? 0.13 : 0.09) : 0.035, [x, y, z] = m.tip, high = d.high(0, d.eye[2] + 5.5);
@@ -90771,7 +90902,7 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
-    if (d.skin !== 'liner' && m.parts.some(q => q.k === 'glass')) p.crew = crewOf(group, d, REAR[name]);
+    if (d.skin !== 'liner' && SEAT[name] !== null && m.parts.some(q => q.k === 'glass')) p.crew = crewOf(group, SEAT[name] ? { eye: SEAT[name], jets: d.jets } : d, REAR[name], name);
     engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
   }
@@ -90870,6 +91001,7 @@ void main() {
     const C = { top: lin(look[0]), low: lin(look[1]), nose: lin(look[2]), mark: lin(look[3]), dark: lin('#1E2122'), black: lin('#0A0B0C'), white: [1, 1, 1] };
     if (d.colors) { C.wing = lin(d.skin === 'liner' && d.airline !== 9 ? '#C3C8CA' : d.colors[0]); C.fin = lin(d.colors[2]); C.mark = lin(d.colors[3]); if (d.skin === 'light') C.top = lin(d.colors[0]); }
     if (enemy && d.skin) C.wing = C.fin = lin('#7A2A22');
+    brick = clamp((d.body[d.body.length - 1][0] - d.body[0][0]) / 42, 0.2, 2);
     const group = new THREE.Group(), p = { group, d, moving: [], flames: [] };
     add(group, once(id, g => shell(g, d, C)), mat);
     if (d.jets || d.pods) add(group, once(name + 'eng', g => trimmings(g, d)), M.parts);
@@ -90882,7 +91014,7 @@ void main() {
       p.deck = add(group, once(id + 'deck', g => skinOf(g, d, C, true)), mat);
       p.canopy = add(group, once(name + 'can', g => g.loft(d.canopy.map(s => ring(s, 24)))), M.glass, { cast: false, order: 7 });
       p.frame = add(group, once(name + 'frame', g => canopyFrame(g, d)), M.parts, { cast: false });
-      [p.pilot, p.head] = crewOf(group, d);
+      [p.pilot, p.head] = crewOf(group, d, null, name);
     }
     // moving surfaces: kind, side, hinge axis
     const uv = d.skin ? uvPlain : null, top = d.skin ? C.wing : C.top, W = d.wing, sec = span(W);
@@ -92105,7 +92237,7 @@ void main() {
       fragOut: '\n gl_FragColor.rgb += mix(vec3(1.6, 0.28, 0.03), vec3(9.0, 5.5, 2.2), clamp(vHot.x, 0.0, 1.0)) * vHot.x * (0.25 + 1.3 * nk * nk);\n' });
   }
   function make() {
-    const g = new THREE.IcosahedronGeometry(1, 2), mesh = new THREE.InstancedMesh(g, material(), N); st.hot = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iHot', st.hot);
+    const g = FS.block ? new THREE.BoxGeometry(1.6, 1.6, 1.6) : new THREE.IcosahedronGeometry(1, 2), mesh = new THREE.InstancedMesh(g, material(), N); st.hot = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iHot', st.hot);
     mesh.frustumCulled = false; mesh.visible = false; mesh.setColorAt(0, col.setRGB(1, 1, 1)); st.scene.add(mesh); st.mesh = mesh;
     // Each ball of the cloud has its own place in it. part: 0 cap (a rolling ring), 1 filling of the cap, 2 stem, 3 dust running along the ground, 4 pressure front,
     // 5 a white ring of mist round the cap, 6 curtain hanging down from the cap
@@ -92284,7 +92416,7 @@ void main() {
   gl_PointSize = clamp(aSize * uScale / max(-mv.z, 0.5), 0.0, 700.0);
   gl_Position = aSize > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
 }`,
-      fragmentShader: FS.sky.GLSL_HAZE + (FS.quality === 'potato' ? '#define FS_FLAT\n' : '') + `
+      fragmentShader: FS.sky.GLSL_HAZE + (FS.quality === 'potato' ? '#define FS_FLAT\n' : '') + (FS.block ? '#define FS_BLOCK\n' : '') + `
 varying vec2 vFx;
 varying vec4 vCol;
 varying vec3 vRel;
@@ -92293,10 +92425,15 @@ float fsPuff(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
 void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
+#ifdef FS_BLOCK
+  if (max(abs(c.x), abs(c.y)) > 0.62) discard;
+  float ball = 1.0, a = vCol.a * 0.75;                     // square puffs
+#else
   if (r2 > 1.0) discard;
   float ball = (1.0 - r2) * (1.0 - r2), a = ball * vCol.a;
+#endif
   vec3 col = vCol.rgb;
-  if (vFx.y < -2.5) { float r = sqrt(r2); a = smoothstep(0.62, 0.93, r) * smoothstep(1.0, 0.95, r) * vCol.a; }      // a pressure wave: a thin shell
+  if (vFx.y < -2.5) { float r = min(sqrt(r2), 1.0); a = smoothstep(0.62, 0.93, r) * smoothstep(1.0, 0.95, r) * vCol.a; }      // a pressure wave: a thin shell
 #ifndef FS_FLAT
   if (vFx.y > -1.5) {                                          // torn edges instead of round dots; slowly rolling
     float spin = vFx.x + max(vFx.y, 0.0) * 1.2;
@@ -94117,7 +94254,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, block: false, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -94125,7 +94262,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -94147,16 +94284,16 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function loadSeed(s) { location.hash = encodeURIComponent(s); location.reload(); }
 
   // ---------- renderer ----------
-  FS.quality = cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays;
+  FS.block = cfg.block; FS.quality = cfg.block ? 'potato' : cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays;
   FS.origin = { x: 0, z: 0 };
   const canvas = $('view'), LOAD = window.LOAD || (() => {});
   let renderer;
   try {
     // With shaders, High and Medium smooth their edges in the HDR step instead.
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: cfg.quality !== 'potato' && !cfg.pixel && !(cfg.fx && (cfg.quality === 'high' || cfg.quality === 'medium')), powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: FS.quality !== 'potato' && !cfg.pixel && !(cfg.fx && (FS.quality === 'high' || FS.quality === 'medium')), powerPreference: 'high-performance' });
   } catch (e) { fail('This browser could not start WebGL 2.\n' + e.message); return; }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled = cfg.fx && cfg.quality !== 'potato';
+  renderer.shadowMap.enabled = cfg.fx && FS.quality !== 'potato';
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.debug.onShaderError = (gl, program, vs, fs) => {
     const part = (sh, name) => {
@@ -95254,6 +95391,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('hour').onchange = e => { cfg.hour = +e.target.value; hourFrom = null; FS.sky.setHour(cfg.hour); save(); };
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
+  $('block').checked = cfg.block; $('block').onchange = e => { cfg.block = e.target.checked; save(); location.reload(); };
   $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
   $('rays').value = String(cfg.rays); $('rays').onchange = e => { cfg.rays = FS.rays = +e.target.value; save(); };
   $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
