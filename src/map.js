@@ -132,9 +132,9 @@
       const h = a.hdg * Math.PI / 180, L = Math.max(big ? 9 : 7, a.L * s / 2), sel = target && a.id === target.id;
       g.lineCap = 'butt';
       for (const [w, c] of [[big ? 7 : 6, 'rgba(19,28,27,.8)'], [big ? 4 : 3, sel ? AMBER : '#FFFFFF']]) { g.strokeStyle = c; g.lineWidth = w; const q = L + (w > 5 ? 1.5 : 0); g.beginPath(); g.moveTo(x * s - Math.sin(h) * q, z * s + Math.cos(h) * q); g.lineTo(x * s + Math.sin(h) * q, z * s - Math.cos(h) * q); g.stroke(); }
-      if (big && !world.baseOf(a)) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(a.name, x * s + 14, z * s); g.fillStyle = sel ? AMBER : INK; g.fillText(a.name, x * s + 14, z * s); }
+      if (big && !view.pick && !world.baseOf(a)) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(a.name, x * s + 14, z * s); g.fillStyle = sel ? AMBER : INK; g.fillText(a.name, x * s + 14, z * s); }
     }
-    if (big && view.m < 140) for (const t of tiles.values()) if (t.ways) for (const p of t.ways) {      // names of towns
+    if (big && !view.pick && view.m < 140) for (const t of tiles.values()) if (t.ways) for (const p of t.ways) {      // names of towns
       const w = p.town; if (!w || view.m > [45, 90, 140][w.size] || !known(Math.floor(w.x / SQ), Math.floor(w.z / SQ))) continue; const x = w.x - cx, z = w.z - cz; if (Math.abs(x) > R || Math.abs(z) > R) continue;
       g.font = font.replace(/\d+px/, `${[13, 14, 17][w.size]}px`); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.8)'; g.strokeText(w.name, x * s, z * s - w.R * s - 9); g.fillStyle = '#E8DCC0'; g.fillText(w.name, x * s, z * s - w.R * s - 9);
     }
@@ -142,7 +142,7 @@
     for (const a of world.airportsNear(cx, cz, Math.min(R, big ? 45000 : 16000), bases)) {
       const side = world.baseOf(a); if (!side) continue; const met = FS.ground.knows && FS.ground.knows('b' + a.id), q = [...(FS.ground.allSites || [])].find(s => s.port === a), gone = q && q.fallen || FS.ground.isDown && FS.ground.isDown(a.id), x = (a.x - cx) * s, z = (a.z - cz) * s, k = big ? 9 : 6; g.fillStyle = gone ? 'rgba(160,160,155,.9)' : !met ? '#6E7672' : side === 'enemy' ? HOT : '#4FA3E3'; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.rect(x - k, z - k, 2 * k, 2 * k); g.fill(); g.stroke();
       g.fillStyle = '#FFFFFF'; g.beginPath(); g.moveTo(x, z - k * 0.7); g.lineTo(x + k * 0.6, z + k * 0.5); g.lineTo(x, z + k * 0.2); g.lineTo(x - k * 0.6, z + k * 0.5); g.closePath(); g.fill();
-      if (big) { const t = `${a.name}${gone ? ', destroyed' : !met ? ', unknown: fly there' : side === 'enemy' ? ', enemy' : ', friendly'}`; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(t, x + 15, z); g.fillStyle = gone || !met ? INK : side === 'enemy' ? '#FF9A85' : '#A9D6F7'; g.fillText(t, x + 15, z); }
+      if (big && !view.pick) { const t = `${a.name}${gone ? ', destroyed' : !met ? ', unknown: fly there' : side === 'enemy' ? ', enemy' : ', friendly'}`; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(t, x + 15, z); g.fillStyle = gone || !met ? INK : side === 'enemy' ? '#FF9A85' : '#A9D6F7'; g.fillText(t, x + 15, z); }
     }
     for (const q of FS.ground.allSites || []) {            // anti-air you have flown close to, with its reach
       if (q.base) { if (q.base === 'enemy' && q.known && q.left && !q.fallen) { const x = (q.x - cx) * s, z = (q.z - cz) * s; g.strokeStyle = g.fillStyle = HOT; g.lineWidth = 1.6; g.setLineDash([6, 5]); g.beginPath(); g.arc(x, z, q.range * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 0.07; g.fill(); g.globalAlpha = 1; } continue; }
@@ -150,7 +150,7 @@
       const c = q.left ? HOT : 'rgba(160,160,155,.9)', k = big ? 6 : 5; g.strokeStyle = g.fillStyle = c; g.lineWidth = big ? 1.8 : 1.4;
       if (q.left && q.range) { g.setLineDash([6, 5]); g.beginPath(); g.arc(x * s, z * s, q.range * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 0.07; g.fill(); g.globalAlpha = 1; }
       g.beginPath(); g.moveTo(x * s, z * s - k); g.lineTo(x * s + k, z * s + k * 0.8); g.lineTo(x * s - k, z * s + k * 0.8); g.closePath(); if (q.left) g.fill(); else g.stroke();
-      if (big) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(q.name, x * s + 12, z * s); g.fillText(q.name, x * s + 12, z * s); }
+      if (big && !view.pick) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(q.name, x * s + 12, z * s); g.fillText(q.name, x * s + 12, z * s); }
     }
     for (const e of FS.combat.enemies) if (e.alive) { const x = (e.p.x - cx) * s, z = (e.p.z - cz) * s; g.fillStyle = e.how === 'pass' ? INK : HOT; g.beginPath(); g.arc(x, z, big ? 5 : 4, 0, 7); g.fill(); }
     for (const e of FS.combat.pals || []) if (e.alive) { g.fillStyle = '#4FA3E3'; g.beginPath(); g.arc((e.p.x - cx) * s, (e.p.z - cz) * s, big ? 5 : 4, 0, 7); g.fill(); }
@@ -202,6 +202,22 @@
     if (Math.hypot(dx, dz) > range) rim(Math.atan2(dx, -dz) * 180 / Math.PI, () => { g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -5); g.lineTo(9, 12); g.lineTo(-9, 12); g.closePath(); g.stroke(); g.fill(); });
   }
 
+  // Choosing where to start again: numbered places, each with a label that keeps clear of the others
+  function picks(g, s, w, h) {
+    const P = view.pick, f = o.font(), hit = [], free = b => b[0] > -w / 2 + 8 && b[2] < w / 2 - 8 && b[1] > -h / 2 + 8 && b[3] < h / 2 - 80 && !hit.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    for (const p of P.places) { p.X = (p.a.x - view.x) * s; p.Y = (p.a.z - view.z) * s; hit.push([p.X - 16, p.Y - 16, p.X + 16, p.Y + 16]); }
+    P.places.forEach((p, i) => {
+      const on = i === P.over, c = on ? AMBER : p.side === 'friend' ? '#4FA3E3' : p.a.ship ? '#6FD3E8' : INK, x = p.X, y = p.Y; g.font = `600 15px ${f}`; const name = p.a.name || 'Carrier', W = Math.max(g.measureText(name).width, (p.text.length + 1) * 8) + 8;
+      const spots = [[x + 20, y - 18], [x - 20 - W, y - 18], [x - W / 2, y + 18], [x - W / 2, y - 54]].map(q => [q[0], q[1], q[0] + W, q[1] + 36]), b = p.box = spots.find(free) || spots[0]; hit.push(b);
+      g.fillStyle = on ? 'rgba(60,44,18,.92)' : 'rgba(19,28,27,.78)'; g.fillRect(b[0], b[1], W, 36); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = on ? AMBER : INK; g.fillText(name, b[0] + 4, b[1] + 11); g.font = `500 13px ${f}`; g.fillStyle = '#B9C4C0'; g.fillText(p.text, b[0] + 4, b[1] + 27);
+      g.beginPath(); g.arc(x, y, on ? 16 : 13, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 3; g.strokeStyle = DARK; g.stroke(); g.font = `700 15px ${f}`; g.textAlign = 'center'; g.fillStyle = DARK; g.fillText(String(i + 1), x, y + 1);
+    });
+  }
+  function pickAt(e) {
+    const x = e.clientX - innerWidth / 2, y = e.clientY - innerHeight / 2; let b = -1, d = 26;
+    view.pick.places.forEach((p, i) => { const q = Math.hypot(p.X - x, p.Y - y); if (q < d) { d = q; b = i; } }); if (b >= 0) return b;
+    return view.pick.places.findIndex(p => p.box && x > p.box[0] && x < p.box[2] && y > p.box[1] && y < p.box[3]);
+  }
   function atlas(S) {
     const c = o.big, w = innerWidth, h = innerHeight;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
@@ -211,7 +227,7 @@
     const step = view.m < 40 ? 5000 : view.m < 130 ? 10000 : 50000;
     const lines = a => { g.strokeStyle = a; g.lineWidth = 1; g.beginPath(); for (let x = Math.ceil((view.x - R) / step) * step; x < view.x + R; x += step) { g.moveTo((x - view.x) * s, -h / 2); g.lineTo((x - view.x) * s, h / 2); } for (let z = Math.ceil((view.z - R) / step) * step; z < view.z + R; z += step) { g.moveTo(-w / 2, (z - view.z) * s); g.lineTo(w / 2, (z - view.z) * s); } g.stroke(); };
     lines('rgba(242,239,230,.07)'); ground(g, view.x, view.z, s, R); lines('rgba(19,28,27,.12)');
-    things(g, S, view.x, view.z, s, R, 0, true, `600 15px ${o.font()}`); drawRoute(g, S, view.x, view.z, s, true, 0, `600 14px ${o.font()}`);
+    things(g, S, view.x, view.z, s, R, 0, true, `600 15px ${o.font()}`); if (view.pick) picks(g, s, w, h); else drawRoute(g, S, view.x, view.z, s, true, 0, `600 14px ${o.font()}`);
     if (mark) flag(g, (mark.x - view.x) * s, (mark.z - view.z) * s, 1.3);
     g.setTransform(1, 0, 0, 1, 0, 0);                    // scale bar
     const px = step * s; g.fillStyle = INK; g.fillRect(w - 32 - px, h - 34, px, 3); g.fillRect(w - 32 - px, h - 40, 2, 9); g.fillRect(w - 34, h - 40, 2, 9); g.font = `600 14px ${o.font()}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(`${step / 1000} km`, w - 32 - px / 2, h - 46);
@@ -238,14 +254,15 @@
 
   function hands() {                                      // moving, zooming and choosing on the big map
     const c = o.big; let down = null, moved = 0, hold = -1; const place = e => [view.x + (e.clientX - innerWidth / 2) * view.m, view.z + (e.clientY - innerHeight / 2) * view.m];
-    c.addEventListener('contextmenu', e => { e.preventDefault(); const [x, z] = place(e), i = nearPoint(x, z, 20 * view.m); if (i >= 0) { dropPoint(i); return; }
+    c.addEventListener('contextmenu', e => { e.preventDefault(); if (view.pick) return; const [x, z] = place(e), i = nearPoint(x, z, 20 * view.m); if (i >= 0) { dropPoint(i); return; }
       // elsewhere: sets the marker, on the marker itself takes it away
       setMark(mark && Math.hypot(mark.x - x, mark.z - z) < 20 * view.m ? null : { x, z }); });
-    c.addEventListener('pointerdown', e => { if (e.button) return; { const [x, z] = place(e); hold = nearPoint(x, z, 16 * view.m); if (hold >= 0) route.pick = hold; } down = { x: e.clientX, y: e.clientY }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
-    c.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); if (hold >= 0) { const p = route.list[hold]; if (p && moved > 5) { [p.x, p.z] = place(e); } down = { x: e.clientX, y: e.clientY }; return; } view.x -= dx * view.m; view.z -= dy * view.m; down = { x: e.clientX, y: e.clientY }; });
+    c.addEventListener('pointerdown', e => { if (e.button) return; { const [x, z] = place(e); hold = view.pick ? -1 : nearPoint(x, z, 16 * view.m); if (hold >= 0) route.pick = hold; } down = { x: e.clientX, y: e.clientY }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
+    c.addEventListener('pointermove', e => { if (view.pick && !down) { view.pick.over = pickAt(e); c.style.cursor = view.pick.over >= 0 ? 'pointer' : ''; } if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); if (hold >= 0) { const p = route.list[hold]; if (p && moved > 5) { [p.x, p.z] = place(e); } down = { x: e.clientX, y: e.clientY }; return; } view.x -= dx * view.m; view.z -= dy * view.m; down = { x: e.clientX, y: e.clientY }; });
     c.addEventListener('pointercancel', () => { down = null; });
     c.addEventListener('pointerup', e => {
       if (hold >= 0) { const p = route.list[hold]; if (p) { p.h = Math.max(p.h, Math.ceil(lowest(p.x, p.z) / 100) * 100); saveRoute(); } }
+      else if (view.pick) { const i = down && moved < 6 ? pickAt(e) : -1; if (i >= 0) { down = null; view.pick.go(view.pick.places[i].a); } }
       else if (down && moved < 6) {
         const x = view.x + (e.clientX - innerWidth / 2) * view.m, z = view.z + (e.clientY - innerHeight / 2) * view.m; let best = null, d = 26 * view.m;
         for (const t of tiles.values()) if (t.air) for (const a of t.air) { const q = Math.hypot(a.x - x, a.z - z); if (q < d && known(Math.floor(a.x / SQ), Math.floor(a.z / SQ))) { d = q; best = a; } }
@@ -279,7 +296,13 @@
     },
     draw(dt, S, showMini) { last = S.p; if (view.open) { work(9); atlas(S); info(); } else { work(1.5); if (showMini) mini(S, dt); } },
     open(S) { view.open = true; view.x = S.p.x; view.z = S.p.z; },
-    close() { view.open = false; save(); },
+    // places: [{a: airport, side, text}]; shows them all together with the plane, go(airport) is called with the one that was clicked
+    choose(S, places, go) {
+      let x0 = S.p.x, x1 = x0, z0 = S.p.z, z1 = z0; for (const p of places) { x0 = Math.min(x0, p.a.x); x1 = Math.max(x1, p.a.x); z0 = Math.min(z0, p.a.z); z1 = Math.max(z1, p.a.z); }
+      view.m = clamp(Math.max((x1 - x0) / Math.max(300, innerWidth - 560), (z1 - z0) / Math.max(200, innerHeight - 340)), 12, 420); view.x = (x0 + x1) / 2; view.z = (z0 + z1) / 2 - 20 * view.m; view.pick = { places, go, over: -1 }; view.open = true;
+    },
+    get choosing() { return !!view.pick; },
+    close() { view.open = false; view.pick = null; if (o.big.style) o.big.style.cursor = ''; save(); },
     centre(S) { view.x = S.p.x; view.z = S.p.z; }, zoom, save,
   };
 })();

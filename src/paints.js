@@ -2,7 +2,7 @@
 // A top, B underside, C and D second colours. tip: wing ends beyond this x in C. tail: above this height in D. nose: in front of this z in D.
 // band: [height, half width, reach to the side] stripe along the body in C. kind: camo (patches in C) | tiger (stripes in D) | check (tail in C and D squares) |
 // flag (stripes under the wings) | dday (black and white bands: x on the wing, band width, z on the body) | tail3 (tail in A, C, D bars)
-// mouth: [front z, corner z, height, half opening], eye: [z, height, radius]
+// mouth: [front z, corner z, height, half opening], eye: [z, height, radius], gun: a gun sticks out below the mouth and stays unpainted
 (function () {
   'use strict';
   const S = {};
@@ -10,8 +10,8 @@
   // display teams and squadrons
   add('fa18', 'Blue Angels', '#0B2C74', '#0B2C74', '#F2B70C', '#0B2C74', { tip: 4.9, band: [0.42, 0.09, 1.5] });
   add('f16', 'Thunderbirds', '#F2F3F1', '#1C3F94', '#C4161C', '#C4161C', { tip: 3.7, band: [0.18, 0.12, 1.1], tail: 2.3, nose: -7.2 });
-  add('a10', 'Shark mouth, Flying Tigers', '#6B757A', '#8A9499', '#6B757A', '#14181A', { mouth: [-7.35, -4.8, -0.3, 0.44], eye: [-5.95, 0.42, 0.17], tail: 2.35 });
-  add('a10', 'Shark mouth, green camouflage', '#58663F', '#7C8674', '#2F3B2A', '#14181A', { kind: 'camo', mouth: [-7.35, -4.8, -0.3, 0.44], eye: [-5.95, 0.42, 0.17] });
+  add('a10', 'Shark mouth, Flying Tigers', '#6B757A', '#8A9499', '#6B757A', '#14181A', { gun: true, mouth: [-7.35, -4.9, 0.2, 0.24], eye: [-5.95, 0.75, 0.16], tail: 2.35 });
+  add('a10', 'Shark mouth, green camouflage', '#58663F', '#7C8674', '#2F3B2A', '#14181A', { kind: 'camo', gun: true, mouth: [-7.35, -4.9, 0.2, 0.24], eye: [-5.95, 0.75, 0.16] });
   add('f4', 'Shark mouth, Vietnam', '#6F7A4C', '#C9CBC2', '#8D6B45', '#14181A', { kind: 'camo', nose: -8.15, mouth: [-8.1, -6.35, -0.8, 0.2], eye: [-7.3, -0.27, 0.12] });
   add('f14', 'Black tails, yellow stripe', '#A9B0B3', '#C6CBCD', '#E3B51E', '#101214', { tail: 0.95, band: [0.1, 0.06, 1.3] });
   add('f15', 'Desert aggressor', '#C7A878', '#C9CCC6', '#7A5B3C', '#7A5B3C', { kind: 'camo' });

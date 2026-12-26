@@ -108,7 +108,7 @@
         s.p.x = S.p.x; s.p.y = S.p.y; s.p.z = S.p.z; if (s.i < s.n) s.mark = s.at[s.i]; return s.i >= s.n;
       },
     },
-    kill: { text: s => s.n === 1 ? 'Shoot down the enemy' : `Shoot down ${s.n} enemies: ${Math.min(s.n, FS.combat.kills - (s.k || 0))} of ${s.n}`, begin(s) { s.k = FS.combat.kills; s.w = 0.8; }, check(S, s, dt) { if (s.w > 0 && (s.w -= dt) <= 0) FS.combat.send(s.n, 'hunt'); return FS.combat.kills - s.k >= s.n; } },
+    kill: { text: s => s.n === 1 ? 'Shoot down the enemy' : `Shoot down ${s.n} enemies: ${Math.min(s.n, FS.combat.kills - (s.k || 0))} of ${s.n}`, begin(s) { s.k = FS.combat.kills; s.w = 0.8; }, check(S, s, dt) { if (s.w > 0 && (s.w -= dt) <= 0) FS.combat.send(s.n, 'hunt'); const left = s.n - (FS.combat.kills - s.k); if (s.w <= 0 && left > 0 && !FS.combat.foes) { if ((s.gap = (s.gap || 0) + dt) > 6) { s.gap = 0; FS.combat.send(left, 'hunt'); } } else s.gap = 0; return left <= 0; } },
     survive: { text: s => `Stay alive: ${Math.max(0, Math.ceil(s.s - (s.t || 0)))} s`, begin(s) { s.t = 0; FS.combat.send(s.n, 'hunt'); }, check(S, s, dt) { s.t += dt; if (!FS.combat.foes && s.t < s.s - 5) FS.combat.send(s.n, 'hunt'); return s.t >= s.s; } },
     // a site of ground.js that this mission asks for. need: only this kind of unit counts; n: how many
     strike: {

@@ -238,11 +238,11 @@ void livSpecial(vec3 p, float up, inout vec3 paint, inout float bite, inout vec3
     else paint = uLivD;
   }
   if (p.z < uLivN.y || p.z > uLivN.z) paint = uLivD;
-  if (uLivE.w > 0.5) {                          // shark: red mouth, white teeth, black edge, and an eye
+  if (uLivE.w > 0.5) {                          // shark: red mouth, white teeth with a black edge, and an eye. Keep the mouth above the gun and the wheel doors (paints.js): whatever lies at its height gets painted
     float t = (p.z - uLivQ.x) / (uLivQ.y - uLivQ.x);
-    if (t > -0.3 && t < 1.0) {
+    if (t > -0.3 && t < 1.0 && !(uLivE.w > 1.5 && t < 0.12 && ax < 0.24 && p.y < uLivQ.z - 0.45 * uLivQ.w)) {
       float s = clamp(t, 0.0, 1.0), h = uLivQ.w * pow(1.0 - s, 0.55), d = (p.y - uLivQ.z - uLivQ.w * 1.1 * s * s) / max(h, 0.001), e = abs(d);
-      if (e < 1.12) { float tooth = 1.0 - abs(fract(s * 8.0) - 0.5) * 2.0; bite = 1.0; jaw = e > 1.0 ? vec3(0.008) : e > 1.0 - 0.62 * tooth ? vec3(0.82, 0.82, 0.78) : mix(vec3(0.03, 0.002, 0.002), vec3(0.42, 0.012, 0.012), smoothstep(0.0, 0.35, e)); }
+      if (e < 1.12) { float tooth = 1.0 - abs(fract(t * 7.0 + (d < 0.0 ? 0.5 : 0.0)) - 0.5) * 2.0, gum = 1.0 - 0.66 * tooth; bite = 1.0; jaw = e > 1.0 ? vec3(0.008) : e > gum + 0.07 ? vec3(0.85, 0.85, 0.81) : e > gum - 0.03 ? vec3(0.02, 0.003, 0.003) : vec3(0.4, 0.012, 0.012); }
     }
     vec2 q = vec2(p.z - uLivE.x, p.y - uLivE.y) / uLivE.z; float r = length(q * vec2(0.72, 1.0)), brow = q.y + q.x * 0.35;
     if (r < 1.15 && brow < 0.62) { bite = 1.0; jaw = r > 0.95 || brow > 0.5 ? vec3(0.008) : length(q - vec2(-0.25, 0.0)) < 0.45 ? vec3(0.008) : vec3(0.85, 0.85, 0.8); }
@@ -256,7 +256,7 @@ void livSpecial(vec3 p, float up, inout vec3 paint, inout float bite, inout vec3
     let v = null; if (sp) {
       const d = P.d, m = d.model, top = Math.max(...d.body.map(q => q[3])), low = Math.min(...d.body.map(q => q[2])), high = m ? m.hi[1] : top + (d.fin ? 2 : 1.5), half = (top - low) / 2, far = 1e6;
       const band = sp.band || (sp.liner ? [mix(low, top, 0.42), half * 0.09, 9] : sp.small ? [mix(low, top, 0.45), half * 0.13, 1.4] : [-far, 0, 0]), tail = sp.tail || (sp.liner || sp.small ? top + (high - top) * 0.12 : far);
-      v = { P: [sp.tip || (sp.small ? d.wing.b[0] * 0.86 : far), tail, band[0], band[1]], N: [band[2], sp.nose || -far, sp.back || far, sp.kind ? 1 + ['camo', 'tiger', 'check', 'flag', 'dday', 'tail3'].indexOf(sp.kind) : 0], Q: sp.mouth || (sp.dday || [0, 1, 0]).concat(0), E: (sp.eye || [0, 0, 1]).concat(sp.mouth ? 1 : 0) };
+      v = { P: [sp.tip || (sp.small ? d.wing.b[0] * 0.86 : far), tail, band[0], band[1]], N: [band[2], sp.nose || -far, sp.back || far, sp.kind ? 1 + ['camo', 'tiger', 'check', 'flag', 'dday', 'tail3'].indexOf(sp.kind) : 0], Q: sp.mouth || (sp.dday || [0, 1, 0]).concat(0), E: (sp.eye || [0, 0, 1]).concat(sp.mouth ? sp.gun ? 2 : 1 : 0) };
     }
     // The canopy gets a hint of the livery's own colour
     const panes = []; P.group.traverse(o => { if (o.isMesh && o.material.userData.pane) panes.push(o); });

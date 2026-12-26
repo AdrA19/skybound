@@ -55,7 +55,7 @@ button,input,select{font:inherit;color:inherit}
 @media (max-height:434px){#help.low{top:24px;right:264px}}
 #help dt{font-weight:600}#help dd{margin:0;opacity:.9}
 #mini{position:fixed;right:calc(24px*var(--u));top:calc(20px*var(--u));width:calc(220px*var(--u));height:calc(220px*var(--u));pointer-events:none}
-#again{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) scale(var(--u));transform-origin:50% 100%;z-index:3;width:min(520px,calc(92vw/var(--u)));max-height:calc(52vh/var(--u));overflow:auto;padding:16px 20px;background:rgba(12,17,19,.9);border:1px solid var(--line);color:var(--paper)}#again h2{margin:0 0 10px;font-size:18px}#againL{display:grid;gap:6px}#againL button{display:flex;justify-content:space-between;gap:16px;width:100%;height:auto;padding:10px 14px;text-align:left;font:inherit;color:inherit;background:rgba(242,239,230,.08);border:1px solid var(--line);cursor:pointer}#againL button:hover,#againL button:focus-visible{background:rgba(227,154,53,.25)}
+#atlas.pick header p:not(.w),#atlas.pick footer button:not(.w):not(.z),#atlas:not(.pick) .w{display:none}
 #atlas{position:fixed;inset:0;background:#131c1b;user-select:none}
 #atlas canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
 #atlas canvas:active{cursor:grabbing}
@@ -66,7 +66,7 @@ button,input,select{font:inherit;color:inherit}
 #atlas button:hover{background:#2a3836}
 
 /* ---- menu: a bar on top, dark cards over the live scene, one accent colour ---- */
-.shell,#again,#atlas{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
+.shell,#atlas{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
 .shell{--card:#171b1c;--tile:#222728;--edge:#343a3b;--dim:#a9aca6;position:fixed;left:0;top:0;width:calc(100vw/var(--u));height:calc(100vh/var(--u));transform:scale(var(--u));transform-origin:0 0;display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);color-scheme:dark;accent-color:var(--amber);transition:opacity .25s;background:linear-gradient(90deg,rgba(10,14,15,.72) 0,rgba(10,14,15,.3) 42%,rgba(10,14,15,0) 70%)}
 .shell[data-page=home]:not([data-mode=paused]){background:linear-gradient(90deg,rgba(10,14,15,.82) 0,rgba(10,14,15,.35) 34%,rgba(10,14,15,0) 58%)}
 .shell[data-mode=paused]{background:rgba(10,14,15,.45)}
@@ -311,11 +311,10 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div id="alt" class="read"><b>0</b><span>metres</span><i></i></div>
 </div>
 <canvas id="mini" width="330" height="330" hidden></canvas>
-<section id="again" aria-label="Start again" hidden><h2>Start again at</h2><div id="againL"></div></section>
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
-  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p>Marker: right click any other place. You see it from everywhere, through hills too. Right click it again to remove it.</p><p id="atlasR"></p></header>
-  <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
+  <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p>Marker: right click any other place. You see it from everywhere, through hills too. Right click it again to remove it.</p><p id="atlasR"></p><p class="w">Click a place, or press its number. Drag to move, wheel to zoom.</p></header>
+  <footer><button id="atlasAny" class="w">Somewhere at random (0)</button><button id="atlasX">Back to the flight (M)</button><button id="atlasMe" class="z">Find my plane</button><button id="atlasP" class="z" aria-label="Zoom in">+</button><button id="atlasN" class="z" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
 </section>
 
 <section class="shell" id="menu" aria-label="Main menu" data-page="home">
@@ -376,6 +375,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Shaders <input type="checkbox" id="fx"></label>
     <label class="set">Reflections in water <input type="checkbox" id="mirror"></label><p>On High and Medium.</p>
     <label class="set">Sun rays <select id="rays" data-seg><option value="2">Everywhere</option><option value="1">Toward the sun</option><option value="0">Off</option></select></label>
+    <label class="set">Camera shaking <select id="shake" data-seg><option value="0">Off</option><option value="1">Normal</option><option value="2">Strong</option><option value="3.5">Extreme</option></select></label>
     </div>
     <div id="t-sound" hidden><h2>Volume</h2>
     <label class="set">Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label>
