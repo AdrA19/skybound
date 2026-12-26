@@ -66,64 +66,118 @@ button,input,select{font:inherit;color:inherit}
 #atlas button{height:42px;padding:0 16px;background:rgba(19,28,27,.85);border:1px solid var(--line);cursor:pointer}
 #atlas button:hover{background:#2a3836}
 
-.shell{position:fixed;inset:0;display:grid;grid-template:auto 1fr auto / 236px minmax(0,1fr);background:linear-gradient(90deg,rgba(12,17,19,.97) 0,rgba(12,17,19,.9) 46%,rgba(12,17,19,.25) 74%,rgba(12,17,19,0) 100%);transition:opacity .25s}
+/* ---- menu: a bar on top, dark cards over the live scene, one accent colour ---- */
+.shell,#again,#atlas{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
+.shell{--card:#171b1c;--tile:#222728;--edge:#343a3b;--dim:#a9aca6;position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);color-scheme:dark;accent-color:var(--amber);transition:opacity .25s;background:linear-gradient(90deg,rgba(10,14,15,.72) 0,rgba(10,14,15,.3) 42%,rgba(10,14,15,0) 70%)}
+.shell[data-page=home]:not([data-mode=paused]){background:linear-gradient(90deg,rgba(10,14,15,.82) 0,rgba(10,14,15,.35) 34%,rgba(10,14,15,0) 58%)}
+.shell[data-mode=paused]{background:rgba(10,14,15,.45)}
 .shell button,.shell select,.shell input{color:inherit}
-.shell .bar{grid-column:1/-1;display:flex;align-items:center;gap:28px;padding:14px 28px;background:rgba(8,12,13,.92);border-bottom:1px solid var(--line)}
-.brand{font-size:22px;font-weight:600}
-.bar span{font-size:14px;opacity:.75}
-.bar .push{margin-left:auto}
-.nav{display:flex;flex-direction:column;padding:22px 0;gap:2px;border-right:1px solid var(--line);overflow:auto}
-.nav button{all:unset;box-sizing:border-box;cursor:pointer;padding:11px 28px;font-size:19px;border-left:3px solid transparent}
-.nav button:hover{background:rgba(242,239,230,.07)}
-.nav button[aria-current=page]{border-color:var(--amber);background:rgba(227,154,53,.13)}
+.shell .bar{display:flex;align-items:stretch;gap:24px;padding:0 clamp(16px,4vw,78px);background:var(--card);border-bottom:1px solid var(--edge)}
+.brand{font-size:19px;font-weight:700;align-self:center}
+.bar>span{font-size:13px;color:var(--dim);align-self:center}
+.nav{display:flex;margin-left:auto;overflow-x:auto}
+.nav button{all:unset;box-sizing:border-box;cursor:pointer;padding:14px 13px 12px;font-size:14px;font-weight:600;color:var(--dim);white-space:nowrap;border-bottom:3px solid transparent}
+.nav button:hover{color:var(--paper)}
+.nav button[aria-current=page]{color:var(--paper);border-color:var(--amber)}
 .nav button:focus-visible{outline:2px solid var(--amber);outline-offset:-3px}
-.nav button.main{background:var(--amber);color:var(--ink);font-weight:600;margin:0 20px 12px;padding:12px 18px;border:0}
-.nav button.main:hover{background:#f0ad4e}
-.nav button:disabled{opacity:.55;cursor:default}
-.nav hr{border:0;border-top:1px solid var(--line);margin:12px 20px}
-.page{min-width:0;overflow:auto;padding:26px 34px 34px;max-width:900px}
+.main{overflow:auto;display:flex;flex-direction:column;padding:26px clamp(16px,4vw,78px) 30px;position:relative}
+/* the head: logo and the big button on the start page, the pause box over a flight */
+#head{flex:none}
+.logo{width:clamp(150px,27vh,270px);display:block;margin-bottom:20px}
+#homeN,#homeP{display:none}
+#acts{display:flex;flex-wrap:wrap;gap:10px}
+.shell .go,.shell .alt{min-height:46px;height:auto;padding:10px 22px;border-radius:7px;font-size:15px;font-weight:700;cursor:pointer}
+.shell .go{background:var(--amber)!important;color:var(--ink)!important;border:1px solid transparent}
+.shell .go:hover{background:#f0ad4e!important}.shell .go:disabled{opacity:.55;cursor:default}
+.shell .alt{background:var(--tile);color:var(--paper);border:1px solid var(--edge)}
+.shell .alt:hover{background:#2f3637}
+.shell[data-mode=paused] #head{align-self:center;width:min(640px,100%);background:var(--card);border-radius:10px 10px 0 0;padding:28px 30px 4px}
+.shell[data-mode=paused] .logo{display:none}
+.shell[data-mode=paused] #homeN{display:block;font-size:27px;font-weight:700;line-height:1.2}
+.shell[data-mode=paused] #homeP{display:block;color:var(--dim);margin:4px 0 18px;font-size:14px}
+.shell[data-mode=paused] #acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.shell[data-mode=paused] #bGo{grid-column:1/-1}
+.shell[data-mode=paused] .panel{border-radius:0 0 10px 10px}
+.shell[data-mode=paused] .panel>h1{display:none}
+.shell[data-mode=paused] #p-missions,.shell[data-mode=paused] #p-hangar,.shell[data-mode=paused] #p-build,.shell[data-mode=paused] #p-log,.shell[data-mode=paused] #p-free{border-radius:10px}
+.shell[data-mode=paused] .page>h1{display:block}.shell[data-mode=paused] #p-options>h1,.shell[data-mode=paused] #p-keys>h1{display:none}
+.page{min-width:0}
 .page[hidden]{display:none}
-.page h1{font-size:34px;line-height:1.1;font-weight:600;margin-bottom:6px;text-wrap:balance}
-.page>p{max-width:62ch;opacity:.85;margin-bottom:18px}
-.page h2{font-size:18px;font-weight:600;margin:24px 0 10px}
-#p-build{max-width:720px;background:rgba(12,17,19,.8);color-scheme:dark;accent-color:var(--amber)}@media (min-width:861px) and (min-height:700px){.sum{position:sticky;top:-26px;z-index:1;background:#0d1315;padding:8px 0;border-bottom:1px solid var(--line)}}#p-build .stats{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;margin:6px 0 12px}#p-build .stats b{font-size:21px}
-.tell p{font-size:15px;margin:3px 0;max-width:62ch}.tell .bad{color:var(--amber);font-weight:600}
-.build{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px 24px;align-items:end}.build .top{display:flex;justify-content:space-between;gap:10px}.build b{font-weight:600}
-.build select{width:100%}.build input[type=range]{width:100%;min-width:0}.build input[type=color]{width:100%;height:42px;padding:4px;background:#1b2426;border:1px solid var(--line);cursor:pointer}
-.page .alt{background:rgba(12,17,19,.85);color:var(--paper)}.page .alt:hover{background:#2a3836}
-.foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 30px;padding:12px 28px;background:rgba(8,12,13,.92);border-top:1px solid var(--line);font-size:14px}
-.foot b{font-size:17px;font-weight:600}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.tile{all:unset;box-sizing:border-box;cursor:pointer;padding:16px 18px;min-height:112px;display:grid;align-content:space-between;gap:10px;background:rgba(242,239,230,.06);border:1px solid var(--line)}
-.tile:hover,.tile[aria-pressed=true]{background:rgba(227,154,53,.16);border-color:var(--amber)}
+.panel{align-self:center;width:min(640px,100%);background:var(--card);border-radius:10px;padding:28px 30px 30px}
+.panel.wide{width:min(980px,100%)}
+#p-hangar{align-self:flex-start;width:min(760px,100%)}
+#p-build{align-self:flex-start;width:min(720px,100%)}
+.page h1{font-size:30px;line-height:1.15;font-weight:700;margin-bottom:14px;text-wrap:balance}
+.panel>p{max-width:62ch;color:var(--dim);font-size:14px;margin-bottom:14px}
+.page h2{font-size:17px;font-weight:700;margin:24px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--edge)}
+.page h3{font-size:15px;margin:16px 0 8px}
+/* start page */
+#p-home{flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-content:end;align-items:stretch;padding-top:34px}
+#p-home[hidden]{display:none}
+.card{background:var(--card);border-radius:10px;padding:18px}
+.card h2{margin:0;padding:0;border:0;font-size:20px}
+.card .sub{color:var(--dim);font-size:13px;margin-top:2px}
+.card .top{display:flex;justify-content:space-between;gap:16px}.card .top>div:last-child{text-align:right;flex:none}.card .top b{font-size:20px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.facts span{display:block;font-size:12px;color:var(--dim)}.facts b{font-size:16px}
+#homePlane{display:flex;flex-direction:column}#homePlane .spec{margin:14px 0 0;max-width:none;font-size:13.5px;gap:5px 14px}#homePlane .row{margin:auto 0 0;padding-top:16px}
+#homeNext{position:absolute;right:clamp(16px,4vw,78px);top:30px;width:330px}
+#homeNext .list{margin:12px 0 14px}
+#homeNext .go{width:100%}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;padding:14px;min-height:88px;display:grid;grid-template-columns:22px minmax(0,1fr);align-content:center;gap:3px 11px;background:var(--tile);border:1px solid var(--edge);border-radius:7px}
+.tile svg{width:22px;height:22px;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tile:hover{background:#2f3637;border-color:var(--amber)}
 .tile:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .tile:disabled{opacity:.55;cursor:default}
-.tile b{font-size:20px;font-weight:600}
-.tile span{font-size:14px;line-height:1.35;opacity:.85}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-.tabs button{all:unset;cursor:pointer;padding:7px 14px;border:1px solid var(--line)}
-.tabs button:hover{background:rgba(242,239,230,.08)}
-.tabs button[aria-selected=true]{border-color:var(--amber);background:rgba(227,154,53,.16)}
+.tile b{font-size:15px;font-weight:700}
+.tile span{grid-column:1/-1;font-size:12.5px;line-height:1.35;color:var(--dim)}
+/* joined buttons: tabs, choices, switches */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.tabs button{all:unset;cursor:pointer;padding:8px 13px;font-size:13.5px;font-weight:600;background:var(--tile);border:1px solid var(--edge);border-radius:7px}
+.tabs button:hover{background:#2f3637}
+.tabs button[aria-selected=true]{background:var(--amber);color:var(--ink);border-color:transparent}
 .tabs button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-.split{display:grid;grid-template-columns:minmax(230px,330px) minmax(0,1fr);gap:26px;align-items:start}
-.list{display:grid;border-top:1px solid var(--line)}
-.list button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
-.list button:hover{background:rgba(242,239,230,.07)}
-.list button[aria-current=true]{background:rgba(227,154,53,.18)}
+.tabs.join{gap:0;flex-wrap:nowrap;border:1px solid var(--edge);border-radius:7px;overflow:hidden}
+.tabs.join button{flex:1;text-align:center;border:0;border-radius:0;padding:11px 4px;font-size:14.5px}.tabs.join button+button{border-left:1px solid var(--edge)}
+.tabs.join button:focus-visible,.seg button:focus-visible{outline-offset:-3px;outline-color:var(--paper)}
+.seg{display:inline-flex;flex:none;border:1px solid var(--edge);border-radius:7px;overflow:hidden;background:var(--tile)}
+.seg button{all:unset;cursor:pointer;padding:7px 11px;font-size:13px;font-weight:600}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button:hover{background:#2f3637}
+.seg button[aria-pressed=true]{background:var(--amber);color:var(--ink)}
+.split{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:26px;align-items:start}
+.list{display:grid;border-top:1px solid var(--edge)}
+.list button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:12px;padding:9px 11px;font-size:14px;border-bottom:1px solid var(--edge)}
+.list button:hover{background:var(--tile)}
+.list button[aria-current=true]{background:rgba(227,154,53,.2);font-weight:700}
 .list button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
-.list i{font-style:normal;font-size:14px;opacity:.8}
-.brief h2{margin-top:0;font-size:26px}
-.brief p{margin:8px 0 14px;max-width:52ch}
+.list i{font-style:normal;font-size:12.5px;color:var(--dim)}
+.brief h2{margin-top:0;font-size:22px;border:0;padding:0}
+.brief p{margin:8px 0 14px;max-width:52ch;font-size:14px;line-height:1.5}
 .brief ol{padding-left:20px;margin-bottom:16px;display:grid;gap:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:center}
+/* one setting: name on the left, choice on the right, a line of explanation below */
+.set{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:42px;font-size:14.5px;font-weight:600}
+.set+p,.set+.note{font-size:13px;color:var(--dim);margin:-2px 0 8px;max-width:60ch}
+.set input[type=range]{width:min(250px,45%)}.set input[type=range]+span{display:none}
+#sightKm{font-size:13px;color:var(--dim);font-weight:400;margin-left:auto}
+.shell input[type=text],.shell input[type=search],.shell select{height:36px;padding:0 10px;background:var(--tile);border:1px solid var(--edge);border-radius:7px;min-width:140px;max-width:100%;font:inherit;font-size:13.5px}
+.page option,.page optgroup{background:#171b1c}
+.shell input[type=checkbox]{appearance:none;flex:none;margin:0;width:88px;height:32px;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--edge);border-radius:7px;overflow:hidden;background:var(--tile);cursor:pointer;font-size:13px;font-weight:600;text-align:center;line-height:30px}
+.shell input[type=checkbox]::before{content:"On"}.shell input[type=checkbox]::after{content:"Off";background:var(--amber);color:var(--ink)}
+.shell input[type=checkbox]:checked::before{background:var(--amber);color:var(--ink)}.shell input[type=checkbox]:checked::after{background:none;color:inherit}
+.check{display:flex;align-items:center;gap:12px;font-size:14.5px}
+#p-build .stats{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;margin:6px 0 12px}#p-build .stats b{font-size:21px}#p-build label{display:grid;gap:4px;font-size:14px}
+@media (min-width:861px) and (min-height:700px){.sum{position:sticky;top:-26px;z-index:1;background:var(--card);padding:8px 0;border-bottom:1px solid var(--edge)}}
+.tell p{font-size:15px;margin:3px 0;max-width:62ch}.tell .bad{color:var(--amber);font-weight:600}
+.build{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px 24px;align-items:end}.build .top{display:flex;justify-content:space-between;gap:10px}.build b{font-weight:600}
+.build select{width:100%}.build input[type=range]{width:100%;min-width:0}.build input[type=color]{width:100%;height:42px;padding:4px;background:var(--tile);border:1px solid var(--edge);cursor:pointer}
+.foot{display:none;flex-wrap:wrap;gap:6px 30px;padding:11px clamp(16px,4vw,78px);background:var(--card);border-top:1px solid var(--edge);font-size:13px}
+.shell[data-page=build] .foot{display:flex}
+.foot b{font-size:15px;font-weight:700}
 .go{height:46px;padding:0 24px;background:var(--amber)!important;border:0;color:var(--ink)!important;font-weight:600;cursor:pointer}
-.go:hover{background:#f0ad4e!important}.go:disabled{opacity:.5;cursor:default}
 .alt{height:42px;padding:0 16px;background:transparent;border:1px solid var(--line);cursor:pointer}
-.alt:hover{background:rgba(242,239,230,.1)}
-.row{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0;align-items:end}
-.page label{display:grid;gap:4px;font-size:14px}
-.page input[type=text],.page input[type=search],.page select{height:42px;padding:0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);min-width:160px;font:inherit}
-.page option,.page optgroup{background:#0c1113}
-.check{display:flex!important;align-items:center;gap:8px!important;min-height:42px;font-size:16px!important}
 .spec{display:grid;grid-template-columns:auto 1fr auto;gap:7px 14px;align-items:center;margin:16px 0;max-width:560px;font-size:15px}
 .spec div{height:6px;background:rgba(242,239,230,.14)}.spec div i{display:block;height:100%;background:var(--amber)}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-bottom:8px}
@@ -132,13 +186,15 @@ button,input,select{font:inherit;color:inherit}
 .find{display:block;max-width:420px;margin:0 0 6px}.find input{width:100%}.keys [hidden]{display:none}
 #songList{list-style:none;margin:0 0 18px;padding:0;max-width:680px}#songList li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#songList span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#songList .now span{color:var(--amber);font-weight:600}#songList .bad span{opacity:.6}#songList button{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}#songList button:hover{background:rgba(227,154,53,.22)}
 .keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 18px;max-width:680px}
-.keys dt{font-weight:600}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
+.keys dt{font-weight:600}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;border-radius:6px;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
 #credit{font-size:13px;opacity:.75;margin-top:18px}
 #goals{position:absolute;left:32px;top:22px;font-size:16px;display:grid;gap:3px;max-width:340px}
 #goals b{font-size:18px;font-weight:600}
 #goals .done{opacity:.6;text-decoration:line-through}#goals .later{opacity:.6}#goals .now{color:var(--amber)}
 #stats{top:auto!important;bottom:190px}
-@media (max-width:860px){.shell{grid-template:auto auto 1fr auto / minmax(0,1fr)}.nav{flex-direction:row;padding:0;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}.nav button{white-space:nowrap;padding:12px 16px;border-left:0}.nav button.main{margin:6px}.nav hr{display:none}.page{padding:18px}.split{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}.bar{flex-wrap:wrap;gap:8px 18px;padding:10px 16px}}
+@media (min-width:1181px){.shell[data-page=home]:not([data-mode=paused]) #head{min-height:346px}}
+@media (max-width:1180px){#homeNext{display:none}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){.shell .bar{flex-wrap:wrap;gap:0 18px;padding:8px 12px 0}.nav{margin:0;width:100%}.main{padding:16px 12px}#p-home,.split{grid-template-columns:minmax(0,1fr)}.panel,.shell[data-mode=paused] #head{padding-left:18px;padding-right:18px}.set{flex-wrap:wrap;padding:6px 0}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}}
 #inv em{display:block;font-style:normal;font-size:11px;opacity:.8}#inv em.best{color:var(--amber);opacity:1;font-weight:600}.swap{position:sticky;top:0;z-index:2;background:#3b2c10;border-left:4px solid var(--amber);padding:10px 14px;margin:0 0 14px}.keys .moved{border-color:var(--amber);color:var(--amber)}
 #load{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(180deg,#0d1c26 0,#1d4652 38%,#5d8580 58%,#e0a765 74%,#f0c78c 79%);transition:opacity .7s;color:var(--paper)}
 body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monospace!important}
@@ -261,69 +317,81 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <footer><button id="atlasX">Back to the flight (M)</button><button id="atlasMe">Find my plane</button><button id="atlasP" aria-label="Zoom in">+</button><button id="atlasN" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
 </section>
 
-<section class="shell" id="menu" aria-label="Main menu">
-  <header class="bar"><div class="brand">Skybound</div><span id="where"></span><span id="state" class="push" role="status">Loading</span></header>
+<section class="shell" id="menu" aria-label="Main menu" data-page="home">
+  <header class="bar"><div class="brand">Skybound</div><span id="state" role="status">Loading</span>
   <nav class="nav" aria-label="Menu">
-    <button class="main" id="bGo" disabled>Loading</button>
-    <button id="bAgain" hidden>Restart flight</button>
-    <button data-page="home">Home</button>
+    <button data-page="home" id="nHome">Home</button>
     <button data-page="free">Free flight</button>
-    <button data-page="quick">Quick start</button>
     <button data-page="missions">Missions</button>
     <button data-page="hangar">Hangar</button>
-    <button data-page="build">Plane builder</button>
-    <hr>
+    <button data-page="build">Builder</button>
     <button data-page="log">Logbook</button>
-    <button data-page="options">Options</button>
+    <button data-page="options">Settings</button>
     <button data-page="keys">Controls</button>
-    <button id="bQuit" hidden>Main menu</button>
-  </nav>
-  <div class="page" id="p-home"><p id="homeT">Your plane</p><h1 class="big" id="homeN"></h1><p id="homeP"></p><div class="row" id="homeB"></div></div>
-  <div class="page" id="p-quick" hidden><h1>Quick start</h1><p>Pick one and you are flying a moment later.</p><div class="tiles" id="quick"></div></div>
-  <div class="page" id="p-missions" hidden><h1>Missions</h1><div class="tabs" id="cats" role="tablist"></div><div class="split"><div class="list" id="mList"></div><div class="brief" id="mBrief"></div></div></div>
-  <div class="page" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
-    <div class="row">
-      <label>Start <select id="from"><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
-      <label>Region <select id="region"><option value="">Home, green land</option><option value="desert">Desert</option><option value="snow">Snow land</option><option value="ocean">Ocean and islands</option></select></label>
-      <label>Airport <select id="port"></select></label>
-      <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour a minute; in missions four times slower)</label>
-      <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
-    </div>
-    <div class="row"><label class="check"><input type="checkbox" id="roam"> Enemy fighters take off from their bases</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label><label class="check"><input type="checkbox" id="ease"> Landing help: soft touch, flaps, speed and brakes by themselves, frames show the way</label><label class="check"><input type="checkbox" id="fight"> Fighting (also a key while you fly)</label></div>
+  </nav></header>
+  <div class="main">
+  <div id="head">
+    <svg class="logo" viewBox="0 0 300 300" role="img" aria-label="Skybound"><defs><clipPath id="lgc"><rect width="300" height="300" rx="66"/></clipPath></defs><g clip-path="url(#lgc)"><path fill="#e39a35" d="M0 0h300v300H0z"/><path fill="#cf8626" d="M150-10h70L70 310H0zM290 40h40L210 310h-60z"/><path fill="#f7f4ec" transform="translate(0 -9)" d="M247 42 176 88 92 77 78 91l66 34-40 32-34-4-10 11 36 17 17 36 11-10-4-34 32-40 34 66 14-14-11-84z"/><path fill="#14201f" d="M39 212h232l-13 48H26z"/><text x="149" y="246" text-anchor="middle" font-family="JetBrains Mono,Consolas,monospace" font-size="31" font-weight="800" fill="#f7f4ec" letter-spacing="1.5">SKYBOUND</text></g></svg>
+    <h1 id="homeN"></h1><p id="homeP"></p>
+    <div id="acts"><button class="go" id="bGo" disabled>Loading</button><button class="alt" id="bAgain" hidden>Restart</button><button class="alt" id="bPlane">Change plane</button><button class="alt" id="bQuit" hidden>Main menu</button></div>
+  </div>
+  <div class="page" id="p-home"><div class="card" id="homeNext"></div><div class="card" id="homePlane"></div><div class="card"><h2>Quick start</h2><div class="tiles" id="quick"></div></div></div>
+  <div class="page panel wide" id="p-missions" hidden><h1>Missions</h1><div class="tabs" id="cats" role="tablist"></div><div class="split"><div class="list" id="mList"></div><div class="brief" id="mBrief"></div></div></div>
+  <div class="page panel" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
+    <label class="set">Start <select id="from" data-seg><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
+    <label class="set">Region <select id="region" data-seg><option value="">Green land</option><option value="desert">Desert</option><option value="snow">Snow</option><option value="ocean">Ocean</option></select></label>
+    <label class="set">Airport <select id="port"></select></label>
+    <label class="set">Time of day <select id="hour" data-seg><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label>
+    <label class="set">Flight model <select id="fmode" data-seg><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     <div class="row"><button class="go" id="bFree" disabled>Fly</button></div>
-    <h2>World</h2><p>Every seed is its own world, with its own airports and its own map.</p>
-    <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button><button class="alt" id="bWar">Rebuild all enemy bases</button></div>
+    <h2>World</h2><p id="where"></p>
+    <label class="set">World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><p>Every seed is its own world, with its own airports and map.</p>
+    <div class="row"><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button><button class="alt" id="bWar">Rebuild all enemy bases</button></div>
   </div>
-  <div class="page" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
-  <div class="page" id="p-build" hidden></div>
-  <div class="page" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
-  <div class="page" id="p-options" hidden><h1>Options</h1>
-    <h2>Graphics</h2><div class="row">
-      <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
-      <label class="check"><input type="checkbox" id="block"> Block mode: the whole world in simple blocks, much faster</label>
-      <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
-      <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
-      <label class="check"><input type="checkbox" id="miniOn"> Minimap</label>
-      <label class="check"><input type="checkbox" id="fx"> Shaders</label>
-      <label class="check"><input type="checkbox" id="mirror"> Reflections in water (High and Medium)</label>
-      <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
-    <p id="reloadNote" hidden>Quality, Render distance and Shaders reload the world and end this flight.</p>
-    <h2>Steering</h2><div class="row">
-      <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>
-      <label>Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
-      <label class="check"><input type="checkbox" id="invert"> Reverse up and down</label></div>
-    <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
-      <label>Play <select id="songs"><option value="game">The game's songs</option><option value="mine">My playlist</option><option value="both">Both</option></select></label></div>
-    <h2>My playlist</h2><p id="songNote" role="status">Add .mp3, .m4a or .mp4 files. They stay on this computer.</p>
-    <div class="row"><button class="alt" id="songAdd">Add songs</button><label class="check"><input type="checkbox" id="songLoop"> Repeat song</label><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
+  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page panel" id="p-build" hidden></div>
+  <div class="page panel wide" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
+  <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>
+    <div id="t-game"><h2>Steering</h2>
+    <label class="set">Steer with <select id="control" data-seg><option value="mouse">Mouse point</option><option value="stick">Mouse stick</option><option value="keys">Keyboard</option></select></label><p>Mouse point: the plane flies to where you point.</p>
+    <label class="set">Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
+    <label class="set">Reverse up and down <input type="checkbox" id="invert"></label>
+    <label class="set">Landing help <input type="checkbox" id="ease"></label><p>Squares show the way to the runway, and the touchdown is softer.</p>
+    <h2>Fighting</h2>
+    <label class="set">Fighting <input type="checkbox" id="fight"></label><p>Off: nobody shoots at you.</p>
+    <label class="set">Enemy fighters <input type="checkbox" id="roam"></label>
+    <label class="set">Anti-air sites <input type="checkbox" id="aa"></label>
+    <h2>On the screen</h2>
+    <label class="set">Minimap <input type="checkbox" id="miniOn"></label>
+    <label class="set">Time passes while you fly <input type="checkbox" id="flow"></label><p>An hour a minute, four times slower in missions.</p>
+    </div>
+    <div id="t-picture" hidden><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode reload the world and end this flight.</p><h2>Picture</h2>
+    <label class="set">Quality <select id="quality" data-seg><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
+    <label class="set">Pixel mode <select id="pixel" data-seg><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
+    <label class="set">Render distance <span id="sightKm"></span><input type="range" id="sight" min="0.5" max="4" step="0.1"></label>
+    <label class="set">Block mode <input type="checkbox" id="block"></label><p>The whole world in simple blocks, much faster.</p>
+    <h2>Light</h2>
+    <label class="set">Shaders <input type="checkbox" id="fx"></label>
+    <label class="set">Reflections in water <input type="checkbox" id="mirror"></label><p>On High and Medium.</p>
+    <label class="set">Sun rays <select id="rays" data-seg><option value="2">Everywhere</option><option value="1">Toward the sun</option><option value="0">Off</option></select></label>
+    </div>
+    <div id="t-sound" hidden><h2>Volume</h2>
+    <label class="set">Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <label class="set" id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
+    <h2>Music</h2>
+    <label class="set">Play <select id="songs" data-seg><option value="game">Game songs</option><option value="mine">My playlist</option><option value="both">Both</option></select></label>
+    <label class="set">Repeat song <input type="checkbox" id="songLoop"></label>
+    <h2>My playlist</h2><p class="note" id="songNote" role="status">Add .mp3, .m4a or .mp4 files. They stay on this computer.</p>
+    <div class="row"><button class="alt" id="songAdd">Add songs</button><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
     <ol id="songList"></ol>
-    <p id="credit" hidden></p>
+    <p id="credit" hidden></p></div>
   </div>
-  <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
+  <div class="page panel" id="p-keys" hidden><h1>Controls</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="false">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="true">Controls</button></div><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
     <label class="find">Search <input type="search" id="keyFind" placeholder="flaps, missile, G" autocomplete="off" spellcheck="false"></label><p id="keyNone" role="status" hidden>No control found.</p>
     <h2 id="kMouseH">Mouse</h2><dl class="keys" id="kMouse"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
     <div id="binds"></div>
     <h2 id="kPadH">Gamepad</h2><dl class="keys" id="kPad"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
+  </div>
   <footer class="foot" id="foot"></footer>
 </section>
 
@@ -95833,14 +95901,15 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       pitch = 0.2 - Math.asin(clamp(fs.y, -1, 1)) * 0.7 - look.y; dist = far * 1.04;
     }
     pitch = clamp(pitch, -1.55, 1.55);
+    const start = mode === 'menu' && page === 'home' && innerWidth > 860; if (start) dist *= 1.35;       // start page: the plane stands in the gap between the logo and the cards
     // camera sits behind: yaw 0 looks north
     t1.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
     cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y + 0.6; cam.z = S.p.z + t1.z;
     world.ground(cam.x, cam.z, gnd);
     cam.y = Math.max(cam.y, gnd.h + 1.2);
     // In the menu the plane stands right of the text.
-    const shift = mode === 'menu' || mode === 'paused' ? -far * 0.3 : 0;
-    t2.set(S.p.x - cam.x + Math.cos(yaw) * shift, S.p.y + 0.6 - cam.y, S.p.z - cam.z - Math.sin(yaw) * shift);
+    const shift = mode === 'menu' || mode === 'paused' ? -far * (start ? 0.05 : 0.3) : 0;
+    t2.set(S.p.x - cam.x + Math.cos(yaw) * shift, S.p.y + 0.6 - (start ? far * 0.27 : 0) - cam.y, S.p.z - cam.z - Math.sin(yaw) * shift);
     t1.set(0, 0, 0);
     lookM.lookAt(t1, t2, UP);
     camera.quaternion.setFromRotationMatrix(lookM);
@@ -96105,10 +96174,23 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
   const { GROUPS, ABOUT } = FS.hangar, nameOf = k => F.SPECS[k][0].name;
   let group = '', page = 'home', mission = FS.missions.LIST[0], cat = mission.cat;
+  // Settings have four parts; the keys are a page of their own with the same row of tabs
+  let tab = 'game', over = false;                            // over: the menu shows the result of a mission
+  function showTab() { for (const t of ['game', 'picture', 'sound']) $('t-' + t).hidden = t !== tab; for (const b of menu.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === (page === 'keys' ? 'keys' : tab))); }
+  for (const b of menu.querySelectorAll('[data-tab]')) b.onclick = () => { if (b.dataset.tab === 'keys') show('keys'); else { tab = b.dataset.tab; show('options'); } for (const q of menu.querySelectorAll('[data-tab]')) if (q.dataset.tab === b.dataset.tab && q.offsetParent) q.focus(); };
+  // Short choices are a row of joined buttons. The select behind stays the one that counts
+  function segs() {
+    for (const e of menu.querySelectorAll('select[data-seg]')) {
+      let r = e.nextElementSibling; if (!r) { r = make('span', undefined, 'seg'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', e.parentNode.firstChild.textContent.trim()); e.hidden = true; e.after(r); for (const o of e.options) { const b = make('button', o.textContent); b.type = 'button'; b.onclick = v => { v.preventDefault(); e.value = o.value; e.dispatchEvent(new Event('change')); segs(); }; r.append(b); } }
+      [...r.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === e.selectedIndex)));
+    }
+  }
   function show(p) {
+    if (p === 'home' && mode === 'paused') p = 'options';                       // over a flight the settings stand right under the pause buttons
     const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    if (p === 'home') drawHome(mode === 'paused'); if (p === 'quick') drawQuick(); if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    if (p === 'home') { drawHome(); drawQuick(); } if (p === 'missions') drawMissions(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    menu.dataset.page = p; menu.dataset.mode = mode === 'paused' ? 'paused' : ''; $('nHome').hidden = mode === 'paused'; $('head').hidden = mode === 'paused' ? !['options', 'keys', 'missions'].includes(p) || p === 'missions' && !over : p !== 'home'; $('bPlane').textContent = mode === 'paused' ? 'Change plane' : 'Choose a plane'; showTab(); segs();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
   function drawKeys() {
@@ -96152,14 +96234,26 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // Free flights go on at the hour where the last one ended; choosing a time of day in the menu starts again from there
   let hourFrom = null;
   function passTime(dt) { if (!cfg.flow || (hourT += dt) < 2) return; hourNow = (hourNow + hourT / (startOpts.mission ? 240 : 60)) % 24; if (!startOpts.mission) hourFrom = hourNow; hourT = 0; FS.sky.setHour(hourNow); }
-  // Start page: the plane you fly next, one big button, and the ways to another plane. Over a flight: what happened, and the way back
-  function drawHome(paused) {
-    const own = FS.builder && group === FS.builder.GROUP, k = cfg.plane, B = $('homeB'); if (!paused) { $('homeT').textContent = 'Your plane'; $('homeN').textContent = nameOf(k); $('homeP').textContent = ABOUT[k] ? words(ABOUT[k]) : own ? 'Your own design.' : ''; }
-    B.textContent = ''; const add = (t, cls, go) => { const b = make('button', t, cls); b.onclick = go; if (cls === 'go') b.disabled = !canFly(); B.append(b); };
-    if (paused) { add('Choose a plane', 'alt', () => show('hangar')); add('Quick start', 'alt', () => show('quick')); }
-    else { add('Fly', 'go', () => fly(withPlane(runwayStart()))); add('Choose a plane', 'alt', () => show('hangar')); add('Build a plane', 'alt', () => show('build')); add(dark(cfg.hour) ? 'Night: switch to day' : 'Day: switch to night', 'alt', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; hourFrom = null; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(false); }); }
+  // How a plane does, as bars: for the hangar and the start page
+  function bars(K) {
+    const push = K.jet ? (K.TAB || K.TMIL) / (K.M * 9.81) : K.TS / (K.M * 9.81), rows = [['Power for its weight', push / 1.5, push.toFixed(2)], ['Speed limit', K.Vne / 470, `${kts(K.Vne)} kt`], ['Load limit', (K.fbw ? K.GMAX : 4) / 9, `${K.fbw ? K.GMAX : 4} g`], ['Slowest speed', K.Vs0 / 80, `${kts(K.Vs0)} kt`], ['Wingspan', K.B / 80, `${K.B} m`], ['Weight', Math.cbrt(K.M) / Math.cbrt(450000), `${K.M.toLocaleString('en')} kg`]];
+    const g = make('div', undefined, 'spec'); for (const [n, v, t] of rows) { const bar = make('div'), i = make('i'); i.style.width = `${clamp(v, 0.02, 1) * 100}%`; bar.append(i); g.append(make('span', n), bar, make('span', t)); } return g;
   }
-  function drawQuick() { const q = $('quick'); q.textContent = ''; for (const [t, d, go] of QUICK) { const b = make('button', undefined, 'tile'); b.append(make('b', t), make('span', d())); b.onclick = go; b.disabled = !canFly(); q.append(b); } }
+  // Start page: the plane you fly next, what you have done so far, the next missions, and flights that start at once
+  function drawHome() {
+    const k = cfg.plane, B = $('homePlane'), N = $('homeNext'), K = F.SPECS[k][0], load = FS.arms.PLANES[k], won = FS.missions.LIST.filter(m => book.medals[m.id]).length; B.textContent = N.textContent = '';
+    const top = make('div', undefined, 'top'), l = make('div'), r = make('div'); l.append(make('h2', K.name), make('p', load ? load.role : K.liner ? 'Airliner' : 'No weapons', 'sub')); r.append(make('b', `${won} of ${FS.missions.LIST.length}`), make('p', 'medals', 'sub')); top.append(l, r); B.append(top);
+    const facts = make('div', undefined, 'facts'); for (const [n, v] of [['In the air', `${(book.seconds / 3600).toFixed(1)} h`], ['Landings', book.landings], ['Shot down', book.kills], ['Free missions', book.jobs || 0]]) { const d = make('div'); d.append(make('span', n), make('b', String(v))); facts.append(d); }
+    B.append(facts, bars(K)); const row = make('div', undefined, 'row'); B.append(row); const add = (t, go) => { const b = make('button', t, 'alt'); b.onclick = go; row.append(b); };
+    add('Build a plane', () => show('build')); add(dark(cfg.hour) ? 'Switch to day' : 'Switch to night', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; hourFrom = null; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(); });
+    const open = FS.missions.LIST.filter(m => !book.medals[m.id]), next = (open.length ? open : FS.missions.LIST).slice(0, 4), m = next[0]; N.append(make('h2', `Next: ${m.name}`), make('p', `${m.cat}, ${nameOf(m.plane)}`, 'sub'));
+    const list = make('div', undefined, 'list'); for (const q of next) { const b = make('button'); b.append(make('span', q.name), make('i', book.medals[q.id] ? book.medals[q.id].medal : '')); if (q === m) b.setAttribute('aria-current', 'true'); b.onclick = () => { mission = q; cat = q.cat; show('missions'); }; list.append(b); }
+    const b = make('button', 'Fly this mission', 'go'); b.disabled = !canFly(); b.onclick = () => flyMission(m); N.append(list, b);
+  }
+  // Small drawings for the quick starts, in their order
+  const ICONS = ['M3 20h18M4 14l15-7M13 5l6 2-2 6', 'M3 20h18M4 6l13 9M18 9l-1 6-6 1', 'M12 2v5M12 17v5M2 12h5M17 12h5M12 6a6 6 0 1 0 .01 0', 'M4 9h12l5 3-5 3H4zM8 15v4', 'M12 2v20M12 9 2 14v2l10-2 10 2v-2zM8 21l4-2 4 2', 'M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0', 'M4 4l16 16M12 5v5M7 12a5 5 0 0 0 8 4M17 12a5 5 0 0 0-2-4', 'M4 12a8 8 0 0 0 11 7zM12 13l6-7M16 4a4 4 0 0 1 4 4M8 20l-2 2h8', 'M2 18l5-6 4 4 5-8 6 10M4 5h9', 'M4 4h16v16H4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01'];
+  function drawQuick() { const q = $('quick'); q.textContent = ''; QUICK.forEach(([t, d, go], i) => { if (i === 8) return;                                 // nine fit; this one is in the library too
+      const b = make('button', undefined, 'tile'), v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[i]); v.append(p); b.append(v, make('b', t), make('span', d())); b.onclick = go; b.disabled = !canFly(); q.append(b); }); }
 
   // Missions
   function drawMissions() {
@@ -96200,8 +96294,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
     if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
     const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane])), make('p', `Take-off speed ${kts(K.VR)} knots, stalls at ${kts(K.Vs1)}`)); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));
-    const push = K.jet ? (K.TAB || K.TMIL) / (K.M * 9.81) : K.TS / (K.M * 9.81), rows = [['Power for its weight', push / 1.5, push.toFixed(2)], ['Speed limit', K.Vne / 470, `${kts(K.Vne)} kt`], ['Slowest speed', K.Vs0 / 80, `${kts(K.Vs0)} kt`], ['Load limit', (K.fbw ? K.GMAX : 4) / 9, `${K.fbw ? K.GMAX : 4} g`], ['Wingspan', K.B / 80, `${K.B} m`], ['Weight', Math.cbrt(K.M) / Math.cbrt(450000), `${K.M.toLocaleString('en')} kg`]];
-    const g = make('div', undefined, 'spec'); for (const [n, v, t] of rows) { const bar = make('div'), i = make('i'); i.style.width = `${clamp(v, 0.02, 1) * 100}%`; bar.append(i); g.append(make('span', n), bar, make('span', t)); } B.append(g);
+    B.append(bars(K));
     if (F.SPECS[cfg.plane] && cfg.plane !== 'prop') {                       // paint: seen on the plane behind the menu at once
       const row = make('div', undefined, 'tabs'); B.append(make('h3', 'Livery'), row);
       const own = FS.paints[cfg.plane] || {}; for (const id of ['own', ...Object.keys(own), ...Object.keys(FS.craft.LIVERIES).filter(k => k !== 'own')]) { const b = make('button', own[id] ? '★ ' + own[id].name : FS.craft.LIVERIES[id][0]); b.setAttribute('aria-selected', String((cfg.paint[cfg.plane] || 'own') === id)); b.onclick = () => { if (id === 'own') delete cfg.paint[cfg.plane]; else cfg.paint[cfg.plane] = id; save(); if (startOpts.type === cfg.plane) FS.craft.livery(plane, id); drawHangar(); }; row.append(b); }
@@ -96228,7 +96321,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('bClear').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Really clear everything?'; setTimeout(() => { sure = false; e.target.textContent = 'Clear the logbook'; }, 4000); return; } sure = false; e.target.textContent = 'Clear the logbook'; book.medals = {}; book.flights = book.seconds = book.km = book.landings = book.best = book.kills = book.razed = book.broken = 0; book.topG = 1; saveBook(); drawLog(); };
 
   // Options
-  $('seed').value = seedText; $('hour').value = String(cfg.hour); if ($('hour').selectedIndex < 0) $('hour').value = '16.5'; $('where').textContent = `World: ${seedText}`;
+  $('seed').value = seedText; $('hour').value = String(cfg.hour); if ($('hour').selectedIndex < 0) $('hour').value = '16.5'; $('where').textContent = `You are in ${seedText}.`;
   const far = k => { const [land, trees] = FS.terrain.reach(k); $('sightKm').textContent = `${Math.round(land / 1000)} km, trees ${(trees / 1000).toFixed(1)} km`; };
   $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); location.reload(); };
   $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
@@ -96286,15 +96379,15 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
 
   // ---------- flights, missions, pause ----------
-  function openMenu(state, title, text, go) {                 // over a flight: pause, or the result of a mission
-    menu.hidden = false; $('state').textContent = state; $('homeT').textContent = state; $('homeN').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
-    $('bAgain').hidden = $('bQuit').hidden = false; $('reloadNote').hidden = false; drawQuick(); show('home'); $('bGo').focus();
+  function openMenu(state, title, text, go, to) {                 // over a flight: pause, or the result of a mission
+    menu.hidden = false; $('state').textContent = state; $('homeN').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
+    $('bAgain').hidden = $('bQuit').hidden = false; $('reloadNote').hidden = false; over = !!to; show(to || 'options'); $('bGo').focus();
   }
   function freeze() { pausedAt = performance.now(); keys.clear(); dragging = fireGun = fireMissile = freeLook = false; if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend(); }
   function pause() {
     if (mode !== 'fly') return;
     mode = 'paused'; freeze(); const m = FS.missions.current;
-    openMenu('Paused', 'Paused', m && FS.missions.on ? `Mission: ${m.name}. ${words(m.text)}` : 'Press P or Continue to go on.', 'Continue');
+    openMenu('Paused', 'Paused', m && FS.missions.on ? `Mission: ${m.name}. ${words(m.text)}` : 'Press P or Resume to go on.', 'Resume');
   }
   // Back with Esc: the browser gives the mouse free on that very key press and refuses it for a second afterwards. Taking it at once would pause
   // the flight again, so it stays free until the next click; steering works meanwhile
@@ -96317,10 +96410,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     done(m, time) { book.jobs = (book.jobs || 0) + 1; saveBook(); if (FS.combat.armed) FS.combat.restock(); else plane.rig.repair(); cur.dmg = prev.dmg = S.dmg = plane.rig.state; FS.sound.beep(1568, 0.35); note(`Mission done: ${m.name}`, `${clockText(time)}. Plane repaired${FS.combat.armed ? ', weapons full' : ''}. ${book.jobs} done so far`, 6); } });
   function missionOver() {                                    // a few seconds after the last step
     doneAt = 0; if (mode !== 'fly') return; mode = 'paused'; freeze(); const L = FS.missions.LIST, n = L[(L.indexOf(result.m) + 1) % L.length]; mission = n; cat = n.cat;
-    openMenu('Mission complete', `${result.medal} medal`, `${result.m.name}: ${result.why}. Next in the library: ${n.name}.`, 'Keep flying');
+    openMenu('Mission complete', `${result.medal} medal`, `${result.m.name}: ${result.why}. Next in the library: ${n.name}.`, 'Keep flying', 'missions');
   }
   $('bGo').onclick = () => { if (mode === 'paused') resume(); else fly(withPlane(runwayStart())); };
-  $('bAgain').onclick = () => again();
+  $('bAgain').onclick = () => again(); $('bPlane').onclick = () => show('hangar');
   function again() { const m = startOpts.mission; if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
   $('bQuit').onclick = () => {
     FS.missions.end(); started = false; mode = 'menu'; $('hud').hidden = $('mini').hidden = $('ov').hidden = true; FS.sky.setHour(cfg.hour); resetFlight(withPlane(runwayStart()));
