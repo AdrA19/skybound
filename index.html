@@ -90675,6 +90675,16 @@ void main() {
 
   // A plane from a real model. Its parts come sorted: body, glass, cabin, moving surfaces, legs, wheels
   const real = {};
+  // Places on the upper skin of the right wing, from the body to near the tip: [x, y, z, chord there]. Real models are measured, others follow their table
+  function wingTops(d) {
+    if (d.tops) return d.tops; const out = d.tops = [], W = d.wing; if (!W || !Array.isArray(W.a)) return out;
+    const tip = d.model ? d.model.tip[0] : W.b[0], from = Math.max(tip * 0.2, W.a[0]);
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8 * 0.9, x = from + (tip - from) * u, t = (x - W.a[0]) / Math.max(0.1, W.b[0] - W.a[0]), c = d.chord ? d.chord(x) : null, z0 = c ? c[0] : mix(W.a[2], W.b[2], t), len = c ? c[1] - c[0] : mix(W.a[3], W.b[3], t);
+      for (const f of [0.25, 0.42, 0.6]) { const z = z0 + len * f, y = c ? d.high(x, z) : -9; out.push([x, y > -8 ? y : mix(W.a[1], W.b[1], t) + 0.12, z, len]); }
+    }
+    return out;
+  }
   // Second seat, metres behind and above the first
   const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
@@ -91144,6 +91154,8 @@ void main() {
     P.unlit = !!FS.unlit;
     P.cold = S.eng > 0.12 && !S.crashed ? 0 : 1;
     if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
+    // After a hit the hull has a dark inside, to be seen through the holes. From the seat it would close round the pilot; there only wings and flaps keep it
+    for (const m of P.group.children) for (const q of m.children) if (q.userData.hollow) q.visible = !cockpit || P.moving.some(o => o.m === m);
     if (P.back) P.back.visible = !!cockpit;
     if (P.real) for (const m of P.hide) m.visible = !cockpit && !(P.empty && m === P.lid);
     if (P.crew) { const k = 1 - Math.exp(-dt * 5), hy = clamp(-S.a * 0.5 - S.r * 0.4, -0.8, 0.8), hp = clamp(S.e * 0.35 + (S.g - 1) * -0.02, -0.4, 0.4); for (const m of P.crew) { m.visible = !cockpit && !P.empty; if (m.userData.head) { m.rotation.y += (hy - m.rotation.y) * k; m.rotation.x += (hp - m.rotation.x) * k; } } }
@@ -91159,7 +91171,7 @@ void main() {
     P.group.removeFromParent(); P.group.traverse(o => { if (o.isMesh && !keep.has(o.geometry)) o.geometry.dispose(); });
   }
 
-  FS.craft = { D, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  FS.craft = { D, wingTops, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();
 
 // ===== hangar.js =====
@@ -92013,7 +92025,7 @@ void main() {
       p.g = new THREE.BufferGeometry(); for (const n in p.s.attrs) p.g.setAttribute(n, p.s.attrs[n]);
       p.live = p.s.tris.slice(); p.g.setIndex(new THREE.BufferAttribute(p.live, 1)); p.g.boundingSphere = p.whole.boundingSphere ? p.whole.boundingSphere.clone() : null; p.mesh.geometry = p.g;
       if (!inside) inside = FS.sky.patchLit(new THREE.MeshLambertMaterial({ color: 0x1c1815, side: THREE.BackSide }), { key: 'inside' });
-      if (!p.mesh.material.transparent) { p.dark = new THREE.Mesh(p.g, inside); p.mesh.add(p.dark); }
+      if (!p.mesh.material.transparent) { p.dark = new THREE.Mesh(p.g, inside); p.dark.userData.hollow = true; p.mesh.add(p.dark); }
       return p;
     }
     function scorch(p, r) {                                 // soot around a hole
@@ -93117,7 +93129,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     warm() { const n = FS.hangar.FOES[warmed]; if (!n) return false; const b = makeBody(n, true); const e = enemies[0] || (enemies[0] = blankFoe()); e.bodies[n + '!'] = b; warmed++; return true; },
     heal() { if (me.rig) me.rig.repair(); fill(); for (const m of ms) if (m.target === me) m.on = false; },
     // White vapour off the wing tips in hard turns, smoke from the tyres at touchdown
-    effects(dt, S, landed, wing) {
+    // tops: places on the upper side of the right wing, [x, y, z, chord] (craft.js)
+    effects(dt, S, landed, tops) {
       if (dt > 0 && S.spec.jet !== false && !S.onGround) {
         const B = S.spec.B, m = S.mach || 0; qt.set(S.q.x, S.q.y, S.q.z, S.q.w);
         if (S.p.y > 7500 && S.eng > 0.3 && S.spec.jet && (trailT -= S.tas * dt) <= 0) { trailT = Math.max(14, S.tas * 0.05) / RICH; for (const x of [-0.12, 0.12]) { a4.set(x * B, 0, B * 0.6).applyQuaternion(qt); puff(S.p.x + a4.x, S.p.y + a4.y, S.p.z + a4.z, 0, 0, 0, 15, 2.2, 15, 0.95, 0.96, 0.98, 0.5 * clamp((S.p.y - 7500) / 1200, 0, 1)); } }       // contrails up high
@@ -93130,11 +93143,13 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       // Hard turn: the air over the wings gets so thin that its water turns to mist, a white cloud that rides on the wing and tears off behind it
       const mist = clamp((S.g - 3.8) / 3.2, 0, 1) * clamp((S.ias - 80) / 60, 0, 1);
       if (mist > 0.02 && dt > 0 && !S.onGround) {
-        const h = S.spec.HULL[2], w = Math.abs(h.x), own = wing && Array.isArray(wing.a) && Array.isArray(wing.b), A = own ? wing.a : [w * 0.2, h.y, h.z - w * 0.75, w * 0.8], Z = own ? wing.b : [w, h.y, h.z - w * 0.3, w * 0.3], many = Math.min(9, 260 * dt * RICH * (0.4 + 0.6 * mist)), n = Math.floor(many) + (Math.random() < many % 1 ? 1 : 0);
+        // It grows on the upper skin and rides up with the plane: at 8 g a puff that only flew straight on would fall through the wing in a moment
+        const h = S.spec.HULL[2], w = Math.abs(h.x), L = tops && tops.length ? tops : [0.25, 0.45, 0.65, 0.85].map(u => [w * u, h.y + 0.05, h.z - w * (0.55 - 0.35 * u), w * (0.8 - 0.5 * u)]), many = Math.min(9, 260 * dt * RICH * (0.4 + 0.6 * mist)), n = Math.floor(many) + (Math.random() < many % 1 ? 1 : 0);
+        b2.set(0, 1, 0).applyQuaternion(qt);
         for (const side of [-1, 1]) for (let k = 0; k < n; k++) {
-          const u = Math.pow(Math.random(), 1.3) * 0.92, c = A[3] + (Z[3] - A[3]) * u, s = c * rnd(0.16, 0.26), b = Math.random() * dt;
-          a4.set(side * (A[0] + (Z[0] - A[0]) * u), A[1] + (Z[1] - A[1]) * u + s * 0.45 + 0.15, A[2] + (Z[2] - A[2]) * u + c * rnd(0.2, 0.7)).applyQuaternion(qt);
-          puff(S.p.x + a4.x - S.v.x * b * 0.1, S.p.y + a4.y - S.v.y * b * 0.1, S.p.z + a4.z - S.v.z * b * 0.1, S.v.x * 0.94, S.v.y * 0.94, S.v.z * 0.94, rnd(0.08, 0.2), s, s * 3, 0.93, 0.95, 0.98, 0.34 * mist);
+          const q = L[Math.floor(Math.pow(Math.random(), 1.2) * L.length)], s = Math.min(1.5, q[3] * rnd(0.14, 0.22)), life = rnd(0.07, 0.15), up = S.g * 9.81 * life * 0.5 + 1.5, vx = S.v.x * 0.97 + b2.x * up, vy = S.v.y * 0.97 + b2.y * up, vz = S.v.z * 0.97 + b2.z * up;      // drawn after one more step of dt
+          a4.set(side * (q[0] + rnd(-0.3, 0.3)), q[1] + s * 0.4 + 0.08, q[2] + q[3] * rnd(-0.12, 0.12)).applyQuaternion(qt);
+          puff(S.p.x + a4.x - vx * dt, S.p.y + a4.y - vy * dt, S.p.z + a4.z - vz * dt, vx, vy, vz, life, s, s * 2.5, 0.93, 0.95, 0.98, 0.34 * mist);
         }
       }
       if (S.cob > 0 && S.alpha > 0.45 && S.tas > 45 && dt > 0) for (let k = 0; k < 3; k++) { const x = rnd(-0.4, 0.4) * S.spec.B; a4.set(x, 0.6, rnd(-2, 3)).applyQuaternion(qt); puff(S.p.x + a4.x, S.p.y + a4.y, S.p.z + a4.z, S.v.x * 0.55, S.v.y * 0.55, S.v.z * 0.55, 0.28, 1.6, 4, 0.93, 0.95, 0.98, 0.4); }        // cloud over the wings
@@ -95364,7 +95379,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (doneAt && clock > doneAt) missionOver();
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
       if (FS.combat.razed > razedWas) book.razed += FS.combat.razed - razedWas; razedWas = FS.combat.razed; if (FS.ground.broken > brokenWas) book.broken += FS.ground.broken - brokenWas; brokenWas = FS.ground.broken;
-      FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15, plane.d && plane.d.wing);
+      FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15, plane.d && FS.craft.wingTops(plane.d));
       upFor = cur.onGround ? 0 : upFor + dt; wasDown = cur.onGround;
       plane.rig.throttle = input.thr; plane.rig.trail(dt, FS.combat.puff, cur.v); for (const e of FS.combat.enemies) if (e.alive && e.body) e.body.rig.trail(dt, FS.combat.puff, e.v);
       while (plane.rig.news.length) { const n = plane.rig.news.shift(); note(n[0], n[1], n[2] ? 5 : 3.5); FS.sound.beep(n[2] ? 700 : 520, n[2] ? 0.5 : 0.2); }
