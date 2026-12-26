@@ -84751,12 +84751,13 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
     if (FS.sound && FS.sound.thunder) FS.sound.thunder(l);
   }
   function updateStorms(dt, cam, S) {
-    if (!rain) return; const D = U.uDrift.value, F = [0, 0]; let under = 0, light = 0;
+    if (!rain) return; const D = U.uDrift.value, F = [0, 0]; let under = 0, light = 0, cover = 0;
     for (const c of storms) {
       let x = c.x + D.x - cam.x, z = c.z + D.y - cam.z; x -= Math.round(x / TILE) * TILE; z -= Math.round(z / TILE) * TILE; const d = Math.hypot(x, z);
       if (dt > 0 && (c.wait -= dt) <= 0) { c.wait = 2.5 + Math.random() * 9; c.on = 0.7; if (Math.random() < 0.6 && d < 14000 && !FS.sky.indoor) strike(c, cam.x + x, cam.z + z, cam); else if (d < 9000 && FS.sound && FS.sound.thunder) FS.sound.thunder(d + 2500); }
-      c.on = Math.max(0, c.on - dt); const k = c.on > 0 ? c.on / 0.7 * (0.55 + 0.45 * Math.sin(c.on * 47)) : 0; F[c.no] = k; light = Math.max(light, k * Math.max(0, 1 - d / 9000)); under = Math.max(under, Math.min(1, Math.max(0, (c.R * 1.05 - d) / 450)));
+      c.on = Math.max(0, c.on - dt); const k = c.on > 0 ? c.on / 0.7 * (0.55 + 0.45 * Math.sin(c.on * 47)) : 0; F[c.no] = k; light = Math.max(light, k * Math.max(0, 1 - d / 9000)); under = Math.max(under, Math.min(1, Math.max(0, (c.R * 1.05 - d) / 450))); cover = Math.max(cover, Math.min(1, Math.max(0, (c.R * 1.9 - d) / 1500)));
     }
+    const close = FS.sky.indoor ? 0 : cover * Math.max(0, Math.min(1, (CLOUD_Y + 500 - cam.y) / 500)); gloom += (close - gloom) * Math.min(1, dt * 0.9); if (FS.sky.indoor) gloom = 0; shut(gloom);
     U.uFlash.value.set(F[0], F[1]); hemi.intensity = 1 + 2.2 * light * (0.35 + 0.65 * (sky.night || 0));
     if (bolt.userData.left > 0) { bolt.userData.left -= dt; bolt.visible = bolt.userData.left > 0 && Math.sin(bolt.userData.left * 60) > -0.6; } else bolt.visible = false;
     const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : under; wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
@@ -84934,8 +84935,17 @@ void main() {
     const b = 0.09 * Math.max(0, U.uSunDir.value.y);
     hemi.groundColor.setRGB(amb.x * 0.2 + row[10] * b, amb.y * 0.22 + row[11] * b, amb.z * 0.15 + row[12] * b * 0.6);
     stars.visible = row[15] > 0.05;
-    sky.elevation = el;
+    sky.elevation = el; for (const n of DIM) BASE[n].copy(U[n].value); BASE.dir.copy(dirLight.color); BASE.hemi.copy(hemi.color); shut(gloom);
   }
+  // Under a thunderstorm the sky closes: no sun, no rays, grey instead of blue. g: 0 open .. 1 shut; always worked out from the light of the hour
+  const DIM = ['uSunCol', 'uDisc', 'uGlow', 'uZenith', 'uHorizon', 'uAmb', 'uCloudFog'], BASE = { dir: new THREE.Color(), hemi: new THREE.Color() }; for (const n of DIM) BASE[n] = new THREE.Vector3(); let gloom = 0;
+  function shut(g) {
+    const grey = (n, k, tone) => { const b = BASE[n], l = (b.x * 0.3 + b.y * 0.55 + b.z * 0.15) * tone; U[n].value.set(b.x + (l * 0.92 - b.x) * k, b.y + (l * 0.98 - b.y) * k, b.z + (l * 1.08 - b.z) * k); };
+    U.uSunCol.value.copy(BASE.uSunCol).multiplyScalar(1 - 0.95 * g); U.uDisc.value.copy(BASE.uDisc).multiplyScalar(1 - g); U.uGlow.value.copy(BASE.uGlow).multiplyScalar(1 - 0.92 * g);
+    grey('uZenith', g, 0.5); grey('uHorizon', g, 0.52); grey('uAmb', g, 0.62); grey('uCloudFog', g, 0.55); if (!dirLight) return;
+    dirLight.color.copy(BASE.dir).multiplyScalar(1 - 0.95 * g); const l = (BASE.hemi.r + BASE.hemi.g + BASE.hemi.b) / 3 * 0.62; hemi.color.copy(BASE.hemi).lerp(tint.setRGB(l * 0.95, l, l * 1.06), g);
+  }
+  const tint = new THREE.Color();
 
   let target = 16.5, first = true;
   function setHour(h) {
@@ -85262,7 +85272,7 @@ void main() {
       p.shaft.uniforms.uSunUv.value.set(x, y);
       p.shaft.uniforms.uAspect.value = p.w / p.h;
       const off = kind > 1 ? Math.min(1, out / 0.5) : 0; p.shaft.uniforms.uOut.value = off;
-      ray = (kind > 1 ? (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) : Math.max(0, 1 - out / 0.55)) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value);
+      ray = (kind > 1 ? (1 - 0.25 * off) * Math.min(1, (0.93 - tv.z) / 0.4) : Math.max(0, 1 - out / 0.55)) * Math.max(0, Math.min(1, (sky.elevation + 1) / 4)) * (1 - U.uInCloud.value) * (1 - gloom);
     }
     p.last.uniforms.uShade.value = 0.62 * ray; p.last.uniforms.uRayCol.value.copy(U.uSunCol.value).multiplyScalar(ray * (0.24 + 0.22 * Math.max(0, Math.min(1, (28 - sky.elevation) / 24))));          // strongest while the sun is low
 
