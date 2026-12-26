@@ -950,7 +950,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     warm() { const n = FS.hangar.FOES[warmed]; if (!n) return false; const b = makeBody(n, true); const e = enemies[0] || (enemies[0] = blankFoe()); e.bodies[n + '!'] = b; warmed++; return true; },
     heal() { if (me.rig) me.rig.repair(); fill(); for (const m of ms) if (m.target === me) m.on = false; },
     // White vapour off the wing tips in hard turns, smoke from the tyres at touchdown
-    effects(dt, S, landed, wing) {
+    // tops: places on the upper side of the right wing, [x, y, z, chord] (craft.js)
+    effects(dt, S, landed, tops) {
       if (dt > 0 && S.spec.jet !== false && !S.onGround) {
         const B = S.spec.B, m = S.mach || 0; qt.set(S.q.x, S.q.y, S.q.z, S.q.w);
         if (S.p.y > 7500 && S.eng > 0.3 && S.spec.jet && (trailT -= S.tas * dt) <= 0) { trailT = Math.max(14, S.tas * 0.05) / RICH; for (const x of [-0.12, 0.12]) { a4.set(x * B, 0, B * 0.6).applyQuaternion(qt); puff(S.p.x + a4.x, S.p.y + a4.y, S.p.z + a4.z, 0, 0, 0, 15, 2.2, 15, 0.95, 0.96, 0.98, 0.5 * clamp((S.p.y - 7500) / 1200, 0, 1)); } }       // contrails up high
@@ -963,11 +964,13 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       // Hard turn: the air over the wings gets so thin that its water turns to mist, a white cloud that rides on the wing and tears off behind it
       const mist = clamp((S.g - 3.8) / 3.2, 0, 1) * clamp((S.ias - 80) / 60, 0, 1);
       if (mist > 0.02 && dt > 0 && !S.onGround) {
-        const h = S.spec.HULL[2], w = Math.abs(h.x), own = wing && Array.isArray(wing.a) && Array.isArray(wing.b), A = own ? wing.a : [w * 0.2, h.y, h.z - w * 0.75, w * 0.8], Z = own ? wing.b : [w, h.y, h.z - w * 0.3, w * 0.3], many = Math.min(9, 260 * dt * RICH * (0.4 + 0.6 * mist)), n = Math.floor(many) + (Math.random() < many % 1 ? 1 : 0);
+        // It grows on the upper skin and rides up with the plane: at 8 g a puff that only flew straight on would fall through the wing in a moment
+        const h = S.spec.HULL[2], w = Math.abs(h.x), L = tops && tops.length ? tops : [0.25, 0.45, 0.65, 0.85].map(u => [w * u, h.y + 0.05, h.z - w * (0.55 - 0.35 * u), w * (0.8 - 0.5 * u)]), many = Math.min(9, 260 * dt * RICH * (0.4 + 0.6 * mist)), n = Math.floor(many) + (Math.random() < many % 1 ? 1 : 0);
+        b2.set(0, 1, 0).applyQuaternion(qt);
         for (const side of [-1, 1]) for (let k = 0; k < n; k++) {
-          const u = Math.pow(Math.random(), 1.3) * 0.92, c = A[3] + (Z[3] - A[3]) * u, s = c * rnd(0.16, 0.26), b = Math.random() * dt;
-          a4.set(side * (A[0] + (Z[0] - A[0]) * u), A[1] + (Z[1] - A[1]) * u + s * 0.45 + 0.15, A[2] + (Z[2] - A[2]) * u + c * rnd(0.2, 0.7)).applyQuaternion(qt);
-          puff(S.p.x + a4.x - S.v.x * b * 0.1, S.p.y + a4.y - S.v.y * b * 0.1, S.p.z + a4.z - S.v.z * b * 0.1, S.v.x * 0.94, S.v.y * 0.94, S.v.z * 0.94, rnd(0.08, 0.2), s, s * 3, 0.93, 0.95, 0.98, 0.34 * mist);
+          const q = L[Math.floor(Math.pow(Math.random(), 1.2) * L.length)], s = Math.min(1.5, q[3] * rnd(0.14, 0.22)), life = rnd(0.07, 0.15), up = S.g * 9.81 * life * 0.5 + 1.5, vx = S.v.x * 0.97 + b2.x * up, vy = S.v.y * 0.97 + b2.y * up, vz = S.v.z * 0.97 + b2.z * up;      // drawn after one more step of dt
+          a4.set(side * (q[0] + rnd(-0.3, 0.3)), q[1] + s * 0.4 + 0.08, q[2] + q[3] * rnd(-0.12, 0.12)).applyQuaternion(qt);
+          puff(S.p.x + a4.x - vx * dt, S.p.y + a4.y - vy * dt, S.p.z + a4.z - vz * dt, vx, vy, vz, life, s, s * 2.5, 0.93, 0.95, 0.98, 0.34 * mist);
         }
       }
       if (S.cob > 0 && S.alpha > 0.45 && S.tas > 45 && dt > 0) for (let k = 0; k < 3; k++) { const x = rnd(-0.4, 0.4) * S.spec.B; a4.set(x, 0.6, rnd(-2, 3)).applyQuaternion(qt); puff(S.p.x + a4.x, S.p.y + a4.y, S.p.z + a4.z, S.v.x * 0.55, S.v.y * 0.55, S.v.z * 0.55, 0.28, 1.6, 4, 0.93, 0.95, 0.98, 0.4); }        // cloud over the wings

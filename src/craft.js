@@ -676,6 +676,16 @@ void main() {
 
   // A plane from a real model. Its parts come sorted: body, glass, cabin, moving surfaces, legs, wheels
   const real = {};
+  // Places on the upper skin of the right wing, from the body to near the tip: [x, y, z, chord there]. Real models are measured, others follow their table
+  function wingTops(d) {
+    if (d.tops) return d.tops; const out = d.tops = [], W = d.wing; if (!W || !Array.isArray(W.a)) return out;
+    const tip = d.model ? d.model.tip[0] : W.b[0], from = Math.max(tip * 0.2, W.a[0]);
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8 * 0.9, x = from + (tip - from) * u, t = (x - W.a[0]) / Math.max(0.1, W.b[0] - W.a[0]), c = d.chord ? d.chord(x) : null, z0 = c ? c[0] : mix(W.a[2], W.b[2], t), len = c ? c[1] - c[0] : mix(W.a[3], W.b[3], t);
+      for (const f of [0.25, 0.42, 0.6]) { const z = z0 + len * f, y = c ? d.high(x, z) : -9; out.push([x, y > -8 ? y : mix(W.a[1], W.b[1], t) + 0.12, z, len]); }
+    }
+    return out;
+  }
   // Second seat, metres behind and above the first
   const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
@@ -1145,6 +1155,8 @@ void main() {
     P.unlit = !!FS.unlit;
     P.cold = S.eng > 0.12 && !S.crashed ? 0 : 1;
     if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
+    // After a hit the hull has a dark inside, to be seen through the holes. From the seat it would close round the pilot; there only wings and flaps keep it
+    for (const m of P.group.children) for (const q of m.children) if (q.userData.hollow) q.visible = !cockpit || P.moving.some(o => o.m === m);
     if (P.back) P.back.visible = !!cockpit;
     if (P.real) for (const m of P.hide) m.visible = !cockpit && !(P.empty && m === P.lid);
     if (P.crew) { const k = 1 - Math.exp(-dt * 5), hy = clamp(-S.a * 0.5 - S.r * 0.4, -0.8, 0.8), hp = clamp(S.e * 0.35 + (S.g - 1) * -0.02, -0.4, 0.4); for (const m of P.crew) { m.visible = !cockpit && !P.empty; if (m.userData.head) { m.rotation.y += (hy - m.rotation.y) * k; m.rotation.x += (hp - m.rotation.x) * k; } } }
@@ -1160,5 +1172,5 @@ void main() {
     P.group.removeFromParent(); P.group.traverse(o => { if (o.isMesh && !keep.has(o.geometry)) o.geometry.dispose(); });
   }
 
-  FS.craft = { D, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  FS.craft = { D, wingTops, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();

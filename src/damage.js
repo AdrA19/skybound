@@ -239,7 +239,7 @@
       p.g = new THREE.BufferGeometry(); for (const n in p.s.attrs) p.g.setAttribute(n, p.s.attrs[n]);
       p.live = p.s.tris.slice(); p.g.setIndex(new THREE.BufferAttribute(p.live, 1)); p.g.boundingSphere = p.whole.boundingSphere ? p.whole.boundingSphere.clone() : null; p.mesh.geometry = p.g;
       if (!inside) inside = FS.sky.patchLit(new THREE.MeshLambertMaterial({ color: 0x1c1815, side: THREE.BackSide }), { key: 'inside' });
-      if (!p.mesh.material.transparent) { p.dark = new THREE.Mesh(p.g, inside); p.mesh.add(p.dark); }
+      if (!p.mesh.material.transparent) { p.dark = new THREE.Mesh(p.g, inside); p.dark.userData.hollow = true; p.mesh.add(p.dark); }
       return p;
     }
     function scorch(p, r) {                                 // soot around a hole
