@@ -682,10 +682,10 @@ void main() {
   // Places on the upper skin of the right wing, from the body to near the tip: [x, y, z, chord there]. Real models are measured, others follow their table
   function wingTops(d) {
     if (d.tops) return d.tops; const out = d.tops = [], W = d.wing; if (!W || !Array.isArray(W.a)) return out;
-    const tip = d.model ? d.model.tip[0] : W.b[0], from = Math.max(tip * 0.2, W.a[0]);
+    const tip = d.model ? d.model.tip[0] : W.b[0], from = Math.max(tip * 0.42, W.a[0]);
     for (let i = 0; i < 9; i++) {
       const u = i / 8 * 0.9, x = from + (tip - from) * u, t = (x - W.a[0]) / Math.max(0.1, W.b[0] - W.a[0]), c = d.chord ? d.chord(x) : null, z0 = c ? c[0] : mix(W.a[2], W.b[2], t), len = c ? c[1] - c[0] : mix(W.a[3], W.b[3], t);
-      for (const f of [0.25, 0.42, 0.6]) { const z = z0 + len * f, y = c ? d.high(x, z) : -9; out.push([x, y > -8 ? y : mix(W.a[1], W.b[1], t) + 0.12, z, len]); }
+      for (const f of [0.18, 0.36, 0.54]) { const z = z0 + len * f, y = c ? d.high(x, z) : -9; out.push([x, y > -8 ? y : mix(W.a[1], W.b[1], t) + 0.12, z, len]); }
     }
     return out;
   }

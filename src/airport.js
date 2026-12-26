@@ -222,20 +222,25 @@ vec4 fsPavement() {
     }
     const by = kind => lay.rects.filter(r => r.kind === kind), s = a.side, over = 1.5;
     // Neighbours only touch, so each piece reaches a little under the one drawn after it.
-    for (const r of by('apron')) piece(KIND.apron, r.u0, r.v0 - (s > 0 ? over : 0), r.u1, r.v1 + (s > 0 ? 0 : over), 'u');
+    for (const r of by('apron')) { const e = r.f || s; piece(KIND.apron, r.u0, r.v0 - (e > 0 ? over : 0), r.u1, r.v1 + (e > 0 ? 0 : over), 'u'); }
     const taxi = by('taxi'), stub = r => r.u1 - r.u0 < r.v1 - r.v0;
     for (const r of taxi) if (!stub(r)) piece(KIND.taxi, r.u0, r.v0, r.u1, r.v1, 'u');
     for (const r of taxi) if (stub(r)) piece(KIND.stub, r.u0, r.v0 - over, r.u1, r.v1 + over, 'v', true);
     for (const r of by('runway')) piece(a.paved ? KIND.runway : KIND.grass, r.u0, r.v0, r.u1, r.v1, 'u');
     // Yellow lines that join a stub to the taxiway behind it, and lead to the stands.
     const line = (u0, v0, u1, v1) => piece(KIND.line, u0, v0, u1, v1, u1 - u0 > v1 - v0 ? 'u' : 'v', true);
-    for (const r of taxi) if (stub(r)) {
-      const um = (r.u0 + r.u1) / 2, far = s > 0 ? r.v1 : r.v0, len = a.cls === 1 ? 14 : (r.u1 - r.u0) / 2;
+    for (const r of taxi) if (stub(r) && !r.dead) {
+      const s = r.f || a.side, um = (r.u0 + r.u1) / 2, far = s > 0 ? r.v1 : r.v0, len = a.cls === 1 ? 14 : (r.u1 - r.u0) / 2;
       line(um - 0.3, Math.min(far, far + s * len), um + 0.3, Math.max(far, far + s * len));
     }
     if (a.paved) for (const t of lay.stands) {
       line(t.u - 0.3, Math.min(t.v + s * 4, t.v - s * 18), t.u + 0.3, Math.max(t.v + s * 4, t.v - s * 18));
       line(t.u - 1.5, t.v + s * 4 - 0.3, t.u + 1.5, t.v + s * 4 + 0.3);
+    }
+    // Parking places of a squadron: a line to roll in on, a bar for the nose wheel, and a line on both sides
+    for (const t of lay.marks || []) {
+      const f = t.f, V = (p, q) => [Math.min(t.v + f * p, t.v + f * q), Math.max(t.v + f * p, t.v + f * q)], [a0, a1] = V(-12, 12), [b0, b1] = V(-10.5, 10.5), n = t.v - f * 5;
+      line(t.u - 0.15, a0, t.u + 0.15, a1); line(t.u - 1.4, n - 0.15, t.u + 1.4, n + 0.15); for (const e of [-13.5, 13.5]) line(t.u + e - 0.12, b0, t.u + e + 0.12, b1);
     }
     const g = new THREE.BufferGeometry(), N = new Float32Array(P.length);
     for (let i = 1; i < N.length; i += 3) N[i] = 1;
@@ -372,7 +377,7 @@ vec4 fsPavement() {
   }
 
   // ---------- grass around the camera: the best cue for height just before touchdown ----------
-  const GRASS_R = 150, RECTS = 8;
+  const GRASS_R = 150, RECTS = 36;
   let grass = null;
   function makeGrass() {
     const g = new FS.surfaces.Mesher(), up = [0, 1, 0], low = FS.surfaces.lin('#4E5A32'), top = FS.surfaces.lin('#8A8F5A');

@@ -139,9 +139,17 @@ function core() {
         var i = n(28, x, z, 1 / 6800) + 0.35 * n(29, x, z, 1 / 1900), up = ss(0.24, 0.62, i);
         t = -75 + 100 * ss(0.12, 0.34, i) + up * (30 + 0.45 * Math.max(0, h) + 150 * Math.max(0, n(30, x, z, 1 / 2400)));
       } else {                                           // snow land: high, sharp ranges with flat valleys between them
-        var ridge = 1 - Math.abs(n(28, x, z, 1 / 5200) + 0.3 * n(29, x, z, 1 / 1500)), where = ss(0.02, 0.4, n(30, x, z, 1 / 8000)); t = h + 10 + where * (1500 * ridge * ridge * ridge + 160 * n(31, x, z, 1 / 600) * ridge);
+        var ridge = 1 - Math.abs(n(28, x, z, 1 / 5200) + 0.3 * n(29, x, z, 1 / 1500)), where = ss(0.02, 0.4, n(30, x, z, 1 / 8000)); t = h + 10 + where * (1500 * ridge * ridge * ridge + 60 * n(31, x, z, 1 / 600) * ridge); t += crag(x, z, t - h);
       }
       return h + (t - h) * w;
+    }
+    // Arms, gullies and rock ribs on everything that rises more than a hill (up: metres above the land around). Ridged noise on a bent map: sharp crests
+    // that branch and get smaller, weak in the hollows, as running water leaves them
+    function crag(x, z, up) {
+      var k = ss(50, 480, up); if (k <= 0) return 0;
+      var bx = x + 190 * n(32, x, z, 1 / 1300), bz = z + 190 * n(33, x, z, 1 / 1300), r = 0, w = 1, amp = 0.5, f = 1 / 1700;
+      for (var o = 0; o < 5; o++) { var s = 1 - Math.abs(n(34 + o, o & 1 ? bx * 0.8 - bz * 0.6 : bx, o & 1 ? bx * 0.6 + bz * 0.8 : bz, f)) * 1.6; s = s > 0 ? s * s * w : 0; r += s * amp; w = Math.min(1, 0.25 + s * 1.3); amp *= 0.56; f *= 2.2; }
+      return k * 440 * (r - 0.5);
     }
     function green(x, z) {
       var xr = x * 0.8 - z * 0.6, zr = x * 0.6 + z * 0.8;
@@ -166,7 +174,7 @@ function core() {
           amp *= 0.51;
           f *= 2.13;
         }
-        h += m * (40 + 1900 * Math.max(0, r - 0.12));
+        var add = m * (40 + 1900 * Math.max(0, r - 0.12)); h += add + crag(x, z, add);
       }
       return h;
     }
@@ -353,9 +361,10 @@ function core() {
       var rw = regionW(x, z), rk = rw > 0 ? regionCell(Math.round(x / RS), Math.round(z / RS)).n : 0, grow = temp;        // grow: the warmth that trees feel
       if (rk === 1) { moist += (0.02 - moist) * rw; temp += (0.96 - temp) * rw; grow = temp; }
       var forest = 0;
-      if (h > 1.5 && slope < 1.1 && temp > 0.16 && pad < 1) {
-        var f = n(20, x, z, 1 / 1500) + 0.45 * n(21, x, z, 1 / 380) + (moist - 0.5) * 1.1 + 0.25 * ss(0.12, 0.3, slope);
-        forest = ss(0.12, 0.42, f) * (1 - ss(0.7, 1.1, slope)) * ss(0.16, 0.3, temp) * ss(1.5, 5, h) * (1 - pad) * (1 - pad);
+      if (h > 1.5 && slope < 1.5 && temp > 0.08 && pad < 1) {
+        var alp = ss(170, 420, h);                       // mountain sides carry more wood, up to the tree line
+        var f = n(20, x, z, 1 / 1500) + 0.45 * n(21, x, z, 1 / 380) + (moist - 0.5) * 1.1 + 0.25 * ss(0.12, 0.3, slope) + 0.42 * alp;
+        forest = ss(0.12, 0.42, f) * (1 - ss(0.7 + 0.25 * alp, 1.1 + 0.4 * alp, slope)) * ss(0.16 - 0.08 * alp, 0.3 - 0.06 * alp, temp) * ss(1.5, 5, h) * (1 - pad) * (1 - pad);
       }
       if (rk === 1) forest *= 1 - rw;
       if (rk === 2) { temp += (0.05 - temp) * ss(0.2, 0.75, rw); grow += (Math.min(grow, 0.36) - grow) * rw; }              // snow lies down to the shore; firs stand in it
@@ -439,6 +448,7 @@ function core() {
         box('fuel', 290, v0 + tw + 38, 12, 9, 6);
         for (i = 0; i < 16; i++) stand(-170 + i * 22, v1 - 18);
       }
+      if (W.baseOf(a)) military(a, lay);
       lay.windsock = { u: 40, v: -s * (hw + 40) };
       if (a.cls > 0) {
         var aim = W.aimPoint(a), pv = hw + 15; // left side as the pilot sees it
@@ -447,6 +457,23 @@ function core() {
       a.lay = lay;
       return lay;
     };
+    // The side of the squadron, across the runway from the terminal: a taxiway along the whole runway with links to it, a parking area with painted
+    // places, a second lane behind it, and from that one a short way into every hangar. baseSite() puts the planes and vehicles on it
+    function squadron(a) {
+      var hw = a.W / 2, t0 = hw + 62, t1 = t0 + 16, r1 = t1 + (a.cls === 4 ? 92 : 62), l1 = r1 + 14, top = Math.min(a.hv - 34, l1 + 57);
+      return { f: -a.side, t0: t0, t1: t1, r1: r1, l1: l1, top: top, shelters: a.cls > 2 ? 6 : 4, rows: a.cls === 4 ? 3 : 2, cols: a.cls > 2 ? 10 : 8 };
+    }
+    function military(a, lay) {
+      var q = squadron(a), f = q.f, hw = a.W / 2, hl = a.L / 2, tw = 16, k, j;
+      function rect(kind, u0, u1, v0, v1, dead) { lay.rects.push({ kind: kind, u0: u0, v0: f > 0 ? v0 : -v1, u1: u1, v1: f > 0 ? v1 : -v0, f: f, dead: !!dead }); }
+      function box(kind, u, v, w, d, h) { lay.boxes.push({ kind: kind, u: u, v: f * v, rot: f > 0 ? 270 : 90, w: w, d: d, h: h }); }
+      rect('taxi', -hl, hl, q.t0, q.t1); rect('taxi', -hl, -hl + tw, hw, q.t0); rect('taxi', hl - tw, hl, hw, q.t0);
+      (a.cls > 2 ? [-hl / 3, hl / 3] : [0]).forEach(function (u) { rect('taxi', u - tw / 2, u + tw / 2, hw, q.t0); });
+      rect('apron', -275, 130, q.t1, q.r1); rect('taxi', -275, 130, q.r1, q.l1); rect('apron', 150, 310, q.t1, q.top + 14);
+      for (k = 0; k < q.shelters; k++) rect('taxi', -190 + k * 52 - 7, -190 + k * 52 + 7, q.l1, q.top - 15, true);
+      box('tower', 138, q.top - 2, 9, 9, 26); for (k = 0; k < 3; k++) box('terminal', -330 - k * 52, q.top - 8, 42, 14, 7);
+      lay.marks = []; for (j = 0; j < q.rows; j++) for (k = 0; k < q.cols; k++) lay.marks.push({ u: -190 + k * 27, v: f * (q.t1 + 18 + j * 29), f: f });
+    }
     W.aimPoint = function (a) { return a.ship ? 78 : a.L >= 1500 ? 300 : a.L >= 900 ? 180 : 120; }; // metres past the threshold
 
     // Would something of height top (above its foot at y) stand in the way of this runway?
@@ -836,13 +863,13 @@ function core() {
     };
     // What stands on the free side of its runway: hangars, command bunker, radar, fuel, parked fighters, and anti-air all round
     W.baseSite = function (a) {
-      var U = [], f = -a.side, hl = a.L / 2, hw = a.W / 2, top = a.hv - 34, low = hw + 75, mid = (top + low) / 2, k, along = Math.atan2(a.fz, a.fx), big = a.cls > 2;
+      var U = [], sq = squadron(a), f = sq.f, hl = a.L / 2, hw = a.W / 2, top = sq.top, low = hw + 75, mid = (top + low) / 2, k, along = Math.atan2(a.fz, a.fx), big = a.cls > 2;
       function unit(kind, u, v, rot) { var S = C.UNIT[kind], x = a.x + a.fx * u + a.rx * v, z = a.z + a.fz * u + a.rz * v; U.push({ k: kind, x: x, z: z, y: H(x, z), rot: along + (rot || 0), r: S.r, h: S.h }); }
-      for (k = 0; k < (big ? 6 : 4); k++) unit('shelter', -190 + k * 52, f * top, -f * 1.5708);
+      for (k = 0; k < sq.shelters; k++) unit('shelter', -190 + k * 52, f * top, -f * 1.5708);
       unit('hq', 170, f * (top - 6)); unit('radar', 215, f * mid); unit('van', 200, f * (mid - 26), 0.6);
       for (k = 0; k < 4; k++) unit('tanks', 262 + (k & 1) * 24, f * (top - 30 + (k >> 1) * 24));
-      for (k = 0; k < (big ? 10 : 7); k++) unit('parked', -190 + k * 27, f * (low + 20), -f * 1.5708);
-      for (k = 0; k < 4; k++) unit('truck', -210 - k * 14, f * mid, 1.5708);
+      for (var j = 0; j < sq.rows; j++) for (k = 0; k < sq.cols; k++) if (hash2f(k + j * 31, a.cx * 7 + a.cz, seed ^ 0x77) < 0.68) unit('parked', -190 + k * 27, f * (sq.t1 + 18 + j * 29), -f * 1.5708);      // some places are free
+      for (k = 0; k < 4; k++) unit('truck', -224 - k * 13, f * (sq.t1 + 16), 1.5708);
       [-1, 1].forEach(function (e) {
         unit('gun', e * (hl + 120), f * 110); unit('gun', e * (hl + 120), -f * 110); unit('gun', e * hl * 0.45, f * (top - 10)); unit('gun', e * 330, f * low);
         unit('short', e * (hl * 0.72), f * mid, e); unit('short', e * (hl + 60), f * (mid + 20), e); if (big) unit('long', e * (hl * 0.88), f * (top - 20), e);
@@ -1180,7 +1207,7 @@ function core() {
         var f = (tF[k] * (1 - a) + tF[k + 1] * a) * (1 - b) + (tF[k + N1] * (1 - a) + tF[k + N1 + 1] * a) * b;
         if (f < 0) continue;
         var t = tT[k], pick = hash2f(gx, gz, tseed + 2);
-        if (t < 0.2) continue;
+        if (t < 0.09) continue;
         var x = X0 + lx, z = Z0 + lz, chance = 0.95 * f, low = 0.1;
         if (chance < pick && tA[k] > 0.5) { if (toHedge(x, z) < 6) { chance = 0.92; low = 0.4; } else chance = Math.max(chance, 0.007); }
         else if (chance < pick) {                        // open ground: copses, green river banks, lone trees
@@ -1192,7 +1219,8 @@ function core() {
         var y = H(x, z);
         if (y < 1.5) continue;
         var kr = hash2f(gx, gz, tseed + 3), kind = kr < low ? 2 : hash2f(gx, gz, tseed + 4) < ss(0.62, 0.36, t) * 0.9 + 0.06 ? 1 : 0;
-        var scale = kind === 2 ? 1.1 + 1.3 * hash2f(gx, gz, tseed + 5) : 1.65 + hash2f(gx, gz, tseed + 5) * (1.0 + 0.65 * Math.min(1, f * 1.5)), bad = false;      // 18 to 36 m, conifers to 50 m
+        var scale = kind === 2 ? 1.1 + 1.3 * hash2f(gx, gz, tseed + 5) : 1.65 + hash2f(gx, gz, tseed + 5) * (1.0 + 0.65 * Math.min(1, f * 1.5)), bad = false; if (t < 0.28) scale *= 0.45 + 0.55 * ss(0.09, 0.28, t);   // small ones at the tree line
+              // 18 to 36 m, conifers to 50 m
         for (var q = 0; q < near.length && !bad; q++) bad = inTheWay(near[q], x, z, y, C.TREE_H[kind] * scale + 3);
         for (q = 0; q < houses.length && !bad; q += 6) {
           var dx = houses[q] - lx, dz = houses[q + 1] - lz;

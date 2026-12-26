@@ -68,7 +68,7 @@
 
   // Airports by distance from the start: long = enough for an airliner; far = the how-many-th, never one already used
   function port(q) {
-    if (q.home) return home;
+    if (q.at) return q.at; if (q.home) return home;
     o.world.airportsNear(start.x, start.z, 38000, near);
     const ok = near.filter(a => (!q.long || a.paved && a.L >= 1500) && (q.any || a.id !== home.id) && !used.includes(a.id));
     const a = ok[0] || home; used.push(a.id); return a;
@@ -119,6 +119,21 @@
       begin(s, S) { const h = S.hdg * RAD, at = k => ({ x: S.p.x + Math.sin(h) * k * 1000, z: S.p.z - Math.cos(h) * k * 1000 }); s.mark = at(s.km); s.mark.y = Math.max(o.world.H(s.mark.x, s.mark.z), 0) + 180; s.sites.forEach(([kind, k], i) => FS.ground.ask(kind, S.p.x, S.p.z, h + (i & 1 ? 0.06 : -0.06), k * 1000, M.id + i)); },
       check: (S, s) => Math.hypot(S.p.x - s.mark.x, S.p.z - s.mark.z) < 1200,
     },
+    // ---- steps of the missions in free flight
+    base: {
+      text: s => `Destroy ${s.n} targets at ${s.port.name}: ${Math.min(s.n, s.k || 0)} of ${s.n}`,
+      begin(s) { s.k = 0; s.most = 0; s.mark = { x: s.port.x, y: s.port.y + 15, z: s.port.z }; },
+      check(S, s) {
+        const q = [...(FS.ground.allSites || [])].find(b => b.port === s.port); if (!q) return FS.ground.isDown(s.port.id); const l = q.units.filter(u => u.alive); s.most = Math.max(s.most, l.length); s.k = s.most - l.length;
+        const near = l.filter(u => u.k !== 'truck').reduce((b, u) => { const d = Math.hypot(u.p.x - S.p.x, u.p.z - S.p.z); return d < b[0] ? [d, u] : b; }, [6000, null])[1]; if (near) Object.assign(s.mark, { x: near.p.x, y: near.p.y + 8, z: near.p.z }); else Object.assign(s.mark, { x: s.port.x, y: s.port.y + 15, z: s.port.z });
+        return s.k >= s.n || q.fallen;
+      },
+    },
+    down: {
+      text: s => `Shoot down ${s.n} fighters: ${Math.min(s.n, FS.combat.kills - s.k)} of ${s.n}${s.time ? `, ${Math.max(0, Math.ceil(s.left))} s left` : ''}`, begin(s) { s.k = FS.combat.kills; s.w = 1; s.left = s.time || 0; if (s.port) s.mark = { x: s.port.x, y: s.port.y + 300, z: s.port.z }; },
+      check(S, s, dt) { const n = s.n - (FS.combat.kills - s.k); if (n <= 0) return true; if (s.time && (s.left -= dt) <= 0) { FS.missions.failed('Time is up'); return false; } if (FS.combat.foes < Math.min(n, 2) && (s.w -= dt) <= 0) { s.w = 6; FS.combat.hunters(Math.min(n, 2) - FS.combat.foes); } return false; },
+    },
+    over: { text: s => `Fly over ${s.name} below ${s.up.toLocaleString('en')} m`, begin(s) { s.mark = { x: s.x, y: s.y + 60, z: s.z }; }, check: (S, s) => Math.hypot(S.p.x - s.x, S.p.z - s.z) < 900 && S.p.y - s.y < s.up },
     engine: { text: () => 'Engine failure', begin(s, S) { o.rig().engineOut(s.i); S.dmg = o.rig().state; o.say('Engine failure', 'It will not start again', 4); }, check: () => true },
     land: {
       text: s => s.port ? `Land at ${s.port.name} and stop` : 'Land and stop',
@@ -133,6 +148,7 @@
     const [type, q] = M.steps[step]; now = Object.assign({ type }, q); const d = DO[type]; if (d.begin) d.begin(now, S);
   }
   function finish() {
+    if (M.job) { const m = M; state = 'off'; now = null; FS.jobs.over(m, time); return; }
     state = 'done'; let medal = 'Bronze', why = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
     if (M.sink) { medal = sink <= M.sink[0] ? 'Gold' : sink <= M.sink[1] ? 'Silver' : 'Bronze'; why = `touchdown at ${sink.toFixed(1)} m/s`; } else if (M.par) medal = time <= M.par[0] ? 'Gold' : time <= M.par[1] ? 'Silver' : 'Bronze'; else medal = damaged > 0.985 ? 'Gold' : damaged > 0.9 ? 'Silver' : 'Bronze';
     o.done(M, medal, why, time);
@@ -150,7 +166,7 @@
     LIST, cats: [...new Set(LIST.map(m => m.cat))], byId: id => LIST.find(m => m.id === id),
     // opts: {world, scene, rig(), setTarget(airport), say(title, text, seconds), ding(last), done(mission, medal, why, time)}
     create(opts) { o = opts; },
-    get on() { return state === 'on'; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },
+    get on() { return state === 'on'; }, get job() { return state === 'on' && !!M.job; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },
     get mark() { return state === 'on' && now ? now.mark || (now.port ? { x: now.port.x, y: now.port.y + 15, z: now.port.z } : null) : null; },
     // How the flight must begin: options for main.js
     opening(m, fieldFor) { const a = fieldFor(m.plane); return { mission: m.id, type: m.plane, airport: a, mode: m.at === 'final' ? 'final' : m.at === 'runway' ? 'runway' : 'air', back: m.near || 0, up: m.up || 0 }; },
@@ -161,7 +177,7 @@
       next(S);
     },
     end() { state = 'off'; now = null; if (o) rings(); },
-    failed() { if (state === 'on') { state = 'failed'; now = null; } },
+    failed(why) { if (state === 'on' && M.job) { const m = M; this.end(); FS.jobs.lost(m, why); } else if (state === 'on') { state = 'failed'; now = null; } },
     landed(l) { lastLanding++; sink = l.sink; },
     update(dt, S) {
       if (state === 'on' && dt > 0 && !S.crashed) {
@@ -172,5 +188,38 @@
     },
     // for the list on the screen: [text, 'done' | 'now' | 'later']
     lines() { return !M || state === 'off' ? [] : M.steps.map((q, i) => [DO[q[0]].text(i === step && now ? now : Object.assign({}, q[1])), i < step || state === 'done' ? 'done' : i === step ? 'now' : 'later']); },
+  };
+
+  // ---------- missions of free flight: offered on the way, taken or left with one key, the world goes on around them ----------
+  let b = null, wait = 25, offer = null, last = '', number = 0; const ports = [], km = d => `${Math.round(d / 1000)} km`;
+  function find(S) {                                         // one that fits the plane and the place
+    const k = b.kind(), out = [], at = a => Math.hypot(a.x - S.p.x, a.z - S.p.z), W = b.world, one = l => l[Math.floor(Math.random() * l.length)]; W.airportsNear(S.p.x, S.p.z, 38000, ports);
+    const far = ports.filter(a => at(a) > 4000), foe = far.filter(a => W.baseOf(a) === 'enemy' && !FS.ground.isDown(a.id)).slice(0, 2), own = far.filter(a => !a.ship && W.baseOf(a) !== 'enemy' && (!k.liner || a.paved && a.L >= 1500)).slice(0, 4), mate = ports.filter(a => !a.ship && W.baseOf(a) === 'friend'), ship = ports.filter(a => a.ship && at(a) > 3000);
+    const put = (kind, name, text, steps, weight = 1) => { if (kind !== last) for (let i = 0; i < weight; i++) out.push({ kind, name, text, steps }); };
+    if (k.armed) {
+      if (foe.length) { const a = one(foe), n = 4 + Math.floor(Math.random() * 3); put('base', 'Air strike', `Hit ${a.name}, ${km(at(a))} away.`, [['base', { port: a, n }]], 2); put('spy', 'Spy flight', `Fly over ${a.name}, ${km(at(a))} away, and come out alive.`, [['over', { name: a.name, x: a.x, y: a.y, z: a.z, up: 1500 }]]); }
+      { const n = 2 + Math.floor(Math.random() * 2); put('down', 'Intercept', `${n} enemy fighters are coming for you.`, [['down', { n }]], 2); }
+      if (mate.length) { const a = mate[0]; put('guard', `Defend ${a.name}`, 'Shoot down the attackers before the time is up.', [['down', { n: 2, time: 240, port: a }]]); }
+    }
+    if (own.length) { const a = one(own); put('post', 'Special delivery', `Bring a parcel to ${a.name}, ${km(at(a))} away.`, [['land', { at: a }]], k.armed ? 1 : 2); }
+    if (k.deck && ship.length) put('deck', 'Carrier landing', `Land on the carrier, ${km(at(ship[0]))} away.`, [['land', { at: ship[0] }]]);
+    if (!k.liner) { put('low', 'Below the radar', 'Stay close to the ground for eight kilometres.', [['low', { up: 150, km: 8 }]]); const v = Math.max(50, S.tas); put('rings', 'Ring course', 'Ten rings ahead of you.', [['rings', { n: 10, gap: clamp(v * 7, 600, 1900), r: clamp(26 + v * 0.16, 34, 75), wild: 24, up: 60 }]]); }
+    return out.length ? one(out) : null;
+  }
+  const make = S => { const j = find(S); if (!j) { wait = 30; return false; } offer = Object.assign(j, { job: true, id: 'job-' + ++number, left: 30 }); b.say(`Mission: ${j.name}`, j.text, 6); return true; };
+  FS.jobs = {
+    create(x) { b = x; }, get offer() { return offer; },
+    update(dt, S, free) {
+      if (!free) { offer = null; return; } if (FS.missions.on || dt <= 0) return;
+      if (offer) { if ((offer.left -= dt) <= 0) { last = offer.kind; offer = null; wait = 120; } }
+      else if (!S.onGround && (wait -= dt) <= 0) make(S);
+    },
+    press(S) {
+      if (FS.missions.job) { FS.missions.end(); wait = 90; b.say('Mission dropped', '', 3); return; }
+      if (!offer) { if (!make(S)) b.say('No mission here', 'Fly on a little', 3); return; }
+      const m = offer, a = b.world.airportsNear(S.p.x, S.p.z, 38000, ports)[0] || b.world.firstAirport(); offer = null; last = m.kind; FS.missions.begin(m, S, a); b.say(m.name, `${m.text} ${b.key()} drops it`, 5);
+    },
+    over(m, time) { wait = 60; b.done(m, time); },
+    lost(m, why) { wait = 60; b.say('Mission failed', why || m.name, 4); },
   };
 })();

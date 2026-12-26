@@ -18,7 +18,7 @@
   QUALITY.block = { quads: 16, leaf: 256, top: 5, split: 1.5, morph: [1.2, 1.7], view: 16000, tiles: 420, near: 0, far: 1200, bush: 450, keep: 0.28, house: 2400, scale: [0.85, 0.5, 1] };
   const level = () => FS.block ? QUALITY.block : QUALITY[FS.quality] || QUALITY.medium;
   const NEAR = 9000;                                          // most full tree models of one kind in one cell
-  const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
+  const CELL = 1024, SKIRT = 0.03, HIGHEST = 2600;
   // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
   let wide = null; const landOf = k => k < 1 ? k : 1 + (k - 1) * 0.45;
   const settings = () => {

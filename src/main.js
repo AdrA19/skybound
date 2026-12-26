@@ -17,7 +17,7 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -25,7 +25,7 @@
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -178,12 +178,12 @@
   const keys = new Set();
   const look = { x: 0, y: 0 }, head = { x: 0, y: 0 };      // look: turned by hand; head: turned by itself toward the aim point, cockpit only
   let dragging = false, view = 0;  // 0 chase, 1 cockpit
-  const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && t.type === 'text' || t.tagName === 'SELECT'); };
+  const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && (t.type === 'text' || t.type === 'search') || t.tagName === 'SELECT'); };
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
-    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
-    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Comma', 'Fighting on / off']]],
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust, also in the air (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Digit0', 'Friendly jets: go away / come back'], ['Digit9', 'Free flight mission: take, drop, ask for one'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
@@ -222,7 +222,9 @@
       case 'KeyM': openMap(); break;
       case 'Tab': if (FS.combat.armed) nextWeapon(); break;
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': if (FS.combat.armed) takeWeapon(+code[5] - 1); break;
-      case 'KeyZ': cfg.mini = !cfg.mini; save(); break;
+      case 'KeyZ': cfg.mini = !cfg.mini; $('miniOn').checked = cfg.mini; save(); note(cfg.mini ? 'Minimap on' : 'Minimap off', cfg.mini ? '' : `${keyName('KeyZ')} brings it back`, 3); break;
+      case 'Digit0': { const [away, n] = FS.combat.dismiss(); note(away ? 'Friendly jets sent home' : 'Friendly jets may come back', away ? `${n ? 'They break off now. ' : ''}${keyName('Digit0')} calls them back` : 'From the nearest friendly base', 3); break; }
+      case 'Digit9': if (startOpts.mission || startOpts.dogfight) note('Not here', 'These missions belong to free flight', 3); else FS.jobs.press(cur); break;
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
       case 'Semicolon': if (startOpts.type !== 'f35') note('No such helmet', 'Only the F-35 looks through its own floor', 3); else { helmet = !helmet; note(helmet ? 'Helmet picture on' : 'Helmet picture off', view === 1 ? '' : 'Works in the cockpit view', 2.5); } break;
@@ -231,9 +233,8 @@
       case 'Enter': spyCamera(!spy.on); break;
       case 'WheelUp': zoomBy(1.17); break;
       case 'WheelDown': zoomBy(1 / 1.17); break;
-      case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
+      case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, FS.music.own ? 'My playlist' : 'Kevin MacLeod', 3); break;
       case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); } break;
-      case 'ShiftLeft': if (!cur.onGround) note('Not in the air', 'Reverse thrust works once the wheels are down', 3); break;
       case 'KeyH':
         if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B can', 3);
         else if (input.vtol) { input.vtol = false; input.thr = 0.8; note('Back to the wing', 'It speeds up by itself, then the doors close', 4); }
@@ -384,6 +385,7 @@
     turnLook(e.movementX, e.movementY, 0.005);
   });
 
+  let thrWas = null;                                          // throttle before reverse thrust in the air
   const ramp = (v, to, dt) => { const s = (to === 0 || v * to < 0 ? 4 : 2.5) * dt; return v + clamp(to - v, -s, s); };
   const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
   const kb = { a: 0 }, weak = { e: 0, a: 0, r: 0, nz: 1, thr: 0 }; let grip = 1;          // grip: what the pilot can still do, 1 = everything
@@ -483,7 +485,8 @@
     input.trim = clamp(input.trim + axis('KeyT', 'KeyY') * 0.25 * dt, -1, 1);
     if (holdBrake && (input.thr > 0.08 || keys.has('Space'))) holdBrake = false; // parking brake lets go with power
     input.brake = holdBrake || keys.has('Space') ? 1 : 0;
-    input.rev = keys.has('ShiftLeft'); if (input.rev && cur.onGround) input.thr = Math.max(0, input.thr - 2.5 * dt);      // the levers come back first
+    input.rev = keys.has('ShiftLeft');       // the levers come back first; in the air they return to where they were
+    if (input.rev) { if (thrWas === null && !cur.onGround) thrWas = input.thr; input.thr = Math.max(0, input.thr - 2.5 * dt); } else if (thrWas !== null) { if (!cur.onGround && input.thr < 0.05) input.thr = thrWas; thrWas = null; }
     if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
       const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
       input.vf = on ? clamp((C.hand ? 0 : axis('KeyW', 'KeyS')) - pad.y, -1, 1) : 0; input.vs = on ? clamp(bank + pad.x, -1, 1) : 0; input.vy = on ? clamp(axis('ArrowUp', 'ArrowDown') + pad.up, -1, 1) : 0;
@@ -936,7 +939,7 @@
     else {
       if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(pair('ArrowUp', 'ArrowDown'), 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
       else { add(mice ? 'Mouse' : steerKeys(), 'steer'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
-      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
+      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000); add(k('Digit0'), 'send friendly jets away', C.pals.some(e => e.alive) && !C.alone);
       add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('Space'), 'brakes', low); add(k('ShiftLeft'), 'reverse thrust', S.onGround && S.tas > 15);
       add(k('Semicolon'), 'see-through helmet', startOpts.type === 'f35' && view === 1); add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
     }
@@ -1029,10 +1032,11 @@
     helpList();
     { const R = plane.rig, tank = R ? R.tank : 1, t = $('tally'); put(t, `${C.armed || C.kills ? `Kills ${C.kills}   Sites destroyed ${C.sitesDown}` : ''}${tank < 0.995 || R && R.leak > 0 ? `${C.armed ? '\n' : ''}Fuel ${Math.ceil(tank * 100)} %${R.leak > 0 ? ', leaking' : ''}` : ''}${C.crew.on ? `\nGround crew ${Math.floor(C.crew.t / C.crew.need * 100)} %` : ''}`); t.className = R && R.leak > 0 ? 'leak' : ''; }
     if (C.armed) put(ui.arms, statusLine(C) + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}` : !C.fight ? `  fighting off (${keyName('Comma')})` : ''));
-    const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
+    const L = FS.missions.lines(), offer = FS.jobs.offer, key = offer ? offer.name + Math.ceil(offer.left) : FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
     if (key !== goalsWas) {
       goalsWas = key; const g = $('goals'); g.textContent = ''; g.hidden = !key;
-      if (key) { g.append(make('b', `${FS.missions.current.name}  ${clockText(FS.missions.time)}`)); for (const [t, c] of L) g.append(make('span', t, c)); }
+      if (offer) { g.append(make('b', `Mission: ${offer.name}`), make('span', offer.text), make('span', `${keyName('Digit9')} takes it, ${Math.ceil(offer.left)} s`, 'now')); }
+      else if (key) { g.append(make('b', `${FS.missions.current.name}  ${clockText(FS.missions.time)}`)); for (const [t, c] of L) g.append(make('span', t, c)); }
     }
     maxG = Math.max(maxG, S.g); put(ui.gee, `${S.g.toFixed(1)} g, most ${maxG.toFixed(1)}`);
     const warn = S.crashed ? '' : S.out > 0 ? 'BLACKOUT' : S.hov > 0.9 && S.lift > 0.99 && S.vs < -1.5 ? 'AIR TOO THIN TO HOVER: speed up or go lower' : S.dim > 0.35 ? 'TOO MANY G: ease off' : plane.rig.weak < 0.35 && S.g > 2.5 ? 'WING DAMAGED: pull gently' : C.incoming < 9000 ? `MISSILE ${(C.incoming / 1000).toFixed(1)} km: turn hard, press ${keyName('KeyX')}` : S.stall > 0.5 && !S.onGround ? 'STALL: nose down, add power' : C.threat ? C.threat
@@ -1060,7 +1064,7 @@
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
 
   // ---------- logbook: medals and totals, kept in the browser ----------
-  const book = { medals: {}, flights: 0, seconds: 0, km: 0, landings: 0, best: 0, kills: 0, razed: 0, broken: 0, topG: 1 };
+  const book = { medals: {}, flights: 0, seconds: 0, km: 0, landings: 0, best: 0, kills: 0, razed: 0, broken: 0, topG: 1, jobs: 0 };
   try { const b = JSON.parse(localStorage.getItem('flight-sim-log') || '{}'); for (const k in book) if (k === 'medals') { if (b.medals && typeof b.medals === 'object') for (const m of FS.missions.LIST) { const x = b.medals[m.id]; if (x && ['Gold', 'Silver', 'Bronze'].includes(x.medal)) book.medals[m.id] = { medal: x.medal, why: String(x.why || '').slice(0, 60) }; } } else if (Number.isFinite(b[k])) book[k] = b[k]; } catch (e) { /* broken: start a new one */ }
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook);
@@ -1078,11 +1082,17 @@
   function drawKeys() {
     const B = $('binds'); B.textContent = ''; const doing = a => { for (const [, l] of ACTIONS) for (const [k, t] of l) if (k === a) return t.replace(/ \(.*/, '').replace(/\. .*/, ''); return a; };
     if (swapped) { const p = make('p', `${keyName(swapped.a)} was already used for "${doing(swapped.other)}". Now ${keyName(swapped.a)} is "${doing(swapped.a)}", and "${doing(swapped.other)}" moved to ${keyName(swapped.other)}.`); p.className = 'swap'; p.setAttribute('role', 'status'); B.append(p); }
-    for (const [title, list] of ACTIONS) {
+    // The search: by what a key does, by the key itself or by the heading
+    const find = $('keyFind').value.trim().toLowerCase(), hit = (...t) => !find || t.some(x => x.toLowerCase() === find) || find.length > 1 && t.some(x => x.toLowerCase().includes(find)) || find.length === 1 && !ALL.some(a => keyName(a).toLowerCase() === find) && t.some(x => x.toLowerCase().includes(find)); let found = 0;
+    for (const id of ['kMouse', 'kPad']) { const l = [...$(id).children]; let n = 0; for (let i = 0; i + 1 < l.length; i += 2) { const yes = hit(l[i].textContent, l[i + 1].textContent, id === 'kMouse' ? 'mouse' : 'gamepad'); l[i].hidden = l[i + 1].hidden = !yes; if (yes) n++; } $(id).hidden = $(id + 'H').hidden = !n; found += n; }
+    for (const [title, all] of ACTIONS) {
+      const list = all.filter(([a, does]) => asking === a || hit(does, keyName(a), title)); found += list.length; if (!list.length) continue;
       const d = make('dl'); d.className = 'keys'; B.append(make('h2', title), d);
       for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press or scroll' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; else if (swapped && (a === swapped.a || a === swapped.other)) b.className = 'moved'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : swapped && a === swapped.other ? `${does} (moved, was ${NAMES[swapped.code] || swapped.code.replace(/^Key|^Digit/, '')})` : does)); }
     }
+    $('keyNone').hidden = found > 0;
   }
+  $('keyFind').oninput = () => drawKeys();
   $('keysBack').onclick = () => { cfg.binds = {}; swapped = null; rebind(); save(); drawKeys(); };
   const kts = v => Math.round(v * KT / 5) * 5;
   function foot() {
@@ -1193,12 +1203,26 @@
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
   $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };
   // Music needs a click or key first, so the first one anywhere on the page starts it.
-  $('music').value = cfg.music; FS.music.volume(cfg.music); $('musicBox').hidden = !FS.music.has;
+  $('music').value = cfg.music; FS.music.volume(cfg.music); 
+  // The player's own songs
+  function drawSongs() {
+    const L = $('songList'); L.textContent = '';
+    for (const { title, bad, now, song } of FS.music.mine) { const li = make('li'), p = make('button', now ? 'Playing' : 'Play'), x = make('button', 'Remove'); li.className = bad ? 'bad' : now ? 'now' : ''; p.disabled = bad; p.setAttribute('aria-label', `Play ${title}`); x.setAttribute('aria-label', `Remove ${title}`); p.onclick = () => { if (cfg.music <= 0) $('songNote').textContent = 'Music is at zero: turn it up first.'; else FS.music.start(song); drawSongs(); }; x.onclick = () => FS.music.remove(song); li.append(make('span', bad ? `${title} (this browser can't play it)` : title), p, x); L.append(li); }
+  }
+  $('songs').value = cfg.songs; FS.music.choose(cfg.songs); FS.music.onChange(drawSongs); FS.music.load();
+  $('songs').onchange = e => { cfg.songs = e.target.value; FS.music.choose(cfg.songs); save(); };
+  $('songAdd').onclick = () => $('songFile').click();
+  $('songFile').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return; $('songNote').textContent = 'Adding'; const r = await FS.music.add(files);
+    $('songNote').textContent = [r.added ? `${r.added} added.` : '', r.wrong.length ? `Not .mp3, .m4a or .mp4: ${r.wrong.join(', ')}.` : '', r.lost ? `${r.lost} could not be saved and will be gone after a reload.` : ''].filter(Boolean).join(' ');
+    if (r.added && cfg.songs === 'game') { cfg.songs = $('songs').value = 'mine'; FS.music.choose('mine'); save(); }
+  };
   $('music').oninput = e => { cfg.music = +e.target.value; FS.music.volume(cfg.music); FS.music.begin(); save(); };
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => FS.music.begin());
   document.addEventListener('visibilitychange', () => FS.music.hush(document.hidden));
   menu.addEventListener('click', e => { if (e.target.closest('button')) FS.sound.click(); });
   if (FS.music.has) { $('credit').hidden = false; $('credit').textContent = `Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons By Attribution 4.0, creativecommons.org/licenses/by/4.0: ${FS.music.titles.join(', ')}.`; }
+  $('miniOn').checked = cfg.mini; $('miniOn').onchange = e => { cfg.mini = e.target.checked; save(); };
   $('sens').value = cfg.sens; $('sens').oninput = e => { cfg.sens = +e.target.value; save(); };
   $('aa').checked = cfg.aa; FS.combat.flak = cfg.aa;
   $('aa').onchange = e => { cfg.aa = FS.combat.flak = e.target.checked; save(); };
@@ -1256,6 +1280,8 @@
       const rank = { Gold: 3, Silver: 2, Bronze: 1 }, had = book.medals[m.id]; const better = !had || rank[medal] > rank[had.medal] || rank[medal] === rank[had.medal];
       if (better) book.medals[m.id] = { medal, why }; saveBook(); FS.sound.beep(1568, 0.35); note(`${medal}: ${m.name}`, why, 6); result = { m, medal, why }; doneAt = clock + 5;
     } });
+  FS.jobs.create({ world, say: note, key: () => keyName('Digit9'), kind: () => ({ armed: FS.combat.armed && FS.combat.fight, liner: !!cur.spec.liner, deck: !cur.spec.liner }),
+    done(m, time) { book.jobs = (book.jobs || 0) + 1; saveBook(); if (FS.combat.armed) FS.combat.restock(); else plane.rig.repair(); cur.dmg = prev.dmg = S.dmg = plane.rig.state; FS.sound.beep(1568, 0.35); note(`Mission done: ${m.name}`, `${clockText(time)}. Plane repaired${FS.combat.armed ? ', weapons full' : ''}. ${book.jobs} done so far`, 6); } });
   function missionOver() {                                    // a few seconds after the last step
     doneAt = 0; if (mode !== 'fly') return; mode = 'paused'; freeze(); const L = FS.missions.LIST, n = L[(L.indexOf(result.m) + 1) % L.length]; mission = n; cat = n.cat;
     openMenu('Mission complete', `${result.medal} medal`, `${result.m.name}: ${result.why}. Next in the library: ${n.name}.`, 'Keep flying');
@@ -1302,7 +1328,7 @@
       plane.group.position.set(S.p.x - FS.origin.x, S.p.y, S.p.z - FS.origin.z); plane.group.quaternion.set(S.q.x, S.q.y, S.q.z, S.q.w);
       plane.rig.shatter({ x: speedWas.x * 0.55, y: Math.abs(speedWas.y) * 0.25, z: speedWas.z * 0.55 }, null); FS.combat.crashAt(S.p, S.spec.M, Math.hypot(speedWas.x, speedWas.y, speedWas.z));
     }
-    const failed = FS.missions.on; if (failed) FS.missions.failed();
+    const failed = FS.missions.on && !FS.missions.job; if (FS.missions.on) FS.missions.failed();
     wreck.on(plane.rig.broken || FS.combat.armed || Math.hypot(speedWas.x, speedWas.y, speedWas.z) > 18);
     back = !failed ? arcade ? 4 : 6 : 0; doneAt = 0; saveBook();
     note(failed ? 'Mission failed' : 'Crashed', S.crashed + (back ? '. Click to fly on.' : `. Press ${keyName('KeyR')} to try again.`), 5);
@@ -1313,7 +1339,7 @@
     const K = cur.spec, jet = !!K.jet && (!K.liner || K.bomber);
     if (K.liner && !K.bomber) { note('No ejection seat', 'Airliners have none. Find a flat place to land.', 4); return; }
     if (cur.onGround && !jet) { note('On the ground', 'Stop the plane first.', 3); return; }
-    const failed = FS.missions.on; if (failed) FS.missions.failed();
+    const failed = FS.missions.on && !FS.missions.job; if (FS.missions.on) FS.missions.failed();
     FS.eject.start(cur, plane, jet); plane.empty = true; mode = 'ejected'; doneAt = 0; keys.clear(); fireGun = fireMissile = freeLook = false; look.x = look.y = 0; $('hud').className = 'out'; ov.hidden = true;
     input.e = input.r = 0; input.a = 0.05; input.nz = K.fbw ? 1 : null; input.gun = input.missile = input.flare = input.cobra = input.rev = false; input.brake = 0;
     FS.sound.whoosh(1); FS.sound.crunch(); note(jet ? 'Ejected' : 'Bailed out', failed ? 'Mission failed' : '', 3); saveBook();
@@ -1359,7 +1385,7 @@
       F.lerp(prev, cur, acc / H, S);
       FS.map.explore(dt, cur);
       if ((landT -= dt) <= 0) { landT = 2; const k = world.regionAt(cur.p.x, cur.p.z); if (k !== landWas) { landWas = k; note({ desert: 'Desert', snow: 'Snow land', ocean: 'Ocean' }[k] || 'Green land', { desert: 'Dunes and dry mountains', snow: 'Firs, ice and snow', ocean: 'Open water and islands' }[k] || 'Fields, forests and towns', 4); } }
-      FS.missions.update(dt, cur);
+      FS.missions.update(dt, cur); FS.jobs.update(dt, cur, !startOpts.mission && !startOpts.dogfight && mode === 'fly');
       if (doneAt && clock > doneAt) missionOver();
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
       if (FS.combat.razed > razedWas) book.razed += FS.combat.razed - razedWas; razedWas = FS.combat.razed; if (FS.ground.broken > brokenWas) book.broken += FS.ground.broken - brokenWas; brokenWas = FS.ground.broken;

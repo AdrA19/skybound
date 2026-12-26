@@ -46,7 +46,7 @@ button,input,select{font:inherit;color:inherit}
 #nav b{display:block;font-size:30px;line-height:1.1;font-weight:600}
 #nav span{font-size:16px}
 #heat{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:150px;height:6px;background:rgba(242,239,230,.2);font-size:0}#heat i{display:block;height:100%;background:rgba(242,239,230,.75)}#heat.warm i{background:var(--amber)}#heat.hot i{background:var(--red)}
-#warn{position:absolute;top:32%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:600;color:var(--red)}
+#warn{position:absolute;top:32%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:min(26px,2.1vw);font-weight:600;color:var(--red)}
 #mark{position:absolute;left:0;top:0;font-size:14px;white-space:nowrap;padding-left:10px;border-left:2px solid var(--amber)}
 #note{position:absolute;top:110px;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;background:rgba(20,32,31,.78);padding:12px 20px;text-shadow:none}
 #note b{display:block;font-size:26px;font-weight:600}
@@ -120,7 +120,7 @@ button,input,select{font:inherit;color:inherit}
 .alt:hover{background:rgba(242,239,230,.1)}
 .row{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0;align-items:end}
 .page label{display:grid;gap:4px;font-size:14px}
-.page input[type=text],.page select{height:42px;padding:0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);min-width:160px;font:inherit}
+.page input[type=text],.page input[type=search],.page select{height:42px;padding:0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);min-width:160px;font:inherit}
 .page option,.page optgroup{background:#0c1113}
 .check{display:flex!important;align-items:center;gap:8px!important;min-height:42px;font-size:16px!important}
 .spec{display:grid;grid-template-columns:auto 1fr auto;gap:7px 14px;align-items:center;margin:16px 0;max-width:560px;font-size:15px}
@@ -128,6 +128,8 @@ button,input,select{font:inherit;color:inherit}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-bottom:8px}
 .stats b{display:block;font-size:30px;font-weight:600;line-height:1.1}
 .stats span{font-size:14px;opacity:.8}
+.find{display:block;max-width:420px;margin:0 0 6px}.find input{width:100%}.keys [hidden]{display:none}
+#songList{list-style:none;margin:0 0 18px;padding:0;max-width:680px}#songList li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#songList span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#songList .now span{color:var(--amber);font-weight:600}#songList .bad span{opacity:.6}#songList button{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}#songList button:hover{background:rgba(227,154,53,.22)}
 .keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 18px;max-width:680px}
 .keys dt{font-weight:600}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
 #credit{font-size:13px;opacity:.75;margin-top:18px}
@@ -300,6 +302,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       <label class="check"><input type="checkbox" id="block"> Block mode: the whole world in simple blocks, much faster</label>
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
+      <label class="check"><input type="checkbox" id="miniOn"> Minimap</label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label>
       <label class="check"><input type="checkbox" id="mirror"> Reflections in water (High and Medium)</label>
       <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
@@ -308,13 +311,18 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>
       <label>Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
       <label class="check"><input type="checkbox" id="invert"> Reverse up and down</label></div>
-    <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label></div>
+    <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
+      <label>Play <select id="songs"><option value="game">The game's songs</option><option value="mine">My playlist</option><option value="both">Both</option></select></label></div>
+    <h2>My playlist</h2><p id="songNote" role="status">Add .mp3, .m4a or .mp4 files. They stay on this computer.</p>
+    <div class="row"><button class="alt" id="songAdd">Add songs</button><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
+    <ol id="songList"></ol>
     <p id="credit" hidden></p>
   </div>
   <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
-    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
+    <label class="find">Search <input type="search" id="keyFind" placeholder="flaps, missile, G" autocomplete="off" spellcheck="false"></label><p id="keyNone" role="status" hidden>No control found.</p>
+    <h2 id="kMouseH">Mouse</h2><dl class="keys" id="kMouse"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
     <div id="binds"></div>
-    <h2>Gamepad</h2><dl class="keys"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
+    <h2 id="kPadH">Gamepad</h2><dl class="keys" id="kPad"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
   <footer class="foot" id="foot"></footer>
 </section>
 
@@ -82249,9 +82257,17 @@ function core() {
         var i = n(28, x, z, 1 / 6800) + 0.35 * n(29, x, z, 1 / 1900), up = ss(0.24, 0.62, i);
         t = -75 + 100 * ss(0.12, 0.34, i) + up * (30 + 0.45 * Math.max(0, h) + 150 * Math.max(0, n(30, x, z, 1 / 2400)));
       } else {                                           // snow land: high, sharp ranges with flat valleys between them
-        var ridge = 1 - Math.abs(n(28, x, z, 1 / 5200) + 0.3 * n(29, x, z, 1 / 1500)), where = ss(0.02, 0.4, n(30, x, z, 1 / 8000)); t = h + 10 + where * (1500 * ridge * ridge * ridge + 160 * n(31, x, z, 1 / 600) * ridge);
+        var ridge = 1 - Math.abs(n(28, x, z, 1 / 5200) + 0.3 * n(29, x, z, 1 / 1500)), where = ss(0.02, 0.4, n(30, x, z, 1 / 8000)); t = h + 10 + where * (1500 * ridge * ridge * ridge + 60 * n(31, x, z, 1 / 600) * ridge); t += crag(x, z, t - h);
       }
       return h + (t - h) * w;
+    }
+    // Arms, gullies and rock ribs on everything that rises more than a hill (up: metres above the land around). Ridged noise on a bent map: sharp crests
+    // that branch and get smaller, weak in the hollows, as running water leaves them
+    function crag(x, z, up) {
+      var k = ss(50, 480, up); if (k <= 0) return 0;
+      var bx = x + 190 * n(32, x, z, 1 / 1300), bz = z + 190 * n(33, x, z, 1 / 1300), r = 0, w = 1, amp = 0.5, f = 1 / 1700;
+      for (var o = 0; o < 5; o++) { var s = 1 - Math.abs(n(34 + o, o & 1 ? bx * 0.8 - bz * 0.6 : bx, o & 1 ? bx * 0.6 + bz * 0.8 : bz, f)) * 1.6; s = s > 0 ? s * s * w : 0; r += s * amp; w = Math.min(1, 0.25 + s * 1.3); amp *= 0.56; f *= 2.2; }
+      return k * 440 * (r - 0.5);
     }
     function green(x, z) {
       var xr = x * 0.8 - z * 0.6, zr = x * 0.6 + z * 0.8;
@@ -82276,7 +82292,7 @@ function core() {
           amp *= 0.51;
           f *= 2.13;
         }
-        h += m * (40 + 1900 * Math.max(0, r - 0.12));
+        var add = m * (40 + 1900 * Math.max(0, r - 0.12)); h += add + crag(x, z, add);
       }
       return h;
     }
@@ -82463,9 +82479,10 @@ function core() {
       var rw = regionW(x, z), rk = rw > 0 ? regionCell(Math.round(x / RS), Math.round(z / RS)).n : 0, grow = temp;        // grow: the warmth that trees feel
       if (rk === 1) { moist += (0.02 - moist) * rw; temp += (0.96 - temp) * rw; grow = temp; }
       var forest = 0;
-      if (h > 1.5 && slope < 1.1 && temp > 0.16 && pad < 1) {
-        var f = n(20, x, z, 1 / 1500) + 0.45 * n(21, x, z, 1 / 380) + (moist - 0.5) * 1.1 + 0.25 * ss(0.12, 0.3, slope);
-        forest = ss(0.12, 0.42, f) * (1 - ss(0.7, 1.1, slope)) * ss(0.16, 0.3, temp) * ss(1.5, 5, h) * (1 - pad) * (1 - pad);
+      if (h > 1.5 && slope < 1.5 && temp > 0.08 && pad < 1) {
+        var alp = ss(170, 420, h);                       // mountain sides carry more wood, up to the tree line
+        var f = n(20, x, z, 1 / 1500) + 0.45 * n(21, x, z, 1 / 380) + (moist - 0.5) * 1.1 + 0.25 * ss(0.12, 0.3, slope) + 0.42 * alp;
+        forest = ss(0.12, 0.42, f) * (1 - ss(0.7 + 0.25 * alp, 1.1 + 0.4 * alp, slope)) * ss(0.16 - 0.08 * alp, 0.3 - 0.06 * alp, temp) * ss(1.5, 5, h) * (1 - pad) * (1 - pad);
       }
       if (rk === 1) forest *= 1 - rw;
       if (rk === 2) { temp += (0.05 - temp) * ss(0.2, 0.75, rw); grow += (Math.min(grow, 0.36) - grow) * rw; }              // snow lies down to the shore; firs stand in it
@@ -82549,6 +82566,7 @@ function core() {
         box('fuel', 290, v0 + tw + 38, 12, 9, 6);
         for (i = 0; i < 16; i++) stand(-170 + i * 22, v1 - 18);
       }
+      if (W.baseOf(a)) military(a, lay);
       lay.windsock = { u: 40, v: -s * (hw + 40) };
       if (a.cls > 0) {
         var aim = W.aimPoint(a), pv = hw + 15; // left side as the pilot sees it
@@ -82557,6 +82575,23 @@ function core() {
       a.lay = lay;
       return lay;
     };
+    // The side of the squadron, across the runway from the terminal: a taxiway along the whole runway with links to it, a parking area with painted
+    // places, a second lane behind it, and from that one a short way into every hangar. baseSite() puts the planes and vehicles on it
+    function squadron(a) {
+      var hw = a.W / 2, t0 = hw + 62, t1 = t0 + 16, r1 = t1 + (a.cls === 4 ? 92 : 62), l1 = r1 + 14, top = Math.min(a.hv - 34, l1 + 57);
+      return { f: -a.side, t0: t0, t1: t1, r1: r1, l1: l1, top: top, shelters: a.cls > 2 ? 6 : 4, rows: a.cls === 4 ? 3 : 2, cols: a.cls > 2 ? 10 : 8 };
+    }
+    function military(a, lay) {
+      var q = squadron(a), f = q.f, hw = a.W / 2, hl = a.L / 2, tw = 16, k, j;
+      function rect(kind, u0, u1, v0, v1, dead) { lay.rects.push({ kind: kind, u0: u0, v0: f > 0 ? v0 : -v1, u1: u1, v1: f > 0 ? v1 : -v0, f: f, dead: !!dead }); }
+      function box(kind, u, v, w, d, h) { lay.boxes.push({ kind: kind, u: u, v: f * v, rot: f > 0 ? 270 : 90, w: w, d: d, h: h }); }
+      rect('taxi', -hl, hl, q.t0, q.t1); rect('taxi', -hl, -hl + tw, hw, q.t0); rect('taxi', hl - tw, hl, hw, q.t0);
+      (a.cls > 2 ? [-hl / 3, hl / 3] : [0]).forEach(function (u) { rect('taxi', u - tw / 2, u + tw / 2, hw, q.t0); });
+      rect('apron', -275, 130, q.t1, q.r1); rect('taxi', -275, 130, q.r1, q.l1); rect('apron', 150, 310, q.t1, q.top + 14);
+      for (k = 0; k < q.shelters; k++) rect('taxi', -190 + k * 52 - 7, -190 + k * 52 + 7, q.l1, q.top - 15, true);
+      box('tower', 138, q.top - 2, 9, 9, 26); for (k = 0; k < 3; k++) box('terminal', -330 - k * 52, q.top - 8, 42, 14, 7);
+      lay.marks = []; for (j = 0; j < q.rows; j++) for (k = 0; k < q.cols; k++) lay.marks.push({ u: -190 + k * 27, v: f * (q.t1 + 18 + j * 29), f: f });
+    }
     W.aimPoint = function (a) { return a.ship ? 78 : a.L >= 1500 ? 300 : a.L >= 900 ? 180 : 120; }; // metres past the threshold
 
     // Would something of height top (above its foot at y) stand in the way of this runway?
@@ -82946,13 +82981,13 @@ function core() {
     };
     // What stands on the free side of its runway: hangars, command bunker, radar, fuel, parked fighters, and anti-air all round
     W.baseSite = function (a) {
-      var U = [], f = -a.side, hl = a.L / 2, hw = a.W / 2, top = a.hv - 34, low = hw + 75, mid = (top + low) / 2, k, along = Math.atan2(a.fz, a.fx), big = a.cls > 2;
+      var U = [], sq = squadron(a), f = sq.f, hl = a.L / 2, hw = a.W / 2, top = sq.top, low = hw + 75, mid = (top + low) / 2, k, along = Math.atan2(a.fz, a.fx), big = a.cls > 2;
       function unit(kind, u, v, rot) { var S = C.UNIT[kind], x = a.x + a.fx * u + a.rx * v, z = a.z + a.fz * u + a.rz * v; U.push({ k: kind, x: x, z: z, y: H(x, z), rot: along + (rot || 0), r: S.r, h: S.h }); }
-      for (k = 0; k < (big ? 6 : 4); k++) unit('shelter', -190 + k * 52, f * top, -f * 1.5708);
+      for (k = 0; k < sq.shelters; k++) unit('shelter', -190 + k * 52, f * top, -f * 1.5708);
       unit('hq', 170, f * (top - 6)); unit('radar', 215, f * mid); unit('van', 200, f * (mid - 26), 0.6);
       for (k = 0; k < 4; k++) unit('tanks', 262 + (k & 1) * 24, f * (top - 30 + (k >> 1) * 24));
-      for (k = 0; k < (big ? 10 : 7); k++) unit('parked', -190 + k * 27, f * (low + 20), -f * 1.5708);
-      for (k = 0; k < 4; k++) unit('truck', -210 - k * 14, f * mid, 1.5708);
+      for (var j = 0; j < sq.rows; j++) for (k = 0; k < sq.cols; k++) if (hash2f(k + j * 31, a.cx * 7 + a.cz, seed ^ 0x77) < 0.68) unit('parked', -190 + k * 27, f * (sq.t1 + 18 + j * 29), -f * 1.5708);      // some places are free
+      for (k = 0; k < 4; k++) unit('truck', -224 - k * 13, f * (sq.t1 + 16), 1.5708);
       [-1, 1].forEach(function (e) {
         unit('gun', e * (hl + 120), f * 110); unit('gun', e * (hl + 120), -f * 110); unit('gun', e * hl * 0.45, f * (top - 10)); unit('gun', e * 330, f * low);
         unit('short', e * (hl * 0.72), f * mid, e); unit('short', e * (hl + 60), f * (mid + 20), e); if (big) unit('long', e * (hl * 0.88), f * (top - 20), e);
@@ -83290,7 +83325,7 @@ function core() {
         var f = (tF[k] * (1 - a) + tF[k + 1] * a) * (1 - b) + (tF[k + N1] * (1 - a) + tF[k + N1 + 1] * a) * b;
         if (f < 0) continue;
         var t = tT[k], pick = hash2f(gx, gz, tseed + 2);
-        if (t < 0.2) continue;
+        if (t < 0.09) continue;
         var x = X0 + lx, z = Z0 + lz, chance = 0.95 * f, low = 0.1;
         if (chance < pick && tA[k] > 0.5) { if (toHedge(x, z) < 6) { chance = 0.92; low = 0.4; } else chance = Math.max(chance, 0.007); }
         else if (chance < pick) {                        // open ground: copses, green river banks, lone trees
@@ -83302,7 +83337,8 @@ function core() {
         var y = H(x, z);
         if (y < 1.5) continue;
         var kr = hash2f(gx, gz, tseed + 3), kind = kr < low ? 2 : hash2f(gx, gz, tseed + 4) < ss(0.62, 0.36, t) * 0.9 + 0.06 ? 1 : 0;
-        var scale = kind === 2 ? 1.1 + 1.3 * hash2f(gx, gz, tseed + 5) : 1.65 + hash2f(gx, gz, tseed + 5) * (1.0 + 0.65 * Math.min(1, f * 1.5)), bad = false;      // 18 to 36 m, conifers to 50 m
+        var scale = kind === 2 ? 1.1 + 1.3 * hash2f(gx, gz, tseed + 5) : 1.65 + hash2f(gx, gz, tseed + 5) * (1.0 + 0.65 * Math.min(1, f * 1.5)), bad = false; if (t < 0.28) scale *= 0.45 + 0.55 * ss(0.09, 0.28, t);   // small ones at the tree line
+              // 18 to 36 m, conifers to 50 m
         for (var q = 0; q < near.length && !bad; q++) bad = inTheWay(near[q], x, z, y, C.TREE_H[kind] * scale + 3);
         for (q = 0; q < houses.length && !bad; q += 6) {
           var dx = houses[q] - lx, dz = houses[q + 1] - lz;
@@ -83774,8 +83810,8 @@ function step(S, input, world) {
   S.thr = num(input.thr, 0, 1, S.thr);
   S.brake = num(input.brake, 0, 1, 0);
   if (K.CHUTE) { if (S.onGround && S.brake > 0.5 && S.thr < 0.05 && S.tas > 30) S.chute = Math.min(1, S.chute + K.DT / 1.2); else if (S.tas < 12 || S.thr > 0.3 || !S.onGround) S.chute = 0; }
-  // Reversers: only with weight on the wheels and the power back. They need two seconds to open and wind up, one to close
-  S.rev = slide(S.rev || 0, input.rev && S.onGround && S.load > 0 && S.thr < 0.05 ? 1 : 0, K.DT / (input.rev ? 2.2 : 0.9));
+  // Reversers: on the ground and in the air, with the power back. They need a moment to open and wind up
+  S.rev = slide(S.rev || 0, input.rev && S.thr < 0.05 && !((S.hov || 0) > 0.1) ? 1 : 0, K.DT / (input.rev ? S.onGround ? 2.2 : 1.1 : 0.7));
   S.trim = num(input.trim, -1, 1, S.trim);
   S.flapPos = slide(S.flapPos, num(input.flap, 0, 2, S.flapPos), 0.5 * dt);
   S.eng = slide(S.eng, S.thr, mix(K.SPOOL[0], K.SPOOL[1], ss(0.1, 0.35, S.eng)) * dt);   // big engines need seconds to wind up
@@ -83802,7 +83838,7 @@ function step(S, input, world) {
   ge *= ge; ge /= 1 + ge;                                  // less drag close to the ground
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
-  const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
+  const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (S.onGround ? 1 : 1.7) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
      thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
@@ -85584,7 +85620,7 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   float wood = smoothstep(0.25, 0.6, mask.z + v * 0.3) * (1.0 - own);
   float sand = 1.0 - smoothstep(1.8, 4.2, wp.y + v * 3.0);
   float cold = 1.0 - smoothstep(0.18, 0.36, mask.x + v * 0.06);
-  float rock = max(smoothstep(0.58, 0.88, slope + v * 0.35), cold * 0.55);
+  float rock = max(smoothstep(0.58, 0.88, slope + v * 0.35), cold * 0.55) * (1.0 - 0.8 * wood);
   float snow = (1.0 - smoothstep(0.09, 0.17, mask.x + v * 0.1)) * (1.0 - smoothstep(0.75, 1.15, slope + v * 0.3));
 
   float des = smoothstep(0.85, 0.91, mask.x) * (1.0 - smoothstep(0.08, 0.2, mask.y));                        // desert
@@ -85605,6 +85641,15 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   if (farm > 0.01) c[1] = fsField(wp.xz, px, v, n2);
   c[2] = mix(${glCol('#2B382B')}, ${glCol('#3A472C')}, smoothstep(0.36, 0.62, mask.x + (n1 - 0.5) * 0.25));
   c[3] = mix(${glCol('#706C66')}, ${glCol('#867F74')}, n1);
+  // Rock faces: bent layers of light and dark stone, cracks, dark wet streaks down the slope, scree and moss in the hollows
+  float crack = 1.0;
+  if (rock > 0.02) {
+    float a = fsNoise(wp.xz + vec2(wp.y * 0.6, -wp.y * 0.4), 32.0, 31u), b = fsNoise(wp.xz - vec2(wp.y * 0.5, wp.y * 0.7), 8.0, 32u), bed = wp.y * 0.055 + n1 * 5.0 + a * 1.4;
+    float layer = abs(fract(bed) - 0.5) * 2.0, thin = abs(fract(bed * 3.7 + b * 0.5) - 0.5) * 2.0, fine = 1.0 - smoothstep(4.0, 14.0, px);
+    c[3] = mix(c[3], ${glCol('#A79F92')}, smoothstep(0.45, 0.85, layer) * 0.42); c[3] = mix(c[3], ${glCol('#4B4743')}, smoothstep(0.62, 0.9, thin) * 0.4 * fine);
+    crack = mix(1.0, 0.55 + 0.45 * smoothstep(0.0, 0.16, abs(a * 2.0 - 1.0)), 1.0 - smoothstep(12.0, 30.0, px)) * mix(1.0, 0.68 + 0.32 * smoothstep(0.0, 0.2, abs(b * 2.0 - 1.0)), fine);
+    c[3] = mix(c[3], ${glCol('#5C6340')}, smoothstep(0.5, 0.72, n2) * (1.0 - smoothstep(0.8, 1.15, slope)) * (1.0 - cold) * 0.6); c[3] *= crack;
+  }
   c[4] = mix(${glCol('#76694F')}, ${glCol('#A99B78')}, smoothstep(0.15, 1.1, wp.y));
   c[3] = mix(c[3], mix(${glCol('#8A5A3C')}, ${glCol('#A87850')}, n1), des);
   c[4] = mix(c[4], mix(${glCol('#B98A55')}, ${glCol('#D2AC74')}, smoothstep(0.25, 0.75, n0 * 0.5 + n1 * 0.5)), des);
@@ -86259,7 +86304,7 @@ varying vec3 vT;
   QUALITY.block = { quads: 16, leaf: 256, top: 5, split: 1.5, morph: [1.2, 1.7], view: 16000, tiles: 420, near: 0, far: 1200, bush: 450, keep: 0.28, house: 2400, scale: [0.85, 0.5, 1] };
   const level = () => FS.block ? QUALITY.block : QUALITY[FS.quality] || QUALITY.medium;
   const NEAR = 9000;                                          // most full tree models of one kind in one cell
-  const CELL = 1024, SKIRT = 0.03, HIGHEST = 2000;
+  const CELL = 1024, SKIRT = 0.03, HIGHEST = 2600;
   // FS.sight: the player's view distance, 1 = as the quality level says. Trees and houses reach that much further, the land about half as much more
   let wide = null; const landOf = k => k < 1 ? k : 1 + (k - 1) * 0.45;
   const settings = () => {
@@ -87224,20 +87269,25 @@ vec4 fsPavement() {
     }
     const by = kind => lay.rects.filter(r => r.kind === kind), s = a.side, over = 1.5;
     // Neighbours only touch, so each piece reaches a little under the one drawn after it.
-    for (const r of by('apron')) piece(KIND.apron, r.u0, r.v0 - (s > 0 ? over : 0), r.u1, r.v1 + (s > 0 ? 0 : over), 'u');
+    for (const r of by('apron')) { const e = r.f || s; piece(KIND.apron, r.u0, r.v0 - (e > 0 ? over : 0), r.u1, r.v1 + (e > 0 ? 0 : over), 'u'); }
     const taxi = by('taxi'), stub = r => r.u1 - r.u0 < r.v1 - r.v0;
     for (const r of taxi) if (!stub(r)) piece(KIND.taxi, r.u0, r.v0, r.u1, r.v1, 'u');
     for (const r of taxi) if (stub(r)) piece(KIND.stub, r.u0, r.v0 - over, r.u1, r.v1 + over, 'v', true);
     for (const r of by('runway')) piece(a.paved ? KIND.runway : KIND.grass, r.u0, r.v0, r.u1, r.v1, 'u');
     // Yellow lines that join a stub to the taxiway behind it, and lead to the stands.
     const line = (u0, v0, u1, v1) => piece(KIND.line, u0, v0, u1, v1, u1 - u0 > v1 - v0 ? 'u' : 'v', true);
-    for (const r of taxi) if (stub(r)) {
-      const um = (r.u0 + r.u1) / 2, far = s > 0 ? r.v1 : r.v0, len = a.cls === 1 ? 14 : (r.u1 - r.u0) / 2;
+    for (const r of taxi) if (stub(r) && !r.dead) {
+      const s = r.f || a.side, um = (r.u0 + r.u1) / 2, far = s > 0 ? r.v1 : r.v0, len = a.cls === 1 ? 14 : (r.u1 - r.u0) / 2;
       line(um - 0.3, Math.min(far, far + s * len), um + 0.3, Math.max(far, far + s * len));
     }
     if (a.paved) for (const t of lay.stands) {
       line(t.u - 0.3, Math.min(t.v + s * 4, t.v - s * 18), t.u + 0.3, Math.max(t.v + s * 4, t.v - s * 18));
       line(t.u - 1.5, t.v + s * 4 - 0.3, t.u + 1.5, t.v + s * 4 + 0.3);
+    }
+    // Parking places of a squadron: a line to roll in on, a bar for the nose wheel, and a line on both sides
+    for (const t of lay.marks || []) {
+      const f = t.f, V = (p, q) => [Math.min(t.v + f * p, t.v + f * q), Math.max(t.v + f * p, t.v + f * q)], [a0, a1] = V(-12, 12), [b0, b1] = V(-10.5, 10.5), n = t.v - f * 5;
+      line(t.u - 0.15, a0, t.u + 0.15, a1); line(t.u - 1.4, n - 0.15, t.u + 1.4, n + 0.15); for (const e of [-13.5, 13.5]) line(t.u + e - 0.12, b0, t.u + e + 0.12, b1);
     }
     const g = new THREE.BufferGeometry(), N = new Float32Array(P.length);
     for (let i = 1; i < N.length; i += 3) N[i] = 1;
@@ -87374,7 +87424,7 @@ vec4 fsPavement() {
   }
 
   // ---------- grass around the camera: the best cue for height just before touchdown ----------
-  const GRASS_R = 150, RECTS = 8;
+  const GRASS_R = 150, RECTS = 36;
   let grass = null;
   function makeGrass() {
     const g = new FS.surfaces.Mesher(), up = [0, 1, 0], low = FS.surfaces.lin('#4E5A32'), top = FS.surfaces.lin('#8A8F5A');
@@ -88475,26 +88525,27 @@ void main() {
 // wind. Also the small things in the air of each region: snow, sand, leaves, insects. They are particles of combat.js and move with the wind.
 (function () {
   'use strict';
-  const LEVEL = { high: { n: 104, cell: 1.55 }, medium: { n: 80, cell: 1.8 }, low: { n: 44, cell: 2.4 }, potato: { n: 0 } };
+  // Two layers of squares that travel with the camera: small plants near by, and bushes and young firs much further out. n squares each way, cell metres
+  const LEVEL = { high: [{ n: 144, cell: 1.4 }, { n: 128, cell: 8 }], medium: [{ n: 112, cell: 1.6 }, { n: 104, cell: 8.5 }], low: [{ n: 52, cell: 2.3 }, { n: 60, cell: 10 }], potato: [] };
   let st = null; const m = { temp: 0, moist: 0, forest: 0, pad: 0 }, bu = { own: 0, paved: 0 }, g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }, rnd = (a, b) => a + Math.random() * (b - a);
   // One plant = three crossed cards. Which plant it is and its shape are drawn by the shader from its number
   function cards() {
     const P = [], T = [], I = []; for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI, c = Math.cos(a) * 0.5, s = Math.sin(a) * 0.5, o = P.length / 3; P.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 1, -s); T.push(0, 0, 1, 0, 1, 1, 0, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); q.setIndex(I); return q;
   }
-  const uWind = { value: new THREE.Vector3(1, 0, 1) }, uReach = { value: 60 };
-  function material() {
+  const uWind = { value: new THREE.Vector3(1, 0, 1) };
+  function material(uReach) {
     return FS.sky.patchLit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
       key: 'flora', uniforms: { uWind, uReach },
       vertexPars: '\nattribute vec4 aP;\nattribute vec4 aK;\nuniform vec3 uWind;\nuniform float uReach, uTime;\nvarying vec2 vUvF;\nvarying vec4 vK;\n',
       vertexMain: `
   {
     float grow = 1.0 - smoothstep(uReach * 0.72, uReach, distance((modelMatrix * vec4(aP.xyz, 1.0)).xz, cameraPosition.xz));
-    float turn = aK.z * 6.283, c = cos(turn), s = sin(turn), wide = aK.x > 2.5 && aK.x < 3.5 ? 0.9 : aK.x > 3.5 ? 1.5 : 1.25;
+    float turn = aK.z * 6.283, c = cos(turn), s = sin(turn), wide = aK.x > 5.5 ? 1.35 : aK.x > 4.5 ? 0.62 : aK.x > 3.5 ? 1.5 : aK.x > 2.5 ? 0.9 : 1.25;
     vec3 b = vec3(c * transformed.x + s * transformed.z, transformed.y, c * transformed.z - s * transformed.x) * vec3(wide, 1.0, wide) * aP.w * grow;
     // gusts run over the land with the wind; the tips bend, the feet stay
     float gust = sin(dot(aP.xz + uOrigin, uWind.xz) * 0.055 - uTime * 2.1) * 0.5 + 0.5, flutter = sin(uTime * (4.0 + 3.0 * aK.z) + aK.z * 40.0);
-    b.xz += uWind.xz * transformed.y * transformed.y * aP.w * (0.012 + 0.03 * gust + 0.008 * flutter) * (aK.x > 3.5 ? 0.35 : 1.0);
+    b.xz += uWind.xz * transformed.y * transformed.y * aP.w * (0.012 + 0.03 * gust + 0.008 * flutter) * (aK.x > 4.5 ? 0.05 : aK.x > 3.5 ? 0.35 : 1.0);
     transformed = aP.xyz + b; vUvF = uv; vK = aK;
   }
 `,
@@ -88517,6 +88568,13 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       for (int i = 0; i < 6; i++) { float f = float(i), t = p.y / (0.5 + 0.45 * fH(s + f)), x = mix(0.5, 0.02 + 0.96 * (f + 0.5) / 6.0, sqrt(max(t, 0.0))); if (t < 1.0 && abs(p.x - x) < 0.075 * (1.0 - t) * (0.45 + 0.55 * step(0.4, fract(t * 11.0))) + 0.008) on = 1.0; } col = vec3(0.045, 0.13, 0.03) * (0.5 + 0.9 * p.y);
     } else if (vK.x < 3.5) {                       // reeds with brown heads
       for (int i = 0; i < 6; i++) { float f = float(i), h = 0.6 + 0.4 * fH(s + f), x0 = 0.12 + 0.76 * fH(s + f * 3.3), x1 = x0 + 0.16 * (fH(s + f * 9.1) - 0.5); if (blade(p, x0, x1, h, 0.02) > 0.0) { on = 1.0; col = vec3(0.14, 0.17, 0.06) * (0.5 + 0.7 * p.y); } if (i < 3 && abs(p.y - h * 0.88) < 0.075 && abs(p.x - mix(x0, x1, 0.8)) < 0.034) { on = 1.0; col = vec3(0.11, 0.05, 0.02); } }
+    } else if (vK.x > 5.5) {                       // bush: balls of leaves
+      col = mix(vec3(0.055, 0.12, 0.03), vec3(0.13, 0.17, 0.045), vK.y); float lit = 0.0;
+      for (int i = 0; i < 7; i++) { float f = float(i); vec2 q = vec2(0.2 + 0.6 * fH(s + f), 0.2 + 0.52 * fH(s + f * 2.7)), d = p - q; float r = 0.15 + 0.09 * fH(s + f * 5.1), a = atan(d.y, d.x), l = length(d) * (1.0 + 0.12 * sin(a * 9.0 + f) + 0.09 * sin(a * 23.0)); if (l < r) { on = 1.0; lit = max(lit, 0.55 + 0.45 * d.y / r); } }
+      if (abs(p.x - 0.5) < 0.02 && p.y < 0.25) on = 1.0; col *= 0.35 + 0.95 * lit * (0.55 + 0.6 * p.y) + 0.22 * step(0.55, fH(floor(p.x * 34.0) + floor(p.y * 30.0) * 57.0 + s));
+    } else if (vK.x > 4.5) {                       // young fir: tiers of hanging twigs, white on top in the snow
+      float t = fract(-p.y * 8.0 + s), w = (1.0 - p.y) * (0.3 + 0.2 * t) + 0.012, x = abs(p.x - 0.5), teeth = 0.8 + 0.2 * step(0.45, fract(x * 26.0 + floor(p.y * 8.0) * 0.37)); if (p.y > 0.07 && x < w * teeth) on = 1.0;
+      col = vec3(0.03, 0.075, 0.035) * (0.55 + 0.75 * (1.0 - t)) * (0.7 + 0.6 * x / max(w, 0.01)); if (vK.w > 0.5) col = mix(col, vec3(0.75, 0.8, 0.86), smoothstep(0.45, 0.2, t) * 0.8); if (x < 0.022 && p.y < 0.12) { on = 1.0; col = vec3(0.08, 0.055, 0.035); }
     } else {                                       // dry shrub: a tangle of twigs
       for (int i = 0; i < 11; i++) { float f = float(i), h = 0.35 + 0.6 * fH(s + f); if (blade(p, 0.5 + 0.12 * (fH(s + f * 2.0) - 0.5), fH(s + f * 4.4), h, 0.016) > 0.0) on = 1.0; if (length(p - vec2(mix(0.5, fH(s + f * 4.4), 0.85), h * 0.9)) < 0.05) { on = 1.0; col = vec3(0.17, 0.19, 0.08); } } col = max(col, vec3(0.2, 0.14, 0.07) * (0.5 + 0.6 * p.y));
     }
@@ -88525,42 +88583,58 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
 `,
       fragNormal: '\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);\n' });
   }
-  function plant(i, j, k) {                                  // the plant of square i, j into place k
-    const W = st.world, c = st.q.cell, h = FS.C.hash2f, x = (i + h(i, j, 11)) * c, z = (j + h(i, j, 12)) * c, A = st.p.array, K = st.k.array, o = k * 4; A[o + 3] = 0; st.i[k] = i; st.j[k] = j;
-    W.ground(x, z, g); if (g.water || g.ny < 0.82 || W.padW(x, z) > 0.02) return; const slope = Math.hypot(g.nx, g.nz) / g.ny; W.masks(x, z, g.h, slope, m); W.built(x, z, bu); if (bu.own > 0.25 || m.temp < 0.14) return;
-    const r = h(i, j, 13), tone = h(i, j, 14); let kind = -1, size = 0.5;
-    if (m.temp > 0.85 && m.moist < 0.2) { if (r < 0.05) { kind = 4; size = 0.5 + 0.7 * tone; } else if (r < 0.1) { kind = 0; size = 0.3 + 0.2 * tone; } }
-    else if (g.h < 4.5 && g.h > 0.1) { if (r < 0.55) { kind = 3; size = 1.1 + 0.8 * tone; } }
-    else if (m.forest > 0.35) { if (r < 0.5) { kind = r < 0.3 ? 2 : 0; size = 0.45 + 0.5 * tone; } }
-    else if (slope > 0.6) { if (r < 0.2) { kind = 0; size = 0.3 + 0.2 * tone; } }
-    else if (r < 0.2 + 0.7 * Math.min(1, m.moist * 1.6)) { const patch = h(i >> 4, j >> 4, 15); kind = patch > 0.62 && r < 0.3 ? 1 : 0; size = (0.32 + 0.4 * tone) * (0.7 + 0.6 * h(i >> 3, j >> 3, 16)); }
+  function plant(L, i, j, k) {                               // the plant of square i, j into place k
+    const W = st.world, c = L.cell, h = FS.C.hash2f, big = L.big, x = (i + h(i, j, 11 + big * 40)) * c, z = (j + h(i, j, 12 + big * 40)) * c, A = L.p.array, K = L.k.array, o = k * 4; A[o + 3] = 0; L.i[k] = i; L.j[k] = j;
+    const r = h(i, j, 13 + big * 40), tone = h(i, j, 14 + big * 40); if (big && r > 0.62) return;                       // cheap to find out first
+    W.ground(x, z, g); if (g.water || g.ny < 0.62 || W.padW(x, z) > 0.02) return; const slope = Math.hypot(g.nx, g.nz) / g.ny; W.masks(x, z, g.h, slope, m); if (!big && m.temp < 0.14) return; W.built(x, z, bu); if (bu.own > 0.25) return;
+    let kind = -1, size = 0.5, wet = Math.max(0, Math.min(1, (m.moist - 0.15) * 1.7)); const dry = m.temp > 0.85 && m.moist < 0.2;
+    if (big) {
+      const alp = Math.min(1, Math.max(0, (g.h - 180) / 300)), clump = h(i >> 3, j >> 3, 56), cold = m.temp < 0.13;
+      if (dry) { if (r < 0.1) { kind = 4; size = 1.2 + 1.6 * tone; } }
+      else if (g.h > 1.5 && m.grow > 0.07 && r < 0.1 + 0.34 * m.forest + 0.26 * alp + (clump > 0.6 ? 0.2 : 0)) { const fir = cold || alp > 0.25 && tone < 0.35 + 0.65 * alp; kind = fir ? 5 : 6; size = fir ? (2 + 5 * h(i, j, 57)) * (m.grow < 0.25 ? 0.6 : 1) : 1 + 1.9 * h(i, j, 57); wet = cold ? 1 : 0; }
+    }
+    else if (dry) { if (r < 0.05) { kind = 4; size = 0.5 + 0.7 * tone; } else if (r < 0.12) { kind = 0; size = 0.3 + 0.2 * tone; } }
+    else if (g.h < 4.5 && g.h > 0.1) { if (r < 0.6) { kind = 3; size = 1.1 + 0.8 * tone; } }
+    else if (m.forest > 0.35) { if (r < 0.62) { kind = r < 0.34 ? 2 : 0; size = 0.45 + 0.5 * tone; } }
+    else if (slope > 0.75) { if (r < 0.3) { kind = 0; size = 0.3 + 0.25 * tone; } }
+    else if (r < 0.28 + 0.7 * Math.min(1, m.moist * 1.6)) { const patch = h(i >> 4, j >> 4, 15); kind = patch > 0.62 && r < 0.36 ? 1 : 0; size = (0.32 + 0.4 * tone) * (0.7 + 0.6 * h(i >> 3, j >> 3, 16)); }
     if (kind < 0 || W.blocked(x, z)) return;
-    A[o] = x - st.ox; A[o + 1] = g.h - 0.03; A[o + 2] = z - st.oz; A[o + 3] = size; K[o] = kind; K[o + 1] = tone; K[o + 2] = h(i, j, 17); K[o + 3] = Math.max(0, Math.min(1, (m.moist - 0.15) * 1.7));
+    A[o] = x - st.ox; A[o + 1] = g.h - (big ? 0.12 + 0.3 * slope : 0.03 + 0.1 * slope); A[o + 2] = z - st.oz; A[o + 3] = size; K[o] = kind; K[o + 1] = tone; K[o + 2] = h(i, j, 17); K[o + 3] = wet;
+  }
+  function walk(L, cam, until) {                             // squares that came into reach get their plants, as many as the time allows
+    const N = L.n, c = L.cell, i0 = Math.floor(cam.x / c) - (N >> 1), j0 = Math.floor(cam.z / c) - (N >> 1); let done = 0;
+    if (L.i0 === i0 && L.j0 === j0 && L.full) return;
+    if (L.i0 !== i0 || L.j0 !== j0) { L.i0 = i0; L.j0 = j0; L.seen = 0; L.full = false; }
+    while (L.seen < L.all) {
+      const s = L.at; L.at = (s + 1) % L.all; L.seen++; const a = s % N, b = (s - a) / N, i = i0 + ((a - i0) % N + N) % N, j = j0 + ((b - j0) % N + N) % N;
+      if (L.i[s] !== i || L.j[s] !== j) { plant(L, i, j, s); if ((++done & 31) === 0 && performance.now() > until) break; }
+    }
+    if (L.seen >= L.all) L.full = true; if (done) L.p.needsUpdate = L.k.needsUpdate = true;
   }
   FS.flora = {
     create(scene, world) {
-      const q = FS.block ? LEVEL.potato : LEVEL[FS.quality] || LEVEL.medium; st = { world, q, air: 0 }; if (!q.n) return;
-      const n = q.n * q.n, geo = cards(), at = (name, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
-      st.p = at('aP', 4); st.k = at('aK', 4); st.i = new Int32Array(n).fill(1 << 30); st.j = new Int32Array(n); st.n = n; geo.instanceCount = n; uReach.value = q.n * q.cell / 2 - 3;
-      st.mesh = new THREE.Mesh(geo, material()); st.mesh.frustumCulled = false; st.mesh.receiveShadow = true; st.mesh.visible = false; scene.add(st.mesh); st.at = 0; st.ox = st.oz = 0;
+      const q = FS.block ? LEVEL.potato : LEVEL[FS.quality] || LEVEL.medium; st = { world, layers: [], air: 0, ox: 0, oz: 0 };
+      q.forEach(({ n: N, cell }, big) => {
+        const n = N * N, geo = cards(), at = (name, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; }, L = { n: N, cell, big, all: n, at: 0, seen: 0, i0: NaN, j0: NaN, full: false };
+        L.p = at('aP', 4); L.k = at('aK', 4); L.i = new Int32Array(n).fill(1 << 30); L.j = new Int32Array(n); geo.instanceCount = n;
+        L.mesh = new THREE.Mesh(geo, material({ value: N * cell / 2 - cell * 2 })); L.mesh.frustumCulled = false; L.mesh.receiveShadow = true; L.mesh.visible = false; scene.add(L.mesh); st.layers.push(L);
+      });
     },
     update(cam, S, dt) {
       if (!st) return; const w = S && S.wind || { x: 3, z: 1 }, wl = Math.hypot(w.x, w.z) || 1, k = Math.max(3, wl) / wl; uWind.value.set(w.x * k, 0, w.z * k); FS.wind = uWind.value;
-      st.world.ground(cam.x, cam.z, g); const agl = cam.y - g.h; if (dt > 0) this.weather(cam, S, dt, agl); if (!st.mesh) return;
-      if (agl > 90) { st.mesh.visible = false; return; } st.mesh.visible = true;
-      if (st.ox !== FS.origin.x || st.oz !== FS.origin.z) { st.ox = FS.origin.x; st.oz = FS.origin.z; st.i.fill(1 << 30); st.p.array.fill(0); st.p.needsUpdate = true; }
-      const N = st.q.n, c = st.q.cell, i0 = Math.floor(cam.x / c) - (N >> 1), j0 = Math.floor(cam.z / c) - (N >> 1); let changed = false;
-      for (let q = 0, done = 0; q < st.n && done < 700; q++) { const s = st.at; st.at = (s + 1) % st.n; const a = s % N, b = Math.floor(s / N), i = i0 + ((a - i0) % N + N) % N, j = j0 + ((b - j0) % N + N) % N; if (st.i[s] !== i || st.j[s] !== j) { plant(i, j, s); done++; changed = true; } }
-      if (changed) st.p.needsUpdate = st.k.needsUpdate = true;
+      st.world.ground(cam.x, cam.z, g); const agl = cam.y - g.h; if (dt > 0) this.weather(cam, S, dt, agl);
+      if (st.ox !== FS.origin.x || st.oz !== FS.origin.z) { st.ox = FS.origin.x; st.oz = FS.origin.z; for (const L of st.layers) { L.i.fill(1 << 30); L.p.array.fill(0); L.p.needsUpdate = true; L.i0 = NaN; } }
+      const fast = S && S.v ? Math.hypot(S.v.x, S.v.z) : 0, slow = dt > 0 ? 1.6 : 12;                          // milliseconds a frame
+      for (const L of st.layers) { const on = L.big ? agl < 420 : agl < 90 && fast < 150; L.mesh.visible = on; if (on) walk(L, cam, performance.now() + slow); }       // grass is a blur at that speed
     },
     // What floats in the air around you: snowflakes, blowing sand, falling leaves, insects over meadows
     weather(cam, S, dt, agl) {
       const F = FS.combat, few = FS.block || FS.quality === 'potato' ? 0.25 : FS.quality === 'low' ? 0.5 : 1; if (!F || !F.puff || agl > 700) return; if ((st.look = (st.look || 0) - dt) <= 0) { st.look = 0.5; st.world.masks(cam.x, cam.z, Math.max(0, cam.y - agl), 0.05, m); st.temp = m.temp; st.moist = m.moist; st.forest = m.forest; }
       const vx = S.v ? S.v.x : 0, vy = S.v ? S.v.y : 0, vz = S.v ? S.v.z : 0, W = uWind.value, some = r => { const k = r * dt * few; return Math.floor(k) + (Math.random() < k % 1 ? 1 : 0); }, near = (r, up) => [cam.x + vx * 0.7 + rnd(-r, r), cam.y + vy * 0.7 + rnd(-r * 0.5, up), cam.z + vz * 0.7 + rnd(-r, r)];
-      if (st.temp < 0.13) for (let i = some(170); i > 0; i--) { const [x, y, z] = near(38, 26); F.puff(x, y, z, W.x + rnd(-1, 1), rnd(-2.2, -1), W.z + rnd(-1, 1), rnd(2.5, 5), rnd(0.05, 0.12), 0, 0.98, 0.99, 1, 0.95, 1); }
-      else if (st.temp > 0.85 && st.moist < 0.2) { if (agl < 260) for (let i = some(16); i > 0; i--) { const [x, , z] = near(110, 0); st.world.ground(x, z, g); F.puff(x, g.h + rnd(0.3, 3), z, W.x * 2.4, rnd(0.2, 1), W.z * 2.4, rnd(2.5, 5), rnd(1.5, 4), 11, 0.72, 0.55, 0.34, 0.13, 1); } }
+      if (st.temp < 0.13) for (let i = some(260); i > 0; i--) { const [x, y, z] = near(38, 26); F.puff(x, y, z, W.x + rnd(-1, 1), rnd(-2.2, -1), W.z + rnd(-1, 1), rnd(2.5, 5), rnd(0.05, 0.12), 0, 0.98, 0.99, 1, 0.95, 1); }
+      else if (st.temp > 0.85 && st.moist < 0.2) { if (agl < 260) for (let i = some(24); i > 0; i--) { const [x, , z] = near(110, 0); st.world.ground(x, z, g); F.puff(x, g.h + rnd(0.3, 3), z, W.x * 2.4, rnd(0.2, 1), W.z * 2.4, rnd(2.5, 5), rnd(1.5, 4), 11, 0.72, 0.55, 0.34, 0.13, 1); } }
       else if (agl < 120) {
-        if (st.forest > 0.25) for (let i = some(26); i > 0; i--) { const [x, y, z] = near(40, 14), q = Math.random(); F.puff(x, y, z, W.x, rnd(-1.4, -0.5), W.z, rnd(3, 6), rnd(0.1, 0.2), 0, 0.32 + 0.4 * q, 0.36 - 0.1 * q, 0.07, 0.95, 2); }
+        if (st.forest > 0.25) for (let i = some(40); i > 0; i--) { const [x, y, z] = near(40, 14), q = Math.random(); F.puff(x, y, z, W.x, rnd(-1.4, -0.5), W.z, rnd(3, 6), rnd(0.1, 0.2), 0, 0.32 + 0.4 * q, 0.36 - 0.1 * q, 0.07, 0.95, 2); }
         else if (st.moist > 0.35 && agl < 25) for (let i = some(12); i > 0; i--) { const [x, y, z] = near(16, 3); F.puff(x, y, z, rnd(-1, 1), rnd(-0.4, 0.6), rnd(-1, 1), rnd(1.5, 3), 0.05, 0, 0.12, 0.11, 0.08, 0.9, 2); }
       }
     },
@@ -91184,10 +91258,10 @@ void main() {
   // Places on the upper skin of the right wing, from the body to near the tip: [x, y, z, chord there]. Real models are measured, others follow their table
   function wingTops(d) {
     if (d.tops) return d.tops; const out = d.tops = [], W = d.wing; if (!W || !Array.isArray(W.a)) return out;
-    const tip = d.model ? d.model.tip[0] : W.b[0], from = Math.max(tip * 0.2, W.a[0]);
+    const tip = d.model ? d.model.tip[0] : W.b[0], from = Math.max(tip * 0.42, W.a[0]);
     for (let i = 0; i < 9; i++) {
       const u = i / 8 * 0.9, x = from + (tip - from) * u, t = (x - W.a[0]) / Math.max(0.1, W.b[0] - W.a[0]), c = d.chord ? d.chord(x) : null, z0 = c ? c[0] : mix(W.a[2], W.b[2], t), len = c ? c[1] - c[0] : mix(W.a[3], W.b[3], t);
-      for (const f of [0.25, 0.42, 0.6]) { const z = z0 + len * f, y = c ? d.high(x, z) : -9; out.push([x, y > -8 ? y : mix(W.a[1], W.b[1], t) + 0.12, z, len]); }
+      for (const f of [0.18, 0.36, 0.54]) { const z = z0 + len * f, y = c ? d.high(x, z) : -9; out.push([x, y > -8 ? y : mix(W.a[1], W.b[1], t) + 0.12, z, len]); }
     }
     return out;
   }
@@ -93478,7 +93552,7 @@ void main() {
         if (sees) s.known = true;
         if (k === 'gun') guns(s, e, dt, sees && e.gun >= 1);
         else {
-          if (sees && e[k] > 0.12 && !threat) threat = `${s.name} is tracking you: ${k === 'long' ? 'get low or behind a hill' : 'stay low, turn away'}`;
+          if (sees && e[k] > 0.12 && !threat) threat = `${s.name} tracks you: ${k === 'long' ? 'get low' : 'stay low, turn away'}`;
           if (sees && e[k] >= 1 && (e.wait -= dt) <= 0 && d > A.near && flying < (arcade ? 1 : 3)) { if (shootAt(s, k, A, d, up)) { e.wait = A.wait * rnd(0.9, 1.2) * (arcade ? 1.6 : 1); flying++; } else e.wait = 3; }
         }
       }
@@ -93526,7 +93600,7 @@ void main() {
     events.push([`${e.name} taking off`, `${b.name}, ${Math.round(e.p.distanceTo(me.p) / 1000)} km away`]); FS.sound.beep(620, 0.3);
   }
   // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
-  const pals = [], palSay = { t: 25 };
+  const pals = [], palSay = { t: 25, away: false };          // away: the player sent them home
   function palUp(s) {
     let e = pals.find(q => !q.alive && !q.show); if (!e) { if (pals.length >= 2) return; pals.push(e = blankFoe()); }
     const pool = ['f16', 'fa18', 'gripen', 'typhoon', 'f15'].filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port, w = Math.random() < 0.5 ? 1 : -1; if (e.body) e.body.group.visible = false;
@@ -93537,11 +93611,12 @@ void main() {
   function flyPals(dt) {
     let hunted = null, hd = 14000; for (const e of enemies) if (e.alive && e.how !== 'pass') { const d = e.p.distanceTo(me.p); if (d < hd) { hd = d; hunted = e; } }
     const ready = !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
-    if (ready && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length < 2) { palUp(s); break; } }
+    if (ready && !palSay.away && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length < 2) { palUp(s); break; } }
     pals.forEach((e, i) => {
-      if (!e.show) return; if (!e.alive || peace || custom || on || e.p.distanceTo(me.p) > 22000) { e.show = e.alive = false; e.body.group.visible = false; return; }
-      e.age += dt; if (e.prey && !e.prey.alive) e.prey = null; if (!e.prey && hunted) e.prey = hunted; let want = 230;
+      if (!e.show) return; if (!e.alive || peace || custom || on || e.p.distanceTo(me.p) > (palSay.away ? 6000 : 22000)) { e.show = e.alive = false; e.body.group.visible = false; return; }
+      e.age += dt; if (e.prey && (!e.prey.alive || palSay.away)) e.prey = null; if (!e.prey && hunted && !palSay.away) e.prey = hunted; let want = 230;
       if (e.age < 7) e.want.copy(e.f).setY(0.22);
+      else if (palSay.away) { e.want.subVectors(e.p, me.p).setY(0).normalize(); if (e.want.lengthSq() < 0.5) e.want.copy(e.f); e.want.y = 0.12; want = 300; }           // breaks off and leaves
       else if (e.prey) { const d = e.p.distanceTo(e.prey.p); e.want.copy(e.prey.p).addScaledVector(e.prey.v, d / 900).sub(e.p); want = d > 900 ? 285 : clamp(e.prey.sp * 1.03, 130, 280);
         const aim = e.want.clone().normalize().dot(e.f); e.gun -= dt; if (d < 950 && aim > 0.985 && e.gun <= 0) { e.gun = 0.07; e.burst = (e.burst || 0) + 1; boreP.copy(e.p).addScaledVector(e.f, 7); boreV.copy(e.want).normalize(); bullet(boreP, boreV, e.v, 3, 0.01, 0.9, null); if (e.burst % 3 === 0) FS.sound.shots(e.p.distanceTo(me.p), 20); if (Math.random() < 0.02) { const q = e.prey; events.push([`${q.name} shot down`, `by your wingman, ${e.name}`]); e.prey = null; down(q); } } }
       else { a1.set(i ? -75 : 75, 12, 90).applyQuaternion(me.q); if (me.v.lengthSq() < 2500) a1.set(Math.cos(clock * 0.09 + i * 3) * 2600, 900, Math.sin(clock * 0.09 + i * 3) * 2600); e.want.copy(me.p).add(a1).addScaledVector(me.v, 2.2).sub(e.p); want = clamp(me.v.length() + (e.want.dot(e.f) - me.v.length() * 2.2) * 0.12, 110, 290); }
@@ -93637,7 +93712,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
       if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
-      again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
+      palSay.away = false; again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
     },
     // Fighting on or off while you fly. Off: enemies turn away, their missiles lose you, anti-air is quiet, nobody new turns up. In a mission its enemies stay, so that it can be finished, but nobody shoots
     get fight() { return !peace; },
@@ -93652,6 +93727,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     pals, crew, me, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
     scramble() { const b = enemyBase(1e9); if (!b) return 0; airbase.call = 40; if (b.air) { b.air.wait = Math.min(b.air.wait, 2); if (b.air.stock < 1) return -1; } return Math.hypot(b.x - me.p.x, b.z - me.p.z); },
     baseDown(s) { events.push(['Base destroyed', `${s.name} is out of the war: no more fighters, and you can land there`]); FS.sound.beep(980, 0.5); },
+    // Sends the friendly fighters home, or lets them come again. Returns [away now, how many were there]
+    dismiss() { palSay.away = !palSay.away; palSay.t = 3; return [palSay.away, pals.filter(e => e.alive).length]; }, get alone() { return palSay.away; },
     begin() { peace = false; if (armed && !on) { on = true; waveT = 0.5; } },
 
     // S = the plane's real state (not the shown one); input = {gun, missile, flare}
@@ -93712,6 +93789,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // the plane the player sits in, as cells (damage.js)
     use(rig, racks) { arms = racks || null; me.rig = rig; me.reach = rig ? rig.dim.length() * 0.52 : 6; },
     // for missions: n fighters, how = 'hunt' | 'pass'
+    // n hunters into places that are free, for the missions of free flight
+    hunters(n) { let up = 0; for (let i = 0; i < Math.max(slots, 4) && up < n; i++) { const e = enemies[i]; if (!e || !e.alive && !e.show) { spawn(i, n, 'hunt'); up++; } } return up; },
+    restock() { const k = sel; fill(); sel = k; if (me.rig) me.rig.repair(); },
     send(n, how) { for (let i = 0; i < n; i++) spawn(i, n, how || 'hunt'); roamT = 1e9; },
     lead(e, out) { return leadPoint(e, out); }, boom, clear,
     // top speed of a missile fired at 900 km/h, to the nearest 50 km/h
@@ -93747,9 +93827,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         const h = S.spec.HULL[2], w = Math.abs(h.x), L = tops && tops.length ? tops : [0.25, 0.45, 0.65, 0.85].map(u => [w * u, h.y + 0.05, h.z - w * (0.55 - 0.35 * u), w * (0.8 - 0.5 * u)]), many = Math.min(9, 260 * dt * RICH * (0.4 + 0.6 * mist)), n = Math.floor(many) + (Math.random() < many % 1 ? 1 : 0);
         b2.set(0, 1, 0).applyQuaternion(qt);
         for (const side of [-1, 1]) for (let k = 0; k < n; k++) {
-          const q = L[Math.floor(Math.pow(Math.random(), 1.2) * L.length)], s = Math.min(1.5, q[3] * rnd(0.14, 0.22)), life = rnd(0.07, 0.15), up = S.g * 9.81 * life * 0.5 + 1.5, vx = S.v.x * 0.97 + b2.x * up, vy = S.v.y * 0.97 + b2.y * up, vz = S.v.z * 0.97 + b2.z * up;      // drawn after one more step of dt
+          const q = L[Math.floor(Math.random() * L.length)], s = Math.min(1.1, q[3] * rnd(0.13, 0.2)), life = rnd(0.05, 0.11), up = S.g * 9.81 * life * 0.5 + 0.3, vx = S.v.x * 0.97 + b2.x * up, vy = S.v.y * 0.97 + b2.y * up, vz = S.v.z * 0.97 + b2.z * up;      // drawn after one more step of dt
           a4.set(side * (q[0] + rnd(-0.3, 0.3)), q[1] + s * 0.4 + 0.08, q[2] + q[3] * rnd(-0.12, 0.12)).applyQuaternion(qt);
-          puff(S.p.x + a4.x - vx * dt, S.p.y + a4.y - vy * dt, S.p.z + a4.z - vz * dt, vx, vy, vz, life, s, s * 2.5, 0.93, 0.95, 0.98, 0.34 * mist);
+          puff(S.p.x + a4.x - vx * dt, S.p.y + a4.y - vy * dt, S.p.z + a4.z - vz * dt, vx, vy, vz, life, s, s * 1.3, 0.93, 0.95, 0.98, 0.36 * mist);
         }
       }
       if (S.cob > 0 && S.alpha > 0.45 && S.tas > 45 && dt > 0) for (let k = 0; k < 3; k++) { const x = rnd(-0.4, 0.4) * S.spec.B; a4.set(x, 0.6, rnd(-2, 3)).applyQuaternion(qt); puff(S.p.x + a4.x, S.p.y + a4.y, S.p.z + a4.z, S.v.x * 0.55, S.v.y * 0.55, S.v.z * 0.55, 0.28, 1.6, 4, 0.93, 0.95, 0.98, 0.4); }        // cloud over the wings
@@ -94311,7 +94391,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   // Airports by distance from the start: long = enough for an airliner; far = the how-many-th, never one already used
   function port(q) {
-    if (q.home) return home;
+    if (q.at) return q.at; if (q.home) return home;
     o.world.airportsNear(start.x, start.z, 38000, near);
     const ok = near.filter(a => (!q.long || a.paved && a.L >= 1500) && (q.any || a.id !== home.id) && !used.includes(a.id));
     const a = ok[0] || home; used.push(a.id); return a;
@@ -94362,6 +94442,21 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       begin(s, S) { const h = S.hdg * RAD, at = k => ({ x: S.p.x + Math.sin(h) * k * 1000, z: S.p.z - Math.cos(h) * k * 1000 }); s.mark = at(s.km); s.mark.y = Math.max(o.world.H(s.mark.x, s.mark.z), 0) + 180; s.sites.forEach(([kind, k], i) => FS.ground.ask(kind, S.p.x, S.p.z, h + (i & 1 ? 0.06 : -0.06), k * 1000, M.id + i)); },
       check: (S, s) => Math.hypot(S.p.x - s.mark.x, S.p.z - s.mark.z) < 1200,
     },
+    // ---- steps of the missions in free flight
+    base: {
+      text: s => `Destroy ${s.n} targets at ${s.port.name}: ${Math.min(s.n, s.k || 0)} of ${s.n}`,
+      begin(s) { s.k = 0; s.most = 0; s.mark = { x: s.port.x, y: s.port.y + 15, z: s.port.z }; },
+      check(S, s) {
+        const q = [...(FS.ground.allSites || [])].find(b => b.port === s.port); if (!q) return FS.ground.isDown(s.port.id); const l = q.units.filter(u => u.alive); s.most = Math.max(s.most, l.length); s.k = s.most - l.length;
+        const near = l.filter(u => u.k !== 'truck').reduce((b, u) => { const d = Math.hypot(u.p.x - S.p.x, u.p.z - S.p.z); return d < b[0] ? [d, u] : b; }, [6000, null])[1]; if (near) Object.assign(s.mark, { x: near.p.x, y: near.p.y + 8, z: near.p.z }); else Object.assign(s.mark, { x: s.port.x, y: s.port.y + 15, z: s.port.z });
+        return s.k >= s.n || q.fallen;
+      },
+    },
+    down: {
+      text: s => `Shoot down ${s.n} fighters: ${Math.min(s.n, FS.combat.kills - s.k)} of ${s.n}${s.time ? `, ${Math.max(0, Math.ceil(s.left))} s left` : ''}`, begin(s) { s.k = FS.combat.kills; s.w = 1; s.left = s.time || 0; if (s.port) s.mark = { x: s.port.x, y: s.port.y + 300, z: s.port.z }; },
+      check(S, s, dt) { const n = s.n - (FS.combat.kills - s.k); if (n <= 0) return true; if (s.time && (s.left -= dt) <= 0) { FS.missions.failed('Time is up'); return false; } if (FS.combat.foes < Math.min(n, 2) && (s.w -= dt) <= 0) { s.w = 6; FS.combat.hunters(Math.min(n, 2) - FS.combat.foes); } return false; },
+    },
+    over: { text: s => `Fly over ${s.name} below ${s.up.toLocaleString('en')} m`, begin(s) { s.mark = { x: s.x, y: s.y + 60, z: s.z }; }, check: (S, s) => Math.hypot(S.p.x - s.x, S.p.z - s.z) < 900 && S.p.y - s.y < s.up },
     engine: { text: () => 'Engine failure', begin(s, S) { o.rig().engineOut(s.i); S.dmg = o.rig().state; o.say('Engine failure', 'It will not start again', 4); }, check: () => true },
     land: {
       text: s => s.port ? `Land at ${s.port.name} and stop` : 'Land and stop',
@@ -94376,6 +94471,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const [type, q] = M.steps[step]; now = Object.assign({ type }, q); const d = DO[type]; if (d.begin) d.begin(now, S);
   }
   function finish() {
+    if (M.job) { const m = M; state = 'off'; now = null; FS.jobs.over(m, time); return; }
     state = 'done'; let medal = 'Bronze', why = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
     if (M.sink) { medal = sink <= M.sink[0] ? 'Gold' : sink <= M.sink[1] ? 'Silver' : 'Bronze'; why = `touchdown at ${sink.toFixed(1)} m/s`; } else if (M.par) medal = time <= M.par[0] ? 'Gold' : time <= M.par[1] ? 'Silver' : 'Bronze'; else medal = damaged > 0.985 ? 'Gold' : damaged > 0.9 ? 'Silver' : 'Bronze';
     o.done(M, medal, why, time);
@@ -94393,7 +94489,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     LIST, cats: [...new Set(LIST.map(m => m.cat))], byId: id => LIST.find(m => m.id === id),
     // opts: {world, scene, rig(), setTarget(airport), say(title, text, seconds), ding(last), done(mission, medal, why, time)}
     create(opts) { o = opts; },
-    get on() { return state === 'on'; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },
+    get on() { return state === 'on'; }, get job() { return state === 'on' && !!M.job; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },
     get mark() { return state === 'on' && now ? now.mark || (now.port ? { x: now.port.x, y: now.port.y + 15, z: now.port.z } : null) : null; },
     // How the flight must begin: options for main.js
     opening(m, fieldFor) { const a = fieldFor(m.plane); return { mission: m.id, type: m.plane, airport: a, mode: m.at === 'final' ? 'final' : m.at === 'runway' ? 'runway' : 'air', back: m.near || 0, up: m.up || 0 }; },
@@ -94404,7 +94500,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       next(S);
     },
     end() { state = 'off'; now = null; if (o) rings(); },
-    failed() { if (state === 'on') { state = 'failed'; now = null; } },
+    failed(why) { if (state === 'on' && M.job) { const m = M; this.end(); FS.jobs.lost(m, why); } else if (state === 'on') { state = 'failed'; now = null; } },
     landed(l) { lastLanding++; sink = l.sink; },
     update(dt, S) {
       if (state === 'on' && dt > 0 && !S.crashed) {
@@ -94415,6 +94511,39 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     },
     // for the list on the screen: [text, 'done' | 'now' | 'later']
     lines() { return !M || state === 'off' ? [] : M.steps.map((q, i) => [DO[q[0]].text(i === step && now ? now : Object.assign({}, q[1])), i < step || state === 'done' ? 'done' : i === step ? 'now' : 'later']); },
+  };
+
+  // ---------- missions of free flight: offered on the way, taken or left with one key, the world goes on around them ----------
+  let b = null, wait = 25, offer = null, last = '', number = 0; const ports = [], km = d => `${Math.round(d / 1000)} km`;
+  function find(S) {                                         // one that fits the plane and the place
+    const k = b.kind(), out = [], at = a => Math.hypot(a.x - S.p.x, a.z - S.p.z), W = b.world, one = l => l[Math.floor(Math.random() * l.length)]; W.airportsNear(S.p.x, S.p.z, 38000, ports);
+    const far = ports.filter(a => at(a) > 4000), foe = far.filter(a => W.baseOf(a) === 'enemy' && !FS.ground.isDown(a.id)).slice(0, 2), own = far.filter(a => !a.ship && W.baseOf(a) !== 'enemy' && (!k.liner || a.paved && a.L >= 1500)).slice(0, 4), mate = ports.filter(a => !a.ship && W.baseOf(a) === 'friend'), ship = ports.filter(a => a.ship && at(a) > 3000);
+    const put = (kind, name, text, steps, weight = 1) => { if (kind !== last) for (let i = 0; i < weight; i++) out.push({ kind, name, text, steps }); };
+    if (k.armed) {
+      if (foe.length) { const a = one(foe), n = 4 + Math.floor(Math.random() * 3); put('base', 'Air strike', `Hit ${a.name}, ${km(at(a))} away.`, [['base', { port: a, n }]], 2); put('spy', 'Spy flight', `Fly over ${a.name}, ${km(at(a))} away, and come out alive.`, [['over', { name: a.name, x: a.x, y: a.y, z: a.z, up: 1500 }]]); }
+      { const n = 2 + Math.floor(Math.random() * 2); put('down', 'Intercept', `${n} enemy fighters are coming for you.`, [['down', { n }]], 2); }
+      if (mate.length) { const a = mate[0]; put('guard', `Defend ${a.name}`, 'Shoot down the attackers before the time is up.', [['down', { n: 2, time: 240, port: a }]]); }
+    }
+    if (own.length) { const a = one(own); put('post', 'Special delivery', `Bring a parcel to ${a.name}, ${km(at(a))} away.`, [['land', { at: a }]], k.armed ? 1 : 2); }
+    if (k.deck && ship.length) put('deck', 'Carrier landing', `Land on the carrier, ${km(at(ship[0]))} away.`, [['land', { at: ship[0] }]]);
+    if (!k.liner) { put('low', 'Below the radar', 'Stay close to the ground for eight kilometres.', [['low', { up: 150, km: 8 }]]); const v = Math.max(50, S.tas); put('rings', 'Ring course', 'Ten rings ahead of you.', [['rings', { n: 10, gap: clamp(v * 7, 600, 1900), r: clamp(26 + v * 0.16, 34, 75), wild: 24, up: 60 }]]); }
+    return out.length ? one(out) : null;
+  }
+  const make = S => { const j = find(S); if (!j) { wait = 30; return false; } offer = Object.assign(j, { job: true, id: 'job-' + ++number, left: 30 }); b.say(`Mission: ${j.name}`, j.text, 6); return true; };
+  FS.jobs = {
+    create(x) { b = x; }, get offer() { return offer; },
+    update(dt, S, free) {
+      if (!free) { offer = null; return; } if (FS.missions.on || dt <= 0) return;
+      if (offer) { if ((offer.left -= dt) <= 0) { last = offer.kind; offer = null; wait = 120; } }
+      else if (!S.onGround && (wait -= dt) <= 0) make(S);
+    },
+    press(S) {
+      if (FS.missions.job) { FS.missions.end(); wait = 90; b.say('Mission dropped', '', 3); return; }
+      if (!offer) { if (!make(S)) b.say('No mission here', 'Fly on a little', 3); return; }
+      const m = offer, a = b.world.airportsNear(S.p.x, S.p.z, 38000, ports)[0] || b.world.firstAirport(); offer = null; last = m.kind; FS.missions.begin(m, S, a); b.say(m.name, `${m.text} ${b.key()} drops it`, 5);
+    },
+    over(m, time) { wait = 60; b.done(m, time); },
+    lost(m, why) { wait = 60; b.say('Mission failed', why || m.name, 4); },
   };
 })();
 
@@ -94664,39 +94793,63 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   // ---------- music: calm songs while flying, fast ones in a fight, faded into each other ----------
   const songs = LIST.songs.map((s, i) => ({ title: s.title, mood: s.mood, id: 'song-' + i, el: null, vol: 0 }));
+  // The player's own songs: files of theirs, kept by the browser (IndexedDB) so that they are still there next time. Nothing leaves the computer
+  let choice = 'game', base = null, changed = () => {};                 // choice: 'game' | 'mine' | 'both'
+  const mine = [], TYPE = { m4a: 'audio/mp4', mp4: 'video/mp4', mp3: 'audio/mpeg' }, endOf = name => (/\.([a-z0-9]+)$/i.exec(name || '') || ['', ''])[1].toLowerCase();
+  const entry = (title, file, key) => ({ title, file, key, mood: 'mine', el: null, vol: 0, bad: false });
+  const open = () => new Promise((done, no) => { if (base) return done(base); if (typeof indexedDB === 'undefined') return no(new Error('no store')); const r = indexedDB.open('flight-sim-songs', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'key', autoIncrement: true }); r.onsuccess = () => done(base = r.result); r.onerror = () => no(r.error); });
+  const work = async (way, f) => { const d = await open(); return new Promise((done, no) => { const t = d.transaction('songs', way), r = f(t.objectStore('songs')); t.oncomplete = () => done(r.result); t.onerror = t.onabort = () => no(t.error || r.error); }); };
+  const all = () => songs.concat(mine), pool = mood => { const a = mine.filter(s => !s.bad), g = songs.filter(s => s.mood === mood && here(s)); return choice === 'game' || !a.length ? g : choice === 'mine' ? a : a.concat(g); };
   // The songs stand at the very end of the page: the game already runs while they still arrive
-  const here = s => { if (s.el) return true; const e = document.getElementById(s.id); return !!e && (document.readyState !== 'loading' || !!e.nextElementSibling); };
+  const here = s => { if (s.el || s.file) return true; const e = document.getElementById(s.id); return !!e && (document.readyState !== 'loading' || !!e.nextElementSibling); };
   const last = {};
   let music = 0.4, now = null, on = false, broken = 0;
   function play(s) {
     if (!s) return;
     if (!s.el) {
-      s.el = new Audio(URL.createObjectURL(new Blob([bytes(s.id)], { type: 'audio/mpeg' })));
+      s.el = new Audio(s.url = URL.createObjectURL(s.file || new Blob([bytes(s.id)], { type: 'audio/mpeg' })));
       s.el.addEventListener('ended', () => { if (now === s) FS.music.next(); });
-      s.el.addEventListener('error', () => { if (now === s && ++broken < songs.length) FS.music.next(); });
+      s.el.addEventListener('error', () => { if (s.file) { s.bad = true; s.el = null; changed(); if (now === s) { now = null; const n = pickNext('calm'); if (n) play(n); } } else if (now === s && ++broken < songs.length) FS.music.next(); });
     }
-    now = s; last[s.mood] = s;
+    now = s; last[s.mood] = last.any = s;
     s.el.volume = 0; s.vol = 0;
-    s.el.play().catch(() => { on = false; });            // the browser wants a click first: tried again on the next one
+    s.el.play().catch(e => { if (e.name === 'NotAllowedError') on = false; }); changed();            // the browser wants a click first: tried again on the next one
   }
-  const pickNext = mood => { const l = songs.filter(s => s.mood === mood && here(s)); return l.length ? l[(l.indexOf(last[mood]) + 1) % l.length] : songs.find(here); };
+  const pickNext = mood => { const l = pool(mood), was = l.includes(last.any) ? last.any : last[mood]; return l.length ? l[(l.indexOf(was) + 1) % l.length] : songs.find(here); };
   FS.music = {
     has: songs.length > 0, titles: songs.map(s => s.title),
     get title() { return now ? now.title : ''; },
     begin() {
-      if (on || !songs.some(here) || music <= 0) return;
+      if (on || !all().some(here) || music <= 0) return;
       on = true;
-      if (!now) { const l = songs.filter(s => s.mood === 'calm'); last.calm = l[Math.floor(Math.random() * l.length)]; play(pickNext('calm')); }
+      if (!now) { if (choice !== 'game' && mine.some(s => !s.bad)) { play(pickNext('calm')); return; } const l = songs.filter(s => s.mood === 'calm'); last.calm = l[Math.floor(Math.random() * l.length)]; play(pickNext('calm')); }
       else now.el.play().catch(() => { on = false; });
     },
-    next() { if (on) { const m = now ? now.mood : 'calm'; play(pickNext(m)); } },
-    volume(v) { music = v; if (v <= 0) { on = false; for (const s of songs) if (s.el) s.el.pause(); } },
+    next() { if (on) play(pickNext(now && now.mood !== 'mine' ? now.mood : 'calm')); },
+    // ---- the player's own songs ----
+    get mine() { return mine.map(s => ({ title: s.title, bad: s.bad, now: s === now && on, song: s })); }, get own() { return !!now && now.mood === 'mine'; },
+    onChange(f) { changed = f; },
+    load() { return work('readonly', o => o.getAll()).then(l => { for (const r of l) if (r.file && !mine.some(s => s.key === r.key)) mine.push(entry(r.title, r.file, r.key)); changed(); }).catch(() => {}); },
+    // Returns {added, wrong: names that are no songs, lost: how many could not be kept for next time}
+    async add(files) {
+      const out = { added: 0, wrong: [], lost: 0 };
+      for (const f of files) {
+        const type = TYPE[endOf(f.name)]; if (!type) { out.wrong.push(f.name); continue; }
+        const s = entry(f.name.replace(/\.[^.]+$/, '').slice(0, 90), new Blob([f], { type }), null); mine.push(s); out.added++;
+        try { s.key = await work('readwrite', o => o.add({ title: s.title, file: s.file })); } catch (e) { out.lost++; }
+      }
+      changed(); return out;
+    },
+    remove(s) { const i = mine.indexOf(s); if (i < 0) return; mine.splice(i, 1); const was = now === s; if (s.el) { s.el.pause(); URL.revokeObjectURL(s.url); } if (was) { now = null; if (on) play(pickNext('calm')); } if (s.key !== null) work('readwrite', o => o.delete(s.key)).catch(() => {}); changed(); },
+    start(s) { if (music > 0) { on = true; if (now !== s) play(s); else s.el.play().catch(() => {}); } },
+    choose(c) { if (choice === c) return; choice = c; if (on && now && !pool(now.mood === 'mine' ? 'calm' : now.mood).includes(now)) play(pickNext('calm')); },
+    volume(v) { music = v; if (v <= 0) { on = false; for (const s of all()) if (s.el) s.el.pause(); } },
     hush(yes) { if (now && now.el) { if (yes) now.el.pause(); else if (on) now.el.play().catch(() => { on = false; }); } },
     // mood 'calm' | 'fight'; quiet = in the menu
     update(dt, mood, quiet) {
       if (!on) return;
-      if (now && now.mood !== mood && songs.some(s => s.mood === mood && here(s))) play(pickNext(mood));
-      for (const s of songs) if (s.el) {
+      if (now && now.mood !== 'mine' && choice !== 'mine' && now.mood !== mood && songs.some(s => s.mood === mood && here(s))) play(pickNext(mood));
+      for (const s of all()) if (s.el) {
         const to = s === now ? music * (quiet ? 0.5 : 1) : 0;
         if (s.vol === to) continue;
         s.vol += Math.max(-0.5 * dt, Math.min(0.5 * dt, to - s.vol));
@@ -94727,7 +94880,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -94735,7 +94888,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -94888,12 +95041,12 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const keys = new Set();
   const look = { x: 0, y: 0 }, head = { x: 0, y: 0 };      // look: turned by hand; head: turned by itself toward the aim point, cockpit only
   let dragging = false, view = 0;  // 0 chase, 1 cockpit
-  const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && t.type === 'text' || t.tagName === 'SELECT'); };
+  const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && (t.type === 'text' || t.type === 'search') || t.tagName === 'SELECT'); };
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
-    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
-    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Comma', 'Fighting on / off']]],
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust, also in the air (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Digit0', 'Friendly jets: go away / come back'], ['Digit9', 'Free flight mission: take, drop, ask for one'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
@@ -94932,7 +95085,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       case 'KeyM': openMap(); break;
       case 'Tab': if (FS.combat.armed) nextWeapon(); break;
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': if (FS.combat.armed) takeWeapon(+code[5] - 1); break;
-      case 'KeyZ': cfg.mini = !cfg.mini; save(); break;
+      case 'KeyZ': cfg.mini = !cfg.mini; $('miniOn').checked = cfg.mini; save(); note(cfg.mini ? 'Minimap on' : 'Minimap off', cfg.mini ? '' : `${keyName('KeyZ')} brings it back`, 3); break;
+      case 'Digit0': { const [away, n] = FS.combat.dismiss(); note(away ? 'Friendly jets sent home' : 'Friendly jets may come back', away ? `${n ? 'They break off now. ' : ''}${keyName('Digit0')} calls them back` : 'From the nearest friendly base', 3); break; }
+      case 'Digit9': if (startOpts.mission || startOpts.dogfight) note('Not here', 'These missions belong to free flight', 3); else FS.jobs.press(cur); break;
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
       case 'Semicolon': if (startOpts.type !== 'f35') note('No such helmet', 'Only the F-35 looks through its own floor', 3); else { helmet = !helmet; note(helmet ? 'Helmet picture on' : 'Helmet picture off', view === 1 ? '' : 'Works in the cockpit view', 2.5); } break;
@@ -94941,9 +95096,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       case 'Enter': spyCamera(!spy.on); break;
       case 'WheelUp': zoomBy(1.17); break;
       case 'WheelDown': zoomBy(1 / 1.17); break;
-      case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, 'Kevin MacLeod', 3); break;
+      case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, FS.music.own ? 'My playlist' : 'Kevin MacLeod', 3); break;
       case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); } break;
-      case 'ShiftLeft': if (!cur.onGround) note('Not in the air', 'Reverse thrust works once the wheels are down', 3); break;
       case 'KeyH':
         if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B can', 3);
         else if (input.vtol) { input.vtol = false; input.thr = 0.8; note('Back to the wing', 'It speeds up by itself, then the doors close', 4); }
@@ -95094,6 +95248,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     turnLook(e.movementX, e.movementY, 0.005);
   });
 
+  let thrWas = null;                                          // throttle before reverse thrust in the air
   const ramp = (v, to, dt) => { const s = (to === 0 || v * to < 0 ? 4 : 2.5) * dt; return v + clamp(to - v, -s, s); };
   const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
   const kb = { a: 0 }, weak = { e: 0, a: 0, r: 0, nz: 1, thr: 0 }; let grip = 1;          // grip: what the pilot can still do, 1 = everything
@@ -95193,7 +95348,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     input.trim = clamp(input.trim + axis('KeyT', 'KeyY') * 0.25 * dt, -1, 1);
     if (holdBrake && (input.thr > 0.08 || keys.has('Space'))) holdBrake = false; // parking brake lets go with power
     input.brake = holdBrake || keys.has('Space') ? 1 : 0;
-    input.rev = keys.has('ShiftLeft'); if (input.rev && cur.onGround) input.thr = Math.max(0, input.thr - 2.5 * dt);      // the levers come back first
+    input.rev = keys.has('ShiftLeft');       // the levers come back first; in the air they return to where they were
+    if (input.rev) { if (thrWas === null && !cur.onGround) thrWas = input.thr; input.thr = Math.max(0, input.thr - 2.5 * dt); } else if (thrWas !== null) { if (!cur.onGround && input.thr < 0.05) input.thr = thrWas; thrWas = null; }
     if (cur.spec.VTOL) {                                      // on its jets the same keys mean something else: speed, side step, height, turn
       const on = input.vtol && cur.hov > 0.2; if (on) input.thr = 0.75;
       input.vf = on ? clamp((C.hand ? 0 : axis('KeyW', 'KeyS')) - pad.y, -1, 1) : 0; input.vs = on ? clamp(bank + pad.x, -1, 1) : 0; input.vy = on ? clamp(axis('ArrowUp', 'ArrowDown') + pad.up, -1, 1) : 0;
@@ -95646,7 +95802,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     else {
       if (K.VTOL && S.hov > 0.2) { add(steerKeys(), 'hover: move'); add(pair('ArrowUp', 'ArrowDown'), 'hover: up / down'); add(k('KeyH'), 'back to normal flight'); }
       else { add(mice ? 'Mouse' : steerKeys(), 'steer'); add(pair('ArrowUp', 'ArrowDown'), 'throttle'); add(k('KeyH'), 'hover', !!K.VTOL); }
-      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000);
+      add(mice ? 'Left click' : pair('KeyQ', 'KeyE'), 'fire', C.armed); add(k('Tab'), 'next weapon', C.armed && C.stores.length > 0); add(k('KeyX'), C.plan && C.plan.jam ? 'jammer' : 'flares', C.armed && C.incoming < 9000); add(k('Digit0'), 'send friendly jets away', C.pals.some(e => e.alive) && !C.alone);
       add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('Space'), 'brakes', low); add(k('ShiftLeft'), 'reverse thrust', S.onGround && S.tas > 15);
       add(k('Semicolon'), 'see-through helmet', startOpts.type === 'f35' && view === 1); add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
     }
@@ -95739,10 +95895,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     helpList();
     { const R = plane.rig, tank = R ? R.tank : 1, t = $('tally'); put(t, `${C.armed || C.kills ? `Kills ${C.kills}   Sites destroyed ${C.sitesDown}` : ''}${tank < 0.995 || R && R.leak > 0 ? `${C.armed ? '\n' : ''}Fuel ${Math.ceil(tank * 100)} %${R.leak > 0 ? ', leaking' : ''}` : ''}${C.crew.on ? `\nGround crew ${Math.floor(C.crew.t / C.crew.need * 100)} %` : ''}`); t.className = R && R.leak > 0 ? 'leak' : ''; }
     if (C.armed) put(ui.arms, statusLine(C) + (C.on ? `  health ${Math.round(C.hp)}, wave ${C.wave}, ${C.kills} shot down` : C.foes || C.hp < 99 ? `  health ${Math.round(C.hp)}` : !C.fight ? `  fighting off (${keyName('Comma')})` : ''));
-    const L = FS.missions.lines(), key = FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
+    const L = FS.missions.lines(), offer = FS.jobs.offer, key = offer ? offer.name + Math.ceil(offer.left) : FS.missions.current ? FS.missions.current.name + L.map(x => x.join()).join('|') + Math.floor(FS.missions.time) : '';
     if (key !== goalsWas) {
       goalsWas = key; const g = $('goals'); g.textContent = ''; g.hidden = !key;
-      if (key) { g.append(make('b', `${FS.missions.current.name}  ${clockText(FS.missions.time)}`)); for (const [t, c] of L) g.append(make('span', t, c)); }
+      if (offer) { g.append(make('b', `Mission: ${offer.name}`), make('span', offer.text), make('span', `${keyName('Digit9')} takes it, ${Math.ceil(offer.left)} s`, 'now')); }
+      else if (key) { g.append(make('b', `${FS.missions.current.name}  ${clockText(FS.missions.time)}`)); for (const [t, c] of L) g.append(make('span', t, c)); }
     }
     maxG = Math.max(maxG, S.g); put(ui.gee, `${S.g.toFixed(1)} g, most ${maxG.toFixed(1)}`);
     const warn = S.crashed ? '' : S.out > 0 ? 'BLACKOUT' : S.hov > 0.9 && S.lift > 0.99 && S.vs < -1.5 ? 'AIR TOO THIN TO HOVER: speed up or go lower' : S.dim > 0.35 ? 'TOO MANY G: ease off' : plane.rig.weak < 0.35 && S.g > 2.5 ? 'WING DAMAGED: pull gently' : C.incoming < 9000 ? `MISSILE ${(C.incoming / 1000).toFixed(1)} km: turn hard, press ${keyName('KeyX')}` : S.stall > 0.5 && !S.onGround ? 'STALL: nose down, add power' : C.threat ? C.threat
@@ -95770,7 +95927,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
 
   // ---------- logbook: medals and totals, kept in the browser ----------
-  const book = { medals: {}, flights: 0, seconds: 0, km: 0, landings: 0, best: 0, kills: 0, razed: 0, broken: 0, topG: 1 };
+  const book = { medals: {}, flights: 0, seconds: 0, km: 0, landings: 0, best: 0, kills: 0, razed: 0, broken: 0, topG: 1, jobs: 0 };
   try { const b = JSON.parse(localStorage.getItem('flight-sim-log') || '{}'); for (const k in book) if (k === 'medals') { if (b.medals && typeof b.medals === 'object') for (const m of FS.missions.LIST) { const x = b.medals[m.id]; if (x && ['Gold', 'Silver', 'Bronze'].includes(x.medal)) book.medals[m.id] = { medal: x.medal, why: String(x.why || '').slice(0, 60) }; } } else if (Number.isFinite(b[k])) book[k] = b[k]; } catch (e) { /* broken: start a new one */ }
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook);
@@ -95788,11 +95945,17 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function drawKeys() {
     const B = $('binds'); B.textContent = ''; const doing = a => { for (const [, l] of ACTIONS) for (const [k, t] of l) if (k === a) return t.replace(/ \(.*/, '').replace(/\. .*/, ''); return a; };
     if (swapped) { const p = make('p', `${keyName(swapped.a)} was already used for "${doing(swapped.other)}". Now ${keyName(swapped.a)} is "${doing(swapped.a)}", and "${doing(swapped.other)}" moved to ${keyName(swapped.other)}.`); p.className = 'swap'; p.setAttribute('role', 'status'); B.append(p); }
-    for (const [title, list] of ACTIONS) {
+    // The search: by what a key does, by the key itself or by the heading
+    const find = $('keyFind').value.trim().toLowerCase(), hit = (...t) => !find || t.some(x => x.toLowerCase() === find) || find.length > 1 && t.some(x => x.toLowerCase().includes(find)) || find.length === 1 && !ALL.some(a => keyName(a).toLowerCase() === find) && t.some(x => x.toLowerCase().includes(find)); let found = 0;
+    for (const id of ['kMouse', 'kPad']) { const l = [...$(id).children]; let n = 0; for (let i = 0; i + 1 < l.length; i += 2) { const yes = hit(l[i].textContent, l[i + 1].textContent, id === 'kMouse' ? 'mouse' : 'gamepad'); l[i].hidden = l[i + 1].hidden = !yes; if (yes) n++; } $(id).hidden = $(id + 'H').hidden = !n; found += n; }
+    for (const [title, all] of ACTIONS) {
+      const list = all.filter(([a, does]) => asking === a || hit(does, keyName(a), title)); found += list.length; if (!list.length) continue;
       const d = make('dl'); d.className = 'keys'; B.append(make('h2', title), d);
       for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press or scroll' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; else if (swapped && (a === swapped.a || a === swapped.other)) b.className = 'moved'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : swapped && a === swapped.other ? `${does} (moved, was ${NAMES[swapped.code] || swapped.code.replace(/^Key|^Digit/, '')})` : does)); }
     }
+    $('keyNone').hidden = found > 0;
   }
+  $('keyFind').oninput = () => drawKeys();
   $('keysBack').onclick = () => { cfg.binds = {}; swapped = null; rebind(); save(); drawKeys(); };
   const kts = v => Math.round(v * KT / 5) * 5;
   function foot() {
@@ -95903,12 +96066,26 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
   $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };
   // Music needs a click or key first, so the first one anywhere on the page starts it.
-  $('music').value = cfg.music; FS.music.volume(cfg.music); $('musicBox').hidden = !FS.music.has;
+  $('music').value = cfg.music; FS.music.volume(cfg.music); 
+  // The player's own songs
+  function drawSongs() {
+    const L = $('songList'); L.textContent = '';
+    for (const { title, bad, now, song } of FS.music.mine) { const li = make('li'), p = make('button', now ? 'Playing' : 'Play'), x = make('button', 'Remove'); li.className = bad ? 'bad' : now ? 'now' : ''; p.disabled = bad; p.setAttribute('aria-label', `Play ${title}`); x.setAttribute('aria-label', `Remove ${title}`); p.onclick = () => { if (cfg.music <= 0) $('songNote').textContent = 'Music is at zero: turn it up first.'; else FS.music.start(song); drawSongs(); }; x.onclick = () => FS.music.remove(song); li.append(make('span', bad ? `${title} (this browser can't play it)` : title), p, x); L.append(li); }
+  }
+  $('songs').value = cfg.songs; FS.music.choose(cfg.songs); FS.music.onChange(drawSongs); FS.music.load();
+  $('songs').onchange = e => { cfg.songs = e.target.value; FS.music.choose(cfg.songs); save(); };
+  $('songAdd').onclick = () => $('songFile').click();
+  $('songFile').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return; $('songNote').textContent = 'Adding'; const r = await FS.music.add(files);
+    $('songNote').textContent = [r.added ? `${r.added} added.` : '', r.wrong.length ? `Not .mp3, .m4a or .mp4: ${r.wrong.join(', ')}.` : '', r.lost ? `${r.lost} could not be saved and will be gone after a reload.` : ''].filter(Boolean).join(' ');
+    if (r.added && cfg.songs === 'game') { cfg.songs = $('songs').value = 'mine'; FS.music.choose('mine'); save(); }
+  };
   $('music').oninput = e => { cfg.music = +e.target.value; FS.music.volume(cfg.music); FS.music.begin(); save(); };
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => FS.music.begin());
   document.addEventListener('visibilitychange', () => FS.music.hush(document.hidden));
   menu.addEventListener('click', e => { if (e.target.closest('button')) FS.sound.click(); });
   if (FS.music.has) { $('credit').hidden = false; $('credit').textContent = `Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons By Attribution 4.0, creativecommons.org/licenses/by/4.0: ${FS.music.titles.join(', ')}.`; }
+  $('miniOn').checked = cfg.mini; $('miniOn').onchange = e => { cfg.mini = e.target.checked; save(); };
   $('sens').value = cfg.sens; $('sens').oninput = e => { cfg.sens = +e.target.value; save(); };
   $('aa').checked = cfg.aa; FS.combat.flak = cfg.aa;
   $('aa').onchange = e => { cfg.aa = FS.combat.flak = e.target.checked; save(); };
@@ -95966,6 +96143,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       const rank = { Gold: 3, Silver: 2, Bronze: 1 }, had = book.medals[m.id]; const better = !had || rank[medal] > rank[had.medal] || rank[medal] === rank[had.medal];
       if (better) book.medals[m.id] = { medal, why }; saveBook(); FS.sound.beep(1568, 0.35); note(`${medal}: ${m.name}`, why, 6); result = { m, medal, why }; doneAt = clock + 5;
     } });
+  FS.jobs.create({ world, say: note, key: () => keyName('Digit9'), kind: () => ({ armed: FS.combat.armed && FS.combat.fight, liner: !!cur.spec.liner, deck: !cur.spec.liner }),
+    done(m, time) { book.jobs = (book.jobs || 0) + 1; saveBook(); if (FS.combat.armed) FS.combat.restock(); else plane.rig.repair(); cur.dmg = prev.dmg = S.dmg = plane.rig.state; FS.sound.beep(1568, 0.35); note(`Mission done: ${m.name}`, `${clockText(time)}. Plane repaired${FS.combat.armed ? ', weapons full' : ''}. ${book.jobs} done so far`, 6); } });
   function missionOver() {                                    // a few seconds after the last step
     doneAt = 0; if (mode !== 'fly') return; mode = 'paused'; freeze(); const L = FS.missions.LIST, n = L[(L.indexOf(result.m) + 1) % L.length]; mission = n; cat = n.cat;
     openMenu('Mission complete', `${result.medal} medal`, `${result.m.name}: ${result.why}. Next in the library: ${n.name}.`, 'Keep flying');
@@ -96012,7 +96191,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       plane.group.position.set(S.p.x - FS.origin.x, S.p.y, S.p.z - FS.origin.z); plane.group.quaternion.set(S.q.x, S.q.y, S.q.z, S.q.w);
       plane.rig.shatter({ x: speedWas.x * 0.55, y: Math.abs(speedWas.y) * 0.25, z: speedWas.z * 0.55 }, null); FS.combat.crashAt(S.p, S.spec.M, Math.hypot(speedWas.x, speedWas.y, speedWas.z));
     }
-    const failed = FS.missions.on; if (failed) FS.missions.failed();
+    const failed = FS.missions.on && !FS.missions.job; if (FS.missions.on) FS.missions.failed();
     wreck.on(plane.rig.broken || FS.combat.armed || Math.hypot(speedWas.x, speedWas.y, speedWas.z) > 18);
     back = !failed ? arcade ? 4 : 6 : 0; doneAt = 0; saveBook();
     note(failed ? 'Mission failed' : 'Crashed', S.crashed + (back ? '. Click to fly on.' : `. Press ${keyName('KeyR')} to try again.`), 5);
@@ -96023,7 +96202,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const K = cur.spec, jet = !!K.jet && (!K.liner || K.bomber);
     if (K.liner && !K.bomber) { note('No ejection seat', 'Airliners have none. Find a flat place to land.', 4); return; }
     if (cur.onGround && !jet) { note('On the ground', 'Stop the plane first.', 3); return; }
-    const failed = FS.missions.on; if (failed) FS.missions.failed();
+    const failed = FS.missions.on && !FS.missions.job; if (FS.missions.on) FS.missions.failed();
     FS.eject.start(cur, plane, jet); plane.empty = true; mode = 'ejected'; doneAt = 0; keys.clear(); fireGun = fireMissile = freeLook = false; look.x = look.y = 0; $('hud').className = 'out'; ov.hidden = true;
     input.e = input.r = 0; input.a = 0.05; input.nz = K.fbw ? 1 : null; input.gun = input.missile = input.flare = input.cobra = input.rev = false; input.brake = 0;
     FS.sound.whoosh(1); FS.sound.crunch(); note(jet ? 'Ejected' : 'Bailed out', failed ? 'Mission failed' : '', 3); saveBook();
@@ -96069,7 +96248,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       F.lerp(prev, cur, acc / H, S);
       FS.map.explore(dt, cur);
       if ((landT -= dt) <= 0) { landT = 2; const k = world.regionAt(cur.p.x, cur.p.z); if (k !== landWas) { landWas = k; note({ desert: 'Desert', snow: 'Snow land', ocean: 'Ocean' }[k] || 'Green land', { desert: 'Dunes and dry mountains', snow: 'Firs, ice and snow', ocean: 'Open water and islands' }[k] || 'Fields, forests and towns', 4); } }
-      FS.missions.update(dt, cur);
+      FS.missions.update(dt, cur); FS.jobs.update(dt, cur, !startOpts.mission && !startOpts.dogfight && mode === 'fly');
       if (doneAt && clock > doneAt) missionOver();
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
       if (FS.combat.razed > razedWas) book.razed += FS.combat.razed - razedWas; razedWas = FS.combat.razed; if (FS.ground.broken > brokenWas) book.broken += FS.ground.broken - brokenWas; brokenWas = FS.ground.broken;

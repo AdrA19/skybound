@@ -254,7 +254,7 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   float wood = smoothstep(0.25, 0.6, mask.z + v * 0.3) * (1.0 - own);
   float sand = 1.0 - smoothstep(1.8, 4.2, wp.y + v * 3.0);
   float cold = 1.0 - smoothstep(0.18, 0.36, mask.x + v * 0.06);
-  float rock = max(smoothstep(0.58, 0.88, slope + v * 0.35), cold * 0.55);
+  float rock = max(smoothstep(0.58, 0.88, slope + v * 0.35), cold * 0.55) * (1.0 - 0.8 * wood);
   float snow = (1.0 - smoothstep(0.09, 0.17, mask.x + v * 0.1)) * (1.0 - smoothstep(0.75, 1.15, slope + v * 0.3));
 
   float des = smoothstep(0.85, 0.91, mask.x) * (1.0 - smoothstep(0.08, 0.2, mask.y));                        // desert
@@ -275,6 +275,15 @@ void terrainSurface(vec3 wp, vec3 nrm, vec4 mask, float slope, float dist, out v
   if (farm > 0.01) c[1] = fsField(wp.xz, px, v, n2);
   c[2] = mix(${glCol('#2B382B')}, ${glCol('#3A472C')}, smoothstep(0.36, 0.62, mask.x + (n1 - 0.5) * 0.25));
   c[3] = mix(${glCol('#706C66')}, ${glCol('#867F74')}, n1);
+  // Rock faces: bent layers of light and dark stone, cracks, dark wet streaks down the slope, scree and moss in the hollows
+  float crack = 1.0;
+  if (rock > 0.02) {
+    float a = fsNoise(wp.xz + vec2(wp.y * 0.6, -wp.y * 0.4), 32.0, 31u), b = fsNoise(wp.xz - vec2(wp.y * 0.5, wp.y * 0.7), 8.0, 32u), bed = wp.y * 0.055 + n1 * 5.0 + a * 1.4;
+    float layer = abs(fract(bed) - 0.5) * 2.0, thin = abs(fract(bed * 3.7 + b * 0.5) - 0.5) * 2.0, fine = 1.0 - smoothstep(4.0, 14.0, px);
+    c[3] = mix(c[3], ${glCol('#A79F92')}, smoothstep(0.45, 0.85, layer) * 0.42); c[3] = mix(c[3], ${glCol('#4B4743')}, smoothstep(0.62, 0.9, thin) * 0.4 * fine);
+    crack = mix(1.0, 0.55 + 0.45 * smoothstep(0.0, 0.16, abs(a * 2.0 - 1.0)), 1.0 - smoothstep(12.0, 30.0, px)) * mix(1.0, 0.68 + 0.32 * smoothstep(0.0, 0.2, abs(b * 2.0 - 1.0)), fine);
+    c[3] = mix(c[3], ${glCol('#5C6340')}, smoothstep(0.5, 0.72, n2) * (1.0 - smoothstep(0.8, 1.15, slope)) * (1.0 - cold) * 0.6); c[3] *= crack;
+  }
   c[4] = mix(${glCol('#76694F')}, ${glCol('#A99B78')}, smoothstep(0.15, 1.1, wp.y));
   c[3] = mix(c[3], mix(${glCol('#8A5A3C')}, ${glCol('#A87850')}, n1), des);
   c[4] = mix(c[4], mix(${glCol('#B98A55')}, ${glCol('#D2AC74')}, smoothstep(0.25, 0.75, n0 * 0.5 + n1 * 0.5)), des);

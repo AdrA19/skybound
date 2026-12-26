@@ -445,8 +445,8 @@ function step(S, input, world) {
   S.thr = num(input.thr, 0, 1, S.thr);
   S.brake = num(input.brake, 0, 1, 0);
   if (K.CHUTE) { if (S.onGround && S.brake > 0.5 && S.thr < 0.05 && S.tas > 30) S.chute = Math.min(1, S.chute + K.DT / 1.2); else if (S.tas < 12 || S.thr > 0.3 || !S.onGround) S.chute = 0; }
-  // Reversers: only with weight on the wheels and the power back. They need two seconds to open and wind up, one to close
-  S.rev = slide(S.rev || 0, input.rev && S.onGround && S.load > 0 && S.thr < 0.05 ? 1 : 0, K.DT / (input.rev ? 2.2 : 0.9));
+  // Reversers: on the ground and in the air, with the power back. They need a moment to open and wind up
+  S.rev = slide(S.rev || 0, input.rev && S.thr < 0.05 && !((S.hov || 0) > 0.1) ? 1 : 0, K.DT / (input.rev ? S.onGround ? 2.2 : 1.1 : 0.7));
   S.trim = num(input.trim, -1, 1, S.trim);
   S.flapPos = slide(S.flapPos, num(input.flap, 0, 2, S.flapPos), 0.5 * dt);
   S.eng = slide(S.eng, S.thr, mix(K.SPOOL[0], K.SPOOL[1], ss(0.1, 0.35, S.eng)) * dt);   // big engines need seconds to wind up
@@ -473,7 +473,7 @@ function step(S, input, world) {
   ge *= ge; ge /= 1 + ge;                                  // less drag close to the ground
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
-  const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
+  const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (S.onGround ? 1 : 1.7) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
      thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;

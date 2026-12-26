@@ -243,39 +243,63 @@
 
   // ---------- music: calm songs while flying, fast ones in a fight, faded into each other ----------
   const songs = LIST.songs.map((s, i) => ({ title: s.title, mood: s.mood, id: 'song-' + i, el: null, vol: 0 }));
+  // The player's own songs: files of theirs, kept by the browser (IndexedDB) so that they are still there next time. Nothing leaves the computer
+  let choice = 'game', base = null, changed = () => {};                 // choice: 'game' | 'mine' | 'both'
+  const mine = [], TYPE = { m4a: 'audio/mp4', mp4: 'video/mp4', mp3: 'audio/mpeg' }, endOf = name => (/\.([a-z0-9]+)$/i.exec(name || '') || ['', ''])[1].toLowerCase();
+  const entry = (title, file, key) => ({ title, file, key, mood: 'mine', el: null, vol: 0, bad: false });
+  const open = () => new Promise((done, no) => { if (base) return done(base); if (typeof indexedDB === 'undefined') return no(new Error('no store')); const r = indexedDB.open('flight-sim-songs', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'key', autoIncrement: true }); r.onsuccess = () => done(base = r.result); r.onerror = () => no(r.error); });
+  const work = async (way, f) => { const d = await open(); return new Promise((done, no) => { const t = d.transaction('songs', way), r = f(t.objectStore('songs')); t.oncomplete = () => done(r.result); t.onerror = t.onabort = () => no(t.error || r.error); }); };
+  const all = () => songs.concat(mine), pool = mood => { const a = mine.filter(s => !s.bad), g = songs.filter(s => s.mood === mood && here(s)); return choice === 'game' || !a.length ? g : choice === 'mine' ? a : a.concat(g); };
   // The songs stand at the very end of the page: the game already runs while they still arrive
-  const here = s => { if (s.el) return true; const e = document.getElementById(s.id); return !!e && (document.readyState !== 'loading' || !!e.nextElementSibling); };
+  const here = s => { if (s.el || s.file) return true; const e = document.getElementById(s.id); return !!e && (document.readyState !== 'loading' || !!e.nextElementSibling); };
   const last = {};
   let music = 0.4, now = null, on = false, broken = 0;
   function play(s) {
     if (!s) return;
     if (!s.el) {
-      s.el = new Audio(URL.createObjectURL(new Blob([bytes(s.id)], { type: 'audio/mpeg' })));
+      s.el = new Audio(s.url = URL.createObjectURL(s.file || new Blob([bytes(s.id)], { type: 'audio/mpeg' })));
       s.el.addEventListener('ended', () => { if (now === s) FS.music.next(); });
-      s.el.addEventListener('error', () => { if (now === s && ++broken < songs.length) FS.music.next(); });
+      s.el.addEventListener('error', () => { if (s.file) { s.bad = true; s.el = null; changed(); if (now === s) { now = null; const n = pickNext('calm'); if (n) play(n); } } else if (now === s && ++broken < songs.length) FS.music.next(); });
     }
-    now = s; last[s.mood] = s;
+    now = s; last[s.mood] = last.any = s;
     s.el.volume = 0; s.vol = 0;
-    s.el.play().catch(() => { on = false; });            // the browser wants a click first: tried again on the next one
+    s.el.play().catch(e => { if (e.name === 'NotAllowedError') on = false; }); changed();            // the browser wants a click first: tried again on the next one
   }
-  const pickNext = mood => { const l = songs.filter(s => s.mood === mood && here(s)); return l.length ? l[(l.indexOf(last[mood]) + 1) % l.length] : songs.find(here); };
+  const pickNext = mood => { const l = pool(mood), was = l.includes(last.any) ? last.any : last[mood]; return l.length ? l[(l.indexOf(was) + 1) % l.length] : songs.find(here); };
   FS.music = {
     has: songs.length > 0, titles: songs.map(s => s.title),
     get title() { return now ? now.title : ''; },
     begin() {
-      if (on || !songs.some(here) || music <= 0) return;
+      if (on || !all().some(here) || music <= 0) return;
       on = true;
-      if (!now) { const l = songs.filter(s => s.mood === 'calm'); last.calm = l[Math.floor(Math.random() * l.length)]; play(pickNext('calm')); }
+      if (!now) { if (choice !== 'game' && mine.some(s => !s.bad)) { play(pickNext('calm')); return; } const l = songs.filter(s => s.mood === 'calm'); last.calm = l[Math.floor(Math.random() * l.length)]; play(pickNext('calm')); }
       else now.el.play().catch(() => { on = false; });
     },
-    next() { if (on) { const m = now ? now.mood : 'calm'; play(pickNext(m)); } },
-    volume(v) { music = v; if (v <= 0) { on = false; for (const s of songs) if (s.el) s.el.pause(); } },
+    next() { if (on) play(pickNext(now && now.mood !== 'mine' ? now.mood : 'calm')); },
+    // ---- the player's own songs ----
+    get mine() { return mine.map(s => ({ title: s.title, bad: s.bad, now: s === now && on, song: s })); }, get own() { return !!now && now.mood === 'mine'; },
+    onChange(f) { changed = f; },
+    load() { return work('readonly', o => o.getAll()).then(l => { for (const r of l) if (r.file && !mine.some(s => s.key === r.key)) mine.push(entry(r.title, r.file, r.key)); changed(); }).catch(() => {}); },
+    // Returns {added, wrong: names that are no songs, lost: how many could not be kept for next time}
+    async add(files) {
+      const out = { added: 0, wrong: [], lost: 0 };
+      for (const f of files) {
+        const type = TYPE[endOf(f.name)]; if (!type) { out.wrong.push(f.name); continue; }
+        const s = entry(f.name.replace(/\.[^.]+$/, '').slice(0, 90), new Blob([f], { type }), null); mine.push(s); out.added++;
+        try { s.key = await work('readwrite', o => o.add({ title: s.title, file: s.file })); } catch (e) { out.lost++; }
+      }
+      changed(); return out;
+    },
+    remove(s) { const i = mine.indexOf(s); if (i < 0) return; mine.splice(i, 1); const was = now === s; if (s.el) { s.el.pause(); URL.revokeObjectURL(s.url); } if (was) { now = null; if (on) play(pickNext('calm')); } if (s.key !== null) work('readwrite', o => o.delete(s.key)).catch(() => {}); changed(); },
+    start(s) { if (music > 0) { on = true; if (now !== s) play(s); else s.el.play().catch(() => {}); } },
+    choose(c) { if (choice === c) return; choice = c; if (on && now && !pool(now.mood === 'mine' ? 'calm' : now.mood).includes(now)) play(pickNext('calm')); },
+    volume(v) { music = v; if (v <= 0) { on = false; for (const s of all()) if (s.el) s.el.pause(); } },
     hush(yes) { if (now && now.el) { if (yes) now.el.pause(); else if (on) now.el.play().catch(() => { on = false; }); } },
     // mood 'calm' | 'fight'; quiet = in the menu
     update(dt, mood, quiet) {
       if (!on) return;
-      if (now && now.mood !== mood && songs.some(s => s.mood === mood && here(s))) play(pickNext(mood));
-      for (const s of songs) if (s.el) {
+      if (now && now.mood !== 'mine' && choice !== 'mine' && now.mood !== mood && songs.some(s => s.mood === mood && here(s))) play(pickNext(mood));
+      for (const s of all()) if (s.el) {
         const to = s === now ? music * (quiet ? 0.5 : 1) : 0;
         if (s.vol === to) continue;
         s.vol += Math.max(-0.5 * dt, Math.min(0.5 * dt, to - s.vol));

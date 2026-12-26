@@ -45,7 +45,7 @@ button,input,select{font:inherit;color:inherit}
 #nav b{display:block;font-size:30px;line-height:1.1;font-weight:600}
 #nav span{font-size:16px}
 #heat{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:150px;height:6px;background:rgba(242,239,230,.2);font-size:0}#heat i{display:block;height:100%;background:rgba(242,239,230,.75)}#heat.warm i{background:var(--amber)}#heat.hot i{background:var(--red)}
-#warn{position:absolute;top:32%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:600;color:var(--red)}
+#warn{position:absolute;top:32%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:min(26px,2.1vw);font-weight:600;color:var(--red)}
 #mark{position:absolute;left:0;top:0;font-size:14px;white-space:nowrap;padding-left:10px;border-left:2px solid var(--amber)}
 #note{position:absolute;top:110px;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;background:rgba(20,32,31,.78);padding:12px 20px;text-shadow:none}
 #note b{display:block;font-size:26px;font-weight:600}
@@ -119,7 +119,7 @@ button,input,select{font:inherit;color:inherit}
 .alt:hover{background:rgba(242,239,230,.1)}
 .row{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0;align-items:end}
 .page label{display:grid;gap:4px;font-size:14px}
-.page input[type=text],.page select{height:42px;padding:0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);min-width:160px;font:inherit}
+.page input[type=text],.page input[type=search],.page select{height:42px;padding:0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);min-width:160px;font:inherit}
 .page option,.page optgroup{background:#0c1113}
 .check{display:flex!important;align-items:center;gap:8px!important;min-height:42px;font-size:16px!important}
 .spec{display:grid;grid-template-columns:auto 1fr auto;gap:7px 14px;align-items:center;margin:16px 0;max-width:560px;font-size:15px}
@@ -127,6 +127,8 @@ button,input,select{font:inherit;color:inherit}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-bottom:8px}
 .stats b{display:block;font-size:30px;font-weight:600;line-height:1.1}
 .stats span{font-size:14px;opacity:.8}
+.find{display:block;max-width:420px;margin:0 0 6px}.find input{width:100%}.keys [hidden]{display:none}
+#songList{list-style:none;margin:0 0 18px;padding:0;max-width:680px}#songList li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#songList span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#songList .now span{color:var(--amber);font-weight:600}#songList .bad span{opacity:.6}#songList button{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}#songList button:hover{background:rgba(227,154,53,.22)}
 .keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 18px;max-width:680px}
 .keys dt{font-weight:600}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
 #credit{font-size:13px;opacity:.75;margin-top:18px}
@@ -299,6 +301,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       <label class="check"><input type="checkbox" id="block"> Block mode: the whole world in simple blocks, much faster</label>
       <label>Render distance <input type="range" id="sight" min="0.5" max="4" step="0.1"> <span id="sightKm"></span></label>
       <label>Pixel mode <select id="pixel"><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
+      <label class="check"><input type="checkbox" id="miniOn"> Minimap</label>
       <label class="check"><input type="checkbox" id="fx"> Shaders</label>
       <label class="check"><input type="checkbox" id="mirror"> Reflections in water (High and Medium)</label>
       <label>Sun rays <select id="rays"><option value="2">Everywhere</option><option value="1">Less: only toward the sun</option><option value="0">Off</option></select></label></div>
@@ -307,13 +310,18 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       <label>Steer with <select id="control"><option value="mouse">Mouse: fly to the point</option><option value="stick">Mouse: control stick</option><option value="keys">Keyboard</option></select></label>
       <label>Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
       <label class="check"><input type="checkbox" id="invert"> Reverse up and down</label></div>
-    <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label></div>
+    <h2>Sound</h2><div class="row"><label>Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label><label id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
+      <label>Play <select id="songs"><option value="game">The game's songs</option><option value="mine">My playlist</option><option value="both">Both</option></select></label></div>
+    <h2>My playlist</h2><p id="songNote" role="status">Add .mp3, .m4a or .mp4 files. They stay on this computer.</p>
+    <div class="row"><button class="alt" id="songAdd">Add songs</button><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
+    <ol id="songList"></ol>
     <p id="credit" hidden></p>
   </div>
   <div class="page" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
-    <h2>Mouse</h2><dl class="keys"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
+    <label class="find">Search <input type="search" id="keyFind" placeholder="flaps, missile, G" autocomplete="off" spellcheck="false"></label><p id="keyNone" role="status" hidden>No control found.</p>
+    <h2 id="kMouseH">Mouse</h2><dl class="keys" id="kMouse"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
     <div id="binds"></div>
-    <h2>Gamepad</h2><dl class="keys"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
+    <h2 id="kPadH">Gamepad</h2><dl class="keys" id="kPad"><dt>Left stick</dt><dd>fly</dd><dt>Right stick</dt><dd>look around</dd><dt>RT / LT</dt><dd>throttle up / down</dd><dt>RB / LB</dt><dd>rudder, steer on the ground</dd><dt>A / B / X</dt><dd>gun / missile / flares</dd><dt>Y</dt><dd>change view</dd><dt>D-pad</dt><dd>up flaps, down brakes, left next airport, right gear</dd><dt>Left stick press</dt><dd>cobra</dd><dt>Start / Back</dt><dd>pause / map</dd></dl></div>
   <footer class="foot" id="foot"></footer>
 </section>
 
