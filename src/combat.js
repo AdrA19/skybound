@@ -223,7 +223,7 @@ void main() {
   // ---------- bullets ----------
   const BN = 700, BV = 1000, BDRAG = 0.32, AADRAG = 0.13, OPEN = 0.014;          // OPEN: how long a tracer smears, in seconds
   const bp = new Float64Array(BN * 3), bv = new Float32Array(BN * 3), bl = new Float32Array(BN), bo = new Uint8Array(BN), bd = new Float32Array(BN), bg = new Float32Array(BN), bh = new Float32Array(BN);   // bh: how hard it hits. whose: 1 mine, 0 enemy plane, 2 anti-air, 3 anti-air with a time fuse. bd: drag, bg: ground below
-  const bw = new Float32Array(BN), bt = new Float32Array(BN), bn = new Uint8Array(BN);   // bw: half width of the tracer, 0 = not a tracer. bt: age
+  const bw = new Float32Array(BN), bt = new Float32Array(BN), bn = new Uint8Array(BN), bm = new Float32Array(BN * 3);   // bw: half width of the tracer, 0 = not a tracer. bt: age
   const FLAK = { v: BV, drag: AADRAG, w: 0.1, hit: 1 }, PLAIN = { v: BV, drag: BDRAG, w: 0.06, hit: 1 };
   let bHead = 0, bGeo = null, bMat = null;
   // q: the shell (arms.js); lit = false: a round you can't see
@@ -249,6 +249,7 @@ void main() {
     const rx = c.x - x, ry = c.y - y, rz = c.z - z, dd = dx * dx + dy * dy + dz * dz, t = dd > 0 ? clamp((rx * dx + ry * dy + rz * dz) / dd, 0, 1) : 0;
     return Math.hypot(rx - dx * t, ry - dy * t, rz - dz * t);
   }
+  const qs = new THREE.Quaternion();
   function moveBullets(dt) {
     const A = bGeo.attributes.iP.array, D = bGeo.attributes.iD.array, L = bGeo.attributes.iW.array;
     for (let i = 0; i < BN; i++) {
@@ -272,10 +273,12 @@ void main() {
       if (bo[i] < 2 && bl[i] > 0 && y - bg[i] < 170 && FS.ground && strafe(i, x, y, z, dx, dy, dz)) { bl[i] = 0; continue; }
       bp[k] += dx; bp[k + 1] += dy; bp[k + 2] += dz;
       if (bp[k + 1] < 2000 && (i + tick) % 4 === 0) { world.ground(bp[k], bp[k + 2], gnd); bg[i] = gnd.h; if (bp[k + 1] < gnd.h) { bl[i] = 0; const w = gnd.water; for (let q = 0; q < 3; q++) puff(bp[k], gnd.h + 0.3, bp[k + 2], rnd(-2, 2), rnd(4, w ? 22 : 13), rnd(-2, 2), rnd(0.6, 1.3), 0.6, w ? 2.6 : 4.5, w ? 0.88 : 0.3, w ? 0.92 : 0.26, w ? 0.95 : 0.2, 0.6); if (!w) puff(bp[k], gnd.h + 0.5, bp[k + 2], rnd(-14, 14), rnd(6, 20), rnd(-14, 14), 0.45, 0.35, 0, 9, 5, 1.4, 1); } }
-      const l = bn[i] ? bt[i] : Math.min(OPEN, bt[i]); bn[i] = 0;                               // the first picture of a round shows all of its way from the muzzle
+      const l = bn[i] ? bt[i] : Math.min(OPEN, bt[i]); if (bn[i] === 1) bn[i] = 0;                               // the first picture of a round shows all of its way from the muzzle
       L[i] = bl[i] > 0 ? bw[i] : 0;                                 // never longer than the way it has flown
       A[k] = bp[k] - FS.origin.x; A[k + 1] = bp[k + 1]; A[k + 2] = bp[k + 2] - FS.origin.z;
       D[k] = -bv[k] * l; D[k + 1] = -bv[k + 1] * l; D[k + 2] = -bv[k + 2] * l;
+      // The plane on the screen is a little behind the one that was calculated (up to one step, some metres at speed): the first streak starts at the muzzle you see
+      const V = combat.shown; if (bn[i] === 2 && V) { b3.set(bm[k], bm[k + 1], bm[k + 2]).applyQuaternion(qs.set(V.q.x, V.q.y, V.q.z, V.q.w)); D[k] = V.p.x + b3.x - bp[k]; D[k + 1] = V.p.y + b3.y - bp[k + 1]; D[k + 2] = V.p.z + b3.z - bp[k + 2]; if (bt[i] > 0.02) bn[i] = 0; }
     }
     for (const n of ['iP', 'iD', 'iW']) bGeo.attributes[n].needsUpdate = true;
   }
@@ -719,6 +722,7 @@ void main() {
         a4.copy(a5).sub(boreP).normalize(); boreV.copy(a4);
         if (target) { a3.copy(a2).sub(boreP).normalize(); if (a3.dot(a4) > (arcade ? 0.9988 : 0.99985)) boreV.copy(a3); }     // gentle help when the aim is nearly right
         const off = Math.min(b.due / rate, dt), i = bullet(a3.copy(boreP).addScaledVector(boreV, q.v * off), boreV, me.v, 1, q.mm < 15 ? 0.003 : 0.0022, 0, q, b.n++ % q.tr === 0 || shots === 0);       // at least one bright round leaves the gun in every picture
+        bn[i] = 2; bm.set(q.at[b.turn], i * 3);                 // stays tied to its muzzle for its first moments
         bt[i] = off * q.v / Math.max(1, Math.hypot(bv[i * 3], bv[i * 3 + 1], bv[i * 3 + 2]));
       }
       if (b.due > 1) b.due = 1;

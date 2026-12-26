@@ -93037,7 +93037,7 @@ void main() {
   // ---------- bullets ----------
   const BN = 700, BV = 1000, BDRAG = 0.32, AADRAG = 0.13, OPEN = 0.014;          // OPEN: how long a tracer smears, in seconds
   const bp = new Float64Array(BN * 3), bv = new Float32Array(BN * 3), bl = new Float32Array(BN), bo = new Uint8Array(BN), bd = new Float32Array(BN), bg = new Float32Array(BN), bh = new Float32Array(BN);   // bh: how hard it hits. whose: 1 mine, 0 enemy plane, 2 anti-air, 3 anti-air with a time fuse. bd: drag, bg: ground below
-  const bw = new Float32Array(BN), bt = new Float32Array(BN), bn = new Uint8Array(BN);   // bw: half width of the tracer, 0 = not a tracer. bt: age
+  const bw = new Float32Array(BN), bt = new Float32Array(BN), bn = new Uint8Array(BN), bm = new Float32Array(BN * 3);   // bw: half width of the tracer, 0 = not a tracer. bt: age
   const FLAK = { v: BV, drag: AADRAG, w: 0.1, hit: 1 }, PLAIN = { v: BV, drag: BDRAG, w: 0.06, hit: 1 };
   let bHead = 0, bGeo = null, bMat = null;
   // q: the shell (arms.js); lit = false: a round you can't see
@@ -93063,6 +93063,7 @@ void main() {
     const rx = c.x - x, ry = c.y - y, rz = c.z - z, dd = dx * dx + dy * dy + dz * dz, t = dd > 0 ? clamp((rx * dx + ry * dy + rz * dz) / dd, 0, 1) : 0;
     return Math.hypot(rx - dx * t, ry - dy * t, rz - dz * t);
   }
+  const qs = new THREE.Quaternion();
   function moveBullets(dt) {
     const A = bGeo.attributes.iP.array, D = bGeo.attributes.iD.array, L = bGeo.attributes.iW.array;
     for (let i = 0; i < BN; i++) {
@@ -93086,10 +93087,12 @@ void main() {
       if (bo[i] < 2 && bl[i] > 0 && y - bg[i] < 170 && FS.ground && strafe(i, x, y, z, dx, dy, dz)) { bl[i] = 0; continue; }
       bp[k] += dx; bp[k + 1] += dy; bp[k + 2] += dz;
       if (bp[k + 1] < 2000 && (i + tick) % 4 === 0) { world.ground(bp[k], bp[k + 2], gnd); bg[i] = gnd.h; if (bp[k + 1] < gnd.h) { bl[i] = 0; const w = gnd.water; for (let q = 0; q < 3; q++) puff(bp[k], gnd.h + 0.3, bp[k + 2], rnd(-2, 2), rnd(4, w ? 22 : 13), rnd(-2, 2), rnd(0.6, 1.3), 0.6, w ? 2.6 : 4.5, w ? 0.88 : 0.3, w ? 0.92 : 0.26, w ? 0.95 : 0.2, 0.6); if (!w) puff(bp[k], gnd.h + 0.5, bp[k + 2], rnd(-14, 14), rnd(6, 20), rnd(-14, 14), 0.45, 0.35, 0, 9, 5, 1.4, 1); } }
-      const l = bn[i] ? bt[i] : Math.min(OPEN, bt[i]); bn[i] = 0;                               // the first picture of a round shows all of its way from the muzzle
+      const l = bn[i] ? bt[i] : Math.min(OPEN, bt[i]); if (bn[i] === 1) bn[i] = 0;                               // the first picture of a round shows all of its way from the muzzle
       L[i] = bl[i] > 0 ? bw[i] : 0;                                 // never longer than the way it has flown
       A[k] = bp[k] - FS.origin.x; A[k + 1] = bp[k + 1]; A[k + 2] = bp[k + 2] - FS.origin.z;
       D[k] = -bv[k] * l; D[k + 1] = -bv[k + 1] * l; D[k + 2] = -bv[k + 2] * l;
+      // The plane on the screen is a little behind the one that was calculated (up to one step, some metres at speed): the first streak starts at the muzzle you see
+      const V = combat.shown; if (bn[i] === 2 && V) { b3.set(bm[k], bm[k + 1], bm[k + 2]).applyQuaternion(qs.set(V.q.x, V.q.y, V.q.z, V.q.w)); D[k] = V.p.x + b3.x - bp[k]; D[k + 1] = V.p.y + b3.y - bp[k + 1]; D[k + 2] = V.p.z + b3.z - bp[k + 2]; if (bt[i] > 0.02) bn[i] = 0; }
     }
     for (const n of ['iP', 'iD', 'iW']) bGeo.attributes[n].needsUpdate = true;
   }
@@ -93533,6 +93536,7 @@ void main() {
         a4.copy(a5).sub(boreP).normalize(); boreV.copy(a4);
         if (target) { a3.copy(a2).sub(boreP).normalize(); if (a3.dot(a4) > (arcade ? 0.9988 : 0.99985)) boreV.copy(a3); }     // gentle help when the aim is nearly right
         const off = Math.min(b.due / rate, dt), i = bullet(a3.copy(boreP).addScaledVector(boreV, q.v * off), boreV, me.v, 1, q.mm < 15 ? 0.003 : 0.0022, 0, q, b.n++ % q.tr === 0 || shots === 0);       // at least one bright round leaves the gun in every picture
+        bn[i] = 2; bm.set(q.at[b.turn], i * 3);                 // stays tied to its muzzle for its first moments
         bt[i] = off * q.v / Math.max(1, Math.hypot(bv[i * 3], bv[i * 3 + 1], bv[i * 3 + 2]));
       }
       if (b.due > 1) b.due = 1;
@@ -95026,7 +95030,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { loop: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
+  const cfg = { camOff: false, loop: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -95034,7 +95038,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.camOff = o.camOff === true; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -95264,7 +95268,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         break;
       case 'KeyL': FS.unlit = !FS.unlit; light = !FS.unlit; note(FS.unlit ? 'Lights off' : 'All lights on', '', 2); break;
       case 'Period': hourNow = (hourNow + 1.5) % 24; FS.sky.setHour(hourNow); note(hourText(hourNow), '', 2); break;
-      case 'KeyO': shotCam.on = !shotCam.on; shotCam.auto = false; shotCam.m = null; shotCam.hold = 0; look.x = look.y = 0; if (shotCam.on) { if (FS.combat.mine) watch(FS.combat.mine); } else { shotCam.no = 1e9; const l = FS.combat.flying; shotCam.no = l.length ? l[l.length - 1].no : 0; aimAtNose(); } camSnap = true; note(shotCam.on ? 'Missile camera on' : 'Missile camera off', shotCam.on ? 'Follows every missile and bomb you fire. The plane flies straight on meanwhile' : '', 4); break;
+      case 'KeyO': shotCam.on = !shotCam.on; cfg.camOff = !shotCam.on; save(); shotCam.auto = false; shotCam.m = null; shotCam.hold = 0; look.x = look.y = 0; if (shotCam.on) { if (FS.combat.mine) watch(FS.combat.mine); } else { shotCam.no = 1e9; const l = FS.combat.flying; shotCam.no = l.length ? l[l.length - 1].no : 0; aimAtNose(); } camSnap = true; note(shotCam.on ? 'Missile camera on' : 'Missile camera off', shotCam.on ? 'Follows every missile and bomb you fire. The plane flies straight on meanwhile' : '', 4); break;
       case 'BracketLeft': nextShot(); break;
       case 'BracketRight': $('stats').hidden = !$('stats').hidden; break;
     }
@@ -95767,7 +95771,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 1) { camera.fov = fov; camera.near = 1; camera.updateProjectionMatrix(); } return true;
   }
   function updateCamera(dt) {
-    if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, `Mouse or ${steerKeys()} steer it. Hold the right button to look round`, 4); } } }      // one you steer always gets the camera
+    if (!shotCam.on && mode === 'fly' && !spy.on) { const L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > shotCam.no) { shotCam.no = n.no; if (FS.combat.steers(n) && cfg.camOff) note(`${n.name}, no lock`, `${keyName('KeyO')} opens its camera to steer it`, 3); else if (FS.combat.steers(n)) { shotCam.on = shotCam.auto = true; watch(n); note(`${n.name}, no lock`, `Mouse or ${steerKeys()} steer it. Hold the right button to look round`, 4); } } }      // one you steer gets the camera, unless the player switched it off by hand (kept for next time)
     if (shotCam.on && mode === 'fly' && (shotCam.hold > 0 || shotCam.m || (FS.combat.mine || { no: 0 }).no > shotCam.no)) { if (shotView(dt)) return false; }
     if (spy.on) { if (mode === 'fly' || mode === 'paused' || mode === 'map') return spyView(); spy.on = false; canvas.classList.remove('film'); }
     if (mode === 'ejected') {                                    // behind and a little above the pilot
@@ -96432,6 +96436,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       upFor = cur.onGround ? 0 : upFor + dt; wasDown = cur.onGround;
       plane.rig.throttle = input.thr; plane.rig.trail(dt, FS.combat.puff, cur.v); for (const e of FS.combat.enemies) if (e.alive && e.body) e.body.rig.trail(dt, FS.combat.puff, e.v);
       while (plane.rig.news.length) { const n = plane.rig.news.shift(); note(n[0], n[1], n[2] ? 5 : 3.5); FS.sound.beep(n[2] ? 700 : 520, n[2] ? 0.5 : 0.2); }
+      FS.combat.shown = S;
       const shot = FS.combat.update(dt, cur, input, true);
       if (shot && !cur.crashed) { F.crash(cur, shot); F.copy(cur, S); }
       if (cur.crashed) crashedNow();
