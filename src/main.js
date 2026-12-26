@@ -182,18 +182,20 @@
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
-    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold). Missile camera: self-destruct'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
-    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['KeyJ', 'Call fighters from an enemy base'], ['Comma', 'Fighting on / off']]],
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust after landing (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Call fighters from an enemy base'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Restart'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
-  const phys = a => cfg.binds[a] || a, NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
+  // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
+  const phys = a => cfg.binds[a] || (a === 'Boom' ? Object.values(cfg.binds).includes('Space') ? 'Delete' : 'Space' : a), NAMES = { WheelUp: 'Scroll up', WheelDown: 'Scroll down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', AltLeft: 'Left Alt', AltRight: 'Right Alt', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadEnter: 'Num Enter' };
   const keyName = a => { const c = phys(a); return NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2'); };
   const words = t => t.replace(/\{(\w+)\}/g, (m, a) => ALL.includes(a) ? keyName(a) : m);         // {KeyU} in a text becomes the key in use
   FS.keyName = keyName;
-  let action = {}; const rebind = () => { action = {}; for (const a of ALL) action[phys(a)] = a; }; rebind();
+  let action = {}; const rebind = () => { action = {}; for (const a of ALL) if (a !== 'Boom') action[phys(a)] = a; }; rebind();
   function fighting(v) { cfg.fight = FS.combat.fight = v; $('fight').checked = v; save(); }
   let asking = null, swapped = null;                                          // the action that waits for a new key
   function setKey(a, code) {
+    if (a === 'Boom') { cfg.binds.Boom = code; save(); return; }
     const was = phys(a), other = action[code]; swapped = null; if (other && other !== a) { cfg.binds[other] = was; swapped = { a, other, code }; }               // taken: the two swap, and the page says so
     cfg.binds[a] = code; for (const k in cfg.binds) if (cfg.binds[k] === k) delete cfg.binds[k]; rebind(); save();
   }
@@ -201,9 +203,9 @@
   addEventListener('keydown', e => {
     if (asking) { e.preventDefault(); const a = asking; asking = null; if (e.code !== 'Escape' && e.code) setKey(a, e.code); drawKeys(); return; }
     if (typing(e) || (e.ctrlKey || e.metaKey || e.altKey) && !action[e.code]) return;
+    if (watching() && mode === 'fly' && e.code === phys('Boom')) { e.preventDefault(); if (!e.repeat && shotCam.m) FS.combat.destroy(shotCam.m); return; }
     const code = action[e.code] || (e.code === 'Escape' ? 'Escape' : '');
     if ((mode === 'fly' || mode === 'ejected') && code && code !== 'Escape') e.preventDefault();
-    if (code === 'Space' && watching()) { if (!e.repeat && shotCam.m) FS.combat.destroy(shotCam.m); return; }           // in the missile camera: blow it up
     if ((mode === 'fly' || mode === 'ejected') && HELD.includes(code)) keys.add(code);
     if (e.repeat) return;
     if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(code === 'Escape'); return; }
@@ -354,7 +356,7 @@
   addEventListener('wheel', e => {
     const d = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200), code = d < 0 ? 'WheelUp' : 'WheelDown'; if (!d) return;
     if (asking) { e.preventDefault(); const a = asking; asking = null; setKey(a, code); drawKeys(); return; }
-    if (mode !== 'fly') return; e.preventDefault(); const what = action[code]; if (!what) return;
+    if (mode !== 'fly') return; e.preventDefault(); if (watching() && code === phys('Boom')) { if (shotCam.m) FS.combat.destroy(shotCam.m); return; } const what = action[code]; if (!what) return;
     if (what === 'WheelUp' || what === 'WheelDown' || spy.on) { zoomBy(Math.exp(Math.abs(d) * 0.0016 * (what === 'WheelDown' || spy.on && d > 0 ? -1 : 1))); return; }
     if (notch * d < 0) notch = 0; notch += d; if (Math.abs(notch) < 60) return; notch = 0;
     dispatchEvent(new KeyboardEvent('keydown', { code })); clearTimeout(letGo[code]); letGo[code] = setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), 170);             // actions that want a held key get a short one
@@ -916,7 +918,7 @@
     // Short: about ten lines, only what counts at this moment. Everything else stands on the Controls page
     const k = keyName, low = S.onGround || S.agl < 400, mice = cfg.control !== 'keys', pair = (a, b) => `${k(a)} / ${k(b)}`;
     if (watching()) {
-      if (steered()) add(mice ? 'Mouse' : steerKeys(), 'steer the missile'); add(k('Space'), 'self-destruct', !!shotCam.m); add(pair('WheelUp', 'WheelDown'), 'zoom');
+      if (steered()) add(mice ? 'Mouse' : steerKeys(), 'steer the missile'); add(k('Boom'), 'self-destruct', !!shotCam.m); add(pair('WheelUp', 'WheelDown'), 'zoom');
       add(k('BracketLeft'), 'next one in the air', C.flying.length > 1); add(k('KeyO'), 'back to the plane');
     } else if (spy.on) { add('Left click', 'take a picture'); add(k('Enter'), 'close the camera'); }
     else {
