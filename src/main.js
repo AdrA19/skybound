@@ -408,14 +408,15 @@
     const c = cur, K = c.spec; input.ease = cfg.ease; down.way = null; const old = down.lift; down.lift *= Math.exp(-dt * 2); if (!cfg.ease || auto || c.crashed || c.hov > 0.05 || input.vtol) return;
     if (axis('ArrowUp', 'ArrowDown')) down.hand = 4; else down.hand -= dt;
     if (down.rolled && (c.onGround || c.airT < 1.5)) { input.a = 0; if (!c.onGround) input.e = Math.min(input.e, 0); }        // wheels first: no banking after the touch, also in a hop
+    if (c.wire && !down.wired) { down.wired = true; down.rolled = true; note('Caught a wire', 'Throttle comes back by itself', 3); FS.sound.crunch(); } else if (!c.wire) down.wired = false;
     if (c.onGround) {
       if (down.rolled && axis('ArrowUp', 'ArrowDown') > 0) down.rolled = false;            // full power: go around
       if (down.rolled) { input.thr = Math.max(0, input.thr - 1.5 * dt); if (c.contT > 0.35) input.brake = 1; if (c.tas < 6) down.rolled = false; } return;
     }
     if (c.airT > 3) down.rolled = false;
     let best = null, bd = 9500; for (const a of world.airportsNear(c.p.x, c.p.z, 12000, down.list || (down.list = []))) {
-      if (a.L < (K.liner ? 1500 : K.VFINAL > 60 ? 950 : 0)) continue;
-      for (const e of [1, -1]) {                                // e = 1: landing in the direction of its heading
+      if (a.ship ? K.liner : a.L < (K.liner ? 1500 : K.VFINAL > 60 ? 950 : 0)) continue;
+      for (const e of a.ship ? [1] : [1, -1]) {                                // e = 1: landing in the direction of its heading
         const dx = c.p.x - a.x, dz = c.p.z - a.z, u = (dx * a.fx + dz * a.fz) * e, side = (dx * a.rx + dz * a.rz) * e, aim = world.aimPoint(a) - a.L / 2, gap = aim - u, along = (c.v.x * a.fx + c.v.z * a.fz) * e / Math.max(20, c.tas);
         if (gap < -a.L * 0.7 || gap > bd || along < 0.75 || Math.abs(side) > 120 + Math.max(0, gap) * 0.3 || c.p.y - a.y > 260 + Math.max(0, gap) * 0.14) continue; bd = Math.max(gap, 0); best = { a, e, gap, side, aim };
       }
@@ -425,7 +426,7 @@
     if (over < 700) { const path = Math.asin(clamp(c.v.y / Math.max(20, c.tas), -1, 1)); down.lift = old + (clamp(c.pitch / DEG - path, 0, 0.26) - old) * (1 - Math.exp(-dt * 1.5)); }
     if (over < 330 && c.ias < K.Vfe * 0.93 && w.gap < 6000) input.flap = Math.max(input.flap, K.FLAP_FINAL);
     if (down.hand > 0 || w.gap > 6500 || over > 420) return;
-    const flare = over < K.GEAR_H + 9 && w.gap < 500, goal = K.VFINAL * (1.06 + 0.35 * clamp((w.gap - 2500) / 4000, 0, 1)), rate = (c.ias - (down.was ?? c.ias)) / Math.max(dt, 1e-3); down.was = c.ias;
+    const flare = !w.a.ship && over < K.GEAR_H + 9 && w.gap < 500, goal = K.VFINAL * (1.06 + 0.35 * clamp((w.gap - 2500) / 4000, 0, 1)), rate = (c.ias - (down.was ?? c.ias)) / Math.max(dt, 1e-3); down.was = c.ias;
     input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
   }
   // A row of frames down the 3 degree path to the runway you are lined up with: fly through them
@@ -821,7 +822,7 @@
     ui.note.textContent = '';
     const b = document.createElement('b'); b.textContent = title;
     ui.note.append(b, text);
-    ui.note.hidden = false; noteUntil = clock + secs;
+    ui.note.hidden = false; noteUntil = clock + clamp(secs * 0.5, 1.1, 2.8);                  // short: long ones stood in the way
   }
 
   // ---------- aiming marks, drawn over the picture ----------
@@ -1117,7 +1118,7 @@
   function drawFree() {
     const K = F.SPECS[cfg.plane][0]; $('freeP').textContent = `You fly the ${K.name}. Choose another plane in the hangar. Lift off at ${kts(K.VR)} knots.`;
     const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
-    const list = ports.filter(a => world.baseOf(a) !== 'enemy' && (!K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
+    const list = ports.filter(a => world.baseOf(a) !== 'enemy' && (a.ship ? !K.liner : !K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
     if (!list.length) { if (land) { const e = make('option', 'None here, starts in the air'); e.value = ''; sel.append(e); return; } list.push(field()); }
     for (const a of list) { const e = make('option', `${a.name}, ${a.L} m${a.paved ? '' : ' grass'}`); e.value = a.id; sel.append(e); }
     const f0 = field(); sel.value = list.some(a => a.id === was) ? was : f0.id; if (sel.selectedIndex < 0) sel.selectedIndex = 0;

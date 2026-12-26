@@ -148,7 +148,7 @@ const wrap180 = d => { d = (d + 540) % 360; return (d < 0 ? d + 360 : d) - 180; 
 // ---------- state ----------
 const SHOWN = ['ias', 'tas', 'alt', 'agl', 'vs', 'pitch', 'alpha', 'beta', 'g', 'stall', 'rpm', 'thr', 'eng', 'flapPos', 'trim',
   'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev', 'hov', 'lift', 'jv'];
-const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'hold'];
+const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'hold', 'wire', 'cat'];
 const REFS = ['onGround', 'crashed', 'landing', 'pA', 'spec', 'dmg'];
 
 // What is left of the plane, worked out from its real shape by damage.js. lift: share of the wing left; x, z: how far the middle of the
@@ -576,10 +576,20 @@ function step(S, input, world) {
     }
   } else { S.wheelLoad[0] = S.wheelLoad[1] = S.wheelLoad[2] = 0; }
 
+  // On a carrier: the catapult takes the plane when the throttle is fully open, the wires stop it after a touch on the back half of the deck
+  const port = agl < 60 ? world.airportInCell(cellOf(p.x), cellOf(p.z)) : null, ship = port && port.ship ? port : null; if (S.cat > 0) S.cat -= K.DT;
+  if (ship && (load > 0 || S.wire)) {
+    world.toLocal(ship, p.x, p.z, UV); const go = v.x * ship.fx + v.z * ship.fz, on = Math.cos((S.hdg - ship.hdg) / 57.29578) > 0.94;
+    if (!wasLoad && load > 0 && S.airT > 1.2 && UV.u < 90 && on && go > 15) S.wire = 1;
+    if (S.wire) { const a = Math.min(Math.max(0, go) / K.DT, 30 + go * 0.32); if (load <= 0) v.y -= 14 * K.DT; v.x -= ship.fx * a * K.DT; v.z -= ship.fz * a * K.DT; if (go < 1.5) S.wire = 0; }
+    else if (S.thr > 0.85 && S.brake < 0.1 && on && go < K.VR * 1.3 && Math.abs(UV.v) < 20) { v.x += ship.fx * 36 * K.DT; v.z += ship.fz * 36 * K.DT; S.cat = 3; }
+  } else if (!ship) S.wire = 0;
+  if (S.cat > 0 && load <= 0) { const nose = S.pitch / 57.3; if (nose < 0.13 && w.x < 0.12) w.x += (0.12 - w.x) * (1 - Math.exp(-K.DT * 4)); if (v.y < 0) v.y *= 1 - K.DT * 2; }
   // Landing help: over an airfield with the wheels down the plane sinks more slowly the lower it is, levels its wings and holds the nose a little up
   const low = agl - K.GEAR_H;
   if (input.ease && load <= 0 && low < 45 && S.thr < 0.85 && v.y < 0.5 && v.y > -28 && !(S.hov > 0) && (!K.RETRACT || S.gearPos > 0.5) && world.padW(p.x, p.z) === 1) {
-    const most = -(0.9 + 0.17 * Math.max(0, low)), k = 1 - ss(8, 45, low), t = K.DT; if (v.y < most) v.y += (most - v.y) * (1 - Math.exp(-t * (2 + 5 * k)));
+    if (ship && S.cat <= 0 && S.thr < 0.8 && low < 14) v.y += (-4.4 - v.y) * (1 - Math.exp(-K.DT * 4));          // no floating over a deck
+    const most = ship ? -4.4 : -(0.9 + 0.17 * Math.max(0, low)), k = 1 - ss(8, 45, low), t = K.DT; if (v.y < most) v.y += (most - v.y) * (1 - Math.exp(-t * (2 + 5 * k)));
     const roll = S.bank / 57.3, nose = S.pitch / 57.3, best = Math.min(K.ROT * 0.45, 0.075); w.z += (roll * 1.6 - w.z) * k * (1 - Math.exp(-t * 6));
     if (low < 14) { const want = nose < best ? (best - nose) * 2 : nose > K.ROT * 0.8 ? (K.ROT * 0.8 - nose) * 2 : null; if (want !== null) w.x += (want - w.x) * k * (1 - Math.exp(-t * 5)); }
   }
@@ -698,7 +708,7 @@ function trimmed(S, h, ias, flap, slope) {
 // opts: {type = a key of SPECS, arcade, airport, end 'A'|'B' (left out: into the wind), mode 'runway'|'final'|'air', x, z, hdg (air without an airport)}
 function create(world, opts) {
   opts = opts || {};
-  const S = blank(), a = opts.airport || null, end = opts.end || (a ? bestEnd(world, a) : 'A'), dir = end === 'B' ? -1 : 1;
+  const S = blank(), a = opts.airport || null, end = a && a.ship ? 'A' : opts.end || (a ? bestEnd(world, a) : 'A'), dir = end === 'B' ? -1 : 1;
   K = S.spec = (SPECS[opts.type] || SPECS.prop)[opts.arcade ? 1 : 0];
   S.gearPos = K.RETRACT && (opts.mode === 'air' || !a) ? 0 : 1;
   const h = (a ? a.hdg + (dir < 0 ? 180 : 0) : opts.hdg || 0) / DEG, at = { x: opts.x || 0, z: opts.z || 0 };
@@ -706,7 +716,7 @@ function create(world, opts) {
   if (K.arcade) S.wind.x = S.wind.z = 0;
   S.g = 1;
   if (a && opts.mode !== 'final' && opts.mode !== 'air') {
-    world.toWorld(a, dir * (30 - a.L / 2), 0, at);
+    world.toWorld(a, a.ship ? -78 : dir * (30 - a.L / 2), 0, at);
     S.p.x = at.x; S.p.z = at.z; S.p.y = a.y + K.GEAR_H;
     setAttitude(S, h, K.PITCH0 || 0);
     S.brake = 1; S.rpm = 600; S.flapPos = K.FLAP_START || 0; S.onGround = true; S.load = K.M * K.G;

@@ -247,6 +247,7 @@
       col: { wall: '#8A6A49', rail: '#A07B54', panel: '#1E2123', frame: '#D9D7D0', seat: '#9A744C', trim: '#5A422C' }, hood: { w: 0.41, y: -0.25, h: 0.065 }, frame: { bows: [{ z: -0.62, w: 0.43, h: 0.55, lean: 0.14, r: 0.009 }], grab: false }, panel: [[-0.39, -0.58, 0.39, -0.2]],
       on: [['pfd', -0.16, -0.39, [0.22, 0.175], { s: 'g' }], ['nav', 0.12, -0.39, [0.2, 0.175]], ['ias', 0.3, -0.335, 0.034, { hi: 220, step: 40 }], ['alt3', 0.3, -0.415, 0.034], ['g', 0.3, -0.495, 0.034], ['tach', -0.335, -0.36, 0.034, { hi: 3500, red: 2700, k: 0.9 }], ['fuel', -0.335, -0.445, 0.03], ['tog', -0.3, -0.535, 0, { n: 9, s: 0.034 }], ['knob', 0.06, -0.535, 0.026, { n: 4, s: 0.05 }], ['gear', 0.36, -0.54, 0.02], lamps(-0.02, -0.255, 0.1, 0.018, 2, ['STALL', 'CAUTION']), ...compass(0, -0.135, -0.86)] },
   };
+  FS.cockpits.b1 = Object.assign({}, FS.cockpits.f15);
   FS.cockpits.b2 = Object.assign({}, FS.cockpits.a320, { mate: '#4C5257', legs: '#4C5257' });
   FS.cockpits.b52 = Object.assign({}, FS.cockpits.c130, { mate: '#4C5257', legs: '#4C5257' });
 })();

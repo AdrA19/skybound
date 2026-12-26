@@ -26,6 +26,7 @@
   add('f117', 'Farewell flag', '#1A1C1E', '#1A1C1E', '#B3202A', '#EDEDE8', { kind: 'flag' });
   add('sr71', 'Research plane, white stripes', '#17191B', '#17191B', '#E9EBEA', '#E9EBEA', { band: [0.15, 0.1, 1.2], tail: 2.6 });
   add('b2', 'Mirror grey', '#9CA6AB', '#9CA6AB', '#5B656A', '#5B656A', { tip: 23 });
+  add('b1', 'European camouflage', '#4F5B47', '#3B4148', '#3B4148', '#2B3034', { kind: 'camo' });
   add('b52', 'Vietnam camouflage', '#6F7A4C', '#17191B', '#8D6B45', '#17191B', { kind: 'camo' });
   // propeller fighters
   add('spitfire mustang lightning', 'D-Day stripes', '#5C6648', '#A3ABAE', '#F1F1EE', '#101214', { kind: 'dday', dday: [1.75, 0.3, 2.3] });

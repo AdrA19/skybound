@@ -29,6 +29,7 @@
     rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 2, 'Meteor'], ['tv', 2, 'TV-guided missile'], ['laser', 2, 'Guided bomb', 227]] },
     gripen: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 120, 28, [[-0.4, -0.52, -3.5]]]]), load: [['heat', 2, 'IRIS-T', 0, 'tip'], ['radar', 2, 'Meteor'], ['laser', 2, 'GBU-49 guided bomb', 227]] },
     a10: { role: 'Ground attack', gun: gun('30 mm Avenger', [['gau8', 1174, 65, [[0, -0.1, -7.5]]]], { cool: 9 }), load: [['heat', 2, 'AIM-9 Sidewinder'], ['ground', 2, 'AGM-65 Maverick'], ['tv', 2, 'AGM-65 TV Maverick'], ['bomb', 4, 'Mk 82 bomb', 227]] },
+    b1: { role: 'Fast bomber, nuclear', load: [['nuke', 6, 'B61 nuclear bomb', 320], ['bomb', 12, 'Mk 82 bomb', 227], ['laser', 6, 'GBU-31 guided bomb', 907], ['tv', 2, 'TV-guided missile']], bay: true, seen: 0.6 },
     b2: { role: 'Stealth bomber, nuclear', load: [['nuke', 4, 'B61 nuclear bomb', 320], ['laser', 6, 'GBU-31 guided bomb', 907], ['tv', 2, 'TV-guided missile']], bay: true, seen: 0.1, flares: 0 },
     b52: { role: 'Strategic bomber, nuclear', load: [['nuke', 2, 'B61 nuclear bomb', 320, [[0, 0]]], ['tv', 2, 'AGM-142 Have Nap'], ['bomb', 4, 'Mk 84 bomb', 907]] },
     f117: { role: 'Stealth bomber: two bombs, no gun, no missiles', load: [['laser', 2, 'GBU-27 guided bomb', 907]], bay: true, seen: 0.12, flares: 0 },

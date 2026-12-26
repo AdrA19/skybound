@@ -492,7 +492,7 @@ void main() {
     } else if (boxGap(c.i, c.j, cam.x, cam.z) > st.q.view + 6000) st.cells.delete(k);
     if (st.plans.size > 1200) if (st.plans.size > 1200) for (const [k, p] of st.plans) if (!p.wait && boxGap(p.i, p.j, cam.x, cam.z) > 60000) st.plans.delete(k);
     st.traffic.length = 0; for (const r of st.roads.values()) if (!r.cut && r.x0 < cam.x + st.q.cars && r.x1 > cam.x - st.q.cars && r.z0 < cam.z + st.q.cars && r.z1 > cam.z - st.q.cars) st.traffic.push(r);
-    for (const a of st.world.airportsNear(cam.x, cam.z, 16000, st.ports)) if (!st.sites.has('b' + a.id) && st.world.baseOf(a)) addSite(st.world.baseSite(a), false);
+    for (const a of st.world.airportsNear(cam.x, cam.z, 16000, st.ports)) if (!a.ship && !st.sites.has('b' + a.id) && st.world.baseOf(a)) addSite(st.world.baseSite(a), false);
     st.around.length = st.mates.length = 0; for (const s of st.sites.values()) if (Math.abs(s.x - cam.x) < KNOW && Math.abs(s.z - cam.z) < KNOW) (s.base === 'friend' ? st.mates : st.around).push(s);         // mates: friendly bases, never a target
     // rubble, burnt ground: the nearest of all that was broken
     let n = 0; for (const s of st.burns) { if (n >= 64) break; if (Math.abs(s.x - cam.x) > 5000 || Math.abs(s.z - cam.z) > 5000) continue; qt.setFromUnitVectors(UP, va.set(s.nx, s.ny, s.nz)); mt.compose(vb.set(s.x - FS.origin.x, s.y, s.z - FS.origin.z), qt, vc.set(s.r, s.r, s.r)); st.scars.setMatrixAt(n++, mt); }

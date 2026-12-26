@@ -487,6 +487,25 @@ uniform vec4 uRect[${RECTS}];
     have.delete(e.a.id);
   }
 
+  // Aircraft carrier. x = to the right, -z = the bow, y = 0 is the deck, 19.5 m above the water
+  let shipGeo = null;
+  function shipGeometry() {
+    if (shipGeo) return shipGeo; const g = new FS.surfaces.Mesher(), grey = '#6F787E', dark = '#3A3F43', white = '#DDDDD6', yellow = '#C9A93A', b = (c, x0, y0, z0, x1, y1, z1) => g.color(c).box(x0, y0, z0, x1, y1, z1);
+    for (let k = 0; k < 7; k++) b(grey, -19 + k * 2.4, -22, -140 - k * 4, 19 - k * 2.4, -4, -136 - k * 4 + (k ? 0 : 4));          // the bow, narrower step by step
+    b(grey, -19, -22, -136, 19, -4, 150); b('#7A2F2A', -19.2, -23, -137, 19.2, -19, 151); b(grey, -29, -9, -120, 26, -3.4, 140); b(grey, -33, -3.4, -165, 33, -0.4, 165); b(dark, -33, -0.4, -165, 33, 0, 165);
+    for (const z of [-70, 20, 95]) b('#23282B', 32.6, -11, z - 13, 33.2, -4, z + 13);                                              // lifts
+    const y = 0.05, line = (c, x0, z0, x1, z1) => b(c, x0, 0, z0, x1, y, z1);
+    line(white, -13, -160, -12.4, 160); line(white, 12.4, -160, 13, 160); for (let z = 155; z > -160; z -= 16) line(yellow, -0.35, z - 9, 0.35, z); line(white, -12.4, 161, 12.4, 162.5);
+    for (let k = 0; k < 4; k++) b('#17191A', -16, 0, 108 - k * 13, 16, 0.09, 108.4 - k * 13);                                       // arrestor wires
+    for (const x of [-5.2, 5.2]) line('#8D8F8A', x - 0.25, -160, x + 0.25, 60); for (const x of [-9, 9]) line(white, x - 1.4, 118, x + 1.4, 150);
+    for (const [x, c] of [[-27, 6], [-21, 8]]) { line(white, x - 2.2, -140, x - 1.2, -128); line(white, x + 1.2, -140, x + 2.2, -128); line(white, x - 1.2, -140, x + 1.2, -139); line(white, x - 1.2, -134.5, x + 1.2, -133.5); line(white, x - 1.2, -129, x + 1.2, -128); }
+    b(grey, 21, 0, -45, 31, 9, 1); b(grey, 22, 9, -40, 30.5, 15, -6); b('#1F2629', 21.7, 11, -41, 30.8, 13.4, -5); b(grey, 23, 15, -34, 30, 20, -14); b(dark, 25, 20, -27, 28, 30, -21); b(grey, 23.4, 24, -25, 29.6, 24.6, -23); b(white, 21.6, 1.5, -38, 21.9, 6.5, -30);
+    for (const [x, z, t] of [[-26, -95, 0], [-26, -72, 0], [-26, -49, 0], [-26, 30, 0], [25, 55, 1], [25, 78, 1], [25, 101, 1]]) {   // parked jets with folded wings
+      b('#8A9198', x - 0.8, 1.5, z - 6.5, x + 0.8, 3, z + 5); b('#7A8188', x - 3, 2, z - 1.5, x + 3, 2.3, z + 3.5); b('#6A7178', x - 3.1, 2.2, z - 1, x - 2.8, 4.8, z + 2.6); b('#6A7178', x + 2.8, 2.2, z - 1, x + 3.1, 4.8, z + 2.6); b('#6A7178', x - 0.15, 3, z + 3, x + 0.15, 5.6, z + 5.6); b('#20272B', x - 0.5, 3, z - 4, x + 0.5, 3.7, z - 1.6); for (const q of [-1.3, 1.1]) b('#20272B', x + q, 0, z + 1, x + q + 0.3, 1.6, z + 1.8);
+    }
+    return shipGeo = g.build();
+  }
+
   FS.airports = {
     create(s, w) {
       scene = s; world = w;
@@ -508,7 +527,8 @@ uniform vec4 uRect[${RECTS}];
           const group = new THREE.Group();
           group.rotation.y = -a.hdg * RAD;
           scene.add(group);
-          have.set(a.id, { a, lay: world.layout(a), group, step: 0, d: 0 });
+          have.set(a.id, { a, lay: world.layout(a), group, step: a.ship ? STEPS.length : 0, d: 0 });
+          if (a.ship) { const m = new THREE.Mesh(shipGeometry(), FS.surfaces.wallMaterial(0)); m.castShadow = m.receiveShadow = true; group.add(m); }
         }
       }
       let next = null;

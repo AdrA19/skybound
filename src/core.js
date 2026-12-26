@@ -233,11 +233,26 @@ function core() {
       return best;
     }
 
+    // Aircraft carriers: at anchor in deep water, where a cell has no airport. To everybody else they are an airfield with a short, high runway
+    function findShip(cx, cz) {
+      var id = hash2i(cx, cz, seed ^ 0x6ca3); if (hash2f(cx, cz, seed ^ 0x3d17) > 0.5) return null;
+      for (var k = 0; k < 14; k++) {
+        var x = Math.round(cx * G + M + hash2f(k, 0, id) * (G - 2 * M)), z = Math.round(cz * G + M + hash2f(k, 1, id) * (G - 2 * M)), deep = H0(x, z) < -14;
+        for (var q = 0; q < 10 && deep; q++) deep = H0(x + Math.cos(q * 0.628) * (q & 1 ? 420 : 900), z + Math.sin(q * 0.628) * (q & 1 ? 420 : 900)) < -14;
+        if (!deep) continue;
+        var hdg = floor(hash2f(k, 2, id) * 36) * 10, t = hdg * Math.PI / 180, fx = Math.sin(t), fz = -Math.cos(t);
+        return { ship: true, base: 'friend', id: cx + ',' + cz, cx: cx, cz: cz, x: x, z: z, y: 19.5, hdg: hdg, L: 330, W: 66, cls: 0, fx: fx, fz: fz, rx: -fz, rz: fx, hu: 165, hv: 33, B: 1,
+          name: 'Carrier ' + NA[id % NA.length] + NB[(id >>> 8) % NB.length], code: 'CVN', numA: (hdg / 10) % 36 || 36, numB: ((hdg / 10) % 36 || 36) + 18 > 36 ? ((hdg / 10) % 36 || 36) - 18 : ((hdg / 10) % 36 || 36) + 18, side: 1, paved: true, lit: true, lay: null };
+      }
+      return null;
+    }
+    function onDeck(a, x, z) { var X = x - a.x, Z = z - a.z; return Math.abs(X * a.fx + Z * a.fz) <= a.hu && Math.abs(X * a.rx + Z * a.rz) <= a.hv; }
+
     var lastCx = NaN, lastCz = NaN, lastA = null; // terrain asks for the same cell again and again
     function airportInCell(cx, cz) {
       if (cx === lastCx && cz === lastCz) return lastA;
       var key = (cx + 1048576) * 2097152 + (cz + 1048576), a = cells.get(key);
-      if (a === undefined) { a = findAirport(cx, cz); cells.set(key, a); }
+      if (a === undefined) { a = findAirport(cx, cz) || findShip(cx, cz); cells.set(key, a); }
       lastCx = cx; lastCz = cz; lastA = a;
       return a;
     }
@@ -246,7 +261,7 @@ function core() {
     // 1 on the flat pad, 0 outside its blend; lastA is then the airport
     function padW(x, z) {
       var a = airportInCell(floor(x / G), floor(z / G));
-      if (!a) return 0;
+      if (!a || a.ship) return 0;
       var X = x - a.x, Z = z - a.z;
       var u = Math.abs(X * a.fx + Z * a.fz) - a.hu, v = Math.abs(X * a.rx + Z * a.rz) - a.hv;
       if (u <= 0 && v <= 0) return 1;
@@ -256,7 +271,7 @@ function core() {
       var t = Math.sqrt(u * u + v * v) / a.B;
       return t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
     }
-    W.padW = padW;
+    W.padW = function (x, z) { var a = airportInCell(floor(x / G), floor(z / G)); return a && a.ship ? onDeck(a, x, z) ? 1 : 0 : padW(x, z); };
 
     function H(x, z) {
       var w = padW(x, z);
@@ -303,7 +318,7 @@ function core() {
           if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
           var a = airportInCell(i, j);
           if (a && a.cls >= 1) return a;
-          if (a && !any) any = a;
+          if (a && !a.ship && !any) any = a;
         }
         if (any && r >= 4) return any;
       }
@@ -323,7 +338,7 @@ function core() {
       if (fz > fx) { var b = gridH(i, j + 1); gz = b - a; gx = d - b; }
       else { var c = gridH(i + 1, j); gx = c - a; gz = d - c; }
       var h = a + gx * fx + gz * fz;
-      if (h < 0) { out.h = 0; out.nx = 0; out.ny = 1; out.nz = 0; out.water = true; return out; }
+      if (h < 0) { var s = airportInCell(floor(x / G), floor(z / G)); out.nx = 0; out.ny = 1; out.nz = 0; out.water = !(s && s.ship && onDeck(s, x, z)); out.h = out.water ? 0 : s.y; return out; }
       gx /= 8; gz /= 8;
       var l = 1 / Math.sqrt(gx * gx + gz * gz + 1);
       out.h = h; out.nx = -gx * l; out.ny = l; out.nz = -gz * l; out.water = false;
@@ -354,6 +369,7 @@ function core() {
     // w = width across the front, d = depth along the way it points.
     W.layout = function (a) {
       if (a.lay) return a.lay;
+      if (a.ship) return a.lay = { rects: [], boxes: [{ kind: 'tower', u: 22, v: 26, rot: 90, w: 46, d: 10, h: 30 }], stands: [], windsock: null, papi: [] };
       var s = a.side, hw = a.W / 2, hl = a.L / 2, toRwy = s > 0 ? 270 : 90, away = s > 0 ? 90 : 270;
       var lay = { rects: [], boxes: [], stands: [], windsock: null, papi: [] };
       function rect(kind, u0, u1, v0, v1) { // v0 < v1, given on the building side
@@ -431,7 +447,7 @@ function core() {
       a.lay = lay;
       return lay;
     };
-    W.aimPoint = function (a) { return a.L >= 1500 ? 300 : a.L >= 900 ? 180 : 120; }; // metres past the threshold
+    W.aimPoint = function (a) { return a.ship ? 78 : a.L >= 1500 ? 300 : a.L >= 900 ? 180 : 120; }; // metres past the threshold
 
     // Would something of height top (above its foot at y) stand in the way of this runway?
     function inTheWay(a, x, z, y, top) {
@@ -636,7 +652,7 @@ function core() {
     }
     var portLinks = memo(800, function (cx, cz) {        // an airport's own roads
       var a = airportInCell(cx, cz), out = [];
-      if (!a) return out;
+      if (!a || a.ship) return out;
       var i = floor(a.x / Q), j = floor(a.z / Q), l = townsAround(i, j, 3).sort(function (p, q) { return gap2(p, a) - gap2(q, a); }), b = W.layout(a).boxes, t = b[0], n = a.cls > 2 ? 2 : 1;
       b.forEach(function (e) { if (e.kind === 'terminal') t = e; });
       for (var k = 0; k < l.length && out.length < n && gap2(l[k], a) < 8600 * 8600; k++) out.push({ port: a, b: l[k], u: t.u, v: a.side * (Math.abs(t.v) + t.d / 2 + 4), near: l, x0: Math.min(a.x, l[k].x) - 1500, z0: Math.min(a.z, l[k].z) - 1500, x1: Math.max(a.x, l[k].x) + 1500, z1: Math.max(a.z, l[k].z) + 1500, road: undefined });
@@ -813,7 +829,7 @@ function core() {
     // The buildings of a base, for the ground plan: the same breakable kind as in towns. [x, z, y, rot, w, d, h, kind, 0..1]
     var SOFT = { hangar: 'hall', thangar: 'hall', terminal: 'flat', tower: 'tower', shed: 'bunker', fuel: 'tank' };
     W.baseParts = function (a) {
-      if (a.parts) return a.parts; var out = a.parts = []; if (!W.baseOf(a)) return out;
+      if (a.parts) return a.parts; var out = a.parts = []; if (a.ship || !W.baseOf(a)) return out;
       W.layout(a).boxes.forEach(function (b, k) { var x = a.x + a.fx * b.u + a.rx * b.v, z = a.z + a.fz * b.u + a.rz * b.v; out.push([x, z, a.y, (a.hdg + b.rot) * Math.PI / 180, b.w, b.d, b.kind === 'fuel' ? 6 : b.h, C.KIND[SOFT[b.kind]], hash2f(k, a.cx + a.cz * 31, seed)]); });
       W.baseSite(a).units.forEach(function (u, k) { var P = { shelter: ['hall', 46, 30, 12], hq: ['bunker', 18, 13, 5], tanks: ['tank', 13, 13, 9] }[u.k]; if (P) out.push([u.x, u.z, a.y, u.rot + Math.PI / 2, P[1], P[2], P[3], C.KIND[P[0]], hash2f(k, 77 + a.cx, seed)]); });
       return out;

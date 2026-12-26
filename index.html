@@ -82342,11 +82342,26 @@ function core() {
       return best;
     }
 
+    // Aircraft carriers: at anchor in deep water, where a cell has no airport. To everybody else they are an airfield with a short, high runway
+    function findShip(cx, cz) {
+      var id = hash2i(cx, cz, seed ^ 0x6ca3); if (hash2f(cx, cz, seed ^ 0x3d17) > 0.5) return null;
+      for (var k = 0; k < 14; k++) {
+        var x = Math.round(cx * G + M + hash2f(k, 0, id) * (G - 2 * M)), z = Math.round(cz * G + M + hash2f(k, 1, id) * (G - 2 * M)), deep = H0(x, z) < -14;
+        for (var q = 0; q < 10 && deep; q++) deep = H0(x + Math.cos(q * 0.628) * (q & 1 ? 420 : 900), z + Math.sin(q * 0.628) * (q & 1 ? 420 : 900)) < -14;
+        if (!deep) continue;
+        var hdg = floor(hash2f(k, 2, id) * 36) * 10, t = hdg * Math.PI / 180, fx = Math.sin(t), fz = -Math.cos(t);
+        return { ship: true, base: 'friend', id: cx + ',' + cz, cx: cx, cz: cz, x: x, z: z, y: 19.5, hdg: hdg, L: 330, W: 66, cls: 0, fx: fx, fz: fz, rx: -fz, rz: fx, hu: 165, hv: 33, B: 1,
+          name: 'Carrier ' + NA[id % NA.length] + NB[(id >>> 8) % NB.length], code: 'CVN', numA: (hdg / 10) % 36 || 36, numB: ((hdg / 10) % 36 || 36) + 18 > 36 ? ((hdg / 10) % 36 || 36) - 18 : ((hdg / 10) % 36 || 36) + 18, side: 1, paved: true, lit: true, lay: null };
+      }
+      return null;
+    }
+    function onDeck(a, x, z) { var X = x - a.x, Z = z - a.z; return Math.abs(X * a.fx + Z * a.fz) <= a.hu && Math.abs(X * a.rx + Z * a.rz) <= a.hv; }
+
     var lastCx = NaN, lastCz = NaN, lastA = null; // terrain asks for the same cell again and again
     function airportInCell(cx, cz) {
       if (cx === lastCx && cz === lastCz) return lastA;
       var key = (cx + 1048576) * 2097152 + (cz + 1048576), a = cells.get(key);
-      if (a === undefined) { a = findAirport(cx, cz); cells.set(key, a); }
+      if (a === undefined) { a = findAirport(cx, cz) || findShip(cx, cz); cells.set(key, a); }
       lastCx = cx; lastCz = cz; lastA = a;
       return a;
     }
@@ -82355,7 +82370,7 @@ function core() {
     // 1 on the flat pad, 0 outside its blend; lastA is then the airport
     function padW(x, z) {
       var a = airportInCell(floor(x / G), floor(z / G));
-      if (!a) return 0;
+      if (!a || a.ship) return 0;
       var X = x - a.x, Z = z - a.z;
       var u = Math.abs(X * a.fx + Z * a.fz) - a.hu, v = Math.abs(X * a.rx + Z * a.rz) - a.hv;
       if (u <= 0 && v <= 0) return 1;
@@ -82365,7 +82380,7 @@ function core() {
       var t = Math.sqrt(u * u + v * v) / a.B;
       return t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
     }
-    W.padW = padW;
+    W.padW = function (x, z) { var a = airportInCell(floor(x / G), floor(z / G)); return a && a.ship ? onDeck(a, x, z) ? 1 : 0 : padW(x, z); };
 
     function H(x, z) {
       var w = padW(x, z);
@@ -82412,7 +82427,7 @@ function core() {
           if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
           var a = airportInCell(i, j);
           if (a && a.cls >= 1) return a;
-          if (a && !any) any = a;
+          if (a && !a.ship && !any) any = a;
         }
         if (any && r >= 4) return any;
       }
@@ -82432,7 +82447,7 @@ function core() {
       if (fz > fx) { var b = gridH(i, j + 1); gz = b - a; gx = d - b; }
       else { var c = gridH(i + 1, j); gx = c - a; gz = d - c; }
       var h = a + gx * fx + gz * fz;
-      if (h < 0) { out.h = 0; out.nx = 0; out.ny = 1; out.nz = 0; out.water = true; return out; }
+      if (h < 0) { var s = airportInCell(floor(x / G), floor(z / G)); out.nx = 0; out.ny = 1; out.nz = 0; out.water = !(s && s.ship && onDeck(s, x, z)); out.h = out.water ? 0 : s.y; return out; }
       gx /= 8; gz /= 8;
       var l = 1 / Math.sqrt(gx * gx + gz * gz + 1);
       out.h = h; out.nx = -gx * l; out.ny = l; out.nz = -gz * l; out.water = false;
@@ -82463,6 +82478,7 @@ function core() {
     // w = width across the front, d = depth along the way it points.
     W.layout = function (a) {
       if (a.lay) return a.lay;
+      if (a.ship) return a.lay = { rects: [], boxes: [{ kind: 'tower', u: 22, v: 26, rot: 90, w: 46, d: 10, h: 30 }], stands: [], windsock: null, papi: [] };
       var s = a.side, hw = a.W / 2, hl = a.L / 2, toRwy = s > 0 ? 270 : 90, away = s > 0 ? 90 : 270;
       var lay = { rects: [], boxes: [], stands: [], windsock: null, papi: [] };
       function rect(kind, u0, u1, v0, v1) { // v0 < v1, given on the building side
@@ -82540,7 +82556,7 @@ function core() {
       a.lay = lay;
       return lay;
     };
-    W.aimPoint = function (a) { return a.L >= 1500 ? 300 : a.L >= 900 ? 180 : 120; }; // metres past the threshold
+    W.aimPoint = function (a) { return a.ship ? 78 : a.L >= 1500 ? 300 : a.L >= 900 ? 180 : 120; }; // metres past the threshold
 
     // Would something of height top (above its foot at y) stand in the way of this runway?
     function inTheWay(a, x, z, y, top) {
@@ -82745,7 +82761,7 @@ function core() {
     }
     var portLinks = memo(800, function (cx, cz) {        // an airport's own roads
       var a = airportInCell(cx, cz), out = [];
-      if (!a) return out;
+      if (!a || a.ship) return out;
       var i = floor(a.x / Q), j = floor(a.z / Q), l = townsAround(i, j, 3).sort(function (p, q) { return gap2(p, a) - gap2(q, a); }), b = W.layout(a).boxes, t = b[0], n = a.cls > 2 ? 2 : 1;
       b.forEach(function (e) { if (e.kind === 'terminal') t = e; });
       for (var k = 0; k < l.length && out.length < n && gap2(l[k], a) < 8600 * 8600; k++) out.push({ port: a, b: l[k], u: t.u, v: a.side * (Math.abs(t.v) + t.d / 2 + 4), near: l, x0: Math.min(a.x, l[k].x) - 1500, z0: Math.min(a.z, l[k].z) - 1500, x1: Math.max(a.x, l[k].x) + 1500, z1: Math.max(a.z, l[k].z) + 1500, road: undefined });
@@ -82922,7 +82938,7 @@ function core() {
     // The buildings of a base, for the ground plan: the same breakable kind as in towns. [x, z, y, rot, w, d, h, kind, 0..1]
     var SOFT = { hangar: 'hall', thangar: 'hall', terminal: 'flat', tower: 'tower', shed: 'bunker', fuel: 'tank' };
     W.baseParts = function (a) {
-      if (a.parts) return a.parts; var out = a.parts = []; if (!W.baseOf(a)) return out;
+      if (a.parts) return a.parts; var out = a.parts = []; if (a.ship || !W.baseOf(a)) return out;
       W.layout(a).boxes.forEach(function (b, k) { var x = a.x + a.fx * b.u + a.rx * b.v, z = a.z + a.fz * b.u + a.rz * b.v; out.push([x, z, a.y, (a.hdg + b.rot) * Math.PI / 180, b.w, b.d, b.kind === 'fuel' ? 6 : b.h, C.KIND[SOFT[b.kind]], hash2f(k, a.cx + a.cz * 31, seed)]); });
       W.baseSite(a).units.forEach(function (u, k) { var P = { shelter: ['hall', 46, 30, 12], hq: ['bunker', 18, 13, 5], tanks: ['tank', 13, 13, 9] }[u.k]; if (P) out.push([u.x, u.z, a.y, u.rot + Math.PI / 2, P[1], P[2], P[3], C.KIND[P[0]], hash2f(k, 77 + a.cx, seed)]); });
       return out;
@@ -83460,7 +83476,7 @@ const wrap180 = d => { d = (d + 540) % 360; return (d < 0 ? d + 360 : d) - 180; 
 // ---------- state ----------
 const SHOWN = ['ias', 'tas', 'alt', 'agl', 'vs', 'pitch', 'alpha', 'beta', 'g', 'stall', 'rpm', 'thr', 'eng', 'flapPos', 'trim',
   'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev', 'hov', 'lift', 'jv'];
-const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'hold'];
+const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'hold', 'wire', 'cat'];
 const REFS = ['onGround', 'crashed', 'landing', 'pA', 'spec', 'dmg'];
 
 // What is left of the plane, worked out from its real shape by damage.js. lift: share of the wing left; x, z: how far the middle of the
@@ -83888,10 +83904,20 @@ function step(S, input, world) {
     }
   } else { S.wheelLoad[0] = S.wheelLoad[1] = S.wheelLoad[2] = 0; }
 
+  // On a carrier: the catapult takes the plane when the throttle is fully open, the wires stop it after a touch on the back half of the deck
+  const port = agl < 60 ? world.airportInCell(cellOf(p.x), cellOf(p.z)) : null, ship = port && port.ship ? port : null; if (S.cat > 0) S.cat -= K.DT;
+  if (ship && (load > 0 || S.wire)) {
+    world.toLocal(ship, p.x, p.z, UV); const go = v.x * ship.fx + v.z * ship.fz, on = Math.cos((S.hdg - ship.hdg) / 57.29578) > 0.94;
+    if (!wasLoad && load > 0 && S.airT > 1.2 && UV.u < 90 && on && go > 15) S.wire = 1;
+    if (S.wire) { const a = Math.min(Math.max(0, go) / K.DT, 30 + go * 0.32); if (load <= 0) v.y -= 14 * K.DT; v.x -= ship.fx * a * K.DT; v.z -= ship.fz * a * K.DT; if (go < 1.5) S.wire = 0; }
+    else if (S.thr > 0.85 && S.brake < 0.1 && on && go < K.VR * 1.3 && Math.abs(UV.v) < 20) { v.x += ship.fx * 36 * K.DT; v.z += ship.fz * 36 * K.DT; S.cat = 3; }
+  } else if (!ship) S.wire = 0;
+  if (S.cat > 0 && load <= 0) { const nose = S.pitch / 57.3; if (nose < 0.13 && w.x < 0.12) w.x += (0.12 - w.x) * (1 - Math.exp(-K.DT * 4)); if (v.y < 0) v.y *= 1 - K.DT * 2; }
   // Landing help: over an airfield with the wheels down the plane sinks more slowly the lower it is, levels its wings and holds the nose a little up
   const low = agl - K.GEAR_H;
   if (input.ease && load <= 0 && low < 45 && S.thr < 0.85 && v.y < 0.5 && v.y > -28 && !(S.hov > 0) && (!K.RETRACT || S.gearPos > 0.5) && world.padW(p.x, p.z) === 1) {
-    const most = -(0.9 + 0.17 * Math.max(0, low)), k = 1 - ss(8, 45, low), t = K.DT; if (v.y < most) v.y += (most - v.y) * (1 - Math.exp(-t * (2 + 5 * k)));
+    if (ship && S.cat <= 0 && S.thr < 0.8 && low < 14) v.y += (-4.4 - v.y) * (1 - Math.exp(-K.DT * 4));          // no floating over a deck
+    const most = ship ? -4.4 : -(0.9 + 0.17 * Math.max(0, low)), k = 1 - ss(8, 45, low), t = K.DT; if (v.y < most) v.y += (most - v.y) * (1 - Math.exp(-t * (2 + 5 * k)));
     const roll = S.bank / 57.3, nose = S.pitch / 57.3, best = Math.min(K.ROT * 0.45, 0.075); w.z += (roll * 1.6 - w.z) * k * (1 - Math.exp(-t * 6));
     if (low < 14) { const want = nose < best ? (best - nose) * 2 : nose > K.ROT * 0.8 ? (K.ROT * 0.8 - nose) * 2 : null; if (want !== null) w.x += (want - w.x) * k * (1 - Math.exp(-t * 5)); }
   }
@@ -84010,7 +84036,7 @@ function trimmed(S, h, ias, flap, slope) {
 // opts: {type = a key of SPECS, arcade, airport, end 'A'|'B' (left out: into the wind), mode 'runway'|'final'|'air', x, z, hdg (air without an airport)}
 function create(world, opts) {
   opts = opts || {};
-  const S = blank(), a = opts.airport || null, end = opts.end || (a ? bestEnd(world, a) : 'A'), dir = end === 'B' ? -1 : 1;
+  const S = blank(), a = opts.airport || null, end = a && a.ship ? 'A' : opts.end || (a ? bestEnd(world, a) : 'A'), dir = end === 'B' ? -1 : 1;
   K = S.spec = (SPECS[opts.type] || SPECS.prop)[opts.arcade ? 1 : 0];
   S.gearPos = K.RETRACT && (opts.mode === 'air' || !a) ? 0 : 1;
   const h = (a ? a.hdg + (dir < 0 ? 180 : 0) : opts.hdg || 0) / DEG, at = { x: opts.x || 0, z: opts.z || 0 };
@@ -84018,7 +84044,7 @@ function create(world, opts) {
   if (K.arcade) S.wind.x = S.wind.z = 0;
   S.g = 1;
   if (a && opts.mode !== 'final' && opts.mode !== 'air') {
-    world.toWorld(a, dir * (30 - a.L / 2), 0, at);
+    world.toWorld(a, a.ship ? -78 : dir * (30 - a.L / 2), 0, at);
     S.p.x = at.x; S.p.z = at.z; S.p.y = a.y + K.GEAR_H;
     setAttitude(S, h, K.PITCH0 || 0);
     S.brake = 1; S.rpm = 600; S.flapPos = K.FLAP_START || 0; S.onGround = true; S.load = K.M * K.G;
@@ -87418,6 +87444,25 @@ uniform vec4 uRect[${RECTS}];
     have.delete(e.a.id);
   }
 
+  // Aircraft carrier. x = to the right, -z = the bow, y = 0 is the deck, 19.5 m above the water
+  let shipGeo = null;
+  function shipGeometry() {
+    if (shipGeo) return shipGeo; const g = new FS.surfaces.Mesher(), grey = '#6F787E', dark = '#3A3F43', white = '#DDDDD6', yellow = '#C9A93A', b = (c, x0, y0, z0, x1, y1, z1) => g.color(c).box(x0, y0, z0, x1, y1, z1);
+    for (let k = 0; k < 7; k++) b(grey, -19 + k * 2.4, -22, -140 - k * 4, 19 - k * 2.4, -4, -136 - k * 4 + (k ? 0 : 4));          // the bow, narrower step by step
+    b(grey, -19, -22, -136, 19, -4, 150); b('#7A2F2A', -19.2, -23, -137, 19.2, -19, 151); b(grey, -29, -9, -120, 26, -3.4, 140); b(grey, -33, -3.4, -165, 33, -0.4, 165); b(dark, -33, -0.4, -165, 33, 0, 165);
+    for (const z of [-70, 20, 95]) b('#23282B', 32.6, -11, z - 13, 33.2, -4, z + 13);                                              // lifts
+    const y = 0.05, line = (c, x0, z0, x1, z1) => b(c, x0, 0, z0, x1, y, z1);
+    line(white, -13, -160, -12.4, 160); line(white, 12.4, -160, 13, 160); for (let z = 155; z > -160; z -= 16) line(yellow, -0.35, z - 9, 0.35, z); line(white, -12.4, 161, 12.4, 162.5);
+    for (let k = 0; k < 4; k++) b('#17191A', -16, 0, 108 - k * 13, 16, 0.09, 108.4 - k * 13);                                       // arrestor wires
+    for (const x of [-5.2, 5.2]) line('#8D8F8A', x - 0.25, -160, x + 0.25, 60); for (const x of [-9, 9]) line(white, x - 1.4, 118, x + 1.4, 150);
+    for (const [x, c] of [[-27, 6], [-21, 8]]) { line(white, x - 2.2, -140, x - 1.2, -128); line(white, x + 1.2, -140, x + 2.2, -128); line(white, x - 1.2, -140, x + 1.2, -139); line(white, x - 1.2, -134.5, x + 1.2, -133.5); line(white, x - 1.2, -129, x + 1.2, -128); }
+    b(grey, 21, 0, -45, 31, 9, 1); b(grey, 22, 9, -40, 30.5, 15, -6); b('#1F2629', 21.7, 11, -41, 30.8, 13.4, -5); b(grey, 23, 15, -34, 30, 20, -14); b(dark, 25, 20, -27, 28, 30, -21); b(grey, 23.4, 24, -25, 29.6, 24.6, -23); b(white, 21.6, 1.5, -38, 21.9, 6.5, -30);
+    for (const [x, z, t] of [[-26, -95, 0], [-26, -72, 0], [-26, -49, 0], [-26, 30, 0], [25, 55, 1], [25, 78, 1], [25, 101, 1]]) {   // parked jets with folded wings
+      b('#8A9198', x - 0.8, 1.5, z - 6.5, x + 0.8, 3, z + 5); b('#7A8188', x - 3, 2, z - 1.5, x + 3, 2.3, z + 3.5); b('#6A7178', x - 3.1, 2.2, z - 1, x - 2.8, 4.8, z + 2.6); b('#6A7178', x + 2.8, 2.2, z - 1, x + 3.1, 4.8, z + 2.6); b('#6A7178', x - 0.15, 3, z + 3, x + 0.15, 5.6, z + 5.6); b('#20272B', x - 0.5, 3, z - 4, x + 0.5, 3.7, z - 1.6); for (const q of [-1.3, 1.1]) b('#20272B', x + q, 0, z + 1, x + q + 0.3, 1.6, z + 1.8);
+    }
+    return shipGeo = g.build();
+  }
+
   FS.airports = {
     create(s, w) {
       scene = s; world = w;
@@ -87439,7 +87484,8 @@ uniform vec4 uRect[${RECTS}];
           const group = new THREE.Group();
           group.rotation.y = -a.hdg * RAD;
           scene.add(group);
-          have.set(a.id, { a, lay: world.layout(a), group, step: 0, d: 0 });
+          have.set(a.id, { a, lay: world.layout(a), group, step: a.ship ? STEPS.length : 0, d: 0 });
+          if (a.ship) { const m = new THREE.Mesh(shipGeometry(), FS.surfaces.wallMaterial(0)); m.castShadow = m.receiveShadow = true; group.add(m); }
         }
       }
       let next = null;
@@ -87957,7 +88003,7 @@ void main() {
     } else if (boxGap(c.i, c.j, cam.x, cam.z) > st.q.view + 6000) st.cells.delete(k);
     if (st.plans.size > 1200) if (st.plans.size > 1200) for (const [k, p] of st.plans) if (!p.wait && boxGap(p.i, p.j, cam.x, cam.z) > 60000) st.plans.delete(k);
     st.traffic.length = 0; for (const r of st.roads.values()) if (!r.cut && r.x0 < cam.x + st.q.cars && r.x1 > cam.x - st.q.cars && r.z0 < cam.z + st.q.cars && r.z1 > cam.z - st.q.cars) st.traffic.push(r);
-    for (const a of st.world.airportsNear(cam.x, cam.z, 16000, st.ports)) if (!st.sites.has('b' + a.id) && st.world.baseOf(a)) addSite(st.world.baseSite(a), false);
+    for (const a of st.world.airportsNear(cam.x, cam.z, 16000, st.ports)) if (!a.ship && !st.sites.has('b' + a.id) && st.world.baseOf(a)) addSite(st.world.baseSite(a), false);
     st.around.length = st.mates.length = 0; for (const s of st.sites.values()) if (Math.abs(s.x - cam.x) < KNOW && Math.abs(s.z - cam.z) < KNOW) (s.base === 'friend' ? st.mates : st.around).push(s);         // mates: friendly bases, never a target
     // rubble, burnt ground: the nearest of all that was broken
     let n = 0; for (const s of st.burns) { if (n >= 64) break; if (Math.abs(s.x - cam.x) > 5000 || Math.abs(s.z - cam.z) > 5000) continue; qt.setFromUnitVectors(UP, va.set(s.nx, s.ny, s.nz)); mt.compose(vb.set(s.x - FS.origin.x, s.y, s.z - FS.origin.z), qt, vc.set(s.r, s.r, s.r)); st.scars.setMatrixAt(n++, mt); }
@@ -90148,6 +90194,7 @@ void main() {
       col: { wall: '#8A6A49', rail: '#A07B54', panel: '#1E2123', frame: '#D9D7D0', seat: '#9A744C', trim: '#5A422C' }, hood: { w: 0.41, y: -0.25, h: 0.065 }, frame: { bows: [{ z: -0.62, w: 0.43, h: 0.55, lean: 0.14, r: 0.009 }], grab: false }, panel: [[-0.39, -0.58, 0.39, -0.2]],
       on: [['pfd', -0.16, -0.39, [0.22, 0.175], { s: 'g' }], ['nav', 0.12, -0.39, [0.2, 0.175]], ['ias', 0.3, -0.335, 0.034, { hi: 220, step: 40 }], ['alt3', 0.3, -0.415, 0.034], ['g', 0.3, -0.495, 0.034], ['tach', -0.335, -0.36, 0.034, { hi: 3500, red: 2700, k: 0.9 }], ['fuel', -0.335, -0.445, 0.03], ['tog', -0.3, -0.535, 0, { n: 9, s: 0.034 }], ['knob', 0.06, -0.535, 0.026, { n: 4, s: 0.05 }], ['gear', 0.36, -0.54, 0.02], lamps(-0.02, -0.255, 0.1, 0.018, 2, ['STALL', 'CAUTION']), ...compass(0, -0.135, -0.86)] },
   };
+  FS.cockpits.b1 = Object.assign({}, FS.cockpits.f15);
   FS.cockpits.b2 = Object.assign({}, FS.cockpits.a320, { mate: '#4C5257', legs: '#4C5257' });
   FS.cockpits.b52 = Object.assign({}, FS.cockpits.c130, { mate: '#4C5257', legs: '#4C5257' });
 })();
@@ -90181,6 +90228,7 @@ void main() {
   add('f117', 'Farewell flag', '#1A1C1E', '#1A1C1E', '#B3202A', '#EDEDE8', { kind: 'flag' });
   add('sr71', 'Research plane, white stripes', '#17191B', '#17191B', '#E9EBEA', '#E9EBEA', { band: [0.15, 0.1, 1.2], tail: 2.6 });
   add('b2', 'Mirror grey', '#9CA6AB', '#9CA6AB', '#5B656A', '#5B656A', { tip: 23 });
+  add('b1', 'European camouflage', '#4F5B47', '#3B4148', '#3B4148', '#2B3034', { kind: 'camo' });
   add('b52', 'Vietnam camouflage', '#6F7A4C', '#17191B', '#8D6B45', '#17191B', { kind: 'camo' });
   // propeller fighters
   add('spitfire mustang lightning', 'D-Day stripes', '#5C6648', '#A3ABAE', '#F1F1EE', '#101214', { kind: 'dday', dday: [1.75, 0.3, 2.3] });
@@ -91558,6 +91606,14 @@ void main() {
   fighter('a10', { name: 'A-10 Thunderbolt II', len: 16.3, span: 17.5, S: 47, kg: 16000, mil: 80600, mach: 0.6, sweep: 0, cr: 3.1, ct: 2.1, th: 0.14, dih: 4, w: 0.85, in: 'none', blunt: 0.42, guns: [[0, -0.25, -9.4, 0.7, 0.09]], eyeT: 0.2, wy: -0.45, pods: [1.75, 0.95, 2.6, 3, 0.68, 'tail'], tails: 2, finX: 2.75, finY: -0.6, fh: 2.6, fc: 0.8, stab: 5.6, g: 7, fan: true, amax: 0.29, roll: 2, vne: 230, cd: 0.03, legs: 1.15, look: ['#7B8486', '#8F989A', '#7B8486', '#5E676A'], racks: 3 });
   fighter('sr71', { name: 'SR-71 Blackbird', two: true, len: 32.7, span: 16.9, S: 167, kg: 52000, mil: 200000, ab: 302000, mach: 3.2, sweep: 52, cr: 15, ct: 1.6, w: 1.25, deep: 0.62, sep: 4.6, nr: 0.78, jz: 1.2, in: 'none', x0: 1.0, nacelle: [[-1.5, 0.62, -0.62, 0.62, 2], [-0.6, 0.86, -0.86, 0.86, 2], [3, 0.95, -0.95, 0.95, 2], [12.6, 0.8, -0.8, 0.8, 2]], delta: true, tails: 2, finX: 4.6, finY: 0.75, cant: -15, fh: 2.4, fc: 0.62, eyeT: 0.2, g: 3.5, roll: 1.4, vne: 258, vbreak: 450, cd: 0.0085, ram: 0.6, look: ['#1E2123', '#1B1E20', '#1E2123', '#1E2123'] });
 
+  // B-1B: a slim body that flows into the wing, two engine blocks with two afterburners each below it, one tall fin with the stabiliser half way up
+  fighter('b1', { name: 'B-1B Lancer', len: 44.5, span: 41.8, S: 181, kg: 130000, mil: 310000, ab: 547000, mach: 1.25, sweep: 24, cr: 7.6, ct: 2.6, th: 0.12, w: 1.55, deep: 0.62, sep: 3.5, nr: 0.72, in: 'none', x0: 2.6, wy: 0.35, shift: 1.2,
+    nacelle: [[-1.8, 1.35, -2.05, -0.35, 4], [-0.6, 1.5, -2.2, -0.3, 4], [4, 1.5, -2.15, -0.25, 4], [9.2, 1.35, -1.75, -0.35, 4]], fh: 7.6, fc: 1.05, stab: 13.6, eyeT: 0.2, g: 3.6, roll: 1.1, vne: 330, vbreak: 420, cd: 0.012, amax: 0.3, legs: 1.5, look: ['#4C5459', '#454D52', '#4C5459', '#3C4448'] });
+  {
+    D.b1.jets = [-1, 1].flatMap(s => [2.78, 4.22].map(x => [s * x, -1.08, 9.3, 0.6]));
+    for (const K of SPECS.b1) Object.assign(K, { bomber: true, COBRA: 0, WMAX: Math.min(K.WMAX, 0.45), CAM: [62, 11], GPUSH: 2.2 });
+  }
+
   // B-2: one wing and nothing else. 21 m long, 52 m wide; every edge runs parallel to one of the two front edges, and the back is a double W
   {
     const z0 = -10.4, le = x => z0 + 0.649 * x, d = D.b2 = {
@@ -91580,7 +91636,7 @@ void main() {
     ['Airliners', ['a320', 'b737', 'b787', 'b777', 'b747', 'a380', 'concorde', 'crj', 'atr72', 'g650']],
     ['Fighters', ['f15', 'f22', 'f14', 'su27', 'mig29', 'mirage', 'mig21']],
     ['Multirole', ['f16', 'fa18', 'f35', 'f4', 'typhoon', 'rafale', 'gripen']],
-    ['Attack and bombers', ['a10', 'f117', 'b2', 'b52']],
+    ['Attack and bombers', ['a10', 'f117', 'b1', 'b2', 'b52']],
     ['Spy and transport', ['sr71', 'c130']],
   ];
   const ABOUT = {
@@ -91589,7 +91645,7 @@ void main() {
     spitfire: 'Light on the controls and very good at turning. Guns only.', mustang: 'Fast, with range to spare. Keep your speed and it wins.', bf109: 'Small and strong in the climb. Narrow, but quick.', lightning: 'Two engines, two tails, one pilot in the middle.',
     a320: 'The everyday airliner. The computer flies with you; the weight does not.', b737: 'The most common Boeing there is.', b787: 'Long, thin wings that hardly want to come down.', b777: 'Two of the largest engines in the world.', b747: 'Four engines and 280 tonnes. Think ahead: it answers slowly.', a380: 'Two full decks and 450 tonnes. The largest of them all.', concorde: 'Twice the speed of sound with passengers on board. Lands nose high and fast.', crj: 'Slim regional jet with its engines at the tail.', atr72: 'Propellers, short runways, short hops.', g650: 'A private jet nearly as fast as sound.',
     f16: 'Small, simple and very quick to roll.', f15: 'Big, fast and high. Mach 2 when the air gets thin.', f22: 'Holds a turn where others stall. Its nozzles push the nose up into a cobra: hold {KeyU}.', f35: 'The version that lands like a helicopter: {KeyH} opens the lift fan and turns the nozzle down. Then W and S set the speed, the throttle keys climb and sink.', fa18: 'Made for carriers: good at low speed and high nose angles.', f14: 'Broad wings, two engines and a crew of two.', f4: 'Heavy, smoky and fast in a straight line.', typhoon: 'Small wings in front, a big one behind: made for turning.', rafale: 'French all-rounder, light on its feet.', gripen: 'The smallest modern fighter here. Cheap to run, hard to hit.', mirage: 'A pure delta wing: superb first turn, then it needs speed again.', su27: 'Large, graceful, and the plane that made the cobra famous. Hold {KeyU}.', mig29: 'Two engines in a short body. Climbs like a lift and can fly the cobra: hold {KeyU}.', mig21: 'Tiny wings and an engine. Fast, but do not turn slowly.',
-    a10: 'Slow, tough and built around its gun: 65 shells a second, made for tanks.', b2: 'A flying wing that radar hardly sees, with four nuclear bombs inside. Drop from above 3,000 metres and turn away at once.', b52: 'Eight engines and two nuclear bombs. Climb above 3,000 metres, drop, and turn away at once: the pressure front chases you.', f117: 'Radar hardly sees it. Fly by night, straight and steady, drop two guided bombs and leave. Hopeless in a dogfight.', sr71: 'Three times the speed of sound, if you give it height and time. It took pictures, jammed the missiles fired at it and outran the rest.', c130: 'Transport: four propellers and a big belly. Takes off almost anywhere.',
+    b1: 'The fastest bomber here: four afterburners, past the speed of sound low over the ground. Six nuclear bombs inside.', a10: 'Slow, tough and built around its gun: 65 shells a second, made for tanks.', b2: 'A flying wing that radar hardly sees, with four nuclear bombs inside. Drop from above 3,000 metres and turn away at once.', b52: 'Eight engines and two nuclear bombs. Climb above 3,000 metres, drop, and turn away at once: the pressure front chases you.', f117: 'Radar hardly sees it. Fly by night, straight and steady, drop two guided bombs and leave. Hopeless in a dogfight.', sr71: 'Three times the speed of sound, if you give it height and time. It took pictures, jammed the missiles fired at it and outran the rest.', c130: 'Transport: four propellers and a big belly. Takes off almost anywhere.',
   };
   const FOES = ['f16', 'su27', 'mig29', 'f15', 'typhoon', 'mig21'], WAR = ['spitfire', 'bf109', 'mustang'];
   // The hand-made ones of flight.js: true take-off weights and thrust. Speeds grow with the root of the weight, legs with the weight
@@ -91637,6 +91693,7 @@ void main() {
     rafale: { role: 'Multirole fighter', gun: gun('30 mm Nexter', [['nexter', 125, 42, [[1.28, -0.5, -3.35]]]]), load: [['heat', 2, 'MICA IR', 0, 'tip'], ['radar', 2, 'Meteor'], ['tv', 2, 'TV-guided missile'], ['laser', 2, 'Guided bomb', 227]] },
     gripen: { role: 'Multirole fighter', gun: gun('27 mm Mauser', [['mauser', 120, 28, [[-0.4, -0.52, -3.5]]]]), load: [['heat', 2, 'IRIS-T', 0, 'tip'], ['radar', 2, 'Meteor'], ['laser', 2, 'GBU-49 guided bomb', 227]] },
     a10: { role: 'Ground attack', gun: gun('30 mm Avenger', [['gau8', 1174, 65, [[0, -0.1, -7.5]]]], { cool: 9 }), load: [['heat', 2, 'AIM-9 Sidewinder'], ['ground', 2, 'AGM-65 Maverick'], ['tv', 2, 'AGM-65 TV Maverick'], ['bomb', 4, 'Mk 82 bomb', 227]] },
+    b1: { role: 'Fast bomber, nuclear', load: [['nuke', 6, 'B61 nuclear bomb', 320], ['bomb', 12, 'Mk 82 bomb', 227], ['laser', 6, 'GBU-31 guided bomb', 907], ['tv', 2, 'TV-guided missile']], bay: true, seen: 0.6 },
     b2: { role: 'Stealth bomber, nuclear', load: [['nuke', 4, 'B61 nuclear bomb', 320], ['laser', 6, 'GBU-31 guided bomb', 907], ['tv', 2, 'TV-guided missile']], bay: true, seen: 0.1, flares: 0 },
     b52: { role: 'Strategic bomber, nuclear', load: [['nuke', 2, 'B61 nuclear bomb', 320, [[0, 0]]], ['tv', 2, 'AGM-142 Have Nap'], ['bomb', 4, 'Mk 84 bomb', 907]] },
     f117: { role: 'Stealth bomber: two bombs, no gun, no missiles', load: [['laser', 2, 'GBU-27 guided bomb', 907]], bay: true, seen: 0.12, flares: 0 },
@@ -94785,14 +94842,15 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const c = cur, K = c.spec; input.ease = cfg.ease; down.way = null; const old = down.lift; down.lift *= Math.exp(-dt * 2); if (!cfg.ease || auto || c.crashed || c.hov > 0.05 || input.vtol) return;
     if (axis('ArrowUp', 'ArrowDown')) down.hand = 4; else down.hand -= dt;
     if (down.rolled && (c.onGround || c.airT < 1.5)) { input.a = 0; if (!c.onGround) input.e = Math.min(input.e, 0); }        // wheels first: no banking after the touch, also in a hop
+    if (c.wire && !down.wired) { down.wired = true; down.rolled = true; note('Caught a wire', 'Throttle comes back by itself', 3); FS.sound.crunch(); } else if (!c.wire) down.wired = false;
     if (c.onGround) {
       if (down.rolled && axis('ArrowUp', 'ArrowDown') > 0) down.rolled = false;            // full power: go around
       if (down.rolled) { input.thr = Math.max(0, input.thr - 1.5 * dt); if (c.contT > 0.35) input.brake = 1; if (c.tas < 6) down.rolled = false; } return;
     }
     if (c.airT > 3) down.rolled = false;
     let best = null, bd = 9500; for (const a of world.airportsNear(c.p.x, c.p.z, 12000, down.list || (down.list = []))) {
-      if (a.L < (K.liner ? 1500 : K.VFINAL > 60 ? 950 : 0)) continue;
-      for (const e of [1, -1]) {                                // e = 1: landing in the direction of its heading
+      if (a.ship ? K.liner : a.L < (K.liner ? 1500 : K.VFINAL > 60 ? 950 : 0)) continue;
+      for (const e of a.ship ? [1] : [1, -1]) {                                // e = 1: landing in the direction of its heading
         const dx = c.p.x - a.x, dz = c.p.z - a.z, u = (dx * a.fx + dz * a.fz) * e, side = (dx * a.rx + dz * a.rz) * e, aim = world.aimPoint(a) - a.L / 2, gap = aim - u, along = (c.v.x * a.fx + c.v.z * a.fz) * e / Math.max(20, c.tas);
         if (gap < -a.L * 0.7 || gap > bd || along < 0.75 || Math.abs(side) > 120 + Math.max(0, gap) * 0.3 || c.p.y - a.y > 260 + Math.max(0, gap) * 0.14) continue; bd = Math.max(gap, 0); best = { a, e, gap, side, aim };
       }
@@ -94802,7 +94860,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (over < 700) { const path = Math.asin(clamp(c.v.y / Math.max(20, c.tas), -1, 1)); down.lift = old + (clamp(c.pitch / DEG - path, 0, 0.26) - old) * (1 - Math.exp(-dt * 1.5)); }
     if (over < 330 && c.ias < K.Vfe * 0.93 && w.gap < 6000) input.flap = Math.max(input.flap, K.FLAP_FINAL);
     if (down.hand > 0 || w.gap > 6500 || over > 420) return;
-    const flare = over < K.GEAR_H + 9 && w.gap < 500, goal = K.VFINAL * (1.06 + 0.35 * clamp((w.gap - 2500) / 4000, 0, 1)), rate = (c.ias - (down.was ?? c.ias)) / Math.max(dt, 1e-3); down.was = c.ias;
+    const flare = !w.a.ship && over < K.GEAR_H + 9 && w.gap < 500, goal = K.VFINAL * (1.06 + 0.35 * clamp((w.gap - 2500) / 4000, 0, 1)), rate = (c.ias - (down.was ?? c.ias)) / Math.max(dt, 1e-3); down.was = c.ias;
     input.thr = flare ? Math.max(0, input.thr - 0.8 * dt) : clamp(input.thr + ((goal - c.ias) * 0.035 - rate * 0.05) * dt * 2, 0, 0.8); if (K.AB && c.ias > goal * 1.16) input.brake = 1; if (flare) down.rolled = true;
   }
   // A row of frames down the 3 degree path to the runway you are lined up with: fly through them
@@ -95198,7 +95256,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ui.note.textContent = '';
     const b = document.createElement('b'); b.textContent = title;
     ui.note.append(b, text);
-    ui.note.hidden = false; noteUntil = clock + secs;
+    ui.note.hidden = false; noteUntil = clock + clamp(secs * 0.5, 1.1, 2.8);                  // short: long ones stood in the way
   }
 
   // ---------- aiming marks, drawn over the picture ----------
@@ -95494,7 +95552,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function drawFree() {
     const K = F.SPECS[cfg.plane][0]; $('freeP').textContent = `You fly the ${K.name}. Choose another plane in the hangar. Lift off at ${kts(K.VR)} knots.`;
     const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
-    const list = ports.filter(a => world.baseOf(a) !== 'enemy' && (!K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
+    const list = ports.filter(a => world.baseOf(a) !== 'enemy' && (a.ship ? !K.liner : !K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
     if (!list.length) { if (land) { const e = make('option', 'None here, starts in the air'); e.value = ''; sel.append(e); return; } list.push(field()); }
     for (const a of list) { const e = make('option', `${a.name}, ${a.L} m${a.paved ? '' : ' grass'}`); e.value = a.id; sel.append(e); }
     const f0 = field(); sel.value = list.some(a => a.id === was) ? was : f0.id; if (sel.selectedIndex < 0) sel.selectedIndex = 0;
