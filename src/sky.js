@@ -30,7 +30,7 @@
     uBeta: { value: 1.1e-4 }, uHazeH: { value: 2500 }, uViewR: { value: 24000 },
     uInCloud: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uResY: { value: 1080 }, uCloudY: { value: CLOUD_Y },
     uOrigin: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
-    uFlash: { value: new THREE.Vector3() }, uStorm: { value: 0 }, uCover: { value: null }, uSkyNoise: { value: null },
+    uFlash: { value: new THREE.Vector3() }, uStorm: { value: 0 }, uLid: { value: 0 }, uCover: { value: null }, uSkyNoise: { value: null },
     uEye: v3(0, 0, 0),         // the real camera; in the shadow pass cameraPosition is the light
     uLow: { value: 0 },        // 1 = sun near the horizon
     uPost: { value: 0 },       // 1 = drawing into the HDR target, 0 = straight to the screen
@@ -359,7 +359,7 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
   }
 
   // ---------- clouds ----------
-  const CELLS = 7, MAX_PUFFS = 3900;                          // below 4096: sortClouds packs the number into 12 bits
+  const CELLS = 8, MAX_PUFFS = 6000;                          // below 8192: sortClouds packs the number into 13 bits
   // Weather: every flight starts clear; every CHANCE seconds one time in four a storm builds up over the whole sky (front 0 clear .. 1 closed)
   const CHANCE = 180, BUILD = 100, fill = []; let front = 0, goal = 0, wait = CHANCE;
   let clouds, cloudMesh, puffP, puffQ, puffCount = 0, sortKeys, tmpP, tmpQ, sinceSort = 1e9, builtOX = 0, builtOZ = 0, builtDX = 0, builtDZ = 0;
@@ -368,7 +368,7 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
   function makeClouds(perCloud) {
     const N = 256, cover = new Uint8Array(N * N), m = TILE / N, list = [];
     for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
-      if (rnd(i, j, 21) < 0.14) continue;
+      if (rnd(i, j, 21) < 0.08) continue;
       const cell = TILE / CELLS, cx = (i + 0.2 + 0.6 * rnd(i, j, 22)) * cell, cz = (j + 0.2 + 0.6 * rnd(i, j, 23)) * cell;
       const R = 320 + 620 * rnd(i, j, 24), H = R * (0.45 + 0.4 * rnd(i, j, 25)), puffs = [];
       for (let k = 0; k < perCloud; k++) {
@@ -392,7 +392,7 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
     U.uCover.value = t;
     clouds = list;
     fill.length = 0; const G = 18;        // what closes the gaps when a storm builds up
-    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) fill.push({ x: (i + rnd(i, j, 41)) * TILE / G, z: (j + rnd(i, j, 42)) * TILE / G, y: 60 + 190 * rnd(i, j, 43), r: 1000 + 320 * rnd(i, j, 44), h: 0.1 + 0.3 * rnd(i, j, 45), s: rnd(i, j, 46) });
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) fill.push({ x: (i + rnd(i, j, 41)) * TILE / G, z: (j + rnd(i, j, 42)) * TILE / G, y: 60 + 190 * rnd(i, j, 43), r: 1200 + 400 * rnd(i, j, 44), h: 0.1 + 0.3 * rnd(i, j, 45), s: rnd(i, j, 46) });
 
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -492,7 +492,7 @@ void main() {
           // How far the puff sits toward the sun inside its cloud: the far side lies in shade.
           const lit = 0.5 + 0.5 * (p.x * sun.x + (p.y - cl.H * 0.5) * sun.y + p.z * sun.z) / (cl.R * 0.85);
           tmpQ[n * 4] = p.s; tmpQ[n * 4 + 1] = p.h; tmpQ[n * 4 + 2] = fade; tmpQ[n * 4 + 3] = lit < 0 ? 0 : lit > 1 ? 1 : lit;
-          sortKeys[n] = Math.floor(40000 - Math.min(39000, Math.sqrt(px * px + ey * ey + pz * pz))) * 4096 + n;
+          sortKeys[n] = Math.floor(40000 - Math.min(39000, Math.sqrt(px * px + ey * ey + pz * pz))) * 8192 + n;
           n++;
         }
       }
@@ -504,14 +504,14 @@ void main() {
         const x = i & 1 ? x0 - Math.sign(x0 || 1) * TILE : x0, z = i & 2 ? z0 - Math.sign(z0 || 1) * TILE : z0, d = Math.sqrt(x * x + z * z); if (d > FAR) continue;
         const py = CLOUD_Y + p.y, ey = py - cam.y; tmpP[n * 4] = x + cam.x - FS.origin.x; tmpP[n * 4 + 1] = py; tmpP[n * 4 + 2] = z + cam.z - FS.origin.z; tmpP[n * 4 + 3] = p.r;
         tmpQ[n * 4] = p.s; tmpQ[n * 4 + 1] = p.h; tmpQ[n * 4 + 2] = show * Math.min(1, (FAR - d) / (FAR - NEAR)); tmpQ[n * 4 + 3] = 0.4;
-        sortKeys[n] = Math.floor(40000 - Math.min(39000, Math.sqrt(d * d + ey * ey))) * 4096 + n; n++;
+        sortKeys[n] = Math.floor(40000 - Math.min(39000, Math.sqrt(d * d + ey * ey))) * 8192 + n; n++;
       }
     }
     sortKeys.fill(Infinity, n);
     sortKeys.sort();
     const P = puffP.array, Q = puffQ.array;
     for (let i = 0; i < n; i++) {
-      const j = sortKeys[i] % 4096;
+      const j = sortKeys[i] % 8192;
       P[i * 4] = tmpP[j * 4]; P[i * 4 + 1] = tmpP[j * 4 + 1]; P[i * 4 + 2] = tmpP[j * 4 + 2]; P[i * 4 + 3] = tmpP[j * 4 + 3];
       Q[i * 4] = tmpQ[j * 4]; Q[i * 4 + 1] = tmpQ[j * 4 + 1]; Q[i * 4 + 2] = tmpQ[j * 4 + 2]; Q[i * 4 + 3] = tmpQ[j * 4 + 3];
     }
@@ -588,7 +588,7 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
       if (Math.random() < 0.6) strike(bang.x, bang.z, cam); else if (FS.sound && FS.sound.thunder) FS.sound.thunder(d + 2500);
     }
     bang.on = Math.max(0, bang.on - dt); const k = bang.on > 0 ? bang.on / 0.7 * (0.55 + 0.45 * Math.sin(bang.on * 47)) : 0; F.set(bang.x - cam.x, bang.z - cam.z, k);
-    const light = inside ? 0 : k * Math.max(0, 1 - Math.hypot(F.x, F.y) / 11000), close = inside ? 0 : ramp(0.25, 1, front) * (1 - ramp(CLOUD_Y, CLOUD_Y + 500, cam.y)); gloom += (close - gloom) * Math.min(1, dt * 0.9); if (inside) gloom = 0; shut(gloom);
+    const light = inside ? 0 : k * Math.max(0, 1 - Math.hypot(F.x, F.y) / 11000), close = inside ? 0 : ramp(0.25, 1, front) * (1 - ramp(CLOUD_Y, CLOUD_Y + 500, cam.y)); gloom += (close - gloom) * Math.min(1, dt * 0.9); if (inside) gloom = 0; U.uLid.value = gloom; shut(gloom);
     hemi.intensity = 1 + 2.2 * light * (0.35 + 0.65 * (sky.night || 0));
     if (bolt.userData.left > 0) { bolt.userData.left -= dt; bolt.visible = bolt.userData.left > 0 && Math.sin(bolt.userData.left * 60) > -0.6; } else bolt.visible = false;
     const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : ramp(0.72, 0.95, front); wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
@@ -606,7 +606,7 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const mat = new THREE.ShaderMaterial({
-      uniforms: pick(HAZE_UNIFORMS.concat('uDisc', 'uMoonDir', 'uSkyNoise', 'uPost')), depthWrite: false,
+      uniforms: pick(HAZE_UNIFORMS.concat('uDisc', 'uMoonDir', 'uSkyNoise', 'uPost', 'uLid')), depthWrite: false,
       vertexShader: `
 varying vec3 vDir;
 void main() {
@@ -616,7 +616,7 @@ void main() {
 }`,
       fragmentShader: GLSL_HAZE + `
 uniform vec3 uDisc, uMoonDir;
-uniform float uPost;
+uniform float uPost, uLid;
 uniform sampler2D uSkyNoise;
 varying vec3 vDir;
 void main() {
@@ -639,6 +639,8 @@ void main() {
   vec2 cp = rd.xz / max(rd.y, 0.05);${FS.block ? ' cp = (floor(cp * 7.0) + 0.5) / 7.0;' : ''}
   float cn = textureLod(uSkyNoise, cp * 0.09 + uTime * 0.0003, 0.0).b * 0.7 + textureLod(uSkyNoise, cp * 0.31 + uTime * 0.0004, 0.0).b * 0.3;
   c = mix(c, uSunCol * 0.2 + uAmb * 0.27, ${FS.block ? 'step(0.6, cn)' : 'smoothstep(0.52, 0.7, cn)'} * smoothstep(0.04, 0.22, rd.y) * 0.85);`}
+  // Below a storm there is no open sky between the clouds: grey, uneven, and it covers sun, moon and stars
+  c = mix(c, uAmb * (0.1 + 0.09 * n), uLid * smoothstep(0.0, 0.16, rd.y));
   gl_FragColor = vec4(c, 1.0 - uPost);   // alpha 0 marks open sky for the sun shafts
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -663,16 +665,16 @@ void main() {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('aB', new THREE.BufferAttribute(br, 1));
     const mat = new THREE.ShaderMaterial({
-      uniforms: pick(['uNight', 'uInCloud', 'uResY', 'uPost', 'uExposure']), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      uniforms: pick(['uNight', 'uInCloud', 'uLid', 'uResY', 'uPost', 'uExposure']), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
       vertexShader: `
 attribute float aB;
-uniform float uNight, uInCloud, uResY;
+uniform float uNight, uInCloud, uLid, uResY;
 varying float vB;
 void main() {
   vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
   gl_Position = vec4(p.xy, p.w, p.w);
   gl_PointSize = max((1.2 + 1.6 * aB) * uResY / 1080.0, 1.0);
-  vB = aB * uNight * uNight * (1.0 - uInCloud) * smoothstep(0.02, 0.25, position.y);
+  vB = aB * uNight * uNight * (1.0 - uInCloud) * (1.0 - uLid) * smoothstep(0.02, 0.25, position.y);
 }`,
       fragmentShader: `
 uniform float uPost, uExposure;

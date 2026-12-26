@@ -791,6 +791,9 @@ void main() {
       if (q.k === 'body' && !enemy && d.skin !== 'liner' && !PAINTED[name] && m.parts.some(x => x.k === 'glass') && !m.parts.some(x => x.k === 'cabin')) {       // a hollow hull: dark inside, or you look through the windows at the ground
         const tub = add(group, q.geo, lit({ color: 0x14181a, side: THREE.BackSide }, 0.9), { at: q.at, cast: false, smooth: true }); tub.material.userData.livery = null; tub.receiveShadow = false; tub.userData.loose = true; p.hide.push(tub);
       }
+      if (name === 'a10') {                                       // engine pods without an inner wall: dark inside, or you look through them from behind
+        const o = add(group, pods(q.geo, q.at || [0, 0, 0]), lit({ color: 0x1b1f21, side: THREE.BackSide }, 0.9), { at: q.at, cast: false, smooth: true }); o.material.userData.livery = null; o.receiveShadow = false; o.userData.loose = true;
+      }
       if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
         const e = d.eye[2] + (d.skin === 'liner' ? 1.8 : 0.42), m = lit({ color: 0x14181a, side: THREE.BackSide }, 0.9, { lo: new THREE.Vector3(-99, -99, -99), hi: new THREE.Vector3(99, 99, e) });
         p.back = add(group, q.geo, m, { at: q.at, cast: false, smooth: true }); p.back.receiveShadow = false; p.back.visible = false; p.back.userData.loose = true;
@@ -807,6 +810,13 @@ void main() {
   }
   // ---------- F-35B ----------
   // The model's own nozzle has a slanted disc inside that cuts the fire in half: its triangles go, a jointed one takes its place
+  // Only the triangles of the A-10's two engine pods
+  function pods(geo, at) {
+    const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count, keep = [], out = new THREE.BufferGeometry(), id = t => I ? I.getX(t) : t;
+    const inside = i => { const x = Math.abs(P.getX(i) + at[0]), y = P.getY(i) + at[1], z = P.getZ(i) + at[2]; return x > 0.62 && x < 2.45 && y > 0.45 && y < 2.6 && z > 1.7 && z < 6; };
+    for (let t = 0; t < n; t += 3) { const a = id(t), b = id(t + 1), c = id(t + 2); if (inside(a) && inside(b) && inside(c)) keep.push(a, b, c); }
+    for (const k in geo.attributes) out.setAttribute(k, geo.attributes[k]); out.setIndex(keep); return out;
+  }
   function bare(geo) {
     const P = geo.attributes.position.array, I = geo.index.array, keep = [], inside = i => Math.hypot(P[i * 3], P[i * 3 + 1]) < 0.525 && P[i * 3 + 2] > 4.1, out = new THREE.BufferGeometry();
     for (let t = 0; t < I.length; t += 3) if (!(inside(I[t]) && inside(I[t + 1]) && inside(I[t + 2]))) keep.push(I[t], I[t + 1], I[t + 2]);
@@ -943,6 +953,7 @@ void main() {
   // flames, propellers, and what damage.js wants to know
   function engines(p, d, group) {
     const slits = ['f117', 'b2'].includes(p.kind || p.name);                  // stealth bombers: thin slits, no round pipe and no flame to see
+    if (p.real && p.name === 'a10') for (const x of [-1.45, 1.45]) add(group, shared.a10core || (shared.a10core = new THREE.CircleGeometry(0.66, 24)), new THREE.MeshBasicMaterial({ color: 0x07090a, side: THREE.DoubleSide }), { at: [x, 1.33, 2.86], cast: false });      // the model has nothing behind its fans
     if (d.jets && !slits) for (const [x, y, z, r] of d.jets) {
       const m = add(group, flameShape(), M.flame, { at: [x, y, z - 0.25 * r], cast: false, order: 6 }); p.flames.push(m); m.userData.flat = p.real && p.name === 'f22' ? 0.55 : 1;
       m.add(new THREE.Mesh(glowShape(), M.glow));                 // hot metal deep inside the exhaust

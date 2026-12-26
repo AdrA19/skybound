@@ -429,11 +429,16 @@ void main() {
       }
       m.p.x += dx; m.p.y += dy; m.p.z += dz;
       world.ground(m.p.x, m.p.z, gnd);
-      if (!hit && FS.ground && m.t > 0.5 && m.p.y < gnd.h + 150 && (FS.ground.probe(m.p.x, m.p.y, m.p.z, 0.8, false) || FS.ground.probe(m.p.x - dx / 2, m.p.y - dy / 2, m.p.z - dz / 2, 0.8, false))) hit = true;
+      // Looked at every 4 metres of its way, or a fast one would jump through a building. It goes off where it touches
+      let wall = false;
+      if (!hit && FS.ground && m.t > 0.5 && m.p.y < gnd.h + 450) for (let q = Math.min(40, Math.ceil(sp * dt / 4)), a = q - 1; a >= 0; a--) {
+        const x = m.p.x - dx * a / q, y = m.p.y - dy * a / q, z = m.p.z - dz * a / q; if (!FS.ground.probe(x, y, z, 0.8, false)) continue;
+        m.p.set(x, y, z); hit = wall = true; world.ground(x, z, gnd); break;
+      }
       if (m.t > 240) { m.on = false; gone(i, true); continue; }                        // safety net only: by then it has long come down
       if (hit || m.p.y < gnd.h) {
         m.on = false; boom(m.p, hit ? 0.9 : 0.6);
-        if (FS.ground && m.p.y < gnd.h + 60) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1], true); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); if (!gnd.water) for (let i = 0; i < (big ? 34 : 16) * RICH; i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
+        if (FS.ground && (wall || m.p.y < gnd.h + 60)) { if (m.p.y < gnd.h) m.p.y = gnd.h + 0.5; { const b = m.S && m.S.blast || [25, 85]; FS.ground.blast(m.p.x, m.p.y, m.p.z, b[0], b[1], true); } if (m.p.y < gnd.h + 5) { const big = m.S && m.S.blast; FS.ground.scorch(m.p.x, m.p.z, big ? 17 : 11); FS.ground.crater(m.p.x, m.p.z, big ? 5.6 : 3.2); boom(m.p, big ? 1.9 : 1.2); if (!gnd.water) for (let i = 0; i < (big ? 34 : 16) * RICH; i++) { const a = Math.random() * 6.28, q = rnd(9, 26); puff(m.p.x, m.p.y + 1, m.p.z, Math.cos(a) * q, rnd(8, big ? 34 : 22), Math.sin(a) * q, rnd(1.6, 3.6), 3, big ? 12 : 8, 0.2, 0.17, 0.13, 0.75); } } }
       }
       // Smoke starts behind the camera that rides along: puffs rushing through it would flash on the screen
       const eyeAt = eyeFar(m.p.x, m.p.y, m.p.z), from = eyeAt < 60 ? eyeAt + 14 : 3;
