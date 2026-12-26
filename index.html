@@ -72,6 +72,7 @@ button,input,select{font:inherit;color:inherit}
 .shell[data-page=home]:not([data-mode=paused]){background:linear-gradient(90deg,rgba(10,14,15,.82) 0,rgba(10,14,15,.35) 34%,rgba(10,14,15,0) 58%)}
 .shell[data-mode=paused]{background:rgba(10,14,15,.45)}
 .shell[data-page=hangar],.shell[data-page=hangar][data-mode=paused]{background:none}.shell[data-page=hangar] .main{cursor:grab;touch-action:none}.shell[data-page=hangar] .main:active{cursor:grabbing}.shell[data-page=hangar] .panel{cursor:auto}
+.shell{user-select:none;-webkit-user-select:none}.shell input{user-select:text;-webkit-user-select:text}
 .shell button,.shell select,.shell input{color:inherit}
 .shell .bar{display:flex;align-items:stretch;gap:24px;padding:0 clamp(16px,calc(4vw/var(--u)),78px);background:var(--card);border-bottom:1px solid var(--edge)}
 .brand{font-size:19px;font-weight:700;align-self:center}
@@ -88502,6 +88503,7 @@ void main() {
   // ---------- ground crew: a truck drives up, five people get out, walk from place to place round the plane, kneel, weld and load.
   // When the work is done they walk back to the truck, climb in at the back one after the other, and it drives off in a bend ----------
   // K.car: how far the truck has come (0..1), K.men: how far the people are out, K.leave: how far the truck has driven away
+  const VEST = [[1, 0.8, 0.25], [1, 0.55, 0.3], [0.95, 0.95, 0.9], [1, 0.9, 0.45], [0.95, 0.65, 0.45]];
   function groundCrew(cam, dt, m) {
     const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return;
     if (K.on) {

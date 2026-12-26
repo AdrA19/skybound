@@ -824,6 +824,7 @@ void main() {
   // ---------- ground crew: a truck drives up, five people get out, walk from place to place round the plane, kneel, weld and load.
   // When the work is done they walk back to the truck, climb in at the back one after the other, and it drives off in a bend ----------
   // K.car: how far the truck has come (0..1), K.men: how far the people are out, K.leave: how far the truck has driven away
+  const VEST = [[1, 0.8, 0.25], [1, 0.55, 0.3], [0.95, 0.95, 0.9], [1, 0.9, 0.45], [0.95, 0.65, 0.45]];
   function groundCrew(cam, dt, m) {
     const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return;
     if (K.on) {

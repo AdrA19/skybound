@@ -71,6 +71,7 @@ button,input,select{font:inherit;color:inherit}
 .shell[data-page=home]:not([data-mode=paused]){background:linear-gradient(90deg,rgba(10,14,15,.82) 0,rgba(10,14,15,.35) 34%,rgba(10,14,15,0) 58%)}
 .shell[data-mode=paused]{background:rgba(10,14,15,.45)}
 .shell[data-page=hangar],.shell[data-page=hangar][data-mode=paused]{background:none}.shell[data-page=hangar] .main{cursor:grab;touch-action:none}.shell[data-page=hangar] .main:active{cursor:grabbing}.shell[data-page=hangar] .panel{cursor:auto}
+.shell{user-select:none;-webkit-user-select:none}.shell input{user-select:text;-webkit-user-select:text}
 .shell button,.shell select,.shell input{color:inherit}
 .shell .bar{display:flex;align-items:stretch;gap:24px;padding:0 clamp(16px,calc(4vw/var(--u)),78px);background:var(--card);border-bottom:1px solid var(--edge)}
 .brand{font-size:19px;font-weight:700;align-self:center}
