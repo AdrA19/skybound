@@ -3,8 +3,8 @@
   'use strict';
   const raw = {}, built = {};
   // The numbers were stored as small differences with low and high halves apart, so that they squeeze well
-  // Loose parts of a model that look wrong, left out: x, y, z from .. to. a10: a plate on the left below the cockpit (user's wish)
-  const CUT = { a10: [-0.73, -0.61, -0.44, 0.4, -5, -4.42] };
+  // Loose parts of a model that look wrong, left out: x, y, z from .. to. a10: a plate on the left below the cockpit (user's wish); c130: the refuelling probe, it looked like a gun (user's wish)
+  const CUT = { a10: [-0.73, -0.61, -0.44, 0.4, -5, -4.42], c130: [0.495, 0.745, 0.975, 1.555, -14.87, -8.19] };
   function open(buf, name) {
     const b = new Uint8Array(buf), hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + hl))), n = head.vn; let at = 4 + hl;
     const wide = dim => { const o = new Uint16Array(n * dim), all = n * dim; for (let d = 0; d < dim; d++) for (let i = 0, p = 0; i < n; i++) { const k = at + i + d * n; p = (p + b[k] + (b[k + all] << 8)) & 65535; o[i * dim + d] = p; } at += all * 2; return o; };

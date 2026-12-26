@@ -195,13 +195,16 @@
   // ---------- materials ----------
   let M = null;
   // cut: { lo, hi } a box in the plane's own axes where the skin is left out, so that it does not stand in the cabin
-  function lit(o, rough, cut) {
+  // pane: canopies that are only painted on the hull. The paint tells where: { c its colour, z from .. to, y above, keep: false the hull without it, true only the glass }
+  function lit(o, rough, cut, pane) {
     const env = FS.sky.env, m = env ? new THREE.MeshStandardMaterial(Object.assign({ envMap: env, roughness: rough, metalness: 0 }, o)) : new THREE.MeshLambertMaterial(o);
     const L = m.userData.livery = { uLivA: { value: new THREE.Color() }, uLivB: { value: new THREE.Color() }, uLivC: { value: new THREE.Color() }, uLivM: { value: 0 }, uLivD: { value: new THREE.Color() }, uLivP: { value: new THREE.Vector4() }, uLivQ: { value: new THREE.Vector4() }, uLivE: { value: new THREE.Vector4() }, uLivN: { value: new THREE.Vector4() }, uLivJ: { value: new THREE.Vector4(0, 0, 0, 0) }, uLivG: { value: new THREE.Vector4(0, 0, 0, 0) } }, vert = '\n  vLp = position + aOff; vLn = normal.y;\n', pars = '\nvarying vec3 vLp;\nvarying float vLn;\n';
-    return FS.sky.patchLit(m, { key: cut ? 'jetcut' : 'jet', uniforms: Object.assign({}, L, cut ? { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } } : {}), vertexPars: pars + 'attribute vec3 aOff;\n', vertexMain: vert,
-      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC, uLivD;\nuniform float uLivM;\nuniform vec4 uLivP, uLivQ, uLivE, uLivN, uLivJ, uLivG;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : ''), fragColor: (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
+    return FS.sky.patchLit(m, { key: (cut ? 'jetcut' : 'jet') + (pane ? pane.keep ? 'glass' : 'open' : ''), uniforms: Object.assign({}, L, pane ? pane.uniforms : {}, cut ? { uCutLo: { value: cut.lo }, uCutHi: { value: cut.hi } } : {}), vertexPars: pars + 'attribute vec3 aOff;\n', vertexMain: vert,
+      fragPars: pars + 'uniform vec3 uLivA, uLivB, uLivC, uLivD;\nuniform float uLivM;\nuniform vec4 uLivP, uLivQ, uLivE, uLivN, uLivJ, uLivG;\n' + LIVERY + (cut ? 'uniform vec3 uCutLo;\nuniform vec3 uCutHi;\n' : '') + (pane ? 'uniform vec3 uPaneC, uPaneT;\nuniform vec4 uPaneZ;\n' : ''), fragColor: (pane ? `
+  if ((distance(diffuseColor.rgb, uPaneC) < uPaneZ.w && vLp.z > uPaneZ.x && vLp.z < uPaneZ.y && vLp.y > uPaneZ.z) != ${!!pane.keep}) discard;
+${pane.keep ? '  diffuseColor.rgb = uPaneT;\n' : ''}` : '') + (cut ? '\n  if (all(greaterThan(vLp, uCutLo)) && all(lessThan(vLp, uCutHi))) discard;\n' : '') + `
   // Bare metal stays bare: the exhausts (uLivJ: place and radius), and the glass where it belongs to the skin (uLivG: eye, 1)
-  bool bareL = uLivJ.w > 0.0 && vLp.z > uLivJ.z - 1.35 * uLivJ.w && length(vec2(abs(vLp.x) - uLivJ.x, vLp.y - uLivJ.y)) < 1.3 * uLivJ.w || uLivG.w > 0.5 && abs(vLp.x) < 0.52 && vLp.y > uLivG.y - 0.12 && vLp.z > uLivG.z - 1.5 && vLp.z < uLivG.z + 1.0;
+  bool bareL = uLivJ.w > 0.0 && vLp.z > uLivJ.z - 1.35 * uLivJ.w && length(vec2(abs(vLp.x) - uLivJ.x, vLp.y - uLivJ.y)) < 1.3 * uLivJ.w || uLivG.w > 0.5 && uLivG.w < 1.5 && abs(vLp.x) < 0.52 && vLp.y > uLivG.y - 0.12 && vLp.z > uLivG.z - 1.5 && vLp.z < uLivG.z + 1.0;
   if (uLivM > 0.5 && !bareL) {                    // new colours, but panel lines, rivets, dirt and everything black stay
     vec3 lw = vec3(0.2126, 0.7152, 0.0722); float lum = dot(diffuseColor.rgb, lw), mean = lum;
     #ifdef USE_MAP
@@ -215,7 +218,7 @@
     if (uLivM > 3.5) livSpecial(vLp, up, paint, bite, jaw);
     else if (uLivM > 2.5) paint = mix(paint, uLivC, smoothstep(0.0, 0.03, sin(vLp.z * 1.5 + abs(vLp.x) * 1.1) - 0.45));
     else if (uLivM > 1.5) paint = mix(paint, uLivC, up * smoothstep(0.49, 0.52, livN(vLp * 0.62)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, paint * detail, max(smoothstep(0.012, 0.045, lum), uLivM > 3.5 ? smoothstep(0.3, 0.7, lum / max(mean, 0.002)) : 0.0)); diffuseColor.rgb = mix(diffuseColor.rgb, jaw, bite);
+    diffuseColor.rgb = mix(diffuseColor.rgb, paint * detail, max(smoothstep(0.012, 0.045, lum), uLivM > 3.5 && !(uLivG.w > 1.5 && vLp.z < uLivG.z + 2.6 && vLp.y > uLivG.y - 1.7) ? smoothstep(0.3, 0.7, lum / max(mean, 0.002)) : 0.0)); diffuseColor.rgb = mix(diffuseColor.rgb, jaw, bite);
   }
 ` });
   }
@@ -257,10 +260,11 @@ void livSpecial(vec3 p, float up, inout vec3 paint, inout float bite, inout vec3
     }
     // The canopy gets a hint of the livery's own colour
     const panes = []; P.group.traverse(o => { if (o.isMesh && o.material.userData.pane) panes.push(o); });
-    if (panes.length) { if (!P.glass) P.glass = clearGlass(0x5a6468); P.glass.color.set(sp ? sp.D && sp.D !== sp.A ? sp.D : sp.A : l[1] ? l[3] || l[1] : 0x5a6468); const h = { h: 0, s: 0, l: 0 }; P.glass.color.getHSL(h); P.glass.color.setHSL(h.h, Math.min(0.75, h.s * 1.1), clamp(h.l, 0.16, 0.34)); for (const o of panes) o.material = P.glass; }
+    { if (!P.glass) { P.glass = clearGlass(0x5a6468); if (!(P.d && P.d.jets && P.d.skin !== 'liner')) P.glass.opacity = 0.22; } P.glass.color.set(sp ? sp.D && sp.D !== sp.A ? sp.D : sp.A : l[1] ? l[3] || l[1] : 0x5a6468); const h = { h: 0, s: 0, l: 0 }; P.glass.color.getHSL(h); P.glass.color.setHSL(h.h, Math.min(0.75, h.s * 1.1), clamp(h.l, 0.16, 0.34)); for (const o of panes) o.material = P.glass; if (P.paneT) P.paneT.value.copy(P.glass.color); }
     if (FS.cockpit.tint && P.dash) FS.cockpit.tint(l[1] || null);
     const J = P.d && P.d.jets && P.d.skin !== 'liner' ? P.d.jets[0] : null, seen = P.real && P.d.model && !P.d.model.parts.some(q => q.k === 'glass') && P.d.skin !== 'liner';
-    P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (J) u.uLivJ.value.set(Math.abs(J[0]), J[1], J[2], J[3]); if (seen) u.uLivG.value.set(...P.d.eye, 1); if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } if (v) { u.uLivD.value.set(sp.D); for (const k of 'PNQE') u['uLiv' + k].value.fromArray(v[k]); } });
+    P.group.traverse(o => { const m = o.isMesh && o.material, u = m && m.map && m.userData.livery; if (!u) return; u.uLivM.value = l[4] || 0; if (J) u.uLivJ.value.set(Math.abs(J[0]), J[1], J[2], J[3]); if (seen) u.uLivG.value.set(...P.d.eye, 1); else if (P.real && P.d.skin === 'liner') u.uLivG.value.set(...P.d.eye, 2);      // 2: airliners and transports keep their cockpit windows
+      if (l[1]) { u.uLivA.value.set(l[1]); u.uLivB.value.set(l[2]); u.uLivC.value.set(l[3]); } if (v) { u.uLivD.value.set(sp.D); for (const k of 'PNQE') u['uLiv' + k].value.fromArray(v[k]); } });
   }
   // Afterburner: three thin shells of glowing gas, one in the other. Blue and bright at the exhaust, orange further out, with the bright
   // knots of a supersonic jet in the middle. It has no end faces: it starts inside the exhaust and fades to nothing
@@ -312,7 +316,7 @@ void main() {
 }`];
   const flameMaterial = ([v, f]) => new THREE.ShaderMaterial({ uniforms: uFlame, vertexShader: v, fragmentShader: f, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, side: THREE.DoubleSide });
   // Canopy: nearly invisible, with a breath of colour and the sky mirrored in it
-  const clearGlass = color => { const m = lit({ color, transparent: true, opacity: 0.17, depthWrite: false }, 0.04); m.userData.pane = true; return m; };
+  const clearGlass = color => { const m = lit({ color, transparent: true, opacity: 0.5, depthWrite: false }, 0.04); m.userData.pane = true; return m; };
   let flameGeo = null, glowGeo = null;
   function flameShape() {
     if (flameGeo) return flameGeo; const A = 20, U = 22, pos = [], u = [], ix = [];
@@ -691,7 +695,7 @@ void main() {
   }
   // Second seat, metres behind and above the first
   // Where the pilot's eye really is in models that do not say so; null: the canopy is a closed, painted part of the hull, nobody can be seen
-  const SEAT = { f4: null, mirage: null, sr71: null, beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
+  const SEAT = { f4: [0, 0.6, -4.95], mirage: [0, 1.22, -4.35], f35: [0, 0.98, -5.05], sr71: null, beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
   const REAR = { f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
   function headShape(g, modern) {
@@ -748,6 +752,9 @@ void main() {
     d.chord = x => { let a = null, b = null; for (let z = m.lo[2] * 0.6; z < m.hi[2] * 0.62; z += 0.12) if (m.probe(x, z)) { if (a === null) a = z; b = z; } else if (a !== null && z - b > 1.2) break; return a === null ? null : [a, b]; };
     return d;
   }
+  // Canopies painted on the hull: colour of the glass, z from .. to, above y
+  const PAINTED = { f35: ['#866b42', -6.9, -4.5, 0.3], f4: ['#b5cad3', -7, -2.9, -0.1], mirage: ['#b8cad8', -5.75, -3.4, 0.6] };
+  const paneOf = (name, keep, dim) => { const q = PAINTED[name], k = dim || 1; return { keep, uniforms: { uPaneC: { value: new THREE.Color(q[0]).multiplyScalar(k) }, uPaneT: { value: new THREE.Color(0x3a4245) }, uPaneZ: { value: new THREE.Vector4(q[1], q[2], q[3], 0.055 * k) } } }; };
   // Where the usual box around the pilot cuts something in half
   const CUTS = { mig29: b => { b[0][2] += 0.43; return b; }, mirage: b => { b[0][2] -= 3.4; b[1][0] = 1.3; b[1][1] += 1.2; return b; } };
   // The same picture without a livery: wheels, legs and the inside of the cabin keep their own colours
@@ -760,7 +767,7 @@ void main() {
       const e = d.eye, l = d.skin === 'liner'; p.cut = { lo: new THREE.Vector3(), hi: new THREE.Vector3(), box: l ? [[-3.6, -9, -99], [3.6, 9, e[2] + 1.8]] : (CUTS[name] || (q => q))([[-0.8, e[1] - 1.5, e[2] - 1.45], [0.8, e[1] + 0.8, e[2] + 1.3]]) };
       if (d.skin === 'light') { p.cut.box[0][0] = -1.2; p.cut.box[1][0] = 1.2; }
     }
-    const shell = enemy ? mat : lit({ vertexColors: true, map: m.map }, d.skin === 'liner' ? 0.34 : 0.5, p.cut);
+    const shell = enemy ? mat : lit({ vertexColors: true, map: m.map }, d.skin === 'liner' ? 0.34 : 0.5, p.cut, PAINTED[name] && paneOf(name, false));
     for (const q of m.parts) {
       if (q.k === 'leg' || q.k === 'wheel') continue;
       if (q.at && !q.geo.attributes.aOff) { const n = q.geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) a[i] = q.at[i % 3]; q.geo.setAttribute('aOff', new THREE.BufferAttribute(a, 3)); }       // moving parts take part in the pattern of the whole plane
@@ -768,6 +775,10 @@ void main() {
       const glass = q.k === 'glass', o = add(group, q.geo, q.k === 'cabin' ? plainOf(id, m, enemy) : glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
       if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
+      if (q.k === 'body' && !enemy && PAINTED[name]) {             // glass over the hole in the hull, and a dark inside behind it
+        const w = paneOf(name, true), pane = lit({ vertexColors: true, map: m.map, transparent: true, opacity: 0.5, depthWrite: false }, 0.04, null, w), dark = lit({ vertexColors: true, map: m.map, color: new THREE.Color(0.06, 0.06, 0.06), side: THREE.BackSide }, 0.9, null, paneOf(name, false, 0.06));
+        pane.userData.livery = dark.userData.livery = null; p.paneT = w.uniforms.uPaneT; p.lid = add(group, q.geo, pane, { at: q.at, cast: false, order: 7, smooth: true }); const tub = add(group, q.geo, dark, { at: q.at, cast: false, smooth: true }); tub.receiveShadow = false; for (const x of [p.lid, tub]) { x.userData.loose = true; p.hide.push(x); }
+      }
       if (q.k === 'body' && !enemy) {                              // from the seat you look back into the open hull: only its inner side stops the eye there
         const e = d.eye[2] + (d.skin === 'liner' ? 1.8 : 0.42), m = lit({ color: 0x14181a, side: THREE.BackSide }, 0.9, { lo: new THREE.Vector3(-99, -99, -99), hi: new THREE.Vector3(99, 99, e) });
         p.back = add(group, q.geo, m, { at: q.at, cast: false, smooth: true }); p.back.receiveShadow = false; p.back.visible = false; p.back.userData.loose = true;
@@ -778,7 +789,7 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
-    if (d.skin !== 'liner' && SEAT[name] !== null && m.parts.some(q => q.k === 'glass')) p.crew = crewOf(group, SEAT[name] ? { eye: SEAT[name], jets: d.jets } : d, REAR[name], name);
+    if (d.skin !== 'liner' && SEAT[name] !== null && (PAINTED[name] ? !enemy : m.parts.some(q => q.k === 'glass'))) p.crew = crewOf(group, SEAT[name] ? { eye: SEAT[name], jets: d.jets } : d, REAR[name], name);
     engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
   }
