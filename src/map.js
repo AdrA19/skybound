@@ -117,6 +117,7 @@
       g.drawImage(t.cut, x * s, z * s, T * s + 0.6, T * s + 0.6);
     }
   }
+  const bases = [];
   const LAND = { desert: 'Desert', snow: 'Snow land', ocean: 'Ocean' };
   function things(g, S, cx, cz, s, R, turn, big, font) {
     if (big) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font.replace(/^\d+ \d+px/, '600 24px'); for (const q of world.regions(cx, cz, 2)) if (LAND[q.kind]) { const x = (q.x - cx) * s, y = (q.z - cz) * s; g.lineWidth = 4; g.strokeStyle = 'rgba(19,28,27,.7)'; g.strokeText(LAND[q.kind], x, y); g.fillStyle = '#F2EFE6'; g.fillText(LAND[q.kind], x, y); } }
@@ -131,13 +132,20 @@
       const h = a.hdg * Math.PI / 180, L = Math.max(big ? 9 : 7, a.L * s / 2), sel = target && a.id === target.id;
       g.lineCap = 'butt';
       for (const [w, c] of [[big ? 7 : 6, 'rgba(19,28,27,.8)'], [big ? 4 : 3, sel ? AMBER : '#FFFFFF']]) { g.strokeStyle = c; g.lineWidth = w; const q = L + (w > 5 ? 1.5 : 0); g.beginPath(); g.moveTo(x * s - Math.sin(h) * q, z * s + Math.cos(h) * q); g.lineTo(x * s + Math.sin(h) * q, z * s - Math.cos(h) * q); g.stroke(); }
-      if (big) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(a.name, x * s + 14, z * s); g.fillStyle = sel ? AMBER : INK; g.fillText(a.name, x * s + 14, z * s); }
+      if (big && !world.baseOf(a)) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(a.name, x * s + 14, z * s); g.fillStyle = sel ? AMBER : INK; g.fillText(a.name, x * s + 14, z * s); }
     }
     if (big && view.m < 140) for (const t of tiles.values()) if (t.ways) for (const p of t.ways) {      // names of towns
       const w = p.town; if (!w || view.m > [45, 90, 140][w.size] || !known(Math.floor(w.x / SQ), Math.floor(w.z / SQ))) continue; const x = w.x - cx, z = w.z - cz; if (Math.abs(x) > R || Math.abs(z) > R) continue;
       g.font = font.replace(/\d+px/, `${[13, 14, 17][w.size]}px`); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.8)'; g.strokeText(w.name, x * s, z * s - w.R * s - 9); g.fillStyle = '#E8DCC0'; g.fillText(w.name, x * s, z * s - w.R * s - 9);
     }
+    // Air bases: a square in the colour of their side. On the big map you see all of them, like in a briefing
+    for (const a of world.airportsNear(cx, cz, Math.min(R, big ? 45000 : 16000), bases)) {
+      const side = world.baseOf(a); if (!side) continue; const q = [...(FS.ground.allSites || [])].find(s => s.port === a), gone = q && q.fallen || FS.ground.isDown && FS.ground.isDown(a.id), x = (a.x - cx) * s, z = (a.z - cz) * s, k = big ? 9 : 6; g.fillStyle = gone ? 'rgba(160,160,155,.9)' : side === 'enemy' ? HOT : '#4FA3E3'; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.rect(x - k, z - k, 2 * k, 2 * k); g.fill(); g.stroke();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.moveTo(x, z - k * 0.7); g.lineTo(x + k * 0.6, z + k * 0.5); g.lineTo(x, z + k * 0.2); g.lineTo(x - k * 0.6, z + k * 0.5); g.closePath(); g.fill();
+      if (big) { const t = `${a.name}${gone ? ', destroyed' : side === 'enemy' ? ', enemy' : ', friendly'}`; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(t, x + 15, z); g.fillStyle = gone ? INK : side === 'enemy' ? '#FF9A85' : '#A9D6F7'; g.fillText(t, x + 15, z); }
+    }
     for (const q of FS.ground.allSites || []) {            // anti-air you have seen or flown over, with its reach
+      if (q.base) { if (q.base === 'enemy' && q.left && !q.fallen) { const x = (q.x - cx) * s, z = (q.z - cz) * s; g.strokeStyle = g.fillStyle = HOT; g.lineWidth = 1.6; g.setLineDash([6, 5]); g.beginPath(); g.arc(x, z, q.range * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 0.07; g.fill(); g.globalAlpha = 1; } continue; }
       if (!q.known && !known(Math.floor(q.x / SQ), Math.floor(q.z / SQ))) continue; const x = q.x - cx, z = q.z - cz; if (Math.abs(x) > R + q.range || Math.abs(z) > R + q.range) continue;
       const c = q.left ? HOT : 'rgba(160,160,155,.9)', k = big ? 6 : 5; g.strokeStyle = g.fillStyle = c; g.lineWidth = big ? 1.8 : 1.4;
       if (q.left && q.range) { g.setLineDash([6, 5]); g.beginPath(); g.arc(x * s, z * s, q.range * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 0.07; g.fill(); g.globalAlpha = 1; }
@@ -145,6 +153,7 @@
       if (big) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(q.name, x * s + 12, z * s); g.fillText(q.name, x * s + 12, z * s); }
     }
     for (const e of FS.combat.enemies) if (e.alive) { const x = (e.p.x - cx) * s, z = (e.p.z - cz) * s; g.fillStyle = e.how === 'pass' ? INK : HOT; g.beginPath(); g.arc(x, z, big ? 5 : 4, 0, 7); g.fill(); }
+    for (const e of FS.combat.pals || []) if (e.alive) { g.fillStyle = '#4FA3E3'; g.beginPath(); g.arc((e.p.x - cx) * s, (e.p.z - cz) * s, big ? 5 : 4, 0, 7); g.fill(); }
     g.save(); g.translate((S.p.x - cx) * s, (S.p.z - cz) * s); g.rotate(S.hdg * Math.PI / 180);
     const k = big ? 1.25 : 1; g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11 * k); g.lineTo(8 * k, 9 * k); g.lineTo(0, 5 * k); g.lineTo(-8 * k, 9 * k); g.closePath(); g.stroke(); g.fill(); g.restore();
   }

@@ -366,7 +366,7 @@ void main() {
 
   // ---------- moving things: one instanced mesh per model, filled again every frame ----------
   // which models show a unit: [model, turns with 'aim' | 'spin' | nothing]
-  const LOOK = { gun: [['gun', 'aim']], short: [['carrier'], ['turret', 'aim']], long: [['launcher', 'aim']], radar: [['radar'], ['dish', 'spin']], van: [['van']], truck: [['truck']], tank: [['armour']], bunker: [['bunker']], fuel: [['fuel']] };
+  const LOOK = { gun: [['gun', 'aim']], short: [['carrier'], ['turret', 'aim']], long: [['launcher', 'aim']], radar: [['radar'], ['dish', 'spin']], van: [['van']], truck: [['truck']], tank: [['armour']], bunker: [['bunker']], fuel: [['fuel']], shelter: [], hq: [], tanks: [], parked: [['parked']] };
   function models(M, WALL) {
     const OLIVE = '#5C6142', DARK = '#3C4030', wheels = (g, l, w, n) => { g.color('#1B1B1A'); for (let k = 0; k < n; k++) { const x = -l / 2 + l * (k + 0.5) / n; g.box(x - 0.5, 0, -w / 2, x + 0.5, 1, w / 2); } };
     return {
@@ -376,17 +376,19 @@ void main() {
       ship: [12, g => { g.color('#7A2F26').poly([[-60, -2, 9], [48, -2, 9], [50, 7, 10], [-61, 7, 10]], 0, 0, 3).poly([[48, -2, -9], [-60, -2, -9], [-61, 7, -10], [50, 7, -10]], 0, 0, 3).poly([[-60, -2, -9], [-60, -2, 9], [-61, 7, 10], [-61, 7, -10]], 0, 0, 3).poly([[48, -2, 9], [68, -2, 0], [74, 9, 0], [50, 7, 10]], 0, 0, 3).poly([[68, -2, 0], [48, -2, -9], [50, 7, -10], [74, 9, 0]], 0, 0, 3); g.color('#6C6E69').poly([[-61, 7, 10], [50, 7, 10], [74, 9, 0], [50, 7, -10], [-61, 7, -10]], 0, 0, 9); g.color('#D9D7CF').box(-56, 7, -9, -44, 22, 9, WALL.windows); g.color('#A8402F').box(-59, 7, -3, -56.5, 26, 3); let k = 0; for (let x = -38; x < 44; x += 13.4) for (let z = -8; z < 8; z += 5.4) { g.color(['#8A3B2C', '#2F5468', '#A5843A', '#5D6B4D', '#9A9C9A'][(k * 7 + (k >> 2)) % 5]).box(x, 7, z, x + 12.4, 9.6 + 2.6 * ((k * 5) % 4), z + 5, WALL.steel); k++; } g.color('#E8EEF0').poly([[-61, 0.15, 7], [-150, 0.15, 26], [-150, 0.15, -26], [-61, 0.15, -7]].reverse(), 0, 0, 9); }],
       trawler: [12, g => { g.color('#2F5468').poly([[-11, -1, 3], [7, -1, 3], [8, 2.6, 3.4], [-12, 2.2, 3.4]], 0, 0, 3).poly([[7, -1, -3], [-11, -1, -3], [-12, 2.2, -3.4], [8, 2.6, -3.4]], 0, 0, 3).poly([[-11, -1, -3], [-11, -1, 3], [-12, 2.2, 3.4], [-12, 2.2, -3.4]], 0, 0, 3).poly([[7, -1, 3], [12, -1, 0], [14.5, 3.6, 0], [8, 2.6, 3.4]], 0, 0, 3).poly([[12, -1, 0], [7, -1, -3], [8, 2.6, -3.4], [14.5, 3.6, 0]], 0, 0, 3); g.color('#A58F6C').poly([[-12, 2.1, 3.3], [8, 2.3, 3.3], [14, 3.3, 0], [8, 2.3, -3.3], [-12, 2.1, -3.3]], 0, 0, 9); g.color('#E0DED6').box(0, 2.2, -2, 5, 6, 2, WALL.windows); g.color('#6B6F70').bar([-4, 2, 0], [-4, 11, 0], 0.3).bar([-4, 9, 0], [-11, 5, 0], 0.2); g.color('#E8EEF0').poly([[-12, 0.12, 2.5], [-38, 0.12, 8], [-38, 0.12, -8], [-12, 0.12, -2.5]].reverse(), 0, 0, 9); }],
       sail: [12, g => { g.color('#E9E7E0').poly([[-5, -0.6, 1.4], [3, -0.6, 1.4], [3, 1.1, 1.6], [-5, 1.1, 1.6]], 0, 0, 3).poly([[3, -0.6, -1.4], [-5, -0.6, -1.4], [-5, 1.1, -1.6], [3, 1.1, -1.6]], 0, 0, 3).poly([[3, -0.6, 1.4], [6.4, 1.2, 0], [3, 1.1, 1.6]], 0, 0, 3).poly([[6.4, 1.2, 0], [3, -0.6, -1.4], [3, 1.1, -1.6]], 0, 0, 3).poly([[-5, 1.1, 1.6], [3, 1.1, 1.6], [6.4, 1.2, 0], [3, 1.1, -1.6], [-5, 1.1, -1.6]], 0, 0, 9); g.bar([0.6, 1, 0], [0.6, 14, 0], 0.22); const a = [[0.3, 2.2, 0], [0.3, 13.6, 0], [-4.8, 2.2, 0.6]], b = [[1, 1.8, 0], [6, 1.4, 0], [1, 12, 0]]; for (const s of [a, b]) g.poly(s, 0, 0, 9).poly(s.slice().reverse(), 0, 0, 9); }],
-      gun: [40, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
-      carrier: [16, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
-      turret: [16, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
-      launcher: [24, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
-      radar: [8, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 2.4, 1.4).box(-4.8, 2.4, -1.3, -1.5, 4, 1.3); g.color(DARK).bar([1.4, 2.4, 0], [1.4, 5.4, 0], 0.7); }],
-      dish: [8, g => { g.size = 1.45; g.y = 5.4 * 1.45; g.color('#7B8063'); const n = 5, W = 3.8, H = 2.4; for (let a = 0; a < n; a++) { const z0 = -W + 2 * W * a / n, z1 = -W + 2 * W * (a + 1) / n, c = z => 1.1 * (z / W) * (z / W); const p = [[c(z1), 0, z1], [c(z0), 0, z0], [c(z0) - 0.5, H, z0], [c(z1) - 0.5, H, z1]]; g.poly(p, 0, 0, 3).poly(p.slice().reverse(), 0, 0, 3); } g.color(DARK).bar([0, 1, 0], [2.6, 1, 0], 0.22); }],
-      van: [16, g => { wheels(g, 6.4, 2.7, 3); g.color(OLIVE).box(-3.6, 0.8, -1.3, 1.7, 3.2, 1.3).box(2, 0.8, -1.2, 3.7, 2.4, 1.2); g.color('#262C2E').box(3.7, 1.6, -1, 3.75, 2.3, 1); }],
+      gun: [90, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
+      carrier: [50, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
+      turret: [50, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
+      launcher: [44, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
+      radar: [20, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 2.4, 1.4).box(-4.8, 2.4, -1.3, -1.5, 4, 1.3); g.color(DARK).bar([1.4, 2.4, 0], [1.4, 5.4, 0], 0.7); }],
+      dish: [20, g => { g.size = 1.45; g.y = 5.4 * 1.45; g.color('#7B8063'); const n = 5, W = 3.8, H = 2.4; for (let a = 0; a < n; a++) { const z0 = -W + 2 * W * a / n, z1 = -W + 2 * W * (a + 1) / n, c = z => 1.1 * (z / W) * (z / W); const p = [[c(z1), 0, z1], [c(z0), 0, z0], [c(z0) - 0.5, H, z0], [c(z1) - 0.5, H, z1]]; g.poly(p, 0, 0, 3).poly(p.slice().reverse(), 0, 0, 3); } g.color(DARK).bar([0, 1, 0], [2.6, 1, 0], 0.22); }],
+      van: [30, g => { wheels(g, 6.4, 2.7, 3); g.color(OLIVE).box(-3.6, 0.8, -1.3, 1.7, 3.2, 1.3).box(2, 0.8, -1.2, 3.7, 2.4, 1.2); g.color('#262C2E').box(3.7, 1.6, -1, 3.75, 2.3, 1); }],
       truck: [48, g => { wheels(g, 6.6, 2.5, 3); g.color('#6C6B4C').box(-3.8, 1, -1.25, 1.4, 3, 1.25); g.color(OLIVE).box(1.7, 0.8, -1.15, 3.8, 2.6, 1.15); g.color('#262C2E').box(3.8, 1.7, -0.95, 3.85, 2.4, 0.95); }],
       armour: [24, g => { g.color('#2B2C27').box(-3.3, 0.1, -1.7, 3.3, 1, 1.7); g.color('#565B3E').box(-3.4, 0.9, -1.6, 3.2, 1.6, 1.6); g.box(-1.5, 1.6, -1.1, 1.2, 2.4, 1.1); g.color('#3A3D2E').bar([1.1, 2.05, 0], [5.4, 2.2, 0], 0.22); }],
-      bunker: [16, g => M.MAKE.bunker(g, 16, 11, 4.2, 0.3)],
-      fuel: [16, g => M.MAKE.tank(g, 13, 13, 8.5, 0.9)],
+      shelter: [36, g => { g.color('#767B70').box(-14, 0, -22, 14, 8, 22); g.color('#5F6459').box(-14, 8, -17, 14, 12, 17); g.color('#23282B').box(14, 0, -15, 14.3, 7.4, 15); g.color('#C9A227').box(14.3, 7.4, -15.5, 14.5, 8, 15.5); }],
+      parked: [60, g => { g.color('#8A9198').box(-6.5, 1.5, -0.8, 5, 3, 0.8).box(5, 1.7, -0.5, 7.6, 2.6, 0.5); g.color('#7A8188').box(-4.6, 2, -5, 0.6, 2.25, 5).box(-7.4, 2.2, -2.6, -5, 2.4, 2.6); g.color('#6A7178').box(-7.2, 3, -0.15, -4.4, 5.6, 0.15); g.color('#20272B').box(1.6, 3, -0.5, 4, 3.7, 0.5).box(-0.6, 0, -1.6, 0.2, 1.5, -1.2).box(-0.6, 0, 1.2, 0.2, 1.5, 1.6).box(4.2, 0, -0.2, 4.8, 1.5, 0.2); }],
+      bunker: [30, g => M.MAKE.bunker(g, 16, 11, 4.2, 0.3)],
+      fuel: [40, g => M.MAKE.tank(g, 13, 13, 8.5, 0.9)],
       rubble: [96, g => { const h = FS.C.hash2f; for (let k = 0; k < 16; k++) { const x = h(k, 1, 9) - 0.5, z = h(k, 2, 9) - 0.5, s = 0.1 + 0.12 * h(k, 3, 9), y = (1 - 2.6 * (x * x + z * z)) * (0.3 + 0.7 * h(k, 4, 9)); g.color(['#7D766B', '#5E5850', '#4A4540', '#8C7D6D'][k % 4]).box(x - s, -0.4, z - s * 0.8, x + s, Math.max(0.12, y), z + s * 0.8); } g.color('#544E46').cyl(0, 0, 0.56, -0.3, 0.12, 0.5, 9, 0, true); }],
       junk: [0, g => { g.color('#FFFFFF').box(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5).poly([[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]], 0, 0, 9); }],
       felled: [64, g => { g.color('#4A3A2B').cyl(0, 0, 0.035, 0, 0.012, 0.95, 5); g.color('#FFFFFF').cyl(0, 0, 0.05, 0.2, 0.17, 0.42, 7).cyl(0, 0, 0.17, 0.42, 0.01, 1, 7); }],
@@ -490,7 +492,8 @@ void main() {
     } else if (boxGap(c.i, c.j, cam.x, cam.z) > st.q.view + 6000) st.cells.delete(k);
     if (st.plans.size > 1200) if (st.plans.size > 1200) for (const [k, p] of st.plans) if (!p.wait && boxGap(p.i, p.j, cam.x, cam.z) > 60000) st.plans.delete(k);
     st.traffic.length = 0; for (const r of st.roads.values()) if (!r.cut && r.x0 < cam.x + st.q.cars && r.x1 > cam.x - st.q.cars && r.z0 < cam.z + st.q.cars && r.z1 > cam.z - st.q.cars) st.traffic.push(r);
-    st.around.length = 0; for (const s of st.sites.values()) if (Math.abs(s.x - cam.x) < KNOW && Math.abs(s.z - cam.z) < KNOW) st.around.push(s);
+    for (const a of st.world.airportsNear(cam.x, cam.z, 16000, st.ports)) if (!st.sites.has('b' + a.id) && st.world.baseOf(a)) addSite(st.world.baseSite(a), false);
+    st.around.length = st.mates.length = 0; for (const s of st.sites.values()) if (Math.abs(s.x - cam.x) < KNOW && Math.abs(s.z - cam.z) < KNOW) (s.base === 'friend' ? st.mates : st.around).push(s);         // mates: friendly bases, never a target
     // rubble, burnt ground: the nearest of all that was broken
     let n = 0; for (const s of st.burns) { if (n >= 64) break; if (Math.abs(s.x - cam.x) > 5000 || Math.abs(s.z - cam.z) > 5000) continue; qt.setFromUnitVectors(UP, va.set(s.nx, s.ny, s.nz)); mt.compose(vb.set(s.x - FS.origin.x, s.y, s.z - FS.origin.z), qt, vc.set(s.r, s.r, s.r)); st.scars.setMatrixAt(n++, mt); }
     st.scars.count = n; st.scars.visible = n > 0; st.scars.instanceMatrix.needsUpdate = true;
@@ -509,13 +512,18 @@ void main() {
     for (const [a, k] of [[P, n * 3], [A, n * 2], [W, m * 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, k); a.needsUpdate = true; }
   }
 
+  // Which enemy bases you have destroyed stays, also after closing the page; one list per world
+  const warKey = () => 'flight-sim-war:' + FS.worldName; let war = null;
+  function warList() { if (!war) { war = []; try { const a = JSON.parse(localStorage.getItem(warKey()) || '[]'); if (Array.isArray(a)) war = a.filter(v => typeof v === 'string').slice(0, 500); } catch (e) { /* none */ } } return war; }
+  function keepWar(id) { const l = warList(); if (!l.includes(id)) l.push(id); try { localStorage.setItem(warKey(), JSON.stringify(l)); } catch (e) { /* private mode */ } }
+  function ruin(s) { if (s.base !== 'enemy' || !warList().includes(s.port.id)) return; s.fallen = true; for (const u of s.units) { u.alive = false; u.hp = 0; } s.left = 0; }
   // ---------- anti-air sites and other targets ----------
   function addSite(d, asked) {
     let s = st.sites.get(d.key);
     if (s) return s;
-    s = { key: d.key, kind: d.kind, name: FS.C.SITE[d.kind].name, x: d.x, z: d.z, y: d.y, r: d.r, range: FS.C.SITE[d.kind].range, asked, known: asked, units: [], road: d.road || null, aware: 0, seen: false, look: Math.random(), wait: 0, guide: 0, left: 0 };
+    s = { key: d.key, kind: d.kind, name: d.name || FS.C.SITE[d.kind].name, base: d.base || null, port: d.port || null, fallen: false, x: d.x, z: d.z, y: d.y, r: d.r, range: FS.C.SITE[d.kind].range, asked, known: asked || !!d.base, units: [], road: d.road || null, aware: 0, seen: false, look: Math.random(), wait: 0, guide: 0, left: 0 };
     for (const u of d.units) { const U = FS.C.UNIT[u.k]; s.units.push({ ground: true, site: s, k: u.k, name: U.name, p: new V3(u.x, u.y + U.h * 0.5, u.z), v: new V3(), y: u.y, rot: u.rot, aim: u.rot, hp: U.hp, full: U.hp, reach: U.r, h: U.h, fuel: !!U.fuel, alive: true, s: u.s || 0, wait: rnd(0, 2), shots: 0, heat: 0, burst: 0 }); }
-    s.left = s.units.length; st.sites.set(d.key, s); st.near = 0;
+    s.left = s.units.length; ruin(s); st.sites.set(d.key, s); st.near = 0;
     return s;
   }
   function drive(s, dt) {                                // a column on its road
@@ -603,7 +611,7 @@ void main() {
     const S = Q(); for (const [k, c] of st.cells) if (!c.wait && (c.hp || c.houses.some((h, q) => st.scarred.has(keyOf(c.i * 4 + (q & 3), c.j * 4 + (q >> 2)))))) { dropCell(c); st.cells.delete(k); }
     st.scarred.clear(); st.gone.clear(); st.heaps.length = st.burns.length = st.later.length = st.slow.length = 0; FS.rubble.clear(); for (const f of st.fires) f.left = 0; for (const j of st.junk) j.left = 0; for (const f of st.felled) f.on = false; for (const t of st.falling) drop(t); st.falling.length = 0;
     for (const c of st.extra) dropCell(c); st.extra.length = 0; st.asks.length = 0;
-    for (const [k, s] of st.sites) { if (s.asked) { st.sites.delete(k); continue; } s.aware = 0; s.seen = false; s.wait = 0; s.left = s.units.length; for (const u of s.units) { u.alive = true; u.hp = u.full; u.heat = u.shots = 0; } }
+    for (const [k, s] of st.sites) { if (s.asked) { st.sites.delete(k); continue; } s.aware = 0; s.fallen = false; s.air = null; s.seen = false; s.wait = 0; s.left = s.units.length; for (const u of s.units) { u.alive = true; u.hp = u.full; u.heat = u.shots = 0; } }
     for (const r of st.roads.values()) r.cut = false; st.broken = 0; st.near = 0;
   }
   const drop = t => { st.group.remove(t.mesh); t.mesh.geometry.dispose(); };
@@ -656,7 +664,7 @@ void main() {
       const f = st.felled[st.felledAt]; st.felledAt = (st.felledAt + 1) % st.felled.length; const l = Math.hypot(dx, dz) || 1; f.on = true; f.x = x; f.y = y; f.z = z; f.h = o.h; f.ax = dz / l; f.az = -dx / l; f.dx = dx / l; f.dz = dz / l; f.t = 0.05; f.w = 0.5; f.done = false; f.burnt = Math.random() < 0.4; dust(x, y + o.h * 0.5, z, 2, 3, 0.16, 0.2, 0.1); return;
     }
     if (o.type === 1) {
-      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz);
+      const c = o.c, k = o.k, kind = FS.C.KIND, me = c.parts[k * 9 + 7]; if (me === kind.hall || me === kind.bunker || me === kind.tank) for (const s of st.around) if (s.base && Math.abs(s.x - x) < 2500 && Math.abs(s.z - z) < 2500) for (const u of s.units) if (u.alive && (u.k === 'shelter' || u.k === 'hq' || u.k === 'tanks') && Math.hypot(u.p.x - x, u.p.z - z) < 4) later(0.02, u.p.x, u.p.y, u.p.z, 3, 500); if (M.fall === 'topple') topple(c, k, o, dx, dz); else if (M.fall === 'crumble') fell = FS.rubble.collapse(o, pieceOf(c, k, o), bang, dx, dz);
       goneIn(keyOf(c.i, c.j)).add(k); hidePart(c, k);
       if (me === kind.turbine && c.parts[(k + 1) * 9 + 7] === kind.blades) { c.hp[k + 1] = 0; goneIn(keyOf(c.i, c.j)).add(k + 1); scatter({ x, y: y + o.h, z, w: 40, d: 4, h: 8 }, [0.7, 0.71, 0.71], 6, 7); }
       if (me === kind.deck) { for (const r of st.traffic) if (x > r.x0 - 20 && x < r.x1 + 20 && z > r.z0 - 20 && z < r.z1 + 20) for (let i = 0; i < r.n; i++) if (Math.abs(r.x[i] - x) < 12 && Math.abs(r.z[i] - z) < 12) r.cut = true; st.near = 0; }
@@ -719,6 +727,8 @@ void main() {
     va.copy(u.p); FS.combat.boom(va, u.fuel ? 2.2 : 1.1); burn(u.p.x, u.y + 1, u.p.z, u.fuel ? 4.5 : 2.2, rnd(70, 140)); scorch(u.p.x, u.p.z, u.reach * 1.8);
     scatter({ x: u.p.x, y: u.y, z: u.p.z, w: u.reach, d: u.reach, h: u.h }, [0.12, 0.12, 0.1], 7, 9); if (u.fuel) later(0.25, u.p.x, u.p.y, u.p.z, 34, 30);
     if (FS.combat.lost) FS.combat.lost(u);
+    if (u.k === 'shelter' || u.k === 'hq' || u.k === 'tanks') { const was = bang; bang = { x: u.p.x + 6, y: u.y + 4, z: u.p.z, r: 30, dmg: 400 }; bangAt(u.p.x + 6, u.y + 4, u.p.z, 16, 400); bang = was; }      // its building goes with it
+    const S = u.site; if (!S.base && !S.left) { st.sitesDown++; } if (S.base === 'enemy' && !S.fallen && !S.units.some(q => q.alive && (q.k === 'shelter' || q.k === 'hq'))) { S.fallen = true; st.sitesDown++; keepWar(S.port.id); if (FS.combat.baseDown) FS.combat.baseDown(S); }
     return true;
   }
 
@@ -741,7 +751,7 @@ void main() {
       for (const s of c.ships) { const M = s.kind === 0 ? m.ship : s.kind === 1 ? m.trawler : m.sail, a = s.at + s.way * clock * [6, 4, 2.5][s.kind] / s.r; put(M, s.x + Math.cos(a) * s.r, Math.sin(clock * 0.7 + s.at) * 0.15, s.z + Math.sin(a) * s.r, a + s.way * Math.PI / 2, 1, 1, 1, 1, 1, 1); }
     }
     for (const k in LOOK) for (const [name] of LOOK[k]) m[name].n = 0;
-    for (const s of st.around) {
+    for (const L of [st.around, st.mates]) for (const s of L) {
       if (s.road && s.left) drive(s, dt);
       if (Math.abs(s.x - cam.x) > 6500 || Math.abs(s.z - cam.z) > 6500) continue;
       for (const u of s.units) for (const [name, how] of LOOK[u.k]) { if (!u.alive && how === 'spin') continue; const t = u.alive ? 1 : 0.09; put(m[name], u.p.x, u.alive ? u.y : u.y - 0.4, u.p.z, how === 'aim' ? u.aim : how === 'spin' ? clock * 1.5 : u.rot, 1, u.alive ? 1 : 0.75, 1, t, t, t); }
@@ -788,11 +798,12 @@ void main() {
   FS.ground = {
     MATTER, meshCode, jobCode, LOOK,                     // for tools/ground.cjs
     get broken() { return st ? st.broken : 0; }, get razed() { return st ? st.razed : 0; }, get trees() { return st ? st.trees : 0; },
-    get sites() { return st ? st.around : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
+    get sites() { return st ? st.around : NONE; }, get sitesDown() { return st ? st.sitesDown : 0; }, get fallen() { return warList().length; }, isDown: id => warList().includes(id),
+    newWar() { war = []; try { localStorage.removeItem(warKey()); } catch (e) { /* private mode */ } if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); }, get mates() { return st ? st.mates : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {
       const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
-      st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), around: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
+      st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), sitesDown: 0, around: [], mates: [], ports: [], traffic: [], movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
         gone: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;
       for (let i = 0; i < q.junk; i++) st.junk.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, wa: 0, wb: 0, sx: 1, sy: 1, sz: 1, left: 0, y0: NaN, r: 1, g: 1, bl: 1 });
@@ -831,7 +842,7 @@ void main() {
       if (dt > 0 && FS.combat) { smoke(cam, dt); flames(cam, dt); for (let i = st.later.length - 1; i >= 0; i--) { const l = st.later[i]; if ((l.t -= dt) <= 0) { st.later.splice(i, 1); blast(l.x, l.y, l.z, l.r, l.dmg); break; } } }
     },
 
-    reset() { if (st) { heal(); st.razed = st.trees = 0; } },
+    reset() { if (st) { heal(); st.razed = st.trees = st.sitesDown = 0; for (const s of st.sites.values()) ruin(s); } },
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
     flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks

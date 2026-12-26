@@ -379,6 +379,8 @@ void main() {
       if (m.mine && !m.target) { const a = Math.acos(clamp(dir.dot(m.aim), -1, 1)); if (a > 0.0005) dir.lerp(m.aim, Math.min(1, clamp((K ? K.g : 30) * G / Math.max(sp, 1), 0.3, 0.8) * (1 - weak) * dt / a)).normalize(); } else if (m.mine) m.aim.copy(dir);                 // without a lock the pilot steers it: it turns up to 45 degrees a second toward where they point. With a lock it finds its own way
       if (m.target && m.t > 0.25 && !T.isFlare && !T.ground && K !== AIR.long) {                  // a mountain in between: after a second the seeker has lost it
         if ((m.eyeT -= dt) <= 0) { m.eyeT = 0.25; m.lost = !openLine(m.p, T.p); } m.blind = m.lost ? m.blind + dt : 0; if (m.blind > 1) m.target = null;
+        // a stealth plane slips away from a missile that is still far off: the smaller its echo, the sooner
+        if (T === me && seen() < 1 && m.target && me.p.distanceTo(m.p) > 500 && Math.random() < dt * 0.3 * (1 - seen())) { m.target = null; events.push(['Missile lost you', 'Too little echo from your plane']); }
       }
       if (m.target && m.t > 0.25) {
         const tp = T.isFlare ? T.ref.p : T.p, tv = T.isFlare ? T.ref.v : T.v, dist = a2.subVectors(tp, m.p).length();
@@ -628,7 +630,7 @@ void main() {
       if (!warm(e, firing, dt, HOT())) e.gun = Math.max(e.gun, 0.75);
       if (firing && !e.hot) { if (e.gun <= 0) { e.gun = 0.09; e.burst = (e.burst || 0) + 1; foeShot(e); if (e.burst > 9) { e.burst = 0; e.gun = rnd(0.71, 1.6); } } }
       else if (e.gun < 0) e.gun = 0;
-      if (e.msl <= 0 && T.jet && e.open !== false && (wave > 1 || e.how && e.skill > 0.5) && s.off > 0.95 && s.dist > T.near && s.dist < T.far * 0.75 * Math.sqrt(seen())) { e.msl = rnd(14, 24) - 5 * e.skill; if (launch(a4.copy(e.p).addScaledVector(e.u, -1.6), e.f, e.v, false, me, a5.copy(e.u).negate())) lastShot.by = e; }
+      if (e.msl <= 0 && T.jet && e.open !== false && (wave > 1 || e.how && e.skill > 0.5) && s.off > 0.95 && s.dist > T.near && s.dist < T.far * 0.75 * seen()) { e.msl = rnd(14, 24) - 5 * e.skill; if (launch(a4.copy(e.p).addScaledVector(e.u, -1.6), e.f, e.v, false, me, a5.copy(e.u).negate())) lastShot.by = e; }
     } else { warm(e, false, dt, 1); if (e.gun > 0) e.gun -= dt; }
     world.ground(e.p.x, e.p.z, gnd);
     if (e.p.y < gnd.h + 2) { down(e); e.fall = 0.01; }
@@ -644,7 +646,7 @@ void main() {
   }
   const shown = { e: 0, a: 0 };
   function drawEnemies() {
-    for (const e of enemies) {
+    for (const L of [enemies, pals]) for (const e of L) {
       if (!e.body) continue;
       const g = e.body.group; g.visible = e.show;
       if (!e.show) continue;
@@ -748,7 +750,7 @@ void main() {
     for (const m of ms) if (m.on && m.type) flying++;
     for (const s of FS.ground.sites) {
       const e = s.eyes || (s.eyes = { gun: 0, short: 0, long: 0, sight: false, look: Math.random() * 0.4, wait: 3, v: new V3() }), dx = me.p.x - s.x, dz = me.p.z - s.z, d = Math.hypot(dx, dz);
-      if (d < 5000) s.known = true;
+      if (d < 5000) s.known = true; if (s.base && (custom || s.fallen)) continue;          // a base that has fallen gives up; missions have their own anti-air
       if (!s.left || d > 12500 || !s.range) { e.gun = e.short = e.long = 0; e.sight = false; continue; }
       if ((e.look -= dt) <= 0 && !looked) { looked = true; e.look = 0.4; e.sight = clearView(s.x, s.y + 9, s.z); }    // one look per frame
       e.v.lerp(me.v, Math.min(1, dt * 1.3));                  // guns follow a turning target late
@@ -756,7 +758,7 @@ void main() {
       for (const k in AIR) {
         const A = AIR[k]; let can = k === 'long' ? !!radarOf(s) : true, any = false; for (const u of s.units) if (u.k === k && u.alive) any = true;
         if (!any) { e[k] = 0; continue; }
-        const hide = k === 'gun' ? 1 : seen() * (jamT > 0 ? 0.35 : 1), slow = plan && plan.jam && k !== 'gun' ? 2 : 1;      // stealth and jamming
+        const hide = k === 'gun' ? 1 : seen() * (jamT > 0 ? 0.35 : 1), slow = (plan && plan.jam && k !== 'gun' ? 2 : 1) * (seen() < 1 && k !== 'gun' ? 2.4 : 1);      // stealth and jamming
         const sees = can && e.sight && d < A.range * hide && up < A.top && (S.agl > A.low * (0.35 + 0.65 * d / A.range));
         e[k] = clamp(e[k] + (sees ? dt / (A.lock * slow * (arcade ? 1.7 : 1)) : -dt / 3.5), 0, 1);
         if (e[k] <= 0) continue;
@@ -800,6 +802,56 @@ void main() {
   const gauss = () => Math.random() + Math.random() + Math.random() - 1.5;
 
   // ---------- rounds ----------
+  // ---------- the air war in free flight: enemy fighters start from enemy air bases, as long as those still have hangars ----------
+  const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
+  function takeOff(b, i) {
+    spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port, w = Math.random() < 0.5 ? 1 : -1;
+    e.p.set(a.x - a.fx * a.L * 0.38 * w, a.y + 5, a.z - a.fz * a.L * 0.38 * w); e.f.set(a.fx * w, 0.05, a.fz * w).normalize(); e.r.crossVectors(e.f, e.u).normalize(); e.sp = 95; e.v.copy(e.f).multiplyScalar(e.sp);
+    e.mind = 'extend'; e.mindT = 7; e.home = b; b.air.stock--; b.air.wait = rnd(22, 40);
+    events.push([`${e.name} taking off`, `${b.name}, ${Math.round(e.p.distanceTo(me.p) / 1000)} km away`]); FS.sound.beep(620, 0.3);
+  }
+  // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
+  const pals = [], palSay = { t: 25 };
+  function palUp(s) {
+    let e = pals.find(q => !q.alive && !q.show); if (!e) { if (pals.length >= 2) return; pals.push(e = blankFoe()); }
+    const pool = ['f16', 'fa18', 'gripen', 'typhoon', 'f15'].filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port, w = Math.random() < 0.5 ? 1 : -1; if (e.body) e.body.group.visible = false;
+    e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8;
+    e.p.set(a.x - a.fx * a.L * 0.38 * w, a.y + 4, a.z - a.fz * a.L * 0.38 * w); e.f.set(a.fx * w, 0.04, a.fz * w).normalize(); e.u.set(0, 1, 0); e.sp = 90; e.v.copy(e.f).multiplyScalar(90); e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.pull = 1; e.rollIn = 0; e.home = s; e.q = e.q || new THREE.Quaternion();
+    events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
+  }
+  function flyPals(dt) {
+    let hunted = null, hd = 14000; for (const e of enemies) if (e.alive && e.how !== 'pass') { const d = e.p.distanceTo(me.p); if (d < hd) { hd = d; hunted = e; } }
+    const ready = !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
+    if (ready && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length < 2) { palUp(s); break; } }
+    pals.forEach((e, i) => {
+      if (!e.show) return; if (!e.alive || peace || custom || on || e.p.distanceTo(me.p) > 22000) { e.show = e.alive = false; e.body.group.visible = false; return; }
+      e.age += dt; if (e.prey && !e.prey.alive) e.prey = null; if (!e.prey && hunted) e.prey = hunted; let want = 230;
+      if (e.age < 7) e.want.copy(e.f).setY(0.22);
+      else if (e.prey) { const d = e.p.distanceTo(e.prey.p); e.want.copy(e.prey.p).addScaledVector(e.prey.v, d / 900).sub(e.p); want = d > 900 ? 285 : clamp(e.prey.sp * 1.03, 130, 280);
+        const aim = e.want.clone().normalize().dot(e.f); e.gun -= dt; if (d < 950 && aim > 0.985 && e.gun <= 0) { e.gun = 0.07; e.burst = (e.burst || 0) + 1; boreP.copy(e.p).addScaledVector(e.f, 7); boreV.copy(e.want).normalize(); bullet(boreP, boreV, e.v, 3, 0.01, 0.9, null); if (e.burst % 3 === 0) FS.sound.shots(e.p.distanceTo(me.p), 20); if (Math.random() < 0.02) { const q = e.prey; events.push([`${q.name} shot down`, `by your wingman, ${e.name}`]); e.prey = null; down(q); } } }
+      else { a1.set(i ? -75 : 75, 12, 90).applyQuaternion(me.q); if (me.v.lengthSq() < 2500) a1.set(Math.cos(clock * 0.09 + i * 3) * 2600, 900, Math.sin(clock * 0.09 + i * 3) * 2600); e.want.copy(me.p).add(a1).addScaledVector(me.v, 2.2).sub(e.p); want = clamp(me.v.length() + (e.want.dot(e.f) - me.v.length() * 2.2) * 0.12, 110, 290); }
+      e.want.normalize(); world.ground(e.p.x + e.f.x * e.sp * 3, e.p.z + e.f.z * e.sp * 3, gnd); if (e.age > 5 && e.p.y + e.f.y * e.sp * 3 < gnd.h + 220) { e.want.y = Math.max(e.want.y, 0.45); e.want.normalize(); }
+      const most = 6.5 * G / e.sp * dt, ang = Math.acos(clamp(e.want.dot(e.f), -1, 1)), k = ang > 1e-4 ? Math.min(1, most / ang) : 1; a2.copy(e.f); e.f.lerp(e.want, k).normalize(); a3.subVectors(e.f, a2).divideScalar(Math.max(dt, 1e-3)).multiplyScalar(e.sp / G); a3.y += 1;
+      e.u.lerp(a3.normalize(), 1 - Math.exp(-dt * 3)); e.r.crossVectors(e.f, e.u).normalize(); e.u.crossVectors(e.r, e.f).normalize(); e.sp += clamp(want - e.sp, -22 * dt, 16 * dt); e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); e.pull = clamp(ang * 2, 0, 1);
+    });
+  }
+  const enemyBase = r => { let best = null, bd = r; for (const s of FS.ground ? FS.ground.sites : []) if (s.base === 'enemy' && !s.fallen) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < bd) { bd = d; best = s; } } return best; };
+  function airWar(dt, S) {
+    for (const s of FS.ground.sites) if (s.base === 'enemy' && !s.fallen) {
+      const A = s.air || (s.air = { stock: 4, wait: rnd(4, 10), fresh: 0 }), hangars = s.units.reduce((n, u) => n + (u.alive && u.k === 'shelter' ? 1 : 0), 0); A.stock = Math.min(A.stock, hangars); A.wait -= dt;
+      if (A.stock < Math.min(4, hangars) && (A.fresh += dt) > 100) { A.fresh = 0; A.stock++; }                // a new crew every 100 s, never more than there are hangars
+      const d = Math.hypot(s.x - me.p.x, s.z - me.p.z), wanted = airbase.call > 0 && enemyBase(1e9) === s;
+      if (!(d < 13000 * Math.max(0.35, seen()) && S.agl > 60 || wanted) || A.stock < 1 || A.wait > 0) continue;
+      let up = 0, free = -1; for (let i = 0; i < slots; i++) { const e = enemies[i]; if (e && e.alive && e.how !== 'pass') up++; if (free < 0 && !(e && (e.alive || e.show))) free = i; }
+      if (up < (arcade ? 3 : 2) && free >= 0) { takeOff(s, free); if (wanted) airbase.call = 0; }
+    }
+    airbase.call = Math.max(0, airbase.call - dt);
+    for (const e of enemies) if (e.alive && e.how === 'hunt' && e.p.distanceTo(me.p) > 17000) { e.how = 'pass'; e.mind = 'leave'; e.mindT = 9; }        // too far: turns home
+    // friendly bases shoot at enemies that come near
+    if ((airbase.look -= dt) <= 0) { airbase.look = 0.45; for (const s of FS.ground.mates) for (const e of enemies) if (e.alive && e.how !== 'pass' && Math.hypot(e.p.x - s.x, e.p.z - s.z) < 4500 && e.p.y - s.y < 3500) {
+      for (let k = 0; k < 3; k++) puff(e.p.x + rnd(-45, 45), e.p.y + rnd(-30, 30), e.p.z + rnd(-45, 45), 0, 2, 0, rnd(1.5, 3), 3, 6, 0.1, 0.1, 0.1, 0.7); FS.sound.flak(0.4, e.p.distanceTo(me.p));
+      if (Math.random() < 0.035) { events.push([`${e.name} shot down`, `by the guns of ${s.name}`]); down(e); } } }
+  }
   function nextWave() {
     wave++;
     const n = Math.min(4, 1 + Math.floor(wave / 2));
@@ -881,6 +933,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     },
     get free() { return !custom; }, get drop() { return fallAt; },          // where a bomb let go now would land
     arm(p) { armed = true; plan = p; fill(); },              // a small plane in Normal, when the player asks for a fight
+    // calls fighters from the nearest enemy base; returns its distance in metres, 0 when none is left within reach
+    pals, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
+    scramble() { const b = enemyBase(1e9); if (!b) return 0; airbase.call = 40; if (b.air) { b.air.wait = Math.min(b.air.wait, 2); if (b.air.stock < 1) return -1; } return Math.hypot(b.x - me.p.x, b.z - me.p.z); },
+    baseDown(s) { events.push(['Base destroyed', `${s.name} is out of the war: no more fighters, and you can land there`]); FS.sound.beep(980, 0.5); },
     begin() { peace = false; if (armed && !on) { on = true; waveT = 0.5; } },
 
     // S = the plane's real state (not the shown one); input = {gun, missile, flare}
@@ -906,16 +962,14 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
             b2.copy(b1).sub(e.p).applyQuaternion(qi.copy(e.q).invert()); if (e.body.rig.nearest(b2, b3)) e.body.rig.hit(b3.clone(), 2.6, 3, e.v, null, true); boom(b1, 0.8); down(e); events.push(['Collision', 'You hit another plane']);
           }
         }
-        // now and then a fighter turns up: hostile if you are armed, otherwise it only comes to look
-        if (roam && !peace && !custom && !on && !seen && me.alive && S.agl > 60 && (roamT -= dt) <= 0) {
-          roamT = rnd(45, 100);
-          const n = armed && Math.random() < 0.35 ? 2 : 1;
-          for (let i = 0; i < n; i++) spawn(i, n, armed ? 'hunt' : 'pass');
-          if (armed) { events.push([n > 1 ? 'Two enemy fighters' : `Enemy ${enemies[0].name}`, `${Math.round(enemies[0].p.distanceTo(me.p) / 1000)} km away`]); FS.sound.beep(620, 0.3); }
-          else events.push([`${enemies[0].name} passing by`, 'Look around']);
-        }
+        // armed: enemy fighters come from their bases. Unarmed: now and then a fighter comes to look
+        if (roam && armed && !peace && !custom && !on && me.alive && FS.ground) airWar(dt, S);
+        if (roam && !armed && !peace && !custom && !on && !seen && me.alive && S.agl > 60 && (roamT -= dt) <= 0) { roamT = rnd(60, 130); spawn(0, 1, 'pass'); events.push([`${enemies[0].name} passing by`, 'Look around']); }
+        flyPals(dt);
         // parked at an airport: new missiles and flares
-        if (!on && S.onGround && me.v.lengthSq() < 9) {
+        const field = !on && S.onGround && me.v.lengthSq() < 9 ? world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)) : null, foe = field && !custom && world.baseOf(field) === 'enemy' && !FS.ground.sites.some(s => s.port === field && s.fallen);
+        if (foe) { if (airbase.told !== field.id) { airbase.told = field.id; events.push(['Enemy base', 'No repairs here. Destroy its hangars and bunker first']); } }
+        else if (!on && S.onGround && me.v.lengthSq() < 9) {
           if (me.rig && me.rig.broken && world.padW(S.p.x, S.p.z) > 0.9) { me.rig.repair(); S.dmg = me.rig.state; events.push(['Repaired', 'The ground crew fixed your plane']); }
           if (armed && !rearmed && world.padW(S.p.x, S.p.z) > 0.9) { rearmed = true; fill(); events.push(['Rearmed', 'Everything is loaded again']); }
         } else if (!S.onGround) rearmed = false;
@@ -1026,6 +1080,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           if (o.front) { g.strokeStyle = amber; g.beginPath(); g.arc(o.x, o.y, 11, 0, 7); g.stroke(); g.fillStyle = amber; g.fillRect(o.x - 2, o.y - 2, 4, 4); }
         }
       }
+      for (const e of pals) if (e.alive && clear(e.p)) { project(e.p.x, e.p.y, e.p.z, o); if (!o.front || o.x < 0 || o.x > w || o.y < 0 || o.y > h) continue; const d = e.p.distanceTo(me.p), r = clamp(6500 / d, 7, 26); g.strokeStyle = '#7CC4F2'; g.beginPath(); g.arc(o.x, o.y, r, 0, 7); g.stroke(); if (d < 6000) text(e.name, o.x, o.y + r + 12, '#7CC4F2'); }
       if (FS.ground) for (const q of FS.ground.sites) {        // targets on the ground: a small roof over each, the chosen one with a frame
         if (!q.left || !q.known || Math.abs(q.x - me.p.x) > 9000 || Math.abs(q.z - me.p.z) > 9000) continue;
         const far = Math.hypot(q.x - me.p.x, q.z - me.p.z) > 4500; let named = false;

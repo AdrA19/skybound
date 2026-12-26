@@ -33,6 +33,7 @@ button,input,select{font:inherit;color:inherit}
 #view.film{filter:grayscale(1) contrast(1.25) brightness(1.05)}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.shots figure{margin:0;font-size:14px}.shots canvas{width:100%;border:1px solid var(--line)}
 #inv{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);display:flex;gap:6px}#inv div{position:relative;width:118px;padding:0 0 4px;border:1.5px solid rgba(242,239,230,.28);font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}#inv i{display:block;width:100%;height:50px;margin:0 0 3px}#inv span{display:flex;align-items:center;justify-content:center;white-space:normal;min-height:2.5em;padding:0 4px;overflow-wrap:anywhere}#p-home{align-content:center}.big{font-size:clamp(38px,5vw,68px);line-height:1.05;margin:0 0 8px}#homeT{font-size:19px;color:var(--amber);font-weight:600;margin:0 0 6px}#homeP{max-width:52ch}#inv u{position:absolute;left:6px;top:3px;font-size:13px;text-decoration:none;opacity:.8}#inv .key{border:1px solid rgba(242,239,230,.7);padding:0 6px;opacity:1}#inv b{position:absolute;right:7px;top:3px;font-size:16px;font-weight:600}#inv .sel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber)}#inv .none{opacity:.5}
 @media (max-width:900px){#inv div{width:80px}#inv i{height:36px}#inv span{font-size:11px}}
+#tally{position:absolute;left:32px;bottom:330px;white-space:pre;font-size:15px;font-weight:600;line-height:1.5}#tally.leak{color:#FF9A85}
 #arms{position:absolute;left:50%;bottom:204px;transform:translateX(-50%);white-space:pre;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}
@@ -233,6 +234,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div id="spd" class="read"><b>0</b><span>knots</span><i></i></div>
   <div id="gee"></div>
   <div id="ills" hidden></div>
+  <div id="tally"></div>
   <div id="arms" hidden></div>
   <div id="inv" hidden></div>
   <div id="heat" hidden><i></i>gun heat</div>
@@ -283,10 +285,10 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       <label>Time of day <select id="hour"><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label><label class="check"><input type="checkbox" id="flow"> Time passes while you fly (an hour a minute; in missions four times slower)</label>
       <label>Flight model <select id="fmode"><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     </div>
-    <div class="row"><label class="check"><input type="checkbox" id="roam"> Fighter jets turn up now and then</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label><label class="check"><input type="checkbox" id="fight"> Fighting (also a key while you fly)</label></div>
+    <div class="row"><label class="check"><input type="checkbox" id="roam"> Enemy fighters take off from their bases</label><label class="check"><input type="checkbox" id="aa"> Anti-air sites shoot at armed planes</label><label class="check"><input type="checkbox" id="ease"> Landing help: soft touch, flaps, speed and brakes by themselves, frames show the way</label><label class="check"><input type="checkbox" id="fight"> Fighting (also a key while you fly)</label></div>
     <div class="row"><button class="go" id="bFree" disabled>Fly</button></div>
     <h2>World</h2><p>Every seed is its own world, with its own airports and its own map.</p>
-    <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button></div>
+    <div class="row"><label>World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button><button class="alt" id="bWar">Rebuild all enemy bases</button></div>
   </div>
   <div class="page" id="p-hangar" hidden><h1>Hangar</h1><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page" id="p-build" hidden></div>

@@ -113,15 +113,15 @@ const TYPHOON = make(JET, {
 
 const LINER = Object.assign({}, JET, {
   REV: 0.36,                                               // reverse thrust as a share of full power
-  fighter: false, liner: true, GPUSH: 0, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
-  GMAX: 2.5, GMIN: 0.5, PMAX: 0.35, WMAX: 0.15, VCTL: 62, AB: 0.065, WM: [0.79, 0.9], WD: 0.05, KH: 0, SPOOL: [0.09, 0.28], MU_BRAKE: 0.3, VGEAR: 110, Vfe: 120, Vno: 175, Vne: 188, VBREAK: 300, VAIR: 140, FLAP_START: 1
+  fighter: false, liner: true, GPUSH: 1.8, TAB: 0, CL0: 0.3, CLA: 5.2, KI: 0.045, CD0: 0.02, FL: [0, 0.5, 0.95], FD: [0, 0.018, 0.055], ST: [0.25, 0.38, 0.22, 0.34], AMAX: 0.2, AMIN: 0.1,
+  GMAX: 2.5, GMIN: 0.5, PMAX: 0.35, WMAX: 0.3, VCTL: 62, AB: 0.065, WM: [0.79, 0.9], WD: 0.05, KH: 0, SPOOL: [0.09, 0.28], MU_BRAKE: 0.3, VGEAR: 110, Vfe: 120, Vno: 175, Vne: 188, VBREAK: 300, VAIR: 140, FLAP_START: 1
 });
 const A320 = make(LINER, {
   name: 'Airbus A320', M: 62000, S: 122, B: 34, C: 4.2, IX: 3.4e6, IY: 5e6, IZ: 1.7e6, TMIL: 240000, ROT: 0.165, Vs0: 54, Vs1: 72, VFINAL: 70, VR: 68, CAM: [48, 9]
 }, [3.84, 3.8, -11.7, 1, 0.38, 0.58, 0.24],
 { nose: [-1.2, -17], tip: [16.9, 0.5, 3.8], low: [5.75, -2.88, -3.5], lowWhy: 'An engine hit the ground', belly: -2.1, top: [2.2, -10], fin: [7.7, 18], tail: [-1.5, 11.5] });
 const B747 = make(LINER, {
-  name: 'Boeing 747', M: 280000, S: 511, B: 64, C: 8.3, IX: 4.5e7, IY: 6.7e7, IZ: 2.5e7, TMIL: 1000000, ROT: 0.14, PMAX: 0.26, WMAX: 0.12, Vs0: 56, Vs1: 75, VFINAL: 73, VR: 72, CAM: [92, 17]
+  name: 'Boeing 747', M: 280000, S: 511, B: 64, C: 8.3, IX: 4.5e7, IY: 6.7e7, IZ: 2.5e7, TMIL: 1000000, ROT: 0.14, PMAX: 0.26, WMAX: 0.26, Vs0: 56, Vs1: 75, VFINAL: 73, VR: 72, CAM: [92, 17]
 }, [6, 5.5, -23, 2.2, 0.62, 0.66, 0.3],
 { nose: [-2.1, -30], tip: [32, 1.8, 14], low: [11.7, -4, -6], lowWhy: 'An engine hit the ground', belly: -3.4, top: [4.9, -16], fin: [13.5, 36], tail: [-2.6, 21] });
 
@@ -316,6 +316,7 @@ function lowCell(world, ix, iz) {
 // Something hard touched the plane at body point b. main.js sets onStrike: true = only that part broke, the flight goes on
 let onStrike = null;
 const broke = (S, b, why, world) => !!(onStrike && onStrike(S, b, why, world));
+const NOTHING = [];                                         // the buildings of a base stand in the ground plan (ground.js)
 function hitSomething(S, world) {
   const HIT = K.HIT;
   let i, k;
@@ -323,7 +324,7 @@ function hitSomething(S, world) {
   if (a && S.p.y < a.y + 50) {
     world.toLocal(a, S.p.x, S.p.z, UV);
     if (Math.abs(UV.u) < a.L / 2 && Math.abs(UV.v) < a.hv + 20 + K.B / 2) {
-      const boxes = world.layout(a).boxes, u0 = UV.u, v0 = UV.v;
+      const boxes = world.baseOf && world.baseOf(a) ? NOTHING : world.layout(a).boxes, u0 = UV.u, v0 = UV.v;
       for (i = 0; i < boxes.length; i++) {
         const b = boxes[i], reach = (b.w + b.d) / 2 + 3 + K.B / 2 + (K.liner ? K.B / 2 : 0);
         if (Math.abs(u0 - b.u) > reach || Math.abs(v0 - b.v) > reach) continue;
@@ -445,7 +446,7 @@ function step(S, input, world) {
   S.brake = num(input.brake, 0, 1, 0);
   if (K.CHUTE) { if (S.onGround && S.brake > 0.5 && S.thr < 0.05 && S.tas > 30) S.chute = Math.min(1, S.chute + K.DT / 1.2); else if (S.tas < 12 || S.thr > 0.3 || !S.onGround) S.chute = 0; }
   // Reversers: only with weight on the wheels and the power back. They need two seconds to open and wind up, one to close
-  S.rev = slide(S.rev || 0, K.REV && input.rev && S.onGround && S.load > 0 && S.thr < 0.05 ? 1 : 0, K.DT / (input.rev ? 2.2 : 0.9));
+  S.rev = slide(S.rev || 0, input.rev && S.onGround && S.load > 0 && S.thr < 0.05 ? 1 : 0, K.DT / (input.rev ? 2.2 : 0.9));
   S.trim = num(input.trim, -1, 1, S.trim);
   S.flapPos = slide(S.flapPos, num(input.flap, 0, 2, S.flapPos), 0.5 * dt);
   S.eng = slide(S.eng, S.thr, mix(K.SPOOL[0], K.SPOOL[1], ss(0.1, 0.35, S.eng)) * dt);   // big engines need seconds to wind up
@@ -472,7 +473,7 @@ function step(S, input, world) {
   ge *= ge; ge /= 1 + ge;                                  // less drag close to the ground
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
-  const T = S.dmg.eng * (S.rev > 0.01 ? -K.REV * K.TMIL * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
+  const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
      thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
@@ -575,10 +576,20 @@ function step(S, input, world) {
     }
   } else { S.wheelLoad[0] = S.wheelLoad[1] = S.wheelLoad[2] = 0; }
 
+  // Landing help: over an airfield with the wheels down the plane sinks more slowly the lower it is, levels its wings and holds the nose a little up
+  const low = agl - K.GEAR_H;
+  if (input.ease && load <= 0 && low < 45 && S.thr < 0.85 && v.y < 0.5 && v.y > -28 && !(S.hov > 0) && (!K.RETRACT || S.gearPos > 0.5) && world.padW(p.x, p.z) === 1) {
+    const most = -(0.9 + 0.17 * Math.max(0, low)), k = 1 - ss(8, 45, low), t = K.DT; if (v.y < most) v.y += (most - v.y) * (1 - Math.exp(-t * (2 + 5 * k)));
+    const roll = S.bank / 57.3, nose = S.pitch / 57.3, best = Math.min(K.ROT * 0.45, 0.075); w.z += (roll * 1.6 - w.z) * k * (1 - Math.exp(-t * 6));
+    if (low < 14) { const want = nose < best ? (best - nose) * 2 : nose > K.ROT * 0.8 ? (K.ROT * 0.8 - nose) * 2 : null; if (want !== null) w.x += (want - w.x) * k * (1 - Math.exp(-t * 5)); }
+  }
+  if (input.ease && load <= 0 && S.airT < 1.5 && S.contT === 0 && low < 2.5 && S.thr < 0.1 && S.tas < K.VFINAL * 1.05 && world.padW(p.x, p.z) === 1) v.y -= 5 * K.DT;          // light planes hop: the wings let go of the air sooner
+  // on the wheels: no ground loop, the tail stays behind and the wings level
+  if (input.ease && load > 0 && S.tas > 4) { const c = 1 - Math.exp(-K.DT * 9); w.y -= w.y * c * (1 - Math.min(1, Math.abs(S.r) * 1.5)); w.z += (S.bank / 57.3 * 2 - w.z) * c * 0.7; const sx = m00 * v.x + m10 * v.y + m20 * v.z; if (Math.abs(sx) < 12) { v.x -= m00 * sx * c * 0.25; v.z -= m20 * sx * c * 0.25; } }
   // touching down
   if (load > 0) {
     if (!wasLoad) {
-      const limit = world.padW(p.x, p.z) === 1 ? K.SINK_MAX : K.SINK_MAX_ROUGH;
+      const limit = (world.padW(p.x, p.z) === 1 ? K.SINK_MAX : K.SINK_MAX_ROUGH) * (input.ease ? 1.8 : 1);
       if (sink > limit) return crash(S, `You came down too hard: ${sink.toFixed(1)} m/s`);
       if (S.pend) {
         if (S.airT > 0.25) S.pBounce++;

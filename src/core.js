@@ -45,7 +45,7 @@ function core() {
   C.CELL = 9000;      // airport grid
   C.MARGIN = 2600;    // airport centre stays this far from its cell border, and all it changes ends before that
   C.GRID = 8;         // terrain step that physics stands on
-  C.CLS = [{ L: 600, W: 20 }, { L: 1000, W: 23 }, { L: 1800, W: 30 }, { L: 2800, W: 45 }];
+  C.CLS = [{ L: 600, W: 20 }, { L: 1000, W: 23 }, { L: 1800, W: 30 }, { L: 2800, W: 45 }, { L: 3600, W: 60 }];
   var PADV = 260, PADU = 190, BMAX = 700; // flat half width, flat length past the runway end, widest blend
 
   // ---------- things people built. The list order gives the kind numbers used in the plans ----------
@@ -64,11 +64,12 @@ function core() {
   // Military things that can be shot at: name, hit points, hit radius, height
   C.UNIT = {
     gun: { name: 'Gun', hp: 7, r: 4, h: 3.2 }, short: { name: 'Missile launcher', hp: 7, r: 4.5, h: 4 }, long: { name: 'SAM launcher', hp: 8, r: 7, h: 9 }, radar: { name: 'Radar', hp: 7, r: 7, h: 12 },
-    van: { name: 'Control van', hp: 5, r: 4, h: 3.2 }, truck: { name: 'Truck', hp: 4, r: 4, h: 3 }, tank: { name: 'Armour', hp: 11, r: 4.2, h: 2.6 }, bunker: { name: 'Bunker', hp: 36, r: 8, h: 4 }, fuel: { name: 'Fuel tank', hp: 5, r: 7, h: 8, fuel: true },
+    van: { name: 'Control van', hp: 5, r: 4, h: 3.2 }, truck: { name: 'Truck', hp: 4, r: 4, h: 3 }, tank: { name: 'Armour', hp: 11, r: 4.2, h: 2.6 }, bunker: { name: 'Bunker', hp: 36, r: 8, h: 4 }, shelter: { name: 'Fighter hangar', hp: 22, r: 19, h: 12 }, hq: { name: 'Command bunker', hp: 34, r: 10, h: 5 }, tanks: { name: 'Fuel tank', hp: 6, r: 8, h: 9, fuel: true }, parked: { name: 'Parked fighter', hp: 4, r: 8, h: 4 }, fuel: { name: 'Fuel tank', hp: 5, r: 7, h: 8, fuel: true },
   };
   // Sites: radius, distance to any airport, range on the map. Long range stays further out so that its ring ends before the runways
   C.SITE = {
     aaa: { name: 'Gun battery', r: 52, away: 9000, range: 3400 }, short: { name: 'Missile battery', r: 58, away: 9000, range: 6500 }, long: { name: 'Radar SAM site', r: 150, away: 10500, range: 10000 },
+    airbase: { name: 'Air base', r: 1500, away: 0, range: 6500 },
     base: { name: 'Army base', r: 165, away: 9000, range: 3400 }, column: { name: 'Vehicle column', r: 90, away: 5000, range: 0 },
   };
 
@@ -103,16 +104,16 @@ function core() {
     }
     function n(i, x, z, f) { return noise(x * f + ox[i], z * f + oz[i], sd[i]); }
 
-    // ---------- regions: the world is a grid of 56 km squares. Home lies in the usual green land; the four squares next to it hold a desert, a snow
+    // ---------- regions: the world is a grid of 40 km squares. Home lies in the usual green land; the four squares next to it hold a desert, a snow
     // land, an ocean with islands and more green land, in an order of their own for each world; further out it is by chance ----------
-    var RS = 56000, regs = new Map(), regK = NaN, regV = null, turnR = floor(hash2f(5, 9, seed ^ 0x2c1b) * 4), REG = ['green', 'desert', 'snow', 'ocean'];
+    var RS = 40000, regs = new Map(), regK = NaN, regV = null, turnR = floor(hash2f(5, 9, seed ^ 0x2c1b) * 4), REG = ['green', 'desert', 'snow', 'ocean'];
     function regionCell(cx, cz) {
       var k = cx * 4096 + cz; if (k === regK) return regV;
       var v = regs.get(k);
       if (!v) {
         var kind = 0, side = cz === 0 && cx === 1 ? 0 : cx === 0 && cz === 1 ? 1 : cz === 0 && cx === -1 ? 2 : cx === 0 && cz === -1 ? 3 : -1;
         if (side >= 0) kind = (side + turnR) % 4; else if (cx || cz) { var u = hash2f(cx, cz, seed ^ 0x6e61); kind = u < 0.34 ? 0 : u < 0.56 ? 1 : u < 0.78 ? 2 : 3; }
-        v = { kind: REG[kind], n: kind, x: cx * RS + (hash2f(cx, cz, seed ^ 0x11) - 0.5) * 3000, z: cz * RS + (hash2f(cx, cz, seed ^ 0x12) - 0.5) * 3000, r: 24000 };
+        v = { kind: REG[kind], n: kind, x: cx * RS + (hash2f(cx, cz, seed ^ 0x11) - 0.5) * 2000, z: cz * RS + (hash2f(cx, cz, seed ^ 0x12) - 0.5) * 2000, r: 17000 };
         regs.set(k, v);
       }
       regK = k; regV = v; return v;
@@ -120,8 +121,8 @@ function core() {
     // How much x, z belongs to the region of its square, 0..1 (always 0 in green land), with a ragged edge
     function regionW(x, z) {
       var v = regionCell(Math.round(x / RS), Math.round(z / RS)); if (!v.n) return 0;
-      var dx = x - v.x, dz = z - v.z, d = Math.sqrt(dx * dx + dz * dz); if (d > 26400) return 0; if (d < 14500) return 1;
-      return 1 - ss(17000, 24000, d + 2400 * n(24, x, z, 1 / 5200));
+      var dx = x - v.x, dz = z - v.z, d = Math.sqrt(dx * dx + dz * dz); if (d > 18900) return 0; if (d < 10300) return 1;
+      return 1 - ss(12000, 17200, d + 1700 * n(24, x, z, 1 / 4200));
     }
     W.regionAt = function (x, z) { var v = regionCell(Math.round(x / RS), Math.round(z / RS)); return regionW(x, z) > 0.5 ? v.kind : 'green'; };
     W.regions = function (x, z, span) { var out = [], a = Math.round(x / RS), b = Math.round(z / RS), m = span || 1; for (var i = -m; i <= m; i++) for (var j = -m; j <= m; j++) out.push(regionCell(a + i, b + j)); return out; };
@@ -137,7 +138,9 @@ function core() {
       } else if (kind === 3) {                           // ocean with islands
         var i = n(28, x, z, 1 / 6800) + 0.35 * n(29, x, z, 1 / 1900), up = ss(0.24, 0.62, i);
         t = -75 + 100 * ss(0.12, 0.34, i) + up * (30 + 0.45 * Math.max(0, h) + 150 * Math.max(0, n(30, x, z, 1 / 2400)));
-      } else t = h + 10;
+      } else {                                           // snow land: high, sharp ranges with flat valleys between them
+        var ridge = 1 - Math.abs(n(28, x, z, 1 / 5200) + 0.3 * n(29, x, z, 1 / 1500)), where = ss(0.02, 0.4, n(30, x, z, 1 / 8000)); t = h + 10 + where * (1500 * ridge * ridge * ridge + 160 * n(31, x, z, 1 / 600) * ridge);
+      }
       return h + (t - h) * w;
     }
     function green(x, z) {
@@ -176,14 +179,14 @@ function core() {
       'Pine', 'Raven', 'Red', 'Rock', 'Silver', 'Stone', 'Thorn', 'West', 'White', 'Willow', 'Wolf'];
     var NB = ['bridge', 'brook', 'bury', 'by', 'dale', 'field', 'ford', 'gate', 'ham', 'haven', 'hill', 'holm', 'hurst', 'land', 'ley',
       'mere', 'moor', 'mouth', 'point', 'ridge', 'shaw', 'side', 'stead', 'ton', 'view', 'water', 'well', 'wick', 'wood', 'worth'];
-    var NC = [' Strip', ' Airfield', ' Regional', ' International'], LET = 'BCDFGHJKLMNPQRSTVWXZ';
+    var NC = [' Strip', ' Airfield', ' Regional', ' International', ' Hub'], LET = 'BCDFGHJKLMNPQRSTVWXZ';
     var hs = new Float64Array(45);
 
     function findAirport(cx, cz) {
       var id = hash2i(cx, cz, seed ^ 0x5a17), roll = hash2f(cx, cz, seed ^ 0x1c55);
-      var want = roll < 0.22 ? 0 : roll < 0.58 ? 1 : roll < 0.86 ? 2 : 3;
+      var want = roll < 0.22 ? 0 : roll < 0.58 ? 1 : roll < 0.86 ? 2 : roll < 0.93 ? 3 : 4;
       var best = null, bestD = 1e9;
-      for (var k = 0; k < 48; k++) {
+      for (var k = 0; k < 60; k++) {
         if (k % 12 === 0 && best) break;                 // no site for this size: try the next smaller one
         var cls = Math.max(0, want - floor(k / 12));
         var x = Math.round((cx * G + M + hash2f(k, 0, id) * (G - 2 * M)) / 8) * 8;
@@ -192,7 +195,7 @@ function core() {
         if (mid < 4 || mid > 900) continue;
         var hdg = floor(hash2f(k, 2, id) * 36) * 10, t = hdg * Math.PI / 180;
         var fx = Math.sin(t), fz = -Math.cos(t), rx = -fz, rz = fx;
-        var L = C.CLS[cls].L, hu = L / 2 + PADU, hv = PADV, i, j, c = 0;
+        var L = C.CLS[cls].L, hu = L / 2 + PADU, hv = cls === 4 ? 430 : PADV, i, j, c = 0;
         for (i = -4; i <= 4; i++) for (j = -2; j <= 2; j++) {
           var u = hu * i / 4, v = hv * j / 2;
           hs[c++] = H0(x + fx * u + rx * v, z + fz * u + rz * v);
@@ -200,7 +203,7 @@ function core() {
         hs.sort();
         var y = hs[22], dH = Math.max(hs[44] - y, y - hs[0]);
         if (hs[0] < 3 || dH > 45 || dH >= bestD) continue;
-        var B = clamp(12 * dH, 350, BMAX), ok = true;
+        var B = clamp(12 * dH, 350, BMAX), ok = true; if ((hu + B) * (hu + B) + (hv + B) * (hv + B) >= (M - 10) * (M - 10)) continue;
         for (i = 0; i < 24 && ok; i++) {                 // edge of the blend: dry, and not a wall
           var ca = Math.cos(i * Math.PI / 12), sa = Math.sin(i * Math.PI / 12);
           var eh = H0(x + fx * (hu + B) * ca + rx * (hv + B) * sa, z + fz * (hu + B) * ca + rz * (hv + B) * sa);
@@ -390,6 +393,18 @@ function core() {
         box('thangar', -172, v0 + tw + 34, 62, 12, 4);
         box('fuel', 140, v0 + tw + 34, 9, 6, 4);
         for (i = 0; i < 9; i++) stand(-88 + i * 18, v1 - 16);
+      } else if (a.cls === 4) {                           // two parallel taxiways, two terminals, a row of big hangars
+        tw = 22; v0 = hw + 78; var v2 = v0 + tw + 52; v1 = v2 + tw + 100;
+        rect('taxi', -hl, hl, v0, v0 + tw); rect('taxi', -720, 720, v2, v2 + tw);
+        rect('taxi', -hl, -hl + tw, hw, v0); rect('taxi', hl - tw, hl, hw, v0);
+        [-0.5, -0.17, 0.17, 0.5].forEach(function (f) { rect('taxi', hl * f - tw / 2, hl * f + tw / 2, hw, v0); });
+        [-720 + tw / 2, -240, 240, 720 - tw / 2].forEach(function (u) { rect('taxi', u - tw / 2, u + tw / 2, v0 + tw, v2); });
+        rect('apron', -640, 640, v2 + tw, v1);
+        box('terminal', -250, v1 + 20, 150, 30, 15); box('terminal', -60, v1 + 20, 150, 30, 15); box('tower', 50, v1 + 16, 12, 12, 52);
+        for (i = 0; i < 6; i++) box('hangar', 130 + i * 62, v1 + 26, 50, 44, 16);
+        for (i = 0; i < 3; i++) box('hangar', -420 - i * 62, v1 + 26, 50, 44, 16);
+        box('shed', 90, v1 + 14, 16, 12, 6); box('fuel', 560, v1 + 12, 12, 9, 6); box('fuel', 590, v1 + 12, 12, 9, 6); box('thangar', -690, v2 + tw + 40, 74, 13, 5);
+        for (i = 0; i < 40; i++) stand(-600 + i * 30, v1 - 20);
       } else {
         tw = 18; v0 = hw + 72; v1 = v0 + tw + 88;
         rect('taxi', -hl, hl, v0, v0 + tw);
@@ -472,10 +487,10 @@ function core() {
 
     // Towns: at most one per cell, never closer to the border than their own size. size 0 village, 1 town, 2 city
     var townAt = W.townAt = memo(4000, function (i, j) {
-      var id = hash2i(i, j, seed ^ 0x70a4), roll = hash2f(i, j, seed ^ 0x2b31), want = roll < 0.12 ? 2 : roll < 0.42 ? 1 : 0;
-      if (roll > 0.9) return null;
+      var id = hash2i(i, j, seed ^ 0x70a4), roll = hash2f(i, j, seed ^ 0x2b31), want = roll < 0.2 ? 3 : roll < 0.44 ? 2 : roll < 0.75 ? 1 : 0;
+      if (roll > 0.97) return null;
       for (var size = want; size >= 0; size--) {
-        var R = [185, 400, 700][size] * (0.85 + 0.3 * hash2f(size, 3, id)), best = null, bestD = [26, 34, 46][size], M0 = R + 80;
+        var R = [185, 400, 700, 1050][size] * (0.85 + 0.3 * hash2f(size, 3, id)), best = null, bestD = [26, 34, 46, 58][size], M0 = R + 80;
         for (var k = 0; k < 9; k++) {
           var x = i * Q + M0 + hash2f(k, 10 + size, id) * (Q - 2 * M0), z = j * Q + M0 + hash2f(k, 20 + size, id) * (Q - 2 * M0), y = H0(x, z);
           if (y < 6 || y > 700) continue;
@@ -488,7 +503,7 @@ function core() {
           }
           if (lo <= 4 || hi - lo >= bestD || !awayFromAirports(x, z, R, true)) continue;
           bestD = hi - lo;
-          best = { i: i, j: j, x: x, z: z, y: y, R: R, size: size };
+          best = { i: i, j: j, x: x, z: z, y: y, R: R, size: Math.min(size, 2) };
         }
         if (!best) continue;
         best.id = id; best.rot = hash2f(5, 5, id) * Math.PI / 2;
@@ -784,6 +799,41 @@ function core() {
       return null;
     });
     // For missions: a place for one site about km ahead of x, z in direction h (radians, 0 = north), clear of trees and houses
+    // Air bases: larger airfields that belong to somebody. The home field is friendly, enemy bases keep 14 km away from it
+    var homeA = null, sure = null;                       // sure: the nearest larger field outside 14 km is always an enemy base, the next one a friendly one
+    W.baseOf = function (a) {
+      if (!a) return null; if (a.base !== undefined) return a.base; a.base = null; if (!homeA) homeA = W.firstAirport();
+      if (!sure) { sure = W.airportsNear(homeA.x, homeA.z, 45000, []).filter(function (q) { return q.cls > 1 && Math.sqrt(dist2(homeA, q.x, q.z)) > 14000; }).slice(0, 2); }
+      if (a.cls < 2) return null; if (a === homeA) return a.base = 'friend';
+      var d = Math.sqrt(dist2(homeA, a.x, a.z)), r = hash2f(a.cx, a.cz, seed ^ 0x3b45e);
+      a.base = sure[0] === a ? 'enemy' : sure[1] === a ? 'friend' : r < 0.44 ? d > 14000 ? 'enemy' : 'friend' : r < 0.72 ? 'friend' : null;
+      if (a.base) a.name = a.name.replace(/ (Regional|International|Hub)$/, ' Air Base');
+      return a.base;
+    };
+    // The buildings of a base, for the ground plan: the same breakable kind as in towns. [x, z, y, rot, w, d, h, kind, 0..1]
+    var SOFT = { hangar: 'hall', thangar: 'hall', terminal: 'flat', tower: 'tower', shed: 'bunker', fuel: 'tank' };
+    W.baseParts = function (a) {
+      if (a.parts) return a.parts; var out = a.parts = []; if (!W.baseOf(a)) return out;
+      W.layout(a).boxes.forEach(function (b, k) { var x = a.x + a.fx * b.u + a.rx * b.v, z = a.z + a.fz * b.u + a.rz * b.v; out.push([x, z, a.y, (a.hdg + b.rot) * Math.PI / 180, b.w, b.d, b.kind === 'fuel' ? 6 : b.h, C.KIND[SOFT[b.kind]], hash2f(k, a.cx + a.cz * 31, seed)]); });
+      W.baseSite(a).units.forEach(function (u, k) { var P = { shelter: ['hall', 46, 30, 12], hq: ['bunker', 18, 13, 5], tanks: ['tank', 13, 13, 9] }[u.k]; if (P) out.push([u.x, u.z, a.y, u.rot + Math.PI / 2, P[1], P[2], P[3], C.KIND[P[0]], hash2f(k, 77 + a.cx, seed)]); });
+      return out;
+    };
+    // What stands on the free side of its runway: hangars, command bunker, radar, fuel, parked fighters, and anti-air all round
+    W.baseSite = function (a) {
+      var U = [], f = -a.side, hl = a.L / 2, hw = a.W / 2, top = a.hv - 34, low = hw + 75, mid = (top + low) / 2, k, along = Math.atan2(a.fz, a.fx), big = a.cls > 2;
+      function unit(kind, u, v, rot) { var S = C.UNIT[kind], x = a.x + a.fx * u + a.rx * v, z = a.z + a.fz * u + a.rz * v; U.push({ k: kind, x: x, z: z, y: H(x, z), rot: along + (rot || 0), r: S.r, h: S.h }); }
+      for (k = 0; k < (big ? 6 : 4); k++) unit('shelter', -190 + k * 52, f * top, -f * 1.5708);
+      unit('hq', 170, f * (top - 6)); unit('radar', 215, f * mid); unit('van', 200, f * (mid - 26), 0.6);
+      for (k = 0; k < 4; k++) unit('tanks', 262 + (k & 1) * 24, f * (top - 30 + (k >> 1) * 24));
+      for (k = 0; k < (big ? 10 : 7); k++) unit('parked', -190 + k * 27, f * (low + 20), -f * 1.5708);
+      for (k = 0; k < 4; k++) unit('truck', -210 - k * 14, f * mid, 1.5708);
+      [-1, 1].forEach(function (e) {
+        unit('gun', e * (hl + 120), f * 110); unit('gun', e * (hl + 120), -f * 110); unit('gun', e * hl * 0.45, f * (top - 10)); unit('gun', e * 330, f * low);
+        unit('short', e * (hl * 0.72), f * mid, e); unit('short', e * (hl + 60), f * (mid + 20), e); if (big) unit('long', e * (hl * 0.88), f * (top - 20), e);
+      });
+      if (big) { unit('gun', 0, f * (top + 22)); unit('tank', 330, f * mid, 1); unit('tank', 345, f * mid, 1); }
+      return { key: 'b' + a.id, kind: 'airbase', x: a.x, z: a.z, y: a.y, r: hl + 200, rot: along, units: U, parts: [], lanes: [], name: a.name, base: W.baseOf(a), port: a };
+    };
     W.findSite = function (kind, x, z, h, dist, key) {
       var S = C.SITE[kind], id = hash2i(floor(x), floor(z), C.hashStr(key)), best = null, bestS = 1e9;
       for (var k = 0; k < 60 && (k < 24 || !best); k++) {
@@ -939,6 +989,7 @@ function core() {
       P.pylons.forEach(function (p) { P.parts.push([p.x, p.z, p.y, p.rot, 6.5, 6.5, PYLON, C.KIND.pylon, 0]); });
       var st = siteAt(i, j);
       if (st) { P.site = st; P.spots.push({ x: st.x, z: st.z, r: st.r, name: st.kind }); st.parts.forEach(function (p) { P.parts.push(p); }); st.lanes.forEach(function (l) { P.streets.push(l); }); }
+      W.airportsNear((i + 0.5) * Q, (j + 0.5) * Q, Q * 0.71 + 2300, box9).slice().forEach(function (a) { W.baseParts(a).forEach(function (p) { if (floor(p[0] / Q) === i && floor(p[1] / Q) === j) P.parts.push(p); }); });
       function mark(name, x, z, key) {
         var m = MARK[name], rot = hash2f(key, 3, id) * 6.283, c = Math.cos(rot), s = Math.sin(rot), n = 0;
         if (!roomFor(i, j, x, z, m.r, P.spots) || flatness(x, z, m.r) > m.flat) return false;
