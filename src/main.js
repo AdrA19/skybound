@@ -233,7 +233,7 @@
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
       case 'Semicolon': if (startOpts.type !== 'f35') note('No such helmet', 'Only the F-35 looks through its own floor', 3); else { helmet = !helmet; note(helmet ? 'Helmet picture on' : 'Helmet picture off', view === 1 ? '' : 'Works in the cockpit view', 2.5); } break;
-      case 'Comma': fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back' : 'Nobody shoots at you, and no new enemies come', 4); break;
+      case 'Comma': fighting(!FS.combat.fight); note(cfg.fight ? 'Fighting on' : 'Fighting off', cfg.fight ? 'Enemies and anti-air are back, and your weapons work' : 'Nobody shoots, you neither, and no new enemies come', 4); break;
       case 'Slash': autopilot(!auto); break;
       case 'Enter': spyCamera(!spy.on); break;
       case 'WheelUp': zoomBy(1.17); break;
@@ -392,6 +392,7 @@
 
   let goT = 0, thrWas = null;                                          // throttle before reverse thrust in the air
   const ramp = (v, to, dt) => { const s = (to === 0 || v * to < 0 ? 4 : 2.5) * dt; return v + clamp(to - v, -s, s); };
+  let safeSaid = 0;
   const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
   const kb = { a: 0 }, weak = { e: 0, a: 0, r: 0, nz: 1, thr: 0 }; let grip = 1;          // grip: what the pilot can still do, 1 = everything
   // Gamepad: left stick flies, right stick looks, triggers are the throttle. It takes over as soon as a stick or button moves.
@@ -519,6 +520,8 @@
     if (pad.brake) { holdBrake = false; input.brake = 1; }
     if (fireMissile && FS.combat.missiles < before) fireMissile = false;             // one click, one bomb
     input.gun = fireGun || keys.has('KeyQ') || pad.gun; input.missile = fireMissile || keys.has('KeyE') || pad.missile; input.flare = keys.has('KeyX') || pad.flare; input.cobra = (keys.has('KeyU') || pad.cobra) && cur.dim < 0.9;
+    // Fighting switched off means no weapons for the player either; missions keep theirs, or they could not be finished
+    if ((input.gun || input.missile) && !FS.combat.fight && FS.combat.armed && !startOpts.mission) { input.gun = input.missile = false; if (clock > safeSaid) { safeSaid = clock + 4; note('Weapons are off', `Fighting is switched off. ${keyName('Comma')} turns it on`, 3); } }
     if (cur.cob > 0) { input.nz = null; input.e = input.a = 0; }
   }
   const aimDir = (a, out) => out.set(Math.sin(a.h) * Math.cos(a.p), Math.sin(a.p), -Math.cos(a.h) * Math.cos(a.p));
@@ -925,6 +928,11 @@
     o.x = (t1.x + 1) * uw / 2; o.y = (1 - t1.y) * uh / 2;
     return o;
   }
+  // Your own aim is drawn as if the camera never shook, and glides over the uneven steps in which the mouse reports: a circle that trembles cannot be aimed with
+  const qStill = new THREE.Quaternion(), qBack = new THREE.Quaternion(), ring = { h: 0, p: 0 };
+  function projectStill(v, o) {
+    t1.set(S.p.x + v.x * 1000 - cam.x, S.p.y + v.y * 1000 - cam.y, S.p.z + v.z * 1000 - cam.z).applyQuaternion(qBack.copy(qStill).invert()); o.front = t1.z < -0.5; if (Math.abs(t1.z) < 0.5) t1.z = -0.5; t1.applyMatrix4(camera.projectionMatrix); o.x = (t1.x + 1) * uw / 2; o.y = (1 - t1.y) * uh / 2; return o;
+  }
   const family = () => cfg.pixel ? '"JetBrains Mono", monospace' : '"Source Serif 4", serif';
   let warned = 0, goalsWas = '';
   function damagePicture() {                                    // the plane from above; what is gone is red
@@ -968,14 +976,15 @@
     ovX.clearRect(0, 0, uw, uh); if (spy.on) { spyMarks(); return; } if (visor()) { heatSpots(); gazeRing(); } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, uw, uh, project, shotCam.m, `600 14px ${family()}`); C.radar(ovX, S, uh, shotCam.m); instrumentsHurt(); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     {
       f.set(0, 0, -1).applyQuaternion(q);
-      project(S.p.x + f.x * 1000, S.p.y + f.y * 1000, S.p.z + f.z * 1000, mark);
+      projectStill(f, mark);
       if (mark.front) {                                        // where the nose points
         ovX.strokeStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.beginPath();
         ovX.moveTo(mark.x - 14, mark.y); ovX.lineTo(mark.x - 4, mark.y); ovX.moveTo(mark.x + 4, mark.y); ovX.lineTo(mark.x + 14, mark.y);
         ovX.moveTo(mark.x, mark.y - 10); ovX.lineTo(mark.x, mark.y - 4); ovX.stroke();
       }
       if (mouse()) {                                           // where the mouse points
-        aimDir(aim, aimV); project(S.p.x + aimV.x * 1000, S.p.y + aimV.y * 1000, S.p.z + aimV.z * 1000, mark);
+        { const k = 1 - Math.exp(-dt * 38), h = nearTo(aim.h, ring.h) - ring.h, p = aim.p - ring.p; if (Math.abs(h) + Math.abs(p) > 0.6) { ring.h = aim.h; ring.p = aim.p; } else { ring.h += h * k; ring.p += p * k; } }
+        aimDir(ring, aimV); projectStill(aimV, mark);
         if (mark.front) { ovX.strokeStyle = 'rgba(242,239,230,.85)'; ovX.lineWidth = 1.5; ovX.beginPath(); ovX.arc(mark.x, mark.y, 20, 0, 7); ovX.stroke(); }
       }
     }
@@ -1640,7 +1649,7 @@
     while (FS.combat.events.length) { const e = FS.combat.events.shift(); note(e[0], e[1], 3); }
     const shownDt = mode === 'paused' || mode === 'map' ? 0 : dt;
     const cockpit = updateCamera(dt);
-    if (shownDt > 0) { const j = FS.combat.jolt(dt, buffet()) * cfg.shake, r = () => (Math.random() - 0.5) * j; if (j > 0.0004 && !spy.on) camera.quaternion.multiply(qLook.setFromEuler(eul.set(r(), r(), r() * 1.6))); }      // explosions shake the picture
+    qStill.copy(camera.quaternion); if (shownDt > 0) { const j = FS.combat.jolt(dt, buffet()) * cfg.shake, r = () => (Math.random() - 0.5) * j; if (j > 0.0004 && !spy.on) camera.quaternion.multiply(qLook.setFromEuler(eul.set(r(), r(), r() * 1.6))); }      // explosions shake the picture
     if (Math.abs(cam.x - FS.origin.x) > 4096 || Math.abs(cam.z - FS.origin.z) > 4096) {
       FS.origin.x = Math.round(cam.x / 4096) * 4096; FS.origin.z = Math.round(cam.z / 4096) * 4096;
     }

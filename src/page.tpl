@@ -361,7 +361,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Reverse up and down <input type="checkbox" id="invert"></label>
     <label class="set">Landing help <input type="checkbox" id="ease"></label><p>Squares show the way to the runway, and the touchdown is softer.</p>
     <h2>Fighting</h2>
-    <label class="set">Fighting <input type="checkbox" id="fight"></label><p>Off: nobody shoots at you.</p>
+    <label class="set">Fighting <input type="checkbox" id="fight"></label><p>Off: nobody shoots at you, and your weapons are off too.</p>
     <label class="set">Enemy fighters <input type="checkbox" id="roam"></label>
     <label class="set">Anti-air sites <input type="checkbox" id="aa"></label>
     <h2>On the screen</h2>
