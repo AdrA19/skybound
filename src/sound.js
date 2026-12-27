@@ -246,7 +246,7 @@
   // ---------- music: calm songs while flying, fast ones in a fight, faded into each other ----------
   const songs = LIST.songs.map((s, i) => ({ title: s.title, mood: s.mood, id: 'song-' + i, el: null, vol: 0 }));
   // The player's own songs: files of theirs, kept by the browser (IndexedDB) so that they are still there next time. Nothing leaves the computer
-  let again = false, choice = 'game', base = null, changed = () => {};                 // choice: 'game' | 'mine' | 'both'
+  let again = false, mixed = false, choice = 'game', base = null, changed = () => {};                 // choice: 'game' | 'mine' | 'both'
   const mine = [], TYPE = { m4a: 'audio/mp4', mp4: 'video/mp4', mp3: 'audio/mpeg' }, endOf = name => (/\.([a-z0-9]+)$/i.exec(name || '') || ['', ''])[1].toLowerCase();
   const entry = (title, file, key) => ({ title, file, key, mood: 'mine', el: null, vol: 0, bad: false });
   const open = () => new Promise((done, no) => { if (base) return done(base); if (typeof indexedDB === 'undefined') return no(new Error('no store')); const r = indexedDB.open('flight-sim-songs', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'key', autoIncrement: true }); r.onsuccess = () => done(base = r.result); r.onerror = () => no(r.error); });
@@ -267,7 +267,9 @@
     s.el.volume = 0; s.vol = 0;
     s.el.play().catch(e => { if (e.name === 'NotAllowedError') on = false; }); changed();            // the browser wants a click first: tried again on the next one
   }
-  const pickNext = mood => { const l = pool(mood), was = l.includes(last.any) ? last.any : last[mood]; return l.length ? l[(l.indexOf(was) + 1) % l.length] : songs.find(here); };
+  const pickNext = mood => { const l = pool(mood); if (mixed && choice !== 'game' && l.length > 1) { const r = l.filter(s => s !== now); return r[Math.floor(Math.random() * r.length)]; } const was = l.includes(last.any) ? last.any : last[mood]; return l.length ? l[(l.indexOf(was) + 1) % l.length] : songs.find(here); };
+  const ORDER = 'flight-sim-song-order', keepOrder = () => { try { localStorage.setItem(ORDER, JSON.stringify(mine.map(s => s.key).filter(k => k !== null))); } catch (e) { /* private mode */ } };
+  function sortMine() { try { const l = JSON.parse(localStorage.getItem(ORDER) || '[]'), at = s => { const i = l.indexOf(s.key); return i < 0 ? 1e6 : i; }; if (Array.isArray(l)) mine.sort((a, b) => at(a) - at(b)); } catch (e) { /* as they were added */ } }
   FS.music = {
     has: songs.length > 0, titles: songs.map(s => s.title),
     get title() { return now ? now.title : ''; },
@@ -281,7 +283,9 @@
     // ---- the player's own songs ----
     get mine() { return mine.map(s => ({ title: s.title, bad: s.bad, now: s === now && on, song: s })); }, get own() { return !!now && now.mood === 'mine'; },
     onChange(f) { changed = f; },
-    load() { return work('readonly', o => o.getAll()).then(l => { for (const r of l) if (r.file && !mine.some(s => s.key === r.key)) mine.push(entry(r.title, r.file, r.key)); changed(); }).catch(() => {}); },
+    load() { return work('readonly', o => o.getAll()).then(l => { for (const r of l) if (r.file && !mine.some(s => s.key === r.key)) mine.push(entry(r.title, r.file, r.key)); sortMine(); changed(); }).catch(() => {}); },
+    // the order the player dragged them into
+    order(list) { mine.sort((a, b) => list.indexOf(a) - list.indexOf(b)); keepOrder(); changed(); }, set shuffle(v) { mixed = v; },
     // Returns {added, wrong: names that are no songs, lost: how many could not be kept for next time}
     async add(files) {
       const out = { added: 0, wrong: [], lost: 0 };
@@ -290,7 +294,7 @@
         const s = entry(f.name.replace(/\.[^.]+$/, '').slice(0, 90), new Blob([f], { type }), null); mine.push(s); out.added++;
         try { s.key = await work('readwrite', o => o.add({ title: s.title, file: s.file })); } catch (e) { out.lost++; }
       }
-      changed(); return out;
+      keepOrder(); changed(); return out;
     },
     remove(s) { const i = mine.indexOf(s); if (i < 0) return; mine.splice(i, 1); const was = now === s; if (s.el) { s.el.pause(); URL.revokeObjectURL(s.url); } if (was) { now = null; if (on) play(pickNext('calm')); } if (s.key !== null) work('readwrite', o => o.delete(s.key)).catch(() => {}); changed(); },
     start(s) { if (music > 0) { on = true; if (now !== s) play(s); else s.el.play().catch(() => {}); } },

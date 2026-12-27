@@ -403,26 +403,25 @@ void main() {
     // k: how far the legs are apart in the step
     const man = (g, k) => person(g, { hip: [0, 0.92], legs: [[1, -0.095], [-1, 0.095]].map(([s, z]) => { const f = k * s, lift = f < 0 ? 0.07 : 0; return { z, knee: [f * 0.55 + (f > 0 ? 0.07 : 0.03), 0.5], foot: [f, 0.09 + lift] }; }),
       arms: [[-1, -1], [1, 1]].map(([s, o]) => { const f = k * s * 0.8; return { o, elbow: [f * 0.45 - 0.02, 1.13, o * 0.265], hand: [f * 0.8 + 0.12, 0.9, o * 0.245] }; }) });
-    const OLIVE = '#5C6142', DARK = '#3C4030', wheels = (g, l, w, n) => { g.color('#1B1B1A'); for (let k = 0; k < n; k++) { const x = -l / 2 + l * (k + 0.5) / n; g.box(x - 0.5, 0, -w / 2, x + 0.5, 1, w / 2); } };
     return {
       rotor: [48, g => { for (let k = 0; k < 3; k++) { const a = k * 2.0944, c = Math.cos(a), s = Math.sin(a), at = (r, o) => [c * r - s * o, s * r + c * o, 3.6]; g.color('#E2E4E3'); const p = [at(1, -0.6), at(8, -1.7), at(38, -0.3), at(38, 0.15), at(8, 0.9), at(1, 0.6)]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#C9CCCB').box(-1.1, -1.1, 3, 1.1, 1.1, 4.8); }],
-      car: [0, g => { g.color('#FFFFFF').box(-2.2, 0.35, -0.95, 2.2, 0.95, 0.95, 0, 0); g.color('#30383E').box(-1.3, 0.95, -0.85, 1, 1.5, 0.85); }],
+      car: [0, g => sedan(g)],
       lorry: [0, g => lorry(g)],
       ship: [32, g => { g.color('#7A2F26').poly([[-60, -2, 9], [48, -2, 9], [50, 7, 10], [-61, 7, 10]], 0, 0, 3).poly([[48, -2, -9], [-60, -2, -9], [-61, 7, -10], [50, 7, -10]], 0, 0, 3).poly([[-60, -2, -9], [-60, -2, 9], [-61, 7, 10], [-61, 7, -10]], 0, 0, 3).poly([[48, -2, 9], [68, -2, 0], [74, 9, 0], [50, 7, 10]], 0, 0, 3).poly([[68, -2, 0], [48, -2, -9], [50, 7, -10], [74, 9, 0]], 0, 0, 3); g.color('#6C6E69').poly([[-61, 7, 10], [50, 7, 10], [74, 9, 0], [50, 7, -10], [-61, 7, -10]], 0, 0, 9); g.color('#D9D7CF').box(-56, 7, -9, -44, 22, 9, WALL.windows); g.color('#A8402F').box(-59, 7, -3, -56.5, 26, 3); let k = 0; for (let x = -38; x < 44; x += 13.4) for (let z = -8; z < 8; z += 5.4) { g.color(['#8A3B2C', '#2F5468', '#A5843A', '#5D6B4D', '#9A9C9A'][(k * 7 + (k >> 2)) % 5]).box(x, 7, z, x + 12.4, 9.6 + 2.6 * ((k * 5) % 4), z + 5, WALL.steel); k++; } }],
       trawler: [32, g => { g.color('#2F5468').poly([[-11, -1, 3], [7, -1, 3], [8, 2.6, 3.4], [-12, 2.2, 3.4]], 0, 0, 3).poly([[7, -1, -3], [-11, -1, -3], [-12, 2.2, -3.4], [8, 2.6, -3.4]], 0, 0, 3).poly([[-11, -1, -3], [-11, -1, 3], [-12, 2.2, 3.4], [-12, 2.2, -3.4]], 0, 0, 3).poly([[7, -1, 3], [12, -1, 0], [14.5, 3.6, 0], [8, 2.6, 3.4]], 0, 0, 3).poly([[12, -1, 0], [7, -1, -3], [8, 2.6, -3.4], [14.5, 3.6, 0]], 0, 0, 3); g.color('#A58F6C').poly([[-12, 2.1, 3.3], [8, 2.3, 3.3], [14, 3.3, 0], [8, 2.3, -3.3], [-12, 2.1, -3.3]], 0, 0, 9); g.color('#E0DED6').box(0, 2.2, -2, 5, 6, 2, WALL.windows); g.color('#6B6F70').bar([-4, 2, 0], [-4, 11, 0], 0.3).bar([-4, 9, 0], [-11, 5, 0], 0.2); }],
       sail: [32, g => { g.color('#E9E7E0').poly([[-5, -0.6, 1.4], [3, -0.6, 1.4], [3, 1.1, 1.6], [-5, 1.1, 1.6]], 0, 0, 3).poly([[3, -0.6, -1.4], [-5, -0.6, -1.4], [-5, 1.1, -1.6], [3, 1.1, -1.6]], 0, 0, 3).poly([[3, -0.6, 1.4], [6.4, 1.2, 0], [3, 1.1, 1.6]], 0, 0, 3).poly([[6.4, 1.2, 0], [3, -0.6, -1.4], [3, 1.1, -1.6]], 0, 0, 3).poly([[-5, 1.1, 1.6], [3, 1.1, 1.6], [6.4, 1.2, 0], [3, 1.1, -1.6], [-5, 1.1, -1.6]], 0, 0, 9); g.bar([0.6, 1, 0], [0.6, 14, 0], 0.22); const a = [[0.3, 2.2, 0], [0.3, 13.6, 0], [-4.8, 2.2, 0.6]], b = [[1, 1.8, 0], [6, 1.4, 0], [1, 12, 0]]; for (const s of [a, b]) g.poly(s, 0, 0, 9).poly(s.slice().reverse(), 0, 0, 9); }],
-      gun: [90, g => { g.color(DARK).cyl(0, 0, 2, 0, 1.7, 0.8, 8, 0, true); g.color(OLIVE).box(-1.5, 0.8, -1.5, 1, 2.1, 1.5).box(0.9, 1, -1.6, 1.1, 2.9, 1.6); g.color('#2E302B'); for (const z of [-0.75, -0.3, 0.3, 0.75]) g.bar([0.3, 1.9, z], [4.6, 5.1, z], 0.18, 0.12); }],
+      gun: [90, g => flakGun(g)],
       // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
       manA: [8, g => { man(g, 0.28); }], manB: [8, g => { man(g, -0.28); }],
       manC: [8, g => { person(g, { hip: [-0.05, 0.5], legs: [{ z: -0.1, knee: [0.32, 0.47], foot: [0.27, 0.09] }, { z: 0.1, knee: [0.13, 0.09], foot: [-0.29, 0.1], down: true }], arms: [{ o: -1, elbow: [0.24, 0.74, -0.23], hand: [0.52, 0.83, -0.08] }, { o: 1, elbow: [0.24, 0.7, 0.23], hand: [0.5, 0.79, 0.07] }] }); g.color('#D8882A').bar([0.5, 0.81, 0], [0.7, 0.86, 0], 0.055, 0.045); g.color('#2B2F30').bar([0.7, 0.86, 0], [0.88, 0.905, 0], 0.028, 0.02); }],
-      carrier: [50, g => { wheels(g, 7.4, 3, 4); g.color(OLIVE).box(-4, 0.8, -1.4, 4, 2.1, 1.4).box(2.6, 2.1, -1.3, 3.9, 2.7, 1.3); }],
-      turret: [50, g => { g.y = 2.1; g.color('#666B4A').box(-1.5, 0, -1, 1, 1.3, 1); g.color('#D0D2C8'); for (const z of [-1.7, -1.25, 1.25, 1.7]) g.bar([-1.6, 0.9, z], [1.9, 2.3, z], 0.36, 0.3); g.color(DARK).box(-0.2, 1.3, -0.7, 0.1, 2.5, 0.7); }],
-      launcher: [44, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 1.8, 1.4); g.color('#6B7050'); for (const [y, z] of [[1.6, -0.75], [1.6, 0.75], [2.8, -0.75], [2.8, 0.75]]) g.bar([-4.4, y, z], [2.6, y + 4.6, z], 1.15); }],
-      radar: [20, g => { g.size = 1.45; wheels(g, 9, 3, 4); g.color(OLIVE).box(-5, 0.9, -1.4, 5, 2.4, 1.4).box(-4.8, 2.4, -1.3, -1.5, 4, 1.3); g.color(DARK).bar([1.4, 2.4, 0], [1.4, 5.4, 0], 0.7); }],
-      dish: [20, g => { g.size = 1.45; g.y = 5.4 * 1.45; g.color('#7B8063'); const n = 5, W = 3.8, H = 2.4; for (let a = 0; a < n; a++) { const z0 = -W + 2 * W * a / n, z1 = -W + 2 * W * (a + 1) / n, c = z => 1.1 * (z / W) * (z / W); const p = [[c(z1), 0, z1], [c(z0), 0, z0], [c(z0) - 0.5, H, z0], [c(z1) - 0.5, H, z1]]; g.poly(p, 0, 0, 3).poly(p.slice().reverse(), 0, 0, 3); } g.color(DARK).bar([0, 1, 0], [2.6, 1, 0], 0.22); }],
-      van: [30, g => { wheels(g, 6.4, 2.7, 3); g.color(OLIVE).box(-3.6, 0.8, -1.3, 1.7, 3.2, 1.3).box(2, 0.8, -1.2, 3.7, 2.4, 1.2); g.color('#262C2E').box(3.7, 1.6, -1, 3.75, 2.3, 1); }],
+      carrier: [50, g => wheeled(g)],
+      turret: [50, g => { g.y = 2.1; samTurret(g); }],
+      launcher: [44, g => { g.size = 1.45; launcherTruck(g); }],
+      radar: [20, g => { g.size = 1.45; radarTruck(g); }],
+      dish: [20, g => { g.size = 1.45; g.y = 5.4 * 1.45; radarDish(g); }],
+      van: [30, g => commandVan(g)],
       truck: [48, g => armyTruck(g)],
-      armour: [24, g => { g.color('#2B2C27').box(-3.3, 0.1, -1.7, 3.3, 1, 1.7); g.color('#565B3E').box(-3.4, 0.9, -1.6, 3.2, 1.6, 1.6); g.box(-1.5, 1.6, -1.1, 1.2, 2.4, 1.1); g.color('#3A3D2E').bar([1.1, 2.05, 0], [5.4, 2.2, 0], 0.22); }],
+      armour: [24, g => tank(g)],
       shelter: [36, g => { g.color('#767B70').box(-14, 0, -22, 14, 8, 22); g.color('#5F6459').box(-14, 8, -17, 14, 12, 17); g.color('#23282B').box(14, 0, -15, 14.3, 7.4, 15); g.color('#C9A227').box(14.3, 7.4, -15.5, 14.5, 8, 15.5); }],
       parked: [90, g => parkedJet(g)],
       bunker: [30, g => M.MAKE.bunker(g, 16, 11, 4.2, 0.3)],
@@ -501,6 +500,70 @@ void main() {
     for (const o of [-1, 1]) { g.color('#A8261C'); face(g, -3.925, 0.86, o * 0.98, 0.07, true); g.color(D).box(-3.36, 0.38, o * 1.02 - 0.18, -3.32, 1.05, o * 1.02 + 0.18); }
   }
   // Lorry on the roads: white, the paint comes with the place it drives at
+  // A round pipe between two points, with a flat end
+  function pipe(g, a, b, r, n, r2) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, f = d.map(q => q / l), s = Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], c = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], u0 = c(f, s), ul = Math.hypot(...u0), u = u0.map(q => q / ul), v = c(f, u), at = (o, t, R) => o.map((q, i) => q + (u[i] * Math.cos(t) + v[i] * Math.sin(t)) * R), R2 = r2 === undefined ? r : r2;
+    for (let k = 0; k < n; k++) { const t = k / n * 6.2832, T = (k + 1) / n * 6.2832; g.poly([at(a, t, r), at(a, T, r), at(b, T, R2), at(b, t, R2)], 0, 0, 9); }
+    const ring = Array.from({ length: n }, (_, k) => k / n * 6.2832); g.poly(ring.map(t => at(b, t, R2)), 0, 0, 9).poly(ring.map(t => at(a, t, r)).reverse(), 0, 0, 9); return g;
+  }
+  const PAINT = '#5B6443', PAINT2 = '#4A5237', STEEL = '#2A2E2B', PANE = '#1B262C', LAMP = '#F4EFD8';
+  const lights = (g, x, y, z) => { for (const o of [-1, 1]) { g.color(STEEL); prof(g, [[x - 0.12, y - 0.15], [x, y - 0.15], [x, y + 0.15], [x - 0.12, y + 0.15]], o * z - 0.16, o * z + 0.16); g.color(LAMP); face(g, x + 0.012, y, o * z, 0.11); } };
+  // Heavy truck with a flat cab, for launchers and radars: nose at x = 5, eight wheels, bare bed behind the cab
+  function hauler(g) {
+    for (const x of [3.7, 2.3, -2.3, -3.7]) for (const o of [-1, 1]) wheel(g, x, o * 1.12, 0.56, 0.42, 12, PAINT2);
+    g.color(STEEL).box(-4.9, 0.72, -0.6, 4.7, 1.02, 0.6); g.color(PAINT2); prof(g, [[-5, 1.02], [2.5, 1.02], [2.5, 1.24], [-5, 1.24]], -1.38, 1.38); g.box(-1.5, 0.5, -1.35, 1.4, 1.02, -0.62).box(-1.5, 0.5, 0.62, 1.4, 1.02, 1.35);
+    g.color(PAINT); prof(g, [[2.65, 0.95], [4.95, 0.95], [5.08, 1.4], [4.98, 1.95], [4.62, 2.72], [2.65, 2.72]], -1.32, 1.32); g.color(PANE); for (const [a, b] of [[-1.18, -0.06], [0.06, 1.18]]) g.poly([[5.0, 2.0, b], [5.0, 2.0, a], [4.71, 2.62, a], [4.71, 2.62, b]], 0, 0, 9);
+    for (const o of [-1, 1]) { const p = [[3.5, 1.9], [4.7, 1.9], [4.45, 2.55], [3.5, 2.55]]; g.color(PANE).poly((o > 0 ? p : p.reverse()).map(([x, y]) => [x, y, o * 1.33]), 0, 0, 9); g.color(PAINT2).box(3.38, 1.05, o * 1.33 - 0.02, 3.42, 2.6, o * 1.33 + 0.02); g.color(STEEL).box(4.85, 1.85, o * 1.55 - 0.09, 4.93, 2.4, o * 1.55 + 0.09); }
+    g.color(STEEL).box(5.0, 0.62, -1.3, 5.2, 0.95, 1.3).box(5.05, 1.05, -0.7, 5.1, 1.4, 0.7); lights(g, 5.12, 1.18, 1.02);
+  }
+  function launcherTruck(g) {
+    hauler(g); g.color(PAINT2).box(-4.6, 1.24, -0.95, -3.4, 1.75, 0.95); g.color(STEEL); for (const z of [-0.7, 0.7]) pipe(g, [0.6, 1.2, z], [-0.7, 3.4, z], 0.13, 8);
+    for (const [y, z] of [[1.75, -0.62], [1.75, 0.62], [2.95, -0.62], [2.95, 0.62]]) { const a = [-4.5, y, z], b = [1.9, y + 4.2, z]; g.color('#6C7352'); pipe(g, a, b, 0.52, 12); const at = t => a.map((q, i) => q + (b[i] - q) * t); g.color(PAINT2); for (const t of [0.12, 0.38, 0.64, 0.9]) pipe(g, at(t), at(t + 0.025), 0.57, 12); g.color('#B9B08A'); pipe(g, at(0.99), at(1.012), 0.46, 12); }
+    g.color(STEEL); for (const x of [-4.4, 1.6]) for (const o of [-1, 1]) { g.box(x - 0.1, 0.12, o * 1.62 - 0.1, x + 0.1, 1.15, o * 1.62 + 0.1).box(x - 0.3, 0, o * 1.62 - 0.3, x + 0.3, 0.12, o * 1.62 + 0.3).box(x - 0.08, 1.0, Math.min(o * 1.2, o * 1.6), x + 0.08, 1.14, Math.max(o * 1.2, o * 1.6)); }
+  }
+  function radarTruck(g) {
+    hauler(g); g.color(PAINT); prof(g, [[-4.9, 1.24], [-1.6, 1.24], [-1.6, 3.45], [-1.8, 3.6], [-4.7, 3.6], [-4.9, 3.45]], -1.34, 1.34); g.color(PAINT2); for (const x of [-4.1, -3.2, -2.3]) for (const o of [-1, 1]) g.box(x - 0.03, 1.4, o * 1.35 - 0.02, x + 0.03, 3.4, o * 1.35 + 0.02); g.color(STEEL).box(-4.6, 2.5, 1.33, -3.7, 3.1, 1.37).box(-4.4, 3.6, -0.7, -3.4, 3.95, 0.5);
+    g.color(PAINT2).box(0.6, 1.24, -0.75, 2.2, 1.7, 0.75); g.color(STEEL); pipe(g, [1.4, 1.7, 0], [1.4, 5.35, 0], 0.34, 10, 0.24); for (const z of [-0.6, 0.6]) pipe(g, [0.8, 1.7, z], [1.35, 3.6, z * 0.35], 0.07, 6);
+  }
+  function radarDish(g) {
+    const W = 3.8, n = 8, c = z => 1.1 * (z / W) * (z / W); g.color('#7D8466'); for (let a = 0; a < n; a++) { const z0 = -W + 2 * W * a / n, z1 = -W + 2 * W * (a + 1) / n, p = [[c(z1), 0, z1], [c(z0), 0, z0], [c(z0) - 0.35, 1.2, z0], [c(z1) - 0.35, 1.2, z1]], q = p.map(([x, y, z]) => [x - 0.35 + (y > 0 ? 0 : 0.35), y + 1.2 - (y > 0 ? 0 : 0), z]); g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); const t = [p[3], p[2], [c(z0) - 0.35 + 0.25, 2.4, z0], [c(z1) - 0.35 + 0.25, 2.4, z1]]; g.poly(t, 0, 0, 9).poly(t.slice().reverse(), 0, 0, 9); }
+    g.color(PAINT2); for (let a = 0; a <= n; a++) { const z = -W + 2 * W * a / n; g.bar([c(z) - 0.03, 0, z], [c(z) - 0.42, 1.2, z], 0.07).bar([c(z) - 0.42, 1.2, z], [c(z) - 0.15, 2.4, z], 0.07); } for (const y of [0, 2.4]) for (let a = 0; a < n; a++) { const z0 = -W + 2 * W * a / n, z1 = -W + 2 * W * (a + 1) / n, d = y ? -0.12 : 0; g.bar([c(z0) + d, y, z0], [c(z1) + d, y, z1], 0.09); }
+    g.color(STEEL).box(-0.75, 0.6, -0.5, -0.35, 1.8, 0.5).bar([-0.3, 0.2, 0], [2.5, 1.1, 0], 0.12).bar([-0.3, 2.2, 0], [2.5, 1.3, 0], 0.12); g.color('#C9CBBF').box(2.35, 0.95, -0.5, 2.7, 1.45, 0.5);
+  }
+  // Eight-wheeled carrier with a sloped hull; its turret with four missile tubes turns on top
+  function wheeled(g) {
+    for (const x of [2.75, 1.1, -1.1, -2.75]) for (const o of [-1, 1]) wheel(g, x, o * 1.24, 0.58, 0.4, 12, PAINT2);
+    g.color(PAINT); prof(g, [[-3.9, 0.85], [3.1, 0.75], [4.2, 1.35], [2.7, 2.1], [-3.9, 2.1], [-4.1, 1.5]], -1.02, 1.02); for (const o of [-1, 1]) { const a = o > 0 ? 1.02 : -1.46, b = o > 0 ? 1.46 : -1.02; g.color(PAINT); prof(g, [[-4, 1.28], [3.55, 1.28], [2.75, 1.9], [-3.9, 1.9]], a, b); g.color(PAINT2).box(-2.2, 1.45, o * 1.46 - 0.03, -1.1, 1.85, o * 1.46 + 0.03).box(0.2, 1.45, o * 1.46 - 0.03, 1.2, 1.85, o * 1.46 + 0.03); g.color(PANE).box(2.72, 1.72, o * 0.62 - 0.32, 3.38, 1.98, o * 0.62 + 0.32); }
+    g.color(STEEL).box(-3.6, 2.1, -0.8, -2.3, 2.22, 0.8).box(-4.16, 1.0, -0.5, -4.02, 1.9, 0.5); pipe(g, [-1.9, 1.95, 1.3], [-3.5, 1.95, 1.3], 0.1, 6); lights(g, 3.98, 1.52, 0.95); g.color('#B9A26A').box(-1.9, 2.1, -1.2, -0.95, 2.45, -0.75);
+  }
+  function samTurret(g) {
+    g.color(PAINT2).cyl(0, 0, 1.05, 0, 1.0, 0.25, 14, 0, true); g.color(PAINT); prof(g, [[-1.2, 0.2], [1.0, 0.2], [1.25, 0.7], [0.75, 1.3], [-1.0, 1.35], [-1.4, 0.8]], -0.75, 0.75); g.color(PANE).box(1.0, 0.72, -0.28, 1.2, 1.02, 0.28); g.color(STEEL).bar([-0.7, 1.3, 0], [-0.7, 1.75, 0], 0.16);
+    g.color('#7D8466').box(-0.85, 1.75, -0.95, -0.65, 2.45, 0.95); for (const o of [-1, 1]) for (const [y, z] of [[0.62, 1.05], [0.62, 1.5], [1.07, 1.05], [1.07, 1.5]]) { const a = [-1.5, y, o * z], b = [1.7, y + 0.95, o * z]; g.color('#D3D4C8'); pipe(g, a, b, 0.19, 9); g.color(STEEL); pipe(g, b, [b[0] + 0.05, b[1] + 0.015, b[2]], 0.15, 9); }
+  }
+  // Command van: cab in front, box with door, cooler and aerials behind
+  function commandVan(g) {
+    for (const x of [2.35, -1.5, -2.65]) for (const o of [-1, 1]) wheel(g, x, o * 1.08, 0.5, 0.34, 12, PAINT2); g.color(STEEL).box(-3.7, 0.7, -0.55, 3.5, 0.95, 0.55);
+    g.color(PAINT); prof(g, [[1.55, 0.8], [3.6, 0.8], [3.72, 1.45], [3.45, 1.75], [3.05, 2.5], [1.55, 2.5]], -1.16, 1.16); g.color(PANE).poly([[3.46, 1.8, 1.02], [3.46, 1.8, -1.02], [3.12, 2.43, -1.02], [3.12, 2.43, 1.02]], 0, 0, 9); for (const o of [-1, 1]) { const p = [[1.95, 1.72], [3.2, 1.72], [2.92, 2.36], [1.95, 2.36]]; g.poly((o > 0 ? p : p.reverse()).map(([x, y]) => [x, y, o * 1.17]), 0, 0, 9); }
+    g.color(PAINT); prof(g, [[-3.75, 0.95], [1.4, 0.95], [1.4, 3.1], [1.2, 3.25], [-3.55, 3.25], [-3.75, 3.1]], -1.28, 1.28); g.color(PAINT2); for (const x of [-2.9, -1.9, -0.9, 0.1]) for (const o of [-1, 1]) g.box(x - 0.03, 1.1, o * 1.29 - 0.02, x + 0.03, 3.05, o * 1.29 + 0.02); g.color(STEEL).box(-3.8, 1.05, -0.45, -3.74, 2.85, 0.45).box(-1.4, 3.25, -0.6, -0.2, 3.62, 0.6).box(-0.7, 2.3, 1.27, 0.0, 2.8, 1.31); pipe(g, [-3.2, 3.2, 0.9], [-3.2, 6.6, 0.9], 0.05, 5, 0.02); pipe(g, [1.0, 3.2, -0.9], [1.0, 5.4, -0.9], 0.05, 5, 0.02);
+    g.color(STEEL).box(3.62, 0.5, -1.15, 3.84, 0.82, 1.15); lights(g, 3.72, 1.1, 0.85);
+  }
+  function tank(g) {
+    for (const o of [-1, 1]) { const a = o > 0 ? 1.08 : -1.72, b = o > 0 ? 1.72 : -1.08; g.color(STEEL); prof(g, [[-2.7, 0.03], [2.5, 0.03], [3.3, 0.55], [3.3, 0.85], [2.95, 1.08], [-3.1, 1.08], [-3.4, 0.8], [-3.3, 0.45]], a, b); g.color(PAINT2); for (const x of [-2.35, -1.4, -0.45, 0.5, 1.45, 2.35]) { const c = circle(x, 0.42, 0.36, 9); prof(g, c, o > 0 ? 1.7 : -1.76, o > 0 ? 1.76 : -1.7); } g.color(PAINT); prof(g, [[-3.35, 0.82], [3.05, 0.82], [3.25, 1.1], [-3.35, 1.18]], o > 0 ? 1.1 : -1.8, o > 0 ? 1.8 : -1.1); }
+    g.color(PAINT); prof(g, [[-3.35, 0.55], [2.6, 0.5], [3.45, 0.95], [2.1, 1.5], [-3.3, 1.55]], -1.1, 1.1); g.color(PAINT2).box(-3.2, 1.55, -0.95, -1.9, 1.62, 0.95); prof(g, [[-1.75, 1.5], [1.15, 1.5], [1.6, 1.8], [0.9, 2.3], [-1.3, 2.35], [-2.0, 2.0]], -1.05, 1.05); g.color(PAINT); prof(g, [[-1.5, 1.55], [0.9, 1.55], [1.2, 1.8], [0.7, 2.2], [-1.2, 2.25]], -1.35, 1.35);
+    g.color(PAINT2); pipe(g, [1.3, 1.92, 0], [5.6, 2.02, 0], 0.11, 9); pipe(g, [3.3, 1.965, 0], [4.0, 1.98, 0], 0.17, 9); g.color(STEEL); pipe(g, [5.6, 2.02, 0], [5.72, 2.022, 0], 0.13, 9); g.cyl(-0.5, 0.45, 0.34, 2.28, 0.32, 2.5, 10, 0, true).box(0.1, 2.25, -0.65, 0.5, 2.48, -0.35); pipe(g, [-0.35, 2.62, 0.45], [0.75, 2.66, 0.45], 0.04, 5); pipe(g, [-1.5, 2.3, -0.8], [-1.6, 4.4, -0.8], 0.03, 4, 0.01); lights(g, 3.2, 1.2, 0.85);
+  }
+  // Four barrels on a turntable with legs, shield and seats
+  function flakGun(g) {
+    g.color(STEEL); for (const [x, z] of [[2, 2], [2, -2], [-2, 2], [-2, -2]]) { g.bar([0, 0.42, 0], [x, 0.14, z], 0.2, 0.14).box(x - 0.32, 0, z - 0.32, x + 0.32, 0.12, z + 0.32); } g.color(PAINT2).cyl(0, 0, 0.95, 0.25, 0.85, 0.75, 14, 0, true); g.color(PAINT).box(-1.3, 0.75, -0.95, 0.8, 0.98, 0.95);
+    for (const o of [-1, 1]) { g.color(PAINT); prof(g, [[-0.75, 0.98], [0.55, 0.98], [0.65, 1.75], [0.2, 2.15], [-0.45, 2.05]], o * 0.98 - 0.06, o * 0.98 + 0.06); g.color(PAINT2); prof(g, [[-0.7, 1.2], [0.1, 1.2], [0.1, 1.75], [-0.7, 1.75]], o > 0 ? 1.06 : -1.5, o > 0 ? 1.5 : -1.06); g.color('#8E8255').box(-0.6, 1.75, o * 1.28 - 0.14, 0, 1.82, o * 1.28 + 0.14); const p = [[0.72, 0.95, o * 0.18], [0.72, 0.95, o * 1.45], [0.42, 2.35, o * 1.3], [0.42, 2.35, o * 0.18]]; g.color(PAINT).poly(o < 0 ? p : p.slice().reverse(), 0, 0, 9).poly(o < 0 ? p.slice().reverse() : p, 0, 0, 9); }
+    g.color(STEEL); for (const z of [-0.62, -0.3, 0.3, 0.62]) { const a = [-0.5, 1.55, z], b = [4.3, 4.35, z], at = t => a.map((q, i) => q + (b[i] - q) * t); g.color('#34382F'); pipe(g, a, at(0.3), 0.13, 8); g.color(STEEL); pipe(g, at(0.3), b, 0.065, 7, 0.05); pipe(g, at(0.97), at(1.03), 0.1, 7, 0.12); }
+    g.color(PAINT2).box(-1.75, 0.98, -0.75, -1.3, 1.1, -0.3).box(-1.85, 1.1, -0.75, -1.75, 1.55, -0.3).box(-1.75, 0.98, 0.3, -1.3, 1.1, 0.75).box(-1.85, 1.1, 0.3, -1.75, 1.55, 0.75);
+  }
+  function sedan(g) {
+    for (const x of [1.35, -1.35]) for (const o of [-1, 1]) { g.color('#1A1C1D'); prof(g, circle(x, 0.33, 0.33, 8), o * 0.84 - 0.1, o * 0.84 + 0.1); g.color('#9EA3A5'); prof(g, circle(x, 0.33, 0.17, 6), o * 0.945 - 0.01, o * 0.945 + 0.01); }
+    g.color('#FFFFFF'); prof(g, [[-2.2, 0.32], [2.15, 0.32], [2.28, 0.55], [2.12, 0.78], [0.95, 0.93], [-2.1, 0.96], [-2.26, 0.7]], -0.9, 0.9); g.color('#242C31'); prof(g, [[-1.75, 0.94], [1.05, 0.9], [0.4, 1.4], [-1.15, 1.42]], -0.78, 0.78); g.color('#FFFFFF'); prof(g, [[-1.2, 1.4], [0.42, 1.38], [0.3, 1.46], [-1.05, 1.48]], -0.76, 0.76);
+    for (const o of [-1, 1]) { g.color(LAMP).box(2.17, 0.56, o * 0.66 - 0.15, 2.24, 0.7, o * 0.66 + 0.15); g.color('#A8261C').box(-2.25, 0.68, o * 0.66 - 0.16, -2.19, 0.82, o * 0.66 + 0.16); }
+  }
   function lorry(g) {
     for (const x of [3.7, -3.2, -4.4]) for (const o of [-1, 1]) wheel(g, x, o * 1.02, 0.48, 0.32, 9, '#8A9296');
     g.color('#23272A').box(-5.9, 0.65, -0.45, 4.6, 0.92, 0.45).box(-2.3, 0.45, -1.15, 1.9, 0.9, 1.15);
@@ -514,17 +577,23 @@ void main() {
   function parkedJet(g) {
     const tube = (rows, col) => { for (let k = 0; k + 1 < rows.length; k++) { const n = 12, ring = ([x, w, b, t]) => { const a = []; for (let i = 0; i < n; i++) { const q = i / n * 6.2832, c = Math.cos(q), s = Math.sin(q), e = v => Math.sign(v) * Math.pow(Math.abs(v), 0.8); a.push([x, (t + b) / 2 + e(s) * (t - b) / 2, e(c) * w]); } return a; }, A = ring(rows[k]), B = ring(rows[k + 1]); g.color(typeof col === 'function' ? col(k) : col); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.poly([A[i], B[i], B[j], A[j]].reverse(), 0, 0, 0); } } };
     const slab = (p, y0, y1, col) => { const up = p.map(([x, z]) => [x, y1, z]), lo = p.map(([x, z]) => [x, y0, z]), flip = p.reduce((a, [x, z], i) => { const [X, Z] = p[(i + 1) % p.length]; return a + x * Z - X * z; }, 0) > 0; g.color(col).poly(flip ? up.slice().reverse() : up, 0, 0, 0).poly(flip ? lo : lo.slice().reverse(), 0, 0, 0); for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length, q = [lo[i], lo[j], up[j], up[i]]; g.poly(flip ? q.reverse() : q, 0, 0, 0); } };
-    const G1 = '#8C959B', G2 = '#7B848A', G3 = '#5F676C';
-    tube([[7.8, 0.03, 2.28, 2.34], [6.9, 0.3, 2.02, 2.56], [5.6, 0.5, 1.84, 2.82], [4.2, 0.62, 1.76, 2.95], [2, 0.72, 1.7, 3.02], [-2, 0.78, 1.68, 3.0], [-5, 0.68, 1.74, 2.9], [-6.3, 0.52, 1.84, 2.74], [-7.1, 0.44, 1.9, 2.66]], k => k < 1 ? G3 : G1); tube([[-6.3, 0.5, 1.86, 2.72], [-7.5, 0.4, 1.94, 2.62]], '#3A3F42');
-    tube([[4.9, 0.05, 2.8, 2.86], [4.3, 0.33, 2.76, 3.32], [3.3, 0.4, 2.8, 3.62], [2.2, 0.36, 2.86, 3.5], [1, 0.12, 2.9, 3.08]], k => k < 3 ? '#26323A' : G1);
+    const G1 = '#8E979D', G2 = '#7D868C', G3 = '#596166', DK = '#23292C';
+    // nose with a dark tip and probe, slim body, spine behind the canopy
+    tube([[8.3, 0.02, 2.25, 2.29], [7.5, 0.2, 2.07, 2.47], [6.4, 0.38, 1.9, 2.68], [5.0, 0.5, 1.8, 2.84], [3.2, 0.56, 1.76, 2.92], [0.5, 0.62, 1.74, 2.95], [-2.5, 0.7, 1.74, 2.92], [-5.2, 0.62, 1.8, 2.78], [-6.4, 0.5, 1.9, 2.66]], k => k < 2 ? G3 : G1); g.color(DK).bar([8.25, 2.27, 0], [9.0, 2.27, 0], 0.05, 0.02);
+    tube([[5.35, 0.03, 2.8, 2.84], [4.8, 0.27, 2.72, 3.12], [4.0, 0.37, 2.74, 3.42], [3.1, 0.37, 2.8, 3.46], [2.2, 0.27, 2.84, 3.22]], '#1D2A33'); tube([[2.45, 0.26, 2.8, 3.26], [1.2, 0.24, 2.8, 3.14], [-1.5, 0.16, 2.8, 3.02]], G1); g.color(G2); for (const x of [4.72, 3.0]) pipe(g, [x, 2.86, -0.36], [x, 2.86, 0.36], 0.035, 5);
+    const fin = (p, z, lean, t, col) => { for (const o of [-1, 1]) { const q = p.map(([x, y]) => [x, y, z + (y - p[0][1]) * lean + o * t]); g.color(col); g.poly(o > 0 ? q : q.slice().reverse(), 0, 0, 0); } p.forEach(([x, y], i) => { const [X, Y] = p[(i + 1) % p.length], a = z + (y - p[0][1]) * lean, b = z + (Y - p[0][1]) * lean; g.poly([[x, y, a + t], [x, y, a - t], [X, Y, b - t], [X, Y, b + t]], 0, 0, 0); }); };
     for (const s of [-1, 1]) {
-      tube([[2.6, 0.36, 1.62, 2.5], [1, 0.42, 1.55, 2.6], [-2.5, 0.36, 1.66, 2.6]].map(([x, w, b, t]) => [x, w, b, t]), G2);
-      slab([[2.4, s * 0.6], [-1.6, s * 4.9], [-2.9, s * 4.9], [-3.6, s * 0.6]], 2.28, 2.4, G1); slab([[-4.4, s * 0.5], [-6.5, s * 2.7], [-7.4, s * 2.7], [-7.1, s * 0.5]], 2.2, 2.3, G2);
-      g.color('#D9DBD6').bar([1.5, 2.34, s * 5.0], [-1.9, 2.34, s * 5.0], 0.15, 0.12).bar([1.2, 1.98, s * 2.7], [-2, 1.98, s * 2.7], 0.2, 0.2); slab([[-0.2, s * 2.68], [-0.2, s * 2.74], [-1.5, s * 2.74], [-1.5, s * 2.68]], 2.05, 2.3, G3);
-      g.color('#B9BDBE').bar([-0.9, 1.9, s * 0.62], [-1.1, 0.5, s * 1.15], 0.14, 0.1); g.color('#1B1B1B').cyl(-1.1, s * 1.2, 0.02, 0.02, 0.02, 0.03, 4).box(-1.42, 0.06, s * 1.2 - 0.11, -0.78, 0.7, s * 1.2 + 0.11).box(-1.3, 0, s * 1.2 - 0.11, -0.9, 0.76, s * 1.2 + 0.11);
+      // boxed intake with a black mouth, engine and nozzle
+      const a = Math.min(s * 0.55, s * 1.22), b = Math.max(s * 0.55, s * 1.22); g.color(G2); prof(g, [[-3.4, 1.62], [1.7, 1.55], [2.35, 2.42], [-3.4, 2.62]], a, b); g.color('#0E1112'); { const p = [[1.72, 1.62, s * 0.62], [1.72, 1.62, s * 1.16], [2.3, 2.38, s * 1.16], [2.3, 2.38, s * 0.62]].map(([x, y, z]) => [x + 0.03, y, z]); g.poly(s > 0 ? p.slice().reverse() : p, 0, 0, 9); }
+      tube([[-3.2, 0.42, 1.64, 2.6], [-5.6, 0.42, 1.7, 2.58], [-6.6, 0.36, 1.78, 2.5]].map(([x, w, lo, hi]) => [x, w, lo, hi]).map(q => q), G2); g.color(DK); pipe(g, [-6.2, 2.14, s * 0.46], [-7.5, 2.14, s * 0.46], 0.4, 12, 0.31); g.color('#0B0D0E'); pipe(g, [-7.49, 2.14, s * 0.46], [-7.53, 2.14, s * 0.46], 0.25, 10);
+      // wing with a root that runs along the nose, tailplane, leaning fin
+      slab([[5.0, s * 0.5], [2.2, s * 1.15], [1.1, s * 1.25], [-0.5, s * 4.7], [-2.1, s * 4.8], [-3.5, s * 1.1], [-3.5, s * 0.5]], 2.42, 2.52, G1); slab([[-2.65, s * 1.2], [-2.05, s * 3.2], [-2.35, s * 3.25], [-3.2, s * 1.2]], 2.53, 2.535, G3); slab([[-4.9, s * 0.8], [-6.5, s * 2.75], [-7.5, s * 2.75], [-7.0, s * 0.8]], 2.16, 2.24, G2);
+      fin([[-3.3, 2.5], [-6.3, 2.5], [-6.9, 5.0], [-5.6, 5.0]], s * 0.72, s * 0.3, 0.05, G2); fin([[-5.42, 4.55], [-6.79, 4.55], [-6.9, 5.0], [-5.6, 5.0]], s * (0.72 + 2.05 * 0.3), s * 0.3, 0.056, s > 0 ? '#A23A30' : '#A23A30');
+      g.color('#D9DBD6'); pipe(g, [1.35, 2.5, s * 4.86], [-1.75, 2.5, s * 4.86], 0.075, 7); g.color(G3).box(-1.4, 2.12, s * 2.75 - 0.05, 0.1, 2.44, s * 2.75 + 0.05); g.color('#D9DBD6'); pipe(g, [1.1, 2.02, s * 2.75], [-2.3, 2.02, s * 2.75], 0.1, 8); g.color('#8C9290'); pipe(g, [1.1, 2.02, s * 2.75], [1.45, 2.02, s * 2.75], 0.1, 8, 0.02);
+      for (const x of [-2.05]) slab([[x + 0.25, s * 2.42], [x - 0.2, s * 2.42], [x - 0.2, s * 3.08], [x + 0.25, s * 3.08]], 2.01, 2.03, '#C4C7C2');
+      g.color('#C9CCCC').bar([-0.9, 1.75, s * 0.8], [-1.15, 0.42, s * 1.3], 0.15, 0.11).bar([-0.2, 1.7, s * 0.85], [-1.05, 0.75, s * 1.18], 0.07); wheel(g, -1.15, s * 1.42, 0.38, 0.24, 12, '#C9CCCC'); slab([[-0.3, s * 1.24], [-0.3, s * 1.28], [-1.5, s * 1.28], [-1.5, s * 1.24]], 1.0, 1.62, G1);
     }
-    { const f = [[-3.6, 2.9], [-5.9, 5.3], [-7, 5.3], [-6.9, 2.7]], a = f.map(([x, y]) => [x, y, 0.07]), b = f.map(([x, y]) => [x, y, -0.07]); g.color(G2).poly(a, 0, 0, 0).poly(a.slice().reverse(), 0, 0, 0).poly(b, 0, 0, 0).poly(b.slice().reverse(), 0, 0, 0); g.color('#A23A30').poly([[-5.4, 4.8, 0.08], [-5.9, 5.3, 0.08], [-7, 5.3, 0.08], [-6.98, 4.8, 0.08]].reverse(), 0, 0, 0).poly([[-5.4, 4.8, -0.08], [-5.9, 5.3, -0.08], [-7, 5.3, -0.08], [-6.98, 4.8, -0.08]], 0, 0, 0); }
-    g.color('#B9BDBE').bar([4.1, 1.8, 0], [4.3, 0.5, 0], 0.13, 0.09); g.color('#1B1B1B').box(4.05, 0.04, -0.09, 4.55, 0.54, 0.09).box(4.13, 0, -0.09, 4.47, 0.58, 0.09); g.color('#C9A227').box(4.0, 1.5, 0.1, 4.05, 1.8, 0.5);
+    g.color('#C9CCCC').bar([4.3, 1.85, 0], [4.45, 0.35, 0], 0.13, 0.1).bar([5.2, 1.85, 0], [4.45, 0.9, 0], 0.06); wheel(g, 4.45, 0.11, 0.27, 0.14, 10, '#C9CCCC'); wheel(g, 4.45, -0.11, 0.27, 0.14, 10, '#C9CCCC'); g.color('#C9A227'); for (const s of [-1, 1]) g.box(-1.5, 0, s * 1.42 - 0.16, -1.32, 0.16, s * 1.42 + 0.16).box(-0.98, 0, s * 1.42 - 0.16, -0.8, 0.16, s * 1.42 + 0.16);
   }
   function toGeometry(o) {
     const g = new THREE.BufferGeometry(), b = (n, a, s, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, s, norm));
@@ -653,9 +722,9 @@ void main() {
   const NEARBY = 4000; let met = null; const metKey = () => 'flight-sim-met:' + FS.worldName;
   function metList() { if (!met) { met = new Set(); try { const a = JSON.parse(localStorage.getItem(metKey()) || '[]'); if (Array.isArray(a)) for (const v of a.slice(0, 2000)) if (typeof v === 'string') met.add(v); } catch (e) { /* none */ } } return met; }
   function meet(key) { const l = metList(); if (!key || l.has(key)) return; l.add(key); try { localStorage.setItem(metKey(), JSON.stringify([...l])); } catch (e) { /* private mode */ } }
-  const warKey = () => 'flight-sim-war:' + FS.worldName; let war = null;
-  function warList() { if (!war) { war = []; try { const a = JSON.parse(localStorage.getItem(warKey()) || '[]'); if (Array.isArray(a)) war = a.filter(v => typeof v === 'string').slice(0, 500); } catch (e) { /* none */ } } return war; }
-  function keepWar(id) { const l = warList(); if (!l.includes(id)) l.push(id); try { localStorage.setItem(warKey(), JSON.stringify(l)); } catch (e) { /* private mode */ } }
+  const warKey = () => 'flight-sim-war:' + FS.worldName; let war = null, front = null;      // front: the career has its own list of fallen bases, never saved here
+  function warList() { if (front) return front; if (!war) { war = []; try { const a = JSON.parse(localStorage.getItem(warKey()) || '[]'); if (Array.isArray(a)) war = a.filter(v => typeof v === 'string').slice(0, 500); } catch (e) { /* none */ } } return war; }
+  function keepWar(id) { const l = warList(); if (!l.includes(id)) l.push(id); if (front) return; try { localStorage.setItem(warKey(), JSON.stringify(l)); } catch (e) { /* private mode */ } }
   function ruin(s) { if (s.base !== 'enemy' || !warList().includes(s.port.id)) return; s.fallen = true; for (const u of s.units) { u.alive = false; u.hp = 0; } s.left = 0; }
   // ---------- anti-air sites and other targets ----------
   function addSite(d, asked) {
@@ -895,26 +964,26 @@ void main() {
     if (K.on) {
       if (K.leave > 0 || !K.car) { K.car = K.men = K.leave = 0; }
       K.car = Math.min(1, (K.car || 0) + dt / 2.2); if (K.car >= 1) K.men = Math.min(1, (K.men || 0) + dt / 1.6);
-      K.x = me.p.x; K.z = me.p.z; K.a = Math.atan2(me.f.z, me.f.x); K.B = (me.rig ? me.rig.dim.x : 12) / 2; K.L = (me.rig ? me.rig.dim.z : 15) / 2; K.at = K.t;
+      K.x = me.p.x; K.z = me.p.z; K.a = Math.atan2(me.f.z, me.f.x); K.B = (me.rig ? me.rig.dim.x : 12) / 2; K.L = (me.rig ? me.rig.dim.z : 15) / 2; K.at = K.t; { const a = st.world.airportInCell(Math.floor(K.x / FS.C.CELL), Math.floor(K.z / FS.C.CELL)); K.deck = !!a && !!a.ship; } if (K.deck) K.car = 1;
     } else {
       if (!K.car) return; if (K.men > 0) K.men = Math.max(0, K.men - dt / 5); else K.leave = (K.leave || 0) + dt / 10;
       if (K.leave >= 1 || Math.hypot(cam.x - K.x, cam.z - K.z) > 1500) { K.car = K.men = K.leave = 0; return; }
     }
     K.out = K.men;
     const c = Math.cos(K.a), s = Math.sin(K.a), at = (u, v) => [K.x + u * c - v * s, K.z + u * s + v * c], foot = (x, z) => { st.world.ground(x, z, gnd); return Math.max(0, gnd.h); }, soft = q => q * q * (3 - 2 * q), tu = -K.L * 0.2, tv = K.B + 6;
-    {                                                         // in from behind, away forward and outward, faster and faster
+    if (!K.deck) {                                            // in from behind, away forward and outward, faster and faster
       const come = soft(K.car), q = K.leave || 0, way = 170 * q * q, bend = Math.max(0, way - 25), u = tu - (1 - come) * 70 + way - bend * 0.3, v = tv + bend * 0.75, turn = Math.min(1, bend / 30) * 0.8, [x, z] = at(u, v);
       put(m.truck, x, foot(x, z), z, K.a + turn, 1, 1, 1, 1, 1, 1);
     }
     if (!(K.men > 0)) return;
-    const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]], bu = tu - 4.6, bv = tv;       // the back of the truck
+    const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]], bu = K.deck ? tu : tu - 4.6, bv = K.deck ? K.B + 9 : tv;       // the back of the truck; on a carrier a hatch in the deck
     for (let i = 0; i < 5; i++) {
       // each one starts a moment after the one before; gone = inside the truck
       const out = soft(clamp(K.men * 1.6 - i * 0.15, 0, 1)); if (out <= 0) continue;
       const t = (K.at || 0) * 0.24 + i * 1.37, n = Math.floor(t), f = t - n, A = spots[(n + i) % 6], B = spots[(n + i + 1) % 6], go = clamp((f - 0.62) / 0.38, 0, 1), side = Math.abs(A[1] - B[1]) > 3 && A[1] * B[1] < 0;
       let u = A[0] + (B[0] - A[0]) * go, v = A[1] + (B[1] - A[1]) * go, du = B[0] - A[0], dv = B[1] - A[1]; if (side && go > 0 && go < 1) u += Math.sin(go * 3.14) * (K.L * 0.75) * (A[0] + B[0] > 0 ? 1 : -1);        // round the nose or the tail, not through the plane
       const moving = out < 1; if (moving) { du = (u - bu) * (K.on ? 1 : -1); dv = (v - bv) * (K.on ? 1 : -1); u = bu + (u - bu) * out; v = bv + (v - bv) * out; }
-      const [x, z] = at(u, v), y = foot(x, z), walk = moving || go > 0 && go < 1, q = VEST[i], face = walk ? Math.atan2(du * s + dv * c, du * c - dv * s) : Math.atan2(K.z - z, K.x - x);
+      const [x, z] = at(u, v), y = foot(x, z) - (K.deck ? 2 * Math.max(0, 1 - out * 5) : 0), walk = moving || go > 0 && go < 1, q = VEST[i], face = walk ? Math.atan2(du * s + dv * c, du * c - dv * s) : Math.atan2(K.z - z, K.x - x);
       put(walk ? (Math.floor(clock * 5 + i) & 1 ? m.manA : m.manB) : i % 2 ? m.manC : m.manA, x, y, z, face, 1, 1, 1, q[0], q[1], q[2]);
       if (!walk && i % 2 && K.on && Math.random() < dt * 14) for (let k = 0; k < 3; k++) FS.combat.puff(x + Math.cos(face) * 0.9, y + 1.3, z + Math.sin(face) * 0.9, rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), rnd(0.15, 0.4), 0.09, -0.05, 9, 7, 4, 1);      // welding sparks
     }
@@ -1011,6 +1080,7 @@ void main() {
     MATTER, meshCode, jobCode, LOOK,                     // for tools/ground.cjs
     get broken() { return st ? st.broken : 0; }, get razed() { return st ? st.razed : 0; }, get trees() { return st ? st.trees : 0; },
     get sites() { return st ? st.around : NONE; }, get sitesDown() { return st ? st.sitesDown : 0; }, get fallen() { return warList().length; }, isDown: id => warList().includes(id), meet, knows: key => metList().has(key), get met() { return [...metList()]; },
+    useWar(l) { front = l ? l.slice() : null; war = null; if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); },
     newWar() { war = []; try { localStorage.removeItem(warKey()); } catch (e) { /* private mode */ } if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); }, get mates() { return st ? st.mates : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {

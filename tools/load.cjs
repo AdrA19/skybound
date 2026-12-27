@@ -27,5 +27,5 @@ async function profile(port) {
 }
 let where = '';
 srv.listen(0, '127.0.0.1', () => { const port = srv.address().port, page = html.replace('127.0.0.1:PORT', '127.0.0.1:' + port); where = `http://127.0.0.1:${port}/`; if (process.env.FILE) { fs.writeFileSync(dir + '/page.html', page); where = 'file:///' + dir.replace(/\\/g, '/') + '/page.html'; } sent = page;
-  const spy = process.env.PROFILE ? 9333 : 0; if (spy) profile(spy); kid = spawn(exe, [...(spy ? ['--remote-debugging-port=' + spy] : []), '--headless=new', '--use-angle=d3d11', '--enable-gpu', '--disable-extensions', '--no-first-run', '--user-data-dir=' + dir, '--window-size=1600,900', spy ? 'about:blank' : where], { stdio: 'ignore' }); });
+  const spy = process.env.PROFILE ? 9333 : 0; if (spy) profile(spy); kid = spawn(exe, [...(spy ? ['--remote-debugging-port=' + spy] : []), '--headless=new', '--use-angle=d3d11', '--enable-gpu', '--disable-extensions', '--no-first-run','--mute-audio', '--user-data-dir=' + dir, '--window-size=1600,900', spy ? 'about:blank' : where], { stdio: 'ignore' }); });
 setTimeout(() => end('no answer'), (+(process.env.MAX || 100) + 12) * 1000);

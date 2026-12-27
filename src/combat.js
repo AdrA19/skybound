@@ -547,7 +547,7 @@ void main() {
     if (e.body) e.body.group.visible = false;
     e.body = e.bodies[id] || (e.bodies[id] = makeBody(name, how !== 'pass')); e.body.rig.repair(); e.reach = e.body.rig.dim.length() * 0.52; e.q = e.q || new THREE.Quaternion();
     e.guns = FS.arms.parts((FS.arms.PLANES[name] || {}).gun); e.shell = e.guns[0] || PLAIN; e.key = name;
-    e.byMe = false; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
+    e.byMe = false; e.roll = 0; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
     const ang = Math.atan2(me.f.x, me.f.z) + (i - (n - 1) / 2) * 0.35 + rnd(-0.2, 0.2), d = T.spawn * rnd(0.9, 1.15);
     e.p.set(me.p.x + Math.sin(ang) * d, 0, me.p.z + Math.cos(ang) * d);
     world.ground(e.p.x, e.p.z, gnd);
@@ -626,6 +626,7 @@ void main() {
     return { dist, off, speed };
   }
   function flyEnemy(e, dt, T) {
+    if (e.roll > 0) { roll(e, dt); return; }
     if (e.body.rig.tick(dt)) judge(e);
     if (!e.alive) return;
     const s = think(e, dt, T), D = e.body.rig.state;
@@ -839,27 +840,42 @@ void main() {
   let bare = false; const crew = { each: 1, next: 0, on: false, t: 0, need: 1, out: 0 };
   let patrolT = 20, e2 = null; const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
   function reveal(s) { if (s.known) return; s.known = true; if (s.key) FS.ground.meet(String(s.key)); if (s.base === 'enemy') events.push(['Enemy base', s.name]); }
+  // Which way a runway is used: into the wind, a carrier always over the bow. 1: along its direction, -1: against it
+  const wayOf = a => { if (a.ship) return 1; const w = combat.shown && combat.shown.wind; return !w || w.x * a.fx + w.z * a.fz <= 0 ? 1 : -1; };
+  // Nobody on the runway, and the player not about to land there?
+  function clearWay(a) {
+    const on = p => { const u = (p.x - a.x) * a.fx + (p.z - a.z) * a.fz, v = (p.x - a.x) * a.rx + (p.z - a.z) * a.rz; return Math.abs(u) < a.L / 2 + 120 && Math.abs(v) < a.W / 2 + 22 && p.y < a.y + 70 && p.y > a.y - 15; };
+    if (me.alive) { if (on(me.p)) return false; const u = (me.p.x - a.x) * a.fx + (me.p.z - a.z) * a.fz, v = (me.p.x - a.x) * a.rx + (me.p.z - a.z) * a.rz; if (Math.abs(v) < 180 && Math.abs(u) < a.L / 2 + 3000 && me.p.y < a.y + 320 && (me.v.x * a.fx + me.v.z * a.fz) * u < 0) return false; }
+    for (const L of [enemies, pals]) for (const e of L) if (e.show && on(e.p)) return false; return true;
+  }
+  // Puts a plane at the start of the runway, nose along it, wheels on the ground; roll() then takes it into the air
+  function lineUp(e, a) { const w = wayOf(a), back = a.ship ? a.L * 0.3 : Math.min(a.L * 0.42, 700); e.p.set(a.x - a.fx * back * w, a.y + 2.1, a.z - a.fz * back * w); e.f.set(a.fx * w, 0, a.fz * w).normalize(); e.u.set(0, 1, 0); e.r.crossVectors(e.f, e.u).normalize(); e.sp = 22; e.v.copy(e.f).multiplyScalar(e.sp); e.roll = a.ship ? 48 : 24; e.pull = 0; e.rollIn = 0; }
+  function roll(e, dt) {
+    e.sp += e.roll * dt; e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); mt.makeBasis(e.r, e.u, a4.copy(e.f).negate()); e.q.setFromRotationMatrix(mt); if (e.sp >= 88) { e.roll = 0; e.age = 0; }
+  }
   function takeOff(b, i) {
-    spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port, w = Math.random() < 0.5 ? 1 : -1;
-    e.p.set(a.x - a.fx * a.L * 0.38 * w, a.y + 5, a.z - a.fz * a.L * 0.38 * w); e.f.set(a.fx * w, 0.05, a.fz * w).normalize(); e.r.crossVectors(e.f, e.u).normalize(); e.sp = 95; e.v.copy(e.f).multiplyScalar(e.sp);
+    spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port; lineUp(e, a);
     reveal(b); e.mind = 'extend'; e.mindT = 7; e.home = b; b.air.stock--; b.air.wait = rnd(22, 40);
     events.push([`${e.name} taking off`, `${b.known ? b.name : 'Unknown enemy base'}, ${Math.round(e.p.distanceTo(me.p) / 1000)} km away`]); FS.sound.beep(620, 0.3);
   }
   // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
   const pals = [], palSay = { t: 25, away: false };          // away: the player sent them home
+  const waiting = [];                                        // friendly fighters that start as soon as the runway is free
   function palUp(s, place) {
     let e = pals.find(q => !q.alive && !q.show); if (!e) { if (pals.length >= 2) return; pals.push(e = blankFoe()); }
-    const pool = ['f16', 'fa18', 'gripen', 'typhoon', 'f15'].filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port, w = Math.random() < 0.5 ? 1 : -1; if (e.body) e.body.group.visible = false;
-    e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
-    e.p.set(a.x - a.fx * a.L * 0.38 * w, a.y + 4, a.z - a.fz * a.L * 0.38 * w); if (place) { e.p.x += a.rx * 14 + a.fx * 45 * w; e.p.z += a.rz * 14 + a.fz * 45 * w; } e.called = place !== undefined; e.f.set(a.fx * w, 0.04, a.fz * w).normalize(); e.u.set(0, 1, 0); e.sp = 90; e.v.copy(e.f).multiplyScalar(90); e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.pull = 1; e.rollIn = 0; e.home = s; e.q = e.q || new THREE.Quaternion();
+    const pool = ['f16', 'fa18', 'gripen', 'typhoon', 'f15'].filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port; if (e.body) e.body.group.visible = false;
+    e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.q = e.q || new THREE.Quaternion(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
+    lineUp(e, a); e.called = !!place; e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.home = s;
     events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
   }
   function flyPals(dt) {
     let hunted = null, hd = 14000; for (const e of enemies) if (e.alive && e.how !== 'pass') { const d = e.p.distanceTo(me.p); if (d < hd) { hd = d; hunted = e; } }
     const ready = !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
-    if (ready && !palSay.away && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length < 2) { palUp(s); break; } }
+    if (ready && !palSay.away && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length + waiting.length < 2) { waiting.push([s, false]); break; } }
+    if (peace || custom || on || palSay.away) waiting.length = 0; else if (waiting.length && me.alive && clearWay(waiting[0][0].port)) palUp(...waiting.shift());
     pals.forEach((e, i) => {
       if (!e.show) return; if (!e.alive || peace || custom || on || e.p.distanceTo(me.p) > (palSay.away ? 6000 : e.called ? 50000 : 22000)) { e.show = e.alive = false; e.body.group.visible = false; return; }
+      if (e.roll > 0) { roll(e, dt); return; }
       e.age += dt; if (e.prey && (!e.prey.alive || palSay.away)) e.prey = null; if (!e.prey && hunted && !palSay.away) e.prey = hunted; let want = 230;
       if (e.age < 7) e.want.copy(e.f).setY(0.22);
       else if (palSay.away) { e.want.subVectors(e.p, me.p).setY(0).normalize(); if (e.want.lengthSq() < 0.5) e.want.copy(e.f); e.want.y = 0.12; want = 300; }           // breaks off and leaves
@@ -877,7 +893,7 @@ void main() {
       const A = s.air || (s.air = { stock: 4, wait: rnd(4, 10), fresh: 0 }), hangars = s.units.reduce((n, u) => n + (u.alive && u.k === 'shelter' ? 1 : 0), 0); A.stock = Math.min(A.stock, hangars); A.wait -= dt;
       if (A.stock < Math.min(4, hangars) && (A.fresh += dt) > 100) { A.fresh = 0; A.stock++; }                // a new crew every 100 s, never more than there are hangars
       const d = Math.hypot(s.x - me.p.x, s.z - me.p.z), wanted = airbase.call > 0 && enemyBase(1e9) === s;
-      if (!(d < 13000 * Math.max(0.35, seen()) && S.agl > 60 || wanted) || A.stock < 1 || A.wait > 0) continue;
+      if (!(d < 13000 * Math.max(0.35, seen()) && S.agl > 60 || wanted) || A.stock < 1 || A.wait > 0 || !clearWay(s.port)) continue;
       let up = 0, free = -1; for (let i = 0; i < slots; i++) { const e = enemies[i]; if (e && e.alive && e.how !== 'pass') up++; if (free < 0 && !(e && (e.alive || e.show))) free = i; }
       if (up < (arcade ? 3 : 2) && free >= 0) { takeOff(s, free); if (wanted) airbase.call = 0; }
     }
@@ -960,7 +976,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       for (const m of ms) m.on = false; for (const b of bombs) b.on = false; plan = armed ? o.plan || null : null; jamT = jamWait = 0; fallAt = null;
       for (const s of fl) s.on = false;
       bl.fill(0); pl.fill(0); for (const b of bits) b.left = 0; embers.length = 0; shake = lampI = 0; if (lamp) lamp.intensity = 0; events.length = 0;
-      crew.on = false; crew.car = crew.men = crew.leave = 0; wave = kills = 0; fill(); reload = 2; lock = 0; target = null; incoming = 1e9; hitT = 0;
+      waiting.length = 0; crew.on = false; crew.car = crew.men = crew.leave = 0; wave = kills = 0; fill(); reload = 2; lock = 0; target = null; incoming = 1e9; hitT = 0;
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
       if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
@@ -982,9 +998,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     baseDown(s) { events.push(['Base destroyed', `${s.name} is out of the war: no more fighters, and you can land there`]); FS.sound.beep(980, 0.5); },
     // Calls friendly fighters from the nearest friendly air base or carrier. Returns [how many start, the place, metres away]
     summon() {
-      if (custom || peace || on || !armed) return [-1]; const up = pals.filter(e => e.alive).length; palSay.away = false; if (up >= 2) return [0];
+      if (custom || peace || on || !armed) return [-1]; const up = pals.filter(e => e.alive).length + waiting.length; palSay.away = false; if (up >= 2) return [0];
       let best = null, bd = 45000; for (const a of world.airportsNear(me.p.x, me.p.z, 45000, [])) if (a.ship || world.baseOf(a) === 'friend' && !FS.ground.isDown(a.id)) { const d = Math.hypot(a.x - me.p.x, a.z - me.p.z); if (d < bd) { bd = d; best = a; } }
-      if (!best) return [-2]; for (let i = up; i < 2; i++) { palUp({ port: best, name: best.name || 'the carrier' }, i - up); } palSay.t = 50; return [2 - up, best.name || 'the carrier', bd];
+      if (!best) return [-2]; for (let i = up; i < 2; i++) waiting.push([{ port: best, name: best.name || 'the carrier', x: best.x, z: best.z }, true]); palSay.t = 50; return [2 - up, best.name || 'the carrier', bd, clearWay(best)];
     },
     // Sends the friendly fighters home, or lets them come again. Returns [away now, how many were there]
     dismiss() { palSay.away = !palSay.away; palSay.t = 3; return [palSay.away, pals.filter(e => e.alive).length]; }, get alone() { return palSay.away; },

@@ -144,6 +144,7 @@
     hover: { text: s => `Hover for ${s.s} seconds: ${Math.floor(s.t || 0)}`, begin(s) { s.t = 0; }, check(S, s, dt) { s.t = !S.onGround && S.hov > 0.9 && S.tas < 12 ? s.t + dt : 0; return s.t >= s.s; } },
     high: { text: s => `Fly over ${s.name} above ${s.over.toLocaleString('en')} m`, begin(s) { s.mark = { x: s.x, y: s.y + s.over, z: s.z }; }, check: (S, s) => Math.hypot(S.p.x - s.x, S.p.z - s.z) < 1800 && S.p.y - s.y > s.over },
     over: { text: s => `Fly over ${s.name} below ${s.up.toLocaleString('en')} m`, begin(s) { s.mark = { x: s.x, y: s.y + 60, z: s.z }; }, check: (S, s) => Math.hypot(S.p.x - s.x, S.p.z - s.z) < 900 && S.p.y - s.y < s.up },
+    leave: { text: s => `Get away from ${s.name}: ${((s.d || 0) / 1000).toFixed(1)} of ${s.km} km`, check(S, s) { s.d = Math.hypot(S.p.x - s.x, S.p.z - s.z); return s.d >= s.km * 1000; } },
     engine: { text: () => 'Engine failure', begin(s, S) { o.rig().engineOut(s.i); S.dmg = o.rig().state; o.say('Engine failure', 'It will not start again', 4); }, check: () => true },
     land: {
       text: s => s.port ? `Land at ${s.port.name} and stop` : 'Land and stop',
@@ -190,7 +191,7 @@
   }
 
   FS.missions = {
-    LIST, cats: [...new Set(LIST.map(m => m.cat))], byId: id => LIST.find(m => m.id === id),
+    LIST, cats: [...new Set(LIST.map(m => m.cat))], extra: null, byId(id) { return this.extra && this.extra.id === id ? this.extra : LIST.find(m => m.id === id); },      // extra: an order of the career
     // opts: {world, scene, rig(), setTarget(airport), say(title, text, seconds), ding(last), done(mission, medal, why, time)}
     create(opts) { o = opts; },
     get on() { return state === 'on'; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },

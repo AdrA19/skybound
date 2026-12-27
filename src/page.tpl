@@ -154,6 +154,7 @@ button,input,select{font:inherit;color:inherit}
 .list button[aria-current=true]{background:rgba(227,154,53,.2);font-weight:700}
 .list button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
 .list i{font-style:normal;font-size:12.5px;color:var(--dim)}
+#war canvas{display:block;width:100%;height:auto;border-radius:8px;margin:14px 0 18px;cursor:pointer}#war .facts{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 6px}#war .note{background:var(--tile);border-left:3px solid var(--amber);border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:14px}#war .note b{display:block;font-size:16px;margin-bottom:4px}#war .shop{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));column-gap:16px}#war .shop button:disabled{opacity:.5;cursor:default;background:none}#war .news{font-size:13.5px;color:var(--dim);display:grid;gap:4px;padding:0;list-style:none}#war .news b{color:var(--paper);margin-right:8px}
 .brief h2{margin-top:0;font-size:22px;border:0;padding:0}
 .brief p{margin:8px 0 14px;max-width:52ch;font-size:14px;line-height:1.5}
 .brief ol{padding-left:20px;margin-bottom:16px;display:grid;gap:3px}
@@ -185,7 +186,7 @@ button,input,select{font:inherit;color:inherit}
 .stats b{display:block;font-size:30px;font-weight:600;line-height:1.1}
 .stats span{font-size:14px;opacity:.8}
 .find{display:block;max-width:420px;margin:0 0 6px}.find input{width:100%}.keys [hidden]{display:none}
-#songList{list-style:none;margin:0 0 18px;padding:0;max-width:680px}#songList li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#songList span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#songList .now span{color:var(--amber);font-weight:600}#songList .bad span{opacity:.6}#songList button{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;padding:4px 10px}#songList button:hover{background:rgba(227,154,53,.22)}
+#songList{list-style:none;margin:0 0 12px;padding:0;max-height:264px;overflow-y:auto;border:1px solid var(--edge);border-radius:8px;scrollbar-color:#8d9391 var(--tile)}#songList:empty{display:none}#songList li{display:flex;align-items:center;height:44px;border-bottom:1px solid var(--edge);background:var(--card)}#songList li:last-child{border-bottom:0}#songList li.held{background:#2f3637;position:relative;z-index:1}#songList button{all:unset;cursor:pointer}#songList button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}#songList .grip{flex:none;width:36px;height:100%;cursor:grab;touch-action:none;background:radial-gradient(circle,#8d9391 1.3px,transparent 1.7px) center/5px 5px no-repeat;background-repeat:repeat;background-size:5px 5px;background-clip:content-box;box-sizing:border-box;padding:14.5px 11px 14.5px 10px}#songList .grip:active{cursor:grabbing}#songList .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:43px;font-size:15px;font-weight:600}#songList .name:hover{color:var(--amber)}#songList .now .name{color:var(--amber)}#songList .bad .name{opacity:.55;cursor:default}#songList .drop{flex:none;padding:0 14px;line-height:43px;font-size:13px;color:var(--dim)}#songList .drop:hover{color:var(--paper)}#songActs{margin:0 0 10px}#songActs [aria-pressed=true]{background:var(--amber);color:var(--ink);border-color:transparent}
 .keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 18px;max-width:680px}
 .keys dt{font-weight:600}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;border-radius:6px;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
 #credit{font-size:13px;opacity:.75;margin-top:18px}
@@ -323,6 +324,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <button data-page="home" id="nHome">Home</button>
     <button data-page="free">Free flight</button>
     <button data-page="missions">Missions</button>
+    <button data-page="war">Career</button>
     <button data-page="hangar">Hangar</button>
     <button data-page="build">Builder</button>
     <button data-page="log">Logbook</button>
@@ -337,6 +339,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   </div>
   <div class="page" id="p-home"><div class="card" id="homeNext"></div><div class="card" id="homePlane"></div><div class="card"><h2>Quick start</h2><div class="tiles" id="quick"></div></div></div>
   <div class="page panel wide" id="p-missions" hidden><h1>Missions</h1><div class="tabs" id="cats" role="tablist"></div><div class="split"><div class="list" id="mList"></div><div class="brief" id="mBrief"></div></div></div>
+  <div class="page panel wide" id="p-war" hidden><h1>Career</h1><div id="war"></div></div>
   <div class="page panel" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
     <label class="set">Start <select id="from" data-seg><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
     <label class="set">Region <select id="region" data-seg><option value="">Green land</option><option value="desert">Desert</option><option value="snow">Snow</option><option value="ocean">Ocean</option></select></label>
@@ -382,10 +385,10 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set" id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
     <h2>Music</h2>
     <label class="set">Play <select id="songs" data-seg><option value="game">Game songs</option><option value="mine">My playlist</option><option value="both">Both</option></select></label>
-    <label class="set">Repeat song <input type="checkbox" id="songLoop"></label>
-    <h2>My playlist</h2><p class="note" id="songNote" role="status">Add .mp3, .m4a or .mp4 files. They stay on this computer.</p>
-    <div class="row"><button class="alt" id="songAdd">Add songs</button><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
-    <ol id="songList"></ol>
+    <h2>Your playlist</h2><p class="note" id="songNote" role="status">Your own MP3, M4A or MP4 files. They stay in this browser.</p>
+    <ol id="songList" aria-label="Your songs"></ol>
+    <div class="row" id="songActs"><button class="alt" id="songAdd">Add songs</button><button class="alt" id="songNext">Next song</button><button class="alt" id="songLoop" aria-pressed="false">Repeat this song</button><input type="file" id="songFile" accept=".mp3,.m4a,.mp4" multiple hidden></div>
+    <label class="set">Shuffle <select id="songMix" data-seg><option value="1">On</option><option value="">Off</option></select></label>
     <p id="credit" hidden></p></div>
   </div>
   <div class="page panel" id="p-keys" hidden><h1>Controls</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="false">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="true">Controls</button></div><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>

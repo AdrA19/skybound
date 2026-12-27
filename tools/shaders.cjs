@@ -62,4 +62,4 @@ const page=h.slice(0,a)+mini+h.slice(b),exe=['C:/Program Files/Google/Chrome/App
 let kid=null;const end=t=>{clearTimeout(timer);kid.kill();const [log,png]=t.split('\n@@');console.log(log);if(out&&png)fs.writeFileSync(out,Buffer.from(png.split(',')[1],'base64'));setTimeout(()=>{try{fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:300})}catch(e){}process.exit(0)},700)};
 const srv=require('http').createServer((q,r)=>{if(q.method==='POST'){let t='';q.on('data',d=>t+=d).on('end',()=>{r.end();end(t)})}else{r.setHeader('content-type','text/html');r.end(q.url==='/'?page:'')}});
 const timer=setTimeout(()=>end('no answer within 80 s'),80000);
-srv.listen(0,'127.0.0.1',()=>{kid=spawn(exe,['--headless=new','--disable-extensions','--no-first-run','--user-data-dir='+dir,'--window-size=960,540','http://127.0.0.1:'+srv.address().port+'/'],{stdio:'ignore'})});
+srv.listen(0,'127.0.0.1',()=>{kid=spawn(exe,['--headless=new','--disable-extensions','--no-first-run','--mute-audio','--user-data-dir='+dir,'--window-size=960,540','http://127.0.0.1:'+srv.address().port+'/'],{stdio:'ignore'})});
