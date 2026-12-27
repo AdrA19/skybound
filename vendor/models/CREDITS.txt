@@ -1,2 +1,2 @@
-29 plane models by mgg8 (airmuseums.co.uk, the same models are on sketchfab.com/mgg8), marked CC0 there, checked 2026-12-25.
+30 plane models by mgg8 (airmuseums.co.uk, the same models are on sketchfab.com/mgg8), marked CC0 there, checked 2026-12-25; the B-1B on 2026-12-28.
 Files: https://airmuseums.co.uk/models/aircraft/<name>.glb. Thinned and sorted into parts by tools/models/convert.cjs.

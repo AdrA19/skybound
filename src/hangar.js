@@ -175,10 +175,10 @@
 
   // B-1B: a slim body that flows into the wing, two engine blocks with two afterburners each below it, one tall fin with the stabiliser half way up
   fighter('b1', { name: 'B-1B Lancer', len: 44.5, span: 41.8, S: 181, kg: 130000, mil: 310000, ab: 547000, mach: 1.25, sweep: 24, cr: 7.6, ct: 2.6, th: 0.12, w: 1.55, deep: 0.62, sep: 3.5, nr: 0.72, in: 'none', x0: 2.6, wy: 0.35, shift: 1.2,
-    nacelle: [[-1.8, 1.35, -2.05, -0.35, 4], [-0.6, 1.5, -2.2, -0.3, 4], [4, 1.5, -2.15, -0.25, 4], [9.2, 1.35, -1.75, -0.35, 4]], fh: 7.6, fc: 1.05, stab: 13.6, eyeT: 0.2, g: 3.6, roll: 1.1, vne: 330, vbreak: 420, cd: 0.012, amax: 0.3, legs: 1.5, look: ['#4C5459', '#454D52', '#4C5459', '#3C4448'] });
+    nacelle: [[-1.8, 1.35, -2.05, -0.35, 4], [-0.6, 1.5, -2.2, -0.3, 4], [4, 1.5, -2.15, -0.25, 4], [9.2, 1.35, -1.75, -0.35, 4]], gx: 2.2, fh: 7.6, fc: 1.05, stab: 13.6, eyeT: 0.2, g: 3.6, roll: 1.1, vne: 330, vbreak: 420, cd: 0.012, amax: 0.3, legs: 1.5, look: ['#4C5459', '#454D52', '#4C5459', '#3C4448'] });
   {
-    D.b1.jets = [-1, 1].flatMap(s => [2.78, 4.22].map(x => [s * x, -1.08, 9.3, 0.6]));
-    for (const K of SPECS.b1) Object.assign(K, { bomber: true, COBRA: 0, WMAX: Math.min(K.WMAX, 0.45), CAM: [62, 11], GPUSH: 4 });
+    D.b1.jets = [-1, 1].flatMap(s => [2.91, 4.48].map(x => [s * x, -1.31, 10.6, 0.6]));
+    for (const K of SPECS.b1) Object.assign(K, { WHEELS: K.WHEELS.map((w, i) => i ? w : Object.assign({}, w, { z: -15.4 })), bomber: true, COBRA: 0, WMAX: Math.min(K.WMAX, 0.45), CAM: [62, 11], GPUSH: 4 });
   }
 
   // B-2: one wing and nothing else. 21 m long, 52 m wide; every edge runs parallel to one of the two front edges, and the back is a double W

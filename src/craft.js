@@ -745,7 +745,7 @@ void main() {
   }
   // Second seat, metres behind and above the first
   // Where the pilot's eye really is in models that do not say so; null: the canopy is a closed, painted part of the hull, nobody can be seen
-  const SEAT = { f4: [0, 0.6, -4.95], mirage: [0, 1.22, -4.35], f35: [0, 0.98, -5.05], sr71: [0, 0.8, -14.1], beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
+  const SEAT = { b1: [0, 1.78, -15.95], f4: [0, 0.6, -4.95], mirage: [0, 1.22, -4.35], f35: [0, 0.98, -5.05], sr71: [0, 0.8, -14.1], beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
   const REAR = { sr71: [1.85, 0.02], f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
   function headShape(g, modern) {
@@ -811,7 +811,7 @@ void main() {
     if (real[name]) return real[name];
     const m = FS.models.get(name), D0 = D[name], d = real[name] = Object.assign({}, D0, { model: m });
     const nose0 = D0.body[0][0], len0 = D0.body[D0.body.length - 1][0] - nose0, k = (m.hi[2] - m.lo[2]) / len0;
-    d.eye = m.eye || (D0.skin === 'liner' || !m.parts.some(p => p.k === 'glass') ? [D0.eye[0], D0.eye[1], m.lo[2] + (D0.eye[2] - nose0) * k] : D0.eye);
+    d.eye = m.eye || (name === 'b1' ? [0, 1.78, -15.95] : null) || (D0.skin === 'liner' || !m.parts.some(p => p.k === 'glass') ? [D0.eye[0], D0.eye[1], m.lo[2] + (D0.eye[2] - nose0) * k] : D0.eye);
     if (m.jets) d.jets = D0.jets.map((j, i) => m.jets[i] || j);
     if (m.props.length) d.props = m.props.map(q => [...q.at, q.r / 0.86]);
     d.low = (x, z) => { const q = m.probe(x, z); return q ? q[0] : 9; }; d.high = (x, z) => { const q = m.probe(x, z); return q ? q[1] : -9; };
@@ -825,7 +825,7 @@ void main() {
   // Where the usual box around the pilot cuts something in half
   // Models with a closed deck under the glass: it is left out there, or the pilot sits in it up to the chest. [half width, from, to below the eye, ahead, behind]
   const DECK = { f15: [0.4, -1.3, -0.17, -1.55, 1.45], fa18: [0.36, -1.2, -0.2, -0.9, 1.5] };
-  const CUTS = { mig29: b => { b[0][2] += 0.43; return b; }, mirage: b => { b[0][2] -= 3.4; b[1][0] = 1.3; b[1][1] += 1.2; return b; } };
+  const CUTS = { b1: b => [[-3, -9, -99], [3, 9, b[1][2]]], mig29: b => { b[0][2] += 0.43; return b; }, mirage: b => { b[0][2] -= 3.4; b[1][0] = 1.3; b[1][1] += 1.2; return b; } };
   // The same picture without a livery: wheels, legs and the inside of the cabin keep their own colours
   function plainOf(id, m, enemy) { const k = 'plain' + id; if (!M[k]) { M[k] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), 0.6); M[k].userData.livery = null; } return M[k]; }
   function realBody(name, enemy) {
