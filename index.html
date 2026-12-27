@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="2eadf09a5a 00059007605">
+<meta name="version" content="b63f638f8c 00059008760">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -88979,6 +88979,11 @@ void main() {
 
     reset() { if (st) { heal(); st.wrecks.clear(); st.smashed.clear(); for (const [k, q] of st.sites) if (q.boat) st.sites.delete(k); for (const c of st.cells.values()) for (const s of c.ships || []) s.hp = undefined; st.razed = st.trees = st.sitesDown = 0; for (const s of st.sites.values()) ruin(s); } },
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
+    // A runway made ready for a new start: holes, burnt ground, fires, wreckage and planes in the way are gone
+    sweep(a) {
+      const on = (x, z) => { const dx = x - a.x, dz = z - a.z; return Math.abs(dx * a.fx + dz * a.fz) < a.L / 2 + 160 && Math.abs(dx * a.rx + dz * a.rz) < 110; };
+      FS.rubble.sweep(on); FS.damage.sweep(on); FS.combat.sweep(on); if (!st) return; st.burns = st.burns.filter(b => !on(b.x, b.z)); for (const f of st.fires) if (on(f.x, f.z)) f.left = 0; for (const j of st.junk) if (j.p ? on(j.p.x, j.p.z) : on(j.x, j.z)) j.left = 0; st.near = 0;
+    },
     flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
     strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) { const was = bang; bang = { x, y, z, r: 9, dmg: 14 }; hurt(o, o.type === 3 ? 99 : 6, 0, 0); bang = was; } },
@@ -89393,6 +89398,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       }
       st.ox = FS.origin.x; st.oz = FS.origin.z;
     },
+    sweep(on) { if (!st) return; st.pits = st.pits.filter(p => !on(p.x, p.z)); st.moved = true; },
     clear() { if (!st) return; for (const g of st.groups.slice()) drop(g); for (const e of st.bitten.slice()) shut(e); st.pits.length = st.wait.length = 0; st.moved = true; },
   };
 })();
@@ -93314,7 +93320,7 @@ void main() {
     }
   }
   // prepare: does the slow part ahead of time, while a loading screen is up
-  FS.damage = { rig, forget: R => shared.delete(R.key), update, pieces, create(s, w) { scene = s; world = w; }, clear() { while (pieces.length) drop(0); } };
+  FS.damage = { rig, forget: R => shared.delete(R.key), update, pieces, create(s, w) { scene = s; world = w; }, sweep(on) { for (let i = pieces.length - 1; i >= 0; i--) if (on(pieces[i].p.x, pieces[i].p.z)) drop(i); }, clear() { while (pieces.length) drop(0); } };
 })();
 
 // ===== nuke.js =====
@@ -94525,6 +94531,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     spark(x, y, z) { spark(b1.set(x, y, z)); }, puff,
     // builds one kind of enemy ahead of time; true while there is more to do
     warm() { const n = FS.hangar.FOES[warmed]; if (!n) return false; const b = makeBody(n, true); const e = enemies[0] || (enemies[0] = blankFoe()); e.bodies[n + '!'] = b; warmed++; return true; },
+    sweep(on) { for (const e of pals) if (e.show && on(e.p.x, e.p.z)) { world.ground(e.p.x, e.p.z, gnd); if (e.p.y < gnd.h + 40) { e.alive = e.show = false; e.roll = 0; if (e.body) e.body.group.visible = false; } } },
     heal() { if (me.rig) me.rig.repair(); fill(); for (const m of ms) if (m.target === me) m.on = false; },
     // White vapour off the wing tips in hard turns, smoke from the tyres at touchdown
     // tops: places on the upper side of the right wing, [x, y, z, chord] (craft.js)
@@ -96016,7 +96023,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   }
   function resetFlight(opts, respawn) {                 // respawn: back into the air, the fight goes on
     if (opts && !respawn) startOpts = opts;
-    const o = respawn ? opts : startOpts;
+    const o = respawn ? opts : startOpts; if (respawn && o.mode === 'runway' && o.airport) FS.ground.sweep(o.airport);          // before the plane is put down: a crater there would swallow it
     cur = F.create(world, o); prev = F.create(world, o); S = F.create(world, o);
     plane = craft(o.type); if (FS.craft.livery) FS.craft.livery(plane, cfg.paint[o.type]);
     if (!plane.rig) plane.rig = FS.damage.rig(plane.group, plane.rigInfo());
