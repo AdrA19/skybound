@@ -1269,7 +1269,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         const dx = e.p.x - S.p.x, dz = e.p.z - S.p.z; 
         let x = (dx * c + dz * s) / R, y = (dx * s - dz * c) / R;
         const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-        draw(x, y, shots ? e : e === target);
+        draw(x, y, shots ? e : e === target, e);
       }
     },
 
@@ -1368,7 +1368,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       g.fillStyle = 'rgba(20,32,31,.45)'; g.strokeStyle = 'rgba(242,239,230,.5)'; g.lineWidth = 1.5;
       g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y, R / 2, 0, 7); g.stroke();
       g.fillStyle = ink; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 4, y + 5); g.lineTo(x - 4, y + 5); g.fill();
-      combat.blips(S, (bx, by, sel) => { g.fillStyle = sel ? hot : amber; g.fillRect(x + bx * R - 3, y - by * R - 3, 6, 6); });
+      combat.blips(S, (bx, by, sel, e) => { const X = x + bx * R, Y = y - by * R; g.fillStyle = e.how !== 'pass' && told(e) ? hot : ink; g.fillRect(X - 3, Y - 3, 6, 6); if (sel) { g.strokeStyle = amber; g.lineWidth = 1.5; g.strokeRect(X - 6, Y - 6, 12, 12); } });          // enemies red, unknown planes light, the chosen one in a frame
       combat.blips(S, (bx, by, m) => { g.fillStyle = ink; g.beginPath(); g.arc(x + bx * R, y - by * R, 2, 0, 7); g.fill(); if (m === seen) { g.strokeStyle = ink; g.beginPath(); g.arc(x + bx * R, y - by * R, 6, 0, 7); g.stroke(); } }, true);
     },
   };

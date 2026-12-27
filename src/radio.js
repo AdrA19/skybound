@@ -5,9 +5,12 @@
   const REACH = 40000, $ = id => document.getElementById(id), WIND = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   let o = null, open = false, ear = null, warned = false, talk = true; const wait = [];
   const km = d => (d / 1000).toFixed(d < 9950 ? 1 : 0), side = a => WIND[Math.round((((a % 360) + 360) % 360) / 45) % 8], pick = l => l[Math.floor(Math.random() * l.length)];
+  // Named enemies, and other players you fight against: red
+  const foe = who => FS.combat.ACES.concat(FS.combat.BOSSES).some(a => a.call === who) || !!FS.net && FS.net.fight && FS.net.names.some(p => p.name === who);
   function line(who, text, mine) {
-    const L = $('radioL'); if (!L) return; const e = document.createElement('p'), b = document.createElement('b'); b.textContent = who + ': '; e.className = mine ? 'me' : ''; e.append(b, text); L.append(e); while (L.children.length > 6) L.firstElementChild.remove(); setTimeout(() => { if (e.classList) e.classList.add('old'); }, 9000); $('radio').hidden = false;
+    const L = $('radioL'); if (!L) return; const e = document.createElement('p'), b = document.createElement('b'); b.textContent = who + ': '; e.className = mine ? 'me' : foe(who) ? 'foe' : ''; e.append(b, text); L.append(e); while (L.children.length > 6) L.firstElementChild.remove(); setTimeout(() => { if (e.classList) e.classList.add('old'); }, 9000); $('radio').hidden = false;
   }
+  const heard = t => { const n = $('radioN'); n.hidden = false; n.textContent = t; };
   // An answer comes a moment later, with a click, and is read out if the browser has a voice of its own
   function say(who, text, after) { wait.push([after === undefined ? 0.7 + Math.random() * 0.6 : after, who, text]); }
   function speak(text) {
@@ -21,7 +24,7 @@
     ['picture', /\b(enem\w+|bandits?|picture|contacts?|radar|threats?|hostile|see)\b/], ['way', /\b(where|way|heading|direction|vector|nearest|bearing|home|lost|base)\b/], ['status', /\b(status|report|how many|state|alive)\b/], ['hello', /\b(hi|hello|hey|radio check|check|anyone|copy|test)\b/], ['thanks', /\b(thanks?|thank you|good job|well done|nice)\b/],
   ];
   function ask(raw) {
-    const text = String(raw || '').trim().slice(0, 160); if (!text) return ''; if (/\bgolden\W*eagle\b/i.test(text)) { o.secret(); say('Radio', 'Golden Eagle, we know that voice. Every hangar is open for you.', 0.5); return 'secret'; } line('You', text, true); o.beep(1100); if (FS.net && FS.net.on && (text[0] === '@' || !WHAT.some(w => w[1].test(text.toLowerCase())))) { FS.net.say(text.replace(/^@\s*/, '')); return 'chat'; } const t = text.toLowerCase(), hit = WHAT.find(w => w[1].test(t)), what = hit ? hit[0] : '', C = FS.combat, S = o.S(), mates = C.wing(), lead = mates[0] ? mates[0].call : '';
+    const text = String(raw || '').trim().slice(0, 160); if (!text) return ''; if (/\bgolden\W*eagle\b/i.test(text)) { line('You', text, true); o.secret(); say('Radio', 'Golden Eagle, we know that voice. Every hangar is open for you.', 0.5); return 'secret'; } line('You', text, true); o.beep(1100); if (FS.net && FS.net.on && (text[0] === '@' || !WHAT.some(w => w[1].test(text.toLowerCase())))) { FS.net.say(text.replace(/^@\s*/, '')); return 'chat'; } const t = text.toLowerCase(), hit = WHAT.find(w => w[1].test(t)), what = hit ? hit[0] : '', C = FS.combat, S = o.S(), mates = C.wing(), lead = mates[0] ? mates[0].call : '';
     // wingmen first: they hear you wherever you are
     if (['attack', 'cover', 'land', 'away', 'status', 'thanks'].includes(what) && mates.length) {
       if (what === 'thanks') { say(lead, pick(['Any time.', 'My pleasure.', 'You owe me one.'])); return what; }
@@ -62,8 +65,8 @@
       if (!R) { o.note('No voice here', 'This browser cannot listen. Use the written radio', 4); return; }
       if (!warned && !o.allowed()) { warned = true; o.note('Voice radio', 'Your browser sends your voice to Google or Microsoft to understand it. Press again if that is fine', 7); return; } o.allow(); if (ear) return;
       try {
-        ear = new R(); ear.lang = 'en-US'; ear.interimResults = false; ear.maxAlternatives = 1; ear.onresult = e => { const r = e.results[e.results.length - 1]; if (r && r[0]) ask(r[0].transcript); }; ear.onerror = e => { o.note('Radio', e.error === 'not-allowed' ? 'The microphone is blocked for this page' : e.error === 'network' ? 'Voice needs the internet' : 'Nothing understood', 3); }; ear.onend = () => { ear = null; $('radio').classList.remove('on'); };
-        ear.start(); $('radio').hidden = false; $('radio').classList.add('on'); o.beep(900);
+        ear = new R(); ear.lang = 'en-US'; ear.interimResults = true; ear.maxAlternatives = 1; let said = ''; ear.onresult = e => { said = [...e.results].map(r => r[0] ? r[0].transcript : '').join(' ').replace(/\s+/g, ' ').trim(); heard(said || 'Listening'); }; ear.onerror = e => { o.note('Radio', e.error === 'not-allowed' ? 'The microphone is blocked for this page' : e.error === 'network' ? 'Voice needs the internet' : 'Nothing understood', 3); }; ear.onend = () => { ear = null; $('radio').classList.remove('on'); $('radioN').hidden = true; if (said) { const t = said; said = ''; ask(t); } };
+        ear.start(); $('radio').hidden = false; $('radio').classList.add('on'); heard('Listening'); o.beep(900);
       } catch (e) { ear = null; }
     },
     tick(dt) { if (!wait.length) return; wait[0][0] -= dt; if (wait[0][0] <= 0) { const [, who, text] = wait.shift(); o.beep(700); line(who, text); speak(text); } },

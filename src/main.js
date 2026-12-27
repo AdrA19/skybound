@@ -226,6 +226,7 @@
 
   addEventListener('keydown', e => {
     if (asking) { e.preventDefault(); const a = asking; asking = null; if (e.code !== 'Escape' && e.code) setKey(a, e.code); drawKeys(); return; }
+    if (first) { const n = /^(Digit|Numpad)([0-9])$/.exec(e.code); if (e.code === 'Escape') first.end(null); else if (n && +n[2] && first.list[+n[2] - 1]) first.end(first.list[+n[2] - 1].a); else if (n && !+n[2]) $('atlasAny').click(); e.preventDefault(); return; }
     if (typing(e) || (e.ctrlKey || e.metaKey || e.altKey) && !action[e.code]) return;
     if (watching() && mode === 'fly' && e.code === phys('Boom')) { e.preventDefault(); if (!e.repeat && shotCam.m) FS.combat.destroy(shotCam.m); return; }
     if (mode === 'crashed' && ask && /^(Digit|Numpad)[0-9]$/.test(e.code)) { const n = +e.code.slice(-1), q = ask[n - 1]; if (q || !n) { e.preventDefault(); startAt(q ? q.a : somewhere()); return; } }
@@ -1242,7 +1243,7 @@
     FS.map.open(S); $('atlas').hidden = false; $('hud').hidden = true;
   }
   function closeMap(byEsc) { FS.map.close(); $('atlas').hidden = true; resume(byEsc); }
-  $('atlasX').onclick = () => closeMap(); $('atlasMe').onclick = () => FS.map.centre(S);
+  $('atlasX').onclick = () => { if (first) first.end(null); else closeMap(); }; $('atlasMe').onclick = () => FS.map.centre(S);
   $('atlasLo').onclick = () => FS.map.lift(-150); $('atlasHi').onclick = () => FS.map.lift(150); $('atlasDel').onclick = () => FS.map.clearRoute();
   $('atlasGo').onclick = () => { closeMap(); FS.map.route.at = 0; autopilot(true); };
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
@@ -1506,13 +1507,13 @@
   $('region').onchange = () => drawFree();
   function drawFree() {
     const K = F.SPECS[cfg.plane][0]; $('freeP').textContent = `You fly the ${K.name}. Choose another plane in the hangar. Lift off at ${kts(K.VR)} knots.`;
-    const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
+    const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), ROW = sel.parentElement ? (sel.parentElement.hidden = !land) : 0, c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
     const list = ports.filter(a => world.baseOf(a) !== 'enemy' && (a.ship ? !K.liner : !K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
     if (!list.length) { if (land) { const e = make('option', 'None here, starts in the air'); e.value = ''; sel.append(e); return; } list.push(field()); }
     for (const a of list) { const e = make('option', `${a.name}, ${a.L} m${a.paved ? '' : ' grass'}`); e.value = a.id; sel.append(e); }
     const f0 = field(); sel.value = list.some(a => a.id === was) ? was : f0.id; if (sel.selectedIndex < 0) sel.selectedIndex = 0;
   }
-  $('bFree').onclick = () => { const land = landAt(); if (land && !$('port').value) { fly(withPlane({ airport: null, mode: 'air', x: land.x, z: land.z, hdg: 0 })); return; } const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); };
+  $('bFree').onclick = () => { const land = landAt(); if (land && !$('port').value) { fly(withPlane({ airport: null, mode: 'air', x: land.x, z: land.z, hdg: 0 })); return; } if (land) { const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); return; } chooseStart(cfg.plane, a => fly(withPlane({ airport: a, mode: a.ship && $('from').value === 'final' ? 'runway' : $('from').value }))); };
 
   // Hangar: choosing a plane shows it behind the menu at once
   function setPlane(k) {
@@ -1538,7 +1539,7 @@
     if (group === FS.builder.GROUP) B.append(FS.builder.buttons(cfg.plane, ownPlane));
     if (started) B.append(make('p', 'Your current flight keeps its plane. The next one uses this.'));
     if (!FS.fun.has(cfg.plane)) { const n = FS.fun.NEED[cfg.plane], bar = make('div', undefined, 'lockbar'), i = make('i'); i.style.width = `${Math.min(100, FS.fun.D.pts / n * 100).toFixed(1)}%`; bar.append(i); B.append(make('p', `Locked. You have ${FS.fun.D.pts.toLocaleString('en')} of ${n.toLocaleString('en')} points. Shoot planes down, land well and win medals.`), bar); return; }
-    const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => fly(withPlane(runwayStart())); B.append(b);
+    const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => chooseStart(cfg.plane, a => fly(withPlane({ airport: a, mode: 'runway' }))); B.append(b);
   }
 
   // Plane builder (builder.js)
@@ -1758,13 +1759,23 @@
     if (!ask) return; ask = null; if (!FS.map.choosing) return;
     FS.map.close(); $('atlas').hidden = true; $('atlas').classList.remove('pick'); $('atlasT').textContent = `Map of ${seedText}`; if (mode !== 'menu') $('hud').hidden = false;
   }
-  $('atlasAny').onclick = () => { if (ask) startAt(somewhere()); };
+  $('atlasAny').onclick = () => { if (first) { const l = first.list; first.end(l[Math.floor(Math.random() * l.length)].a); } else if (ask) startAt(somewhere()); }; $('atlasBack').onclick = () => { if (first) first.end(null); };
+  // Every place to start from: friendly bases that were found, carriers, open airfields. Bases nobody has looked at yet stay out of it. [metres, airport]
+  function places(p, spec) {
+    const can = a => a.ship ? !spec.liner : !spec.liner || a.paved && a.L >= 1000, far = a => Math.hypot(a.x - p.x, a.z - p.z), near = world.airportsNear(p.x, p.z, 45000, []), l = [], by = (p, q) => p[0] - q[0];
+    for (const k of FS.ground.met) { const m = /^b(-?\d+),(-?\d+)$/.exec(k), a = m && world.airportInCell(+m[1], +m[2]); if (a && !a.ship && world.baseOf(a) === 'friend' && can(a) && !FS.ground.isDown(a.id)) l.push([far(a), a]); }
+    l.sort(by); l.length = Math.min(l.length, 14); const rest = near.filter(can).map(a => [far(a), a]).sort(by); for (const q of rest) if (q[1].ship && l.length < 18) l.push(q); let n = 0; for (const q of rest) if (!q[1].ship && !world.baseOf(q[1]) && n++ < 5) l.push(q); return l;
+  }
+  const placed = l => l.map(([d, a]) => ({ a, side: a.ship ? '' : world.baseOf(a), text: `${a.ship ? 'carrier, ' : world.baseOf(a) ? 'friendly base, ' : ''}${km(d)} km away` }));
+  // Before a new flight: the same map asks where to begin. go(airport); Esc or the button leads back to the menu
+  let first = null; function chooseStart(type, go) {
+    const spec = F.SPECS[type][cfg.mode === 'arcade' ? 1 : 0], usual = fieldFor(type); if (!FS.fun.has(type) || danger()) { go(usual); return; }                     // fly() says why not
+    const p = started ? cur.p : usual, l = places(p, spec).filter(q => q[1].id !== usual.id); l.unshift([Math.hypot(usual.x - p.x, usual.z - p.z), usual]); const list = placed(l); if (!started) list[0].text = 'the usual airfield';
+    first = { list, end(a) { first = null; FS.map.close(); $('atlas').hidden = true; $('atlas').classList.remove('pick'); $('atlas').classList.remove('first'); $('atlasT').textContent = `Map of ${seedText}`; if (a) go(a); else menu.hidden = false; } };
+    menu.hidden = true; $('atlas').classList.add('pick'); $('atlas').classList.add('first'); $('atlasT').textContent = `Where do you want to start with the ${nameOf(type)}?`; $('atlas').hidden = false; FS.map.choose(S, list, a => { if (first) first.end(a); });
+  }
   function askWhere() {                                       // false: nothing found yet
-    const l = []; for (const k of FS.ground.met) { const m = /^b(-?\d+),(-?\d+)$/.exec(k), a = m && world.airportInCell(+m[1], +m[2]); if (a && !a.ship && world.baseOf(a) === 'friend' && fits(a) && !FS.ground.isDown(a.id)) l.push([Math.hypot(a.x - cur.p.x, a.z - cur.p.z), a]); }
-    // friendly bases that were found come first, then the nearest carrier and the open airfields around; bases nobody has looked at yet stay out of it
-    l.sort((p, q) => p[0] - q[0]); l.length = Math.min(l.length, 4); const near = [], open = []; world.airportsNear(cur.p.x, cur.p.z, 45000, near); for (const a of near) if (fits(a) && (a.ship ? !cur.spec.liner : !world.baseOf(a))) open.push([Math.hypot(a.x - cur.p.x, a.z - cur.p.z), a]);
-    open.sort((p, q) => p[0] - q[0]); const ship = open.find(q => q[1].ship); if (ship) l.push(ship); for (const q of open) if (!q[1].ship && l.length < 8) l.push(q); if (!l.length) return false;
-    ask = l.map(([d, a]) => ({ a, side: a.ship ? '' : world.baseOf(a), text: `${a.ship ? 'carrier, ' : world.baseOf(a) ? 'friendly base, ' : ''}${km(d)} km away` })); askT = 7; return true;
+    const all = places(cur.p, cur.spec); if (!all.length) return false; ask = placed(all); askT = 7; return true;
   }
   function crashedNow() {
     mode = 'crashed'; keys.clear(); fireGun = fireMissile = false; FS.net.died();
@@ -1912,6 +1923,7 @@
     // The display goes with the sight: gone before all is black, back when the eyes are open again
     const seen = (1 - Math.max(shut, clamp((dark - 0.3) / 0.4, 0, 1))).toFixed(2); if (seen !== seenWas) { seenWas = seen; for (const id of ['hud', 'ov', 'mini']) $(id).style.opacity = seen; }
     if (dark !== dimWas) { dimWas = dark; canvas.style.filter = cssWas || (dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '');  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
+    if (first && !started) FS.map.draw(dt, S, false);
     if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed' && !FS.map.choosing); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
     if (!compiled) { loading(); return; }                       // nothing is drawn before all is ready: half a world costs as much time as a whole one
     const vis = visor(), hid = [], css = FS.sky.thermal(vis) || !vis ? '' : 'grayscale(1) contrast(1.3) brightness(.75) sepia(1) hue-rotate(225deg) saturate(2.4)'; FS.cockpit.ghost(vis); if (css !== cssWas) { cssWas = css; canvas.style.filter = css; dimWas = -1; }
