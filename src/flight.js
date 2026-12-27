@@ -516,7 +516,7 @@ function step(S, input, world) {
   // wheels
   let load = 0, sink = 0, slopeY = 1, i, touchWater = false;
   const wasLoad = S.load > 0;
-  if (K.RETRACT) S.gearPos = slide(S.gearPos, wasLoad || input.gear > 0 || (!(input.gear < 0) && (S.airT < 3 || (agl < 220 && ias < K.VGEAR && S.vs < 0.5))) ? 1 : 0, (K.liner ? 0.35 : 0.7) * dt);
+  if (K.RETRACT) S.gearPos = slide(S.gearPos, wasLoad || (input.gear ? input.gear > 0 : S.gearPos > 0.5) ? 1 : 0, (K.liner ? 0.35 : 0.7) * dt);
   if (agl < 12 + K.B * 0.6) {
     const mu = wasLoad ? rollFriction(S, world) : 0.03;
     for (i = 0; i < 3; i++) {
