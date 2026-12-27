@@ -1080,7 +1080,7 @@
       add(k('BracketLeft'), 'watch your missile', C.flying.length > 0); add(k('KeyG'), 'landing gear', !!K.RETRACT && low && !S.onGround); add(pair('KeyF', 'KeyV'), 'flaps', low); add(k('Space'), 'brakes', low); add(k('ShiftLeft'), 'reverse thrust', S.onGround && S.tas > 15);
       add(k('Semicolon'), 'see-through helmet', startOpts.type === 'f35' && view === 1); add(k('Enter'), 'spy camera', startOpts.type === 'sr71'); add(k('KeyC'), 'change view'); add(k('KeyM'), 'map');
     }
-    add(k('KeyP'), 'pause, all controls'); add(k('KeyI'), 'hide this');
+    add(k('KeyP'), 'pause'); add(k('KeyI'), 'hide this');
     const now = rows.join('|'); if (now === helpWas) return; helpWas = now;
     el.replaceChildren(...rows.flatMap(r => r.map((text, n) => { const e = document.createElement(n ? 'dd' : 'dt'); e.textContent = text; return e; })));
   }

@@ -51,7 +51,7 @@ button,input,select{font:inherit;color:inherit}
 #note{position:absolute;top:104px;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;background:rgba(20,32,31,.78);padding:12px 20px;text-shadow:none}
 #note b{display:block;font-size:26px;font-weight:600}
 #stats{position:absolute;left:32px;top:22px;font-size:14px;white-space:pre}
-#help{position:absolute;right:32px;top:24px;bottom:136px;margin:0;overflow:hidden;font-size:13px;line-height:1.45;display:grid;grid-template-columns:auto auto;gap:0 12px;align-content:start}
+#help{position:absolute;right:10px;top:24px;bottom:136px;margin:0;overflow:hidden;font-size:13px;line-height:1.45;display:grid;grid-template-columns:auto auto;gap:0 12px;align-content:start}
 #help.low{top:254px}
 @media (max-height:434px){#help.low{top:24px;right:264px}}
 #help dt{font-weight:600}#help dd{margin:0;opacity:.9}
