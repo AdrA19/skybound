@@ -710,11 +710,11 @@
   // ---------- missile camera: rides behind the last missile or bomb, then stays for a blink to see the hit, then goes back to the plane ----------
   const shotCam = { on: false, auto: false, hand: false, no: 0, zoom: 1, zoomTo: 1, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
   const steered = () => FS.combat.steers(shotCam.m);
-  function watch(m) { const C = shotCam; C.m = m; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); look.x = look.y = 0; }
+  function watch(m, keep) { const C = shotCam; C.m = m; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); if (!keep) look.x = look.y = 0; }
   // The next of all your missiles and bombs in the air; also switches the camera on
   function nextShot() {
     const C = shotCam, L = FS.combat.flying; if (!L.length) { note('Nothing in the air', 'Fire a missile or drop a bomb first', 2.5); return; }
-    C.on = true; const i = (L.indexOf(C.m) + 1) % L.length; watch(L[i]); note(`${L[i].name || 'Missile'}, ${i + 1} of ${L.length}`, steered() ? `Mouse or ${steerKeys()} steer it` : '', 2.5);
+    C.on = true; const i = (L.indexOf(C.m) + 1) % L.length; watch(L[i], !!C.m); note(`${L[i].name || 'Missile'}, ${i + 1} of ${L.length}`, steered() ? `Mouse or ${steerKeys()} steer it` : '', 2.5);
   }
   const steerKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join(' ');
   function shotMarks() {
@@ -746,9 +746,10 @@
     FS.sky.small(renderer, scene, eye2, box2.x * uk, innerHeight - (box2.y + box2.h) * uk, box2.w * uk, box2.h * uk, fresh); if (seat && fresh) plane.update(S, 0, false);
   }
   function shotView(dt) {
-    const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no) { C.no = n.no; watch(n); }               // a new shot takes the camera
+    const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no && !C.m && C.hold <= dt) watch(n, C.hold > 0);               // a new shot gets the camera only when the one before is done: firing again must not tear the view away
+    if (n && C.m && n.no > C.no) { C.no = n.no; C.next = true; note(`${n.name || 'Missile'} away`, `${keyName('BracketLeft')} shows it`, 2); }
     if (C.m && !freeLook && !keys.has('KeyB') && steered()) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
-    if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 5 : 0.7; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0) { if (C.auto) C.on = C.auto = false; camSnap = true; look.x = look.y = 0; aimAtNose(); return false; } }
+    if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 5 : 0.7; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0 && C.next && n) { C.next = false; watch(n, true); C.p.copy(n.p); } else if (C.hold <= 0) { C.next = false; if (C.auto) C.on = C.auto = false; camSnap = true; look.x = look.y = 0; aimAtNose(); return false; } }
     const zk = axis('Equal', 'Minus'); if (zk) zoomBy(Math.exp(zk * 1.6 * dt)); C.zoom += (C.zoomTo - C.zoom) * (1 - Math.exp(-dt * 10));
     // Circles all the way round the missile; after a hit it draws back, from a nuclear bomb by kilometres, to see the whole cloud
     const s = C.m ? 0 : (C.big ? 5 : 0.7) - C.hold, far = 1 - Math.exp(-s / 2), near = 1 / Math.min(C.zoom, 2.4), fov = 2 * Math.atan(Math.tan(29 / DEG) / Math.max(1, C.zoom / 2.4)) * DEG, back = near * (C.big ? 11 + 4300 * far : 11 + s * 45), up = near * (C.big ? 2.4 + 500 * far : 1.7 + s * 14), lift = C.big ? 900 * far : 0;
@@ -1246,15 +1247,26 @@
 
   // ---------- career (rules in career.js) ----------
   FS.career.create({ world, home, seed: seedText });
+  // Flags as simple drawings: Windows has no flag emoji
+  function flag(g, id, x, y, w, h) {
+    const R = (c, a, b, p, q) => { g.fillStyle = c; g.fillRect(x + a * w, y + b * h, p * w + 0.5, q * h + 0.5); }, H = l => l.forEach((c, i) => R(c, 0, i / l.length, 1, 1 / l.length)), V = l => l.forEach((c, i) => R(c, i / l.length, 0, 1 / l.length, 1)), O = (c, a, b, r) => { g.fillStyle = c; g.beginPath(); g.arc(x + a * w, y + b * h, r * h, 0, 7); g.fill(); };
+    const star = (c, a, b, r) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 10; i++) { const t = -Math.PI / 2 + i * Math.PI / 5, q = (i & 1 ? 0.4 : 1) * r * h; g.lineTo(x + a * w + Math.cos(t) * q, y + b * h + Math.sin(t) * q); } g.fill(); }, line = (c, t, p) => { g.strokeStyle = c; g.lineWidth = t * h; g.beginPath(); g.moveTo(x + p[0] * w, y + p[1] * h); g.lineTo(x + p[2] * w, y + p[3] * h); g.stroke(); };
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    ({ usa() { for (let i = 0; i < 13; i++) R(i & 1 ? '#fff' : '#B22234', 0, i / 13, 1, 1 / 13); R('#3C3B6E', 0, 0, 0.42, 7 / 13); for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) O('#fff', 0.05 + i * 0.08, 0.07 + j * 0.13, 0.026); }, russia() { H(['#fff', '#0039A6', '#D52B1E']); }, uk() { R('#012169', 0, 0, 1, 1); for (const [c, t] of [['#fff', 0.2], ['#C8102E', 0.08]]) { line(c, t, [0, 0, 1, 1]); line(c, t, [1, 0, 0, 1]); } R('#fff', 0.4, 0, 0.2, 1); R('#fff', 0, 0.34, 1, 0.32); R('#C8102E', 0.44, 0, 0.12, 1); R('#C8102E', 0, 0.4, 1, 0.2); },
+      germany() { H(['#111', '#D00', '#FFCE00']); }, france() { V(['#0055A4', '#fff', '#EF4135']); }, italy() { V(['#009246', '#fff', '#CE2B37']); }, sweden() { R('#006AA7', 0, 0, 1, 1); R('#FECC00', 0.31, 0, 0.13, 1); R('#FECC00', 0, 0.4, 1, 0.2); }, finland() { R('#fff', 0, 0, 1, 1); R('#003580', 0.28, 0, 0.17, 1); R('#003580', 0, 0.36, 1, 0.27); }, japan() { R('#fff', 0, 0, 1, 1); O('#BC002D', 0.5, 0.5, 0.3); }, india() { H(['#FF9933', '#fff', '#138808']); O('#000080', 0.5, 0.5, 0.14); O('#fff', 0.5, 0.5, 0.11); O('#000080', 0.5, 0.5, 0.04); },
+      poland() { H(['#fff', '#DC143C']); }, turkey() { R('#E30A17', 0, 0, 1, 1); O('#fff', 0.38, 0.5, 0.26); O('#E30A17', 0.43, 0.5, 0.21); star('#fff', 0.6, 0.5, 0.13); }, spain() { R('#AA151B', 0, 0, 1, 1); R('#F1BF00', 0, 0.25, 1, 0.5); R('#AA151B', 0.25, 0.4, 0.1, 0.2); }, greece() { for (let i = 0; i < 9; i++) R(i & 1 ? '#fff' : '#0D5EAF', 0, i / 9, 1, 1 / 9); R('#0D5EAF', 0, 0, 0.37, 5 / 9); R('#fff', 0.148, 0, 0.074, 5 / 9); R('#fff', 0, 2 / 9, 0.37, 1 / 9); }, china() { R('#DE2910', 0, 0, 1, 1); star('#FFDE00', 0.17, 0.28, 0.17); for (const [a, b] of [[0.34, 0.1], [0.41, 0.21], [0.41, 0.36], [0.34, 0.47]]) star('#FFDE00', a, b, 0.06); },
+      korea() { R('#fff', 0, 0, 1, 1); O('#0047A0', 0.5, 0.5, 0.25); g.fillStyle = '#CD2E3A'; g.beginPath(); g.arc(x + w / 2, y + h / 2, h * 0.25, Math.PI, 0); g.fill(); for (const [a, b] of [[0.13, 0.16], [0.75, 0.16], [0.13, 0.68], [0.75, 0.68]]) for (let i = 0; i < 3; i++) R('#111', a, b + i * 0.06, 0.12, 0.035); } }[id] || (() => R('#888', 0, 0, 1, 1)))(); g.restore(); g.lineWidth = Math.max(1, h * 0.03); g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeRect(x, y, w, h);
+  }
+  let warUs = '', warThem = '';                              // the countries chosen for the next war
   let sortie = null, warPick = '', warPlane = '', warRunway = false, warNews = null, warSure = false;      // sortie: the order that is being flown
   function flyWar(q, k) {
     const p = FS.career.plan(q, k, warRunway); FS.career.begin(q, k); warNews = null; sortie = { id: p.m.id, q, k, ok: false, medal: '', end: '' };
-    FS.missions.extra = p.m; FS.ground.useWar(FS.career.fallen()); fly(Object.assign(p.opts, { arcade: cfg.mode === 'arcade' }));
+    FS.missions.extra = p.m; FS.combat.sides(...FS.career.fleets()); FS.ground.useWar(FS.career.fallen()); fly(Object.assign(p.opts, { arcade: cfg.mode === 'arcade' }));
   }
   // The order is over: count, let the other side move, show the report. silent: another flight begins or the menu opens anyway
   function warEnd(end, silent) {
     const s = sortie; if (!s) return; sortie = null; doneAt = 0; const r = FS.career.report(s.q, s.k, { ok: s.ok, medal: s.medal, kills: FS.combat.kills, razed: FS.combat.razed, end: s.ok && end === 'aborted' ? 'home' : end, fell: s.q.kind === 'strike' && FS.ground.isDown(s.q.base) });
-    warNews = { title: `${s.q.name}: ${s.ok ? 'done' : end === 'aborted' ? 'broken off' : 'failed'}`, lines: r.lines, pay: r.pay }; FS.ground.useWar(null); FS.missions.end(); FS.missions.extra = null; warPick = '';
+    warNews = { title: `${s.q.name}: ${s.ok ? 'done' : end === 'aborted' ? 'broken off' : 'failed'}`, lines: r.lines, pay: r.pay }; FS.ground.useWar(null); FS.combat.sides(null, null); FS.missions.end(); FS.missions.extra = null; warPick = '';
     if (!silent) { freeze(); mode = 'paused'; menu.hidden = false; toMenu('war'); }
   }
   // The front: every place belongs to the nearest base that still stands
@@ -1269,7 +1281,7 @@
     const f = '"JetBrains Mono",Consolas,monospace', at = orders.find(q => q.id === warPick); g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const b of B) {
       const x = X(b), y = Y(b), c = b.side === 'friend' ? '#6CB8EE' : b.side === 'enemy' ? '#FF6A4D' : '#8A8F8E', sel = at && at.base === b.id; g.lineWidth = 9; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(x, y, 25, 0, 7); g.stroke();
-      if (b.side !== 'lost') { g.strokeStyle = c; g.beginPath(); g.arc(x, y, 25, -Math.PI / 2, -Math.PI / 2 + b.hp / 100 * Math.PI * 2); g.stroke(); } g.fillStyle = sel ? '#FFC163' : c; g.beginPath(); g.arc(x, y, sel ? 17 : 13, 0, 7); g.fill();
+      if (b.side !== 'lost') { g.strokeStyle = c; g.beginPath(); g.arc(x, y, 25, -Math.PI / 2, -Math.PI / 2 + b.hp / 100 * Math.PI * 2); g.stroke(); } if (b.side === 'lost') { g.fillStyle = c; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); } else flag(g, b.side === 'friend' ? C.us : C.them, x - 16, y - 11, 32, 22); if (sel) { g.lineWidth = 5; g.strokeStyle = '#FFC163'; g.beginPath(); g.arc(x, y, 34, 0, 7); g.stroke(); }
       g.font = `600 25px ${f}`; g.lineWidth = 6; g.strokeStyle = 'rgba(10,14,15,.85)'; const t = b.name.replace(/ Air Base$/, ''), u = b.side === 'lost' ? 'lost' : C.attack === b.id ? 'under attack' : `${b.hp} %`; g.strokeText(t, x, y + 52); g.fillStyle = '#F2EFE6'; g.fillText(t, x, y + 52); g.font = `500 22px ${f}`; g.strokeText(u, x, y + 80); g.fillStyle = C.attack === b.id ? '#FFC163' : '#C4CBC8'; g.fillText(u, x, y + 80);
     }
     e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'Map of the front'); e.onclick = v => { const r = e.getBoundingClientRect(), x = (v.clientX - r.left) / r.width * w, y = (v.clientY - r.top) / r.height * h, b = B.slice().sort((p, q) => Math.hypot(X(p) - x, Y(p) - y) - Math.hypot(X(q) - x, Y(q) - y))[0], q = orders.find(o => o.base === b.id); if (q) { warPick = q.id; drawWar(); } }; return e;
@@ -1277,21 +1289,26 @@
   function drawWar() {
     const D = $('war'), K = FS.career, C = K.now; D.textContent = ''; const button = (t, cls, go) => { const b = make('button', t, cls); b.onclick = go; return b; };
     if (!C) { D.append(make('p', 'A war over the real air bases of this world. Every day you choose an order: strike a base, clear the sky, hunt missile sites, defend your own. Bring an enemy base down to nothing and it is yours.'), make('p', 'Planes you lose are gone. You earn points and ranks, and buy better planes with them. The enemy strikes back: if all your bases fall, the war is lost.'));
-      const r = make('div', undefined, 'row'); r.append(button('Start the war', 'go', () => { if (!K.start()) D.append(make('p', 'This world has too few bases. Try another world seed.')); else drawWar(); })); D.append(r); return; }
+      const T = K.COUNTRIES, info = make('p'), ids = Object.keys(T); if (!warUs) { warUs = 'usa'; warThem = 'russia'; }
+      const pickOf = (t, get, set) => { const l = make('label', t + ' ', 'set'), e = make('select'), f = document.createElement('canvas'), r = make('span'); f.width = 96; f.height = 64; f.className = 'flag'; for (const k of ids) { const o = make('option', T[k].name); o.value = k; e.append(o); } const show = () => { e.value = get(); flag(f.getContext('2d'), get(), 0, 0, 96, 64); }; e.onchange = () => { set(e.value); drawWar(); }; show(); r.append(f, e); l.append(r); return l; };
+      const list = (k, a) => a.map(q => nameOf(q)).join(', '), own = T[warUs]; info.textContent = `${own.name} starts with ${Object.entries(own.start).map(([k, n]) => `${n} × ${nameOf(k)}`).join(' and ') || 'extra points'}, and the ${nameOf(own.spare)} as reserve. The enemy flies ${list(warThem, T[warThem].foe)}.`;
+      D.append(pickOf('Your country', () => warUs, v => { if (v === warThem) warThem = warUs; warUs = v; }), pickOf('Enemy', () => warThem, v => { if (v === warUs) warUs = warThem; warThem = v; }), info);
+      const r = make('div', undefined, 'row'); r.append(button('Start the war', 'go', () => { if (!K.start(undefined, warUs, warThem)) D.append(make('p', 'This world has too few bases. Try another world seed.')); else drawWar(); })); D.append(r); return; }
     if (warNews) { const n = make('div', undefined, 'note'); n.append(make('b', `${warNews.title}. ${warNews.pay} points`)); for (const l of warNews.lines) n.append(make('div', l)); n.setAttribute('role', 'status'); D.append(n); }
     if (C.over) { const n = make('div', undefined, 'note'); n.append(make('b', C.over === 'won' ? 'The war is won' : 'The war is lost'), make('div', `${C.day} days, ${C.flown} flights, ${C.kills} planes shot down, ${C.razed} targets destroyed. You end as ${K.rankName()}.`)); D.append(n); }
+    const vs = make('p', undefined, 'versus'), side = k => { const f = document.createElement('canvas'); f.width = 96; f.height = 64; f.className = 'flag'; flag(f.getContext('2d'), k, 0, 0, 96, 64); return f; }; vs.append(side(C.us), make('b', K.COUNTRIES[C.us].name), 'against', side(C.them), make('b', K.COUNTRIES[C.them].name)); D.append(vs);
     const nx = K.nextRank(), facts = make('div', undefined, 'facts'); for (const [n, v] of [['Day', C.day], ['Rank', K.rankName()], ['Points to spend', C.sp], ['Next rank in', nx ? `${nx[0] - C.xp} points` : 'highest'], ['Shot down', C.kills], ['Planes lost', C.lost], ['Enemy fighters', `${C.air} %`], ['Enemy anti-air', `${C.sam} %`]]) { const d = make('div'); d.append(make('span', n), make('b', String(v))); facts.append(d); }
     const orders = K.orders(); if (!orders.some(q => q.id === warPick)) warPick = orders.length ? orders[0].id : ''; D.append(facts, warMap(orders));
     const q = orders.find(o => o.id === warPick); if (q) {
       const sp = make('div', undefined, 'split'), l = make('div', undefined, 'list'), B = make('div', undefined, 'brief'); for (const o of orders) { const b = button(undefined, '', () => { warPick = o.id; drawWar(); }); b.append(make('span', o.name), make('i', `${o.pay}`)); if (o === q) b.setAttribute('aria-current', 'true'); l.append(b); }
       const can = K.garage(q); if (!can.includes(warPlane)) warPlane = q.good.find(k => can.includes(k)) || can[0];
       B.append(make('h2', q.name), make('p', `${q.text} ${dark(q.hour) ? 'At night.' : q.hour < 9 ? 'Early morning.' : ''}${q.storm ? ' In a storm.' : ''}`));
-      const L = make('label', 'Plane ', 'set'), e = make('select'); for (const k of can) { const o = make('option', `${nameOf(k)}${k === K.SPARE ? ' (reserve)' : k === K.LIFT ? ' (lent)' : ` (${C.planes[k]})`}${q.good.includes(k) ? ', suits this order' : ''}`); o.value = k; e.append(o); } e.value = warPlane; e.onchange = () => { warPlane = e.value; }; L.append(e); B.append(L);
+      const L = make('label', 'Plane ', 'set'), e = make('select'); for (const k of can) { const o = make('option', `${nameOf(k)}${k === K.spare() ? ' (reserve)' : k === K.LIFT ? ' (lent)' : ` (${C.planes[k]})`}${q.good.includes(k) ? ', suits this order' : ''}`); o.value = k; e.append(o); } e.value = warPlane; e.onchange = () => { warPlane = e.value; }; L.append(e); B.append(L);
       if (q.kind !== 'defend' && q.kind !== 'supply') { const R = make('label', 'Start ', 'set'), f = make('select'); for (const [v, t] of [['', 'In the air, near the target'], ['1', 'On the runway of our nearest base']]) { const o = make('option', t); o.value = v; f.append(o); } f.value = warRunway ? '1' : ''; f.onchange = () => { warRunway = !!f.value; }; R.append(f); B.append(R); }
       const r = make('div', undefined, 'row'), go = button('Fly this order', 'go', () => flyWar(q, warPlane)); go.disabled = !canFly(); r.append(go); B.append(r); sp.append(l, B); D.append(sp);
     }
     if (!C.over) {
-      D.append(make('h2', `Squadron: ${C.sp} points to spend`)); const S = make('div', undefined, 'list shop'); for (const k in K.SHOP) { const [price, need] = K.SHOP[k], b = button(undefined, '', () => { if (K.buy(k)) { FS.sound.beep(880, 0.08); drawWar(); } }); b.disabled = !K.canBuy(k); b.append(make('span', `${nameOf(k)}${C.planes[k] ? `, you have ${C.planes[k]}` : ''}`), make('i', K.rank() < need ? `from ${K.RANKS[need][1]}` : `buy for ${price}`)); S.append(b); } D.append(S);
+      D.append(make('h2', `Squadron: ${C.sp} points to spend`)); const S = make('div', undefined, 'list shop'); for (const k of K.stock()) { const [price, need] = K.price(k), own = K.COUNTRIES[C.us].fly.includes(k), b = button(undefined, '', () => { if (K.buy(k)) { FS.sound.beep(880, 0.08); drawWar(); } }); b.disabled = !K.canBuy(k); b.append(make('span', `${nameOf(k)}${C.planes[k] ? `, you have ${C.planes[k]}` : own ? '' : ', from abroad'}`), make('i', K.rank() < need ? `from ${K.RANKS[need][1]}` : `buy for ${price}`)); S.append(b); } D.append(S);
     }
     if (C.awards.length) D.append(make('h2', 'Decorations'), make('p', C.awards.join(', ')));
     D.append(make('h2', 'War diary')); const N = make('ul', undefined, 'news'); for (const [d, t] of C.news) { const i = make('li'); i.append(make('b', `Day ${d}`), t); N.append(i); } D.append(N);
