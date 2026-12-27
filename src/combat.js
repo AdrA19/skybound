@@ -778,7 +778,7 @@ void main() {
     if (jamT > 0) for (const m of ms) if (m.on && m.target === me && Math.random() < dt * 1.6) m.target = null;
     if (input.flare && flareT <= 0 && flares > 0) { flareT = 0.6; flares -= 2; dropFlares(me.p, me.v, 4); FS.sound.flare(); }
     if (arcade) {
-      if (!bare && (reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
+      if (!bare && (reload -= dt) <= 0) { reload = 4; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
     }
   }
   // Where to point the nose so that the bullets meet the enemy

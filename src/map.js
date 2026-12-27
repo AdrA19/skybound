@@ -35,6 +35,23 @@
 
   // ---------- pictures of the ground ----------
   const mask = { temp: 0, moist: 0, forest: 0, pad: 0 }, row = new Float32Array(RES + 1);
+  // Colour of the land at a place, with its height and slopes; into RGB
+  const RGB = [0, 0, 0];
+  function colour(x, z, h, dx, dz) {
+    let r, gg, b;
+    if (h < 0) { const d = clamp(-h / 60, 0, 1); r = 96 - 52 * d; gg = 146 - 62 * d; b = 160 - 48 * d; }
+    else {
+      const slope = Math.hypot(dx, dz); world.masks(x, z, h, slope, mask);
+      const dry = clamp(1.2 - mask.moist * 1.7, 0, 1), rock = clamp((slope - 0.45) * 2.2, 0, 1), snow = clamp((0.17 - mask.temp) * 12, 0, 1), wood = clamp(mask.forest * 1.5, 0, 1);
+      r = 118 + 52 * dry; gg = 146 + 10 * dry; b = 88 + 22 * dry;
+      r += (62 - r) * wood; gg += (96 - gg) * wood; b += (66 - b) * wood;
+      r += (134 - r) * rock; gg += (126 - gg) * rock; b += (114 - b) * rock;
+      r += (238 - r) * snow; gg += (242 - gg) * snow; b += (245 - b) * snow;
+      const des = clamp((mask.temp - 0.85) * 16, 0, 1) * clamp((0.2 - mask.moist) * 9, 0, 1) * (1 - rock * 0.6); r += (208 - r) * des; gg += (172 - gg) * des; b += (116 - b) * des;
+      const l = clamp(1 - (dx * 0.9 + dz * 0.9) * 1.5, 0.45, 1.5); r *= l; gg *= l; b *= l;    // light from the north-west
+    }
+    RGB[0] = r; RGB[1] = gg; RGB[2] = b;
+  }
   // Paints one tile in small steps (yield), so that no single frame has to wait for a whole one
   function* paint(t) {
     const cv = document.createElement('canvas'); cv.width = cv.height = RES;
@@ -47,18 +64,7 @@
         const x = x0 + (i + 0.5) * st, z = z0 + (j + 0.5) * st, h = world.H(x, z), up = row[i + 1];
         const dx = (h - left + up - diag) / (2 * st), dz = (h - up + left - diag) / (2 * st);
         diag = up; row[i + 1] = h; left = h;
-        let r, gg, b;
-        if (h < 0) { const d = clamp(-h / 60, 0, 1); r = 96 - 52 * d; gg = 146 - 62 * d; b = 160 - 48 * d; }
-        else {
-          const slope = Math.hypot(dx, dz); world.masks(x, z, h, slope, mask);
-          const dry = clamp(1.2 - mask.moist * 1.7, 0, 1), rock = clamp((slope - 0.45) * 2.2, 0, 1), snow = clamp((0.17 - mask.temp) * 12, 0, 1), wood = clamp(mask.forest * 1.5, 0, 1);
-          r = 118 + 52 * dry; gg = 146 + 10 * dry; b = 88 + 22 * dry;
-          r += (62 - r) * wood; gg += (96 - gg) * wood; b += (66 - b) * wood;
-          r += (134 - r) * rock; gg += (126 - gg) * rock; b += (114 - b) * rock;
-          r += (238 - r) * snow; gg += (242 - gg) * snow; b += (245 - b) * snow;
-          const des = clamp((mask.temp - 0.85) * 16, 0, 1) * clamp((0.2 - mask.moist) * 9, 0, 1) * (1 - rock * 0.6); r += (208 - r) * des; gg += (172 - gg) * des; b += (116 - b) * des;
-          const l = clamp(1 - (dx * 0.9 + dz * 0.9) * 1.5, 0.45, 1.5); r *= l; gg *= l; b *= l;    // light from the north-west
-        }
+        colour(x, z, h, dx, dz); const [r, gg, b] = RGB;
         D[k] = r; D[k + 1] = gg; D[k + 2] = b; D[k + 3] = 255;
       }
     }
@@ -278,7 +284,19 @@
     view.x += x * (view.m - m); view.z += y * (view.m - m); view.m = m;
   }
 
+  // A whole region painted into a canvas, metres = size of one pixel, a few milliseconds at a time; step() is called after every piece
+  function survey(cv, x0, z0, metres, step) {
+    const W = cv.width, H = cv.height, g = cv.getContext('2d'), up = new Float32Array(W + 1); let j = 0, live = true; for (let i = 0; i <= W; i++) up[i] = world.H(x0 + (i - 0.5) * metres, z0 - 0.5 * metres);
+    const run = () => {
+      if (!live) return; const t0 = performance.now(), from = j, n = Math.min(H - j, 12), im = g.createImageData(W, n), D = im.data; let k = 0;
+      for (; j < from + n; j++) { let left = world.H(x0 - 0.5 * metres, z0 + (j + 0.5) * metres), diag = up[0]; up[0] = left; for (let i = 0; i < W; i++, k += 4) { const x = x0 + (i + 0.5) * metres, z = z0 + (j + 0.5) * metres, h = world.H(x, z), a = up[i + 1], f = 1.7 / (2 * metres), dx = (h - left + a - diag) * f, dz = (h - a + left - diag) * f; diag = a; up[i + 1] = h; left = h; colour(x, z, h, dx, dz); D[k] = RGB[0]; D[k + 1] = RGB[1]; D[k + 2] = RGB[2]; D[k + 3] = 255; } }
+      g.putImageData(im, 0, from); step(j / H); if (j < H) setTimeout(run, performance.now() - t0 > 25 ? 12 : 4);
+    };
+    run(); return () => { live = false; };
+  }
+
   FS.map = {
+    survey,
     // opts: {world, seed (text), mini, big (canvases), info (element), font(), target(), setTarget(airport)}
     create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); loadRoute(); loadMark(); hands(); addEventListener('pagehide', save); },
     get isOpen() { return view.open; },

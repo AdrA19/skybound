@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="a96ca7218b 00058998045">
+<meta name="version" content="3c989badb8 00059006654">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -156,7 +156,7 @@ button,input,select{font:inherit;color:inherit}
 .list button[aria-current=true]{background:rgba(227,154,53,.2);font-weight:700}
 .list button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
 .list i{font-style:normal;font-size:12.5px;color:var(--dim)}
-#war canvas:not(.flag){display:block;width:100%;height:auto;border-radius:8px;margin:14px 0 18px;cursor:pointer}#war .facts{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 6px}#war .flag{width:36px;height:24px;vertical-align:middle;margin-right:10px;border-radius:2px;cursor:default;display:inline-block}#war .versus{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16px;color:var(--dim)}#war .versus b{color:var(--paper)}#war .versus .flag{margin:0}#war .note{background:var(--tile);border-left:3px solid var(--amber);border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:14px}#war .note b{display:block;font-size:16px;margin-bottom:4px}#war .shop{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));column-gap:16px}#war .shop button:disabled{opacity:.5;cursor:default;background:none}#war .news{font-size:13.5px;color:var(--dim);display:grid;gap:4px;padding:0;list-style:none}#war .news b{color:var(--paper);margin-right:8px}
+#war canvas:not(.flag){display:block;width:100%;height:auto;border-radius:8px;margin:14px 0 18px;cursor:grab;touch-action:none}#war .facts{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 6px}#war .flag{width:36px;height:24px;vertical-align:middle;margin-right:10px;border-radius:2px;cursor:default;display:inline-block}#war .versus{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16px;color:var(--dim)}#war .versus b{color:var(--paper)}#war .versus .flag{margin:0}#war .note{background:var(--tile);border-left:3px solid var(--amber);border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:14px}#war .note b{display:block;font-size:16px;margin-bottom:4px}#war .shop{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));column-gap:16px}#war .shop button:disabled{opacity:.5;cursor:default;background:none}#war .news{font-size:13.5px;color:var(--dim);display:grid;gap:4px;padding:0;list-style:none}#war .news b{color:var(--paper);margin-right:8px}
 .brief h2{margin-top:0;font-size:22px;border:0;padding:0}
 .brief p{margin:8px 0 14px;max-width:52ch;font-size:14px;line-height:1.5}
 .brief ol{padding-left:20px;margin-bottom:16px;display:grid;gap:3px}
@@ -94188,7 +94188,7 @@ void main() {
     if (jamT > 0) for (const m of ms) if (m.on && m.target === me && Math.random() < dt * 1.6) m.target = null;
     if (input.flare && flareT <= 0 && flares > 0) { flareT = 0.6; flares -= 2; dropFlares(me.p, me.v, 4); FS.sound.flare(); }
     if (arcade) {
-      if (!bare && (reload -= dt) <= 0) { reload = 2.5; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
+      if (!bare && (reload -= dt) <= 0) { reload = 4; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
     }
   }
   // Where to point the nose so that the bullets meet the enemy
@@ -94789,6 +94789,23 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   // ---------- pictures of the ground ----------
   const mask = { temp: 0, moist: 0, forest: 0, pad: 0 }, row = new Float32Array(RES + 1);
+  // Colour of the land at a place, with its height and slopes; into RGB
+  const RGB = [0, 0, 0];
+  function colour(x, z, h, dx, dz) {
+    let r, gg, b;
+    if (h < 0) { const d = clamp(-h / 60, 0, 1); r = 96 - 52 * d; gg = 146 - 62 * d; b = 160 - 48 * d; }
+    else {
+      const slope = Math.hypot(dx, dz); world.masks(x, z, h, slope, mask);
+      const dry = clamp(1.2 - mask.moist * 1.7, 0, 1), rock = clamp((slope - 0.45) * 2.2, 0, 1), snow = clamp((0.17 - mask.temp) * 12, 0, 1), wood = clamp(mask.forest * 1.5, 0, 1);
+      r = 118 + 52 * dry; gg = 146 + 10 * dry; b = 88 + 22 * dry;
+      r += (62 - r) * wood; gg += (96 - gg) * wood; b += (66 - b) * wood;
+      r += (134 - r) * rock; gg += (126 - gg) * rock; b += (114 - b) * rock;
+      r += (238 - r) * snow; gg += (242 - gg) * snow; b += (245 - b) * snow;
+      const des = clamp((mask.temp - 0.85) * 16, 0, 1) * clamp((0.2 - mask.moist) * 9, 0, 1) * (1 - rock * 0.6); r += (208 - r) * des; gg += (172 - gg) * des; b += (116 - b) * des;
+      const l = clamp(1 - (dx * 0.9 + dz * 0.9) * 1.5, 0.45, 1.5); r *= l; gg *= l; b *= l;    // light from the north-west
+    }
+    RGB[0] = r; RGB[1] = gg; RGB[2] = b;
+  }
   // Paints one tile in small steps (yield), so that no single frame has to wait for a whole one
   function* paint(t) {
     const cv = document.createElement('canvas'); cv.width = cv.height = RES;
@@ -94801,18 +94818,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         const x = x0 + (i + 0.5) * st, z = z0 + (j + 0.5) * st, h = world.H(x, z), up = row[i + 1];
         const dx = (h - left + up - diag) / (2 * st), dz = (h - up + left - diag) / (2 * st);
         diag = up; row[i + 1] = h; left = h;
-        let r, gg, b;
-        if (h < 0) { const d = clamp(-h / 60, 0, 1); r = 96 - 52 * d; gg = 146 - 62 * d; b = 160 - 48 * d; }
-        else {
-          const slope = Math.hypot(dx, dz); world.masks(x, z, h, slope, mask);
-          const dry = clamp(1.2 - mask.moist * 1.7, 0, 1), rock = clamp((slope - 0.45) * 2.2, 0, 1), snow = clamp((0.17 - mask.temp) * 12, 0, 1), wood = clamp(mask.forest * 1.5, 0, 1);
-          r = 118 + 52 * dry; gg = 146 + 10 * dry; b = 88 + 22 * dry;
-          r += (62 - r) * wood; gg += (96 - gg) * wood; b += (66 - b) * wood;
-          r += (134 - r) * rock; gg += (126 - gg) * rock; b += (114 - b) * rock;
-          r += (238 - r) * snow; gg += (242 - gg) * snow; b += (245 - b) * snow;
-          const des = clamp((mask.temp - 0.85) * 16, 0, 1) * clamp((0.2 - mask.moist) * 9, 0, 1) * (1 - rock * 0.6); r += (208 - r) * des; gg += (172 - gg) * des; b += (116 - b) * des;
-          const l = clamp(1 - (dx * 0.9 + dz * 0.9) * 1.5, 0.45, 1.5); r *= l; gg *= l; b *= l;    // light from the north-west
-        }
+        colour(x, z, h, dx, dz); const [r, gg, b] = RGB;
         D[k] = r; D[k + 1] = gg; D[k + 2] = b; D[k + 3] = 255;
       }
     }
@@ -95032,7 +95038,19 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     view.x += x * (view.m - m); view.z += y * (view.m - m); view.m = m;
   }
 
+  // A whole region painted into a canvas, metres = size of one pixel, a few milliseconds at a time; step() is called after every piece
+  function survey(cv, x0, z0, metres, step) {
+    const W = cv.width, H = cv.height, g = cv.getContext('2d'), up = new Float32Array(W + 1); let j = 0, live = true; for (let i = 0; i <= W; i++) up[i] = world.H(x0 + (i - 0.5) * metres, z0 - 0.5 * metres);
+    const run = () => {
+      if (!live) return; const t0 = performance.now(), from = j, n = Math.min(H - j, 12), im = g.createImageData(W, n), D = im.data; let k = 0;
+      for (; j < from + n; j++) { let left = world.H(x0 - 0.5 * metres, z0 + (j + 0.5) * metres), diag = up[0]; up[0] = left; for (let i = 0; i < W; i++, k += 4) { const x = x0 + (i + 0.5) * metres, z = z0 + (j + 0.5) * metres, h = world.H(x, z), a = up[i + 1], f = 1.7 / (2 * metres), dx = (h - left + a - diag) * f, dz = (h - a + left - diag) * f; diag = a; up[i + 1] = h; left = h; colour(x, z, h, dx, dz); D[k] = RGB[0]; D[k + 1] = RGB[1]; D[k + 2] = RGB[2]; D[k + 3] = 255; } }
+      g.putImageData(im, 0, from); step(j / H); if (j < H) setTimeout(run, performance.now() - t0 > 25 ? 12 : 4);
+    };
+    run(); return () => { live = false; };
+  }
+
   FS.map = {
+    survey,
     // opts: {world, seed (text), mini, big (canvases), info (element), font(), target(), setTarget(airport)}
     create(opts) { o = opts; world = o.world; store = 'flight-sim-map:' + o.seed; load(); loadRoute(); loadMark(); hands(); addEventListener('pagehide', save); },
     get isOpen() { return view.open; },
@@ -97203,22 +97221,53 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     warNews = { title: `${s.q.name}: ${s.ok ? 'done' : end === 'aborted' ? 'broken off' : 'failed'}`, lines: r.lines, pay: r.pay }; FS.ground.useWar(null); FS.combat.sides(null, null); FS.missions.end(); FS.missions.extra = null; warPick = '';
     if (!silent) { freeze(); mode = 'paused'; menu.hidden = false; toMenu('war'); }
   }
-  // The front: every place belongs to the nearest base that still stands
+  // The map of the war: the real land from above, tinted by who holds it. Drag moves it, the wheel zooms, a click on a base chooses its order.
+  // The canvas lives on while the page around it is drawn anew
+  const chart = { cv: null, land: null, key: '', x: 0, z: 0, m: 100, orders: [], drag: null, over: null, stop: null, W: 1840, H: 860 };
   function warMap(orders) {
-    const C = FS.career.now, e = document.createElement('canvas'), w = e.width = 1840, h = e.height = 640, g = e.getContext('2d'), B = C.bases; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const b of B) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x); z0 = Math.min(z0, b.z); z1 = Math.max(z1, b.z); }
-    // stretched over the whole picture and pushed apart, so that the names can be read: a drawing of the front, not a map to scale
-    const P = new Map(B.map(b => [b, [170 + (b.x - x0) / Math.max(1, x1 - x0) * (w - 340), 70 + (b.z - z0) / Math.max(1, z1 - z0) * (h - 210)]]));
-    for (let n = 0; n < 160; n++) for (const a of B) for (const b of B) if (a !== b) { const p = P.get(a), q = P.get(b), dx = (q[0] - p[0]) / 230 || 0.01, dy = (q[1] - p[1]) / 140 || 0.01, d = Math.hypot(dx, dy); if (d >= 1) continue; const k = (1 - d) * 0.25 / d; p[0] = clamp(p[0] - dx * k * 230, 150, w - 150); p[1] = clamp(p[1] - dy * k * 140, 60, h - 120); q[0] = clamp(q[0] + dx * k * 230, 150, w - 150); q[1] = clamp(q[1] + dy * k * 140, 60, h - 120); }
-    const X = b => P.get(b)[0], Y = b => P.get(b)[1], own = (x, y) => { let d = 1e18, q = null; for (const b of B) { const t = (X(b) - x) ** 2 + (Y(b) - y) ** 2; if (t < d) { d = t; q = b; } } return q.side === 'friend'; };
-    for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) { const f = own(x + 8, y + 8), edge = f !== own(x + 24, y + 8) || f !== own(x + 8, y + 24); g.fillStyle = edge ? '#C9A24B' : f ? ((x + y) / 16 & 1 ? '#1C3644' : '#1A3340') : (x + y) / 16 & 1 ? '#41231F' : '#3D201D'; g.fillRect(x, y, 16, 16); }
-    const f = '"JetBrains Mono",Consolas,monospace', at = orders.find(q => q.id === warPick); g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const b of B) {
-      const x = X(b), y = Y(b), c = b.side === 'friend' ? '#6CB8EE' : b.side === 'enemy' ? '#FF6A4D' : '#8A8F8E', sel = at && at.base === b.id; g.lineWidth = 9; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(x, y, 25, 0, 7); g.stroke();
-      if (b.side !== 'lost') { g.strokeStyle = c; g.beginPath(); g.arc(x, y, 25, -Math.PI / 2, -Math.PI / 2 + b.hp / 100 * Math.PI * 2); g.stroke(); } if (b.side === 'lost') { g.fillStyle = c; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); } else flag(g, b.side === 'friend' ? C.us : C.them, x - 16, y - 11, 32, 22); if (sel) { g.lineWidth = 5; g.strokeStyle = '#FFC163'; g.beginPath(); g.arc(x, y, 34, 0, 7); g.stroke(); }
-      g.font = `600 25px ${f}`; g.lineWidth = 6; g.strokeStyle = 'rgba(10,14,15,.85)'; const t = b.name.replace(/ Air Base$/, ''), u = b.side === 'lost' ? 'lost' : C.attack === b.id ? 'under attack' : `${b.hp} %`; g.strokeText(t, x, y + 52); g.fillStyle = '#F2EFE6'; g.fillText(t, x, y + 52); g.font = `500 22px ${f}`; g.strokeText(u, x, y + 80); g.fillStyle = C.attack === b.id ? '#FFC163' : '#C4CBC8'; g.fillText(u, x, y + 80);
+    const M = chart, C = FS.career.now, B = C.bases, key = B.map(b => b.id).join('|'); M.orders = orders; if (!M.cv) chartMake();
+    if (M.key !== key) {                                       // another war: look at all of it, and paint the land under it
+      M.key = key; if (M.stop) M.stop(); const x = B.map(b => b.x), z = B.map(b => b.z), x0 = Math.min(...x), x1 = Math.max(...x), z0 = Math.min(...z), z1 = Math.max(...z); M.x = (x0 + x1) / 2; M.z = (z0 + z1) / 2; M.far = M.m = Math.max((x1 - x0) / (M.W - 460), (z1 - z0) / (M.H - 260), 22);
+      const w = M.W * M.m * 1.5, h = M.H * M.m * 1.7, px = Math.max(w, h * 1.6) / 760, L = M.land = document.createElement('canvas'); L.width = Math.round(w / px); L.height = Math.round(h / px); M.box = [M.x - w / 2, M.z - h / 2, w, h]; M.stop = FS.map.survey(L, M.box[0], M.box[1], px, () => { if (page === 'war') chartDraw(); });
     }
-    e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'Map of the front'); e.onclick = v => { const r = e.getBoundingClientRect(), x = (v.clientX - r.left) / r.width * w, y = (v.clientY - r.top) / r.height * h, b = B.slice().sort((p, q) => Math.hypot(X(p) - x, Y(p) - y) - Math.hypot(X(q) - x, Y(q) - y))[0], q = orders.find(o => o.base === b.id); if (q) { warPick = q.id; drawWar(); } }; return e;
+    chartDraw(); return M.cv;
+  }
+  function chartMake() {
+    const M = chart, e = M.cv = document.createElement('canvas'); e.width = M.W; e.height = M.H; e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'Map of the front: drag to move, scroll to zoom, click a base'); e.tabIndex = 0;
+    const at = v => { const r = e.getBoundingClientRect(); return [(v.clientX - r.left) / r.width * M.W, (v.clientY - r.top) / r.height * M.H]; }, hit = ([x, y]) => { let b = null, d = 46; for (const q of FS.career.now.bases) { const k = Math.hypot(chartX(q) - x, chartY(q) - y); if (k < d) { d = k; b = q; } } return b; };
+    e.addEventListener('pointerdown', v => { if (v.button) return; const p = at(v); M.drag = { p, x: M.x, z: M.z, far: 0 }; try { e.setPointerCapture(v.pointerId); } catch (q) { /* gone */ } });
+    e.addEventListener('pointermove', v => { const p = at(v); if (M.drag) { const dx = p[0] - M.drag.p[0], dy = p[1] - M.drag.p[1]; M.drag.far = Math.max(M.drag.far, Math.hypot(dx, dy)); if (M.drag.far > 6) { M.x = M.drag.x - dx * M.m; M.z = M.drag.z - dy * M.m; chartKeep(); e.style.cursor = 'grabbing'; chartDraw(); } return; } const b = hit(p); e.style.cursor = b && M.orders.some(q => q.base === b.id) ? 'pointer' : 'grab'; if (b !== M.over) { M.over = b; chartDraw(); } });
+    const up = v => { const d = M.drag; M.drag = null; e.style.cursor = 'grab'; if (!d || d.far > 6 || v.type !== 'pointerup') return; const b = hit(at(v)), q = b && M.orders.find(o => o.base === b.id); if (q) { warPick = q.id; drawWar(); } }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
+    const zoom = (k, x, y) => { const m = clamp(M.m * k, 14, M.far * 1.25); M.x += (x - M.W / 2) * (M.m - m); M.z += (y - M.H / 2) * (M.m - m); M.m = m; chartKeep(); chartDraw(); };
+    e.addEventListener('wheel', v => { v.preventDefault(); v.stopPropagation(); const [x, y] = at(v); zoom(Math.exp(clamp(v.deltaY * (v.deltaMode === 1 ? 33 : 1), -240, 240) * 0.0014), x, y); }, { passive: false });
+    e.addEventListener('keydown', v => { const s = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[v.key]; if (s) { M.x += s[0] * 120 * M.m; M.z += s[1] * 120 * M.m; chartKeep(); chartDraw(); v.preventDefault(); } else if (v.key === '+' || v.key === '-') { zoom(v.key === '+' ? 0.8 : 1.25, M.W / 2, M.H / 2); v.preventDefault(); } });
+  }
+  const chartX = b => chart.W / 2 + (b.x - chart.x) / chart.m, chartY = b => chart.H / 2 + (b.z - chart.z) / chart.m;
+  function chartKeep() { const M = chart, [x, z, w, h] = M.box, a = M.W * M.m / 2, b = M.H * M.m / 2; M.x = a * 2 > w ? x + w / 2 : clamp(M.x, x + a, x + w - a); M.z = b * 2 > h ? z + h / 2 : clamp(M.z, z + b, z + h - b); }
+  function chartDraw() {
+    const M = chart, C = FS.career.now; if (!C || !M.cv) return; const g = M.cv.getContext('2d'), { W, H } = M, B = C.bases, f = '"JetBrains Mono",Consolas,monospace', L = M.land, [bx, bz, bw, bh] = M.box; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2B4A52'; g.fillRect(0, 0, W, H);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(L, W / 2 + (bx - M.x) / M.m, H / 2 + (bz - M.z) / M.m, bw / M.m, bh / M.m); g.fillStyle = 'rgba(16,24,26,.16)'; g.fillRect(0, 0, W, H);
+    // who is nearer: a value on a coarse net, below 0 ours, above 0 theirs. Its zero line is the front, drawn smoothly through the net
+    const S = 20, nx = Math.ceil(W / S) + 1, ny = Math.ceil(H / S) + 1, v = new Float32Array(nx * ny), pts = B.map(b => [chartX(b), chartY(b), b.side === 'friend']); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let a = 1e9, b = 1e9; for (const p of pts) { const d = Math.hypot(p[0] - i * S, p[1] - j * S); if (p[2]) { if (d < a) a = d; } else if (d < b) b = d; } v[j * nx + i] = clamp(a - b, -900, 900) + 26 * Math.sin((i * S * M.m + M.x) * 0.00031 + 1) * Math.cos((j * S * M.m + M.z) * 0.00037); }
+    const T = M.tint || (M.tint = document.createElement('canvas')); T.width = nx; T.height = ny; const tg = T.getContext('2d'), im = tg.createImageData(nx, ny); for (let k = 0; k < v.length; k++) { const own = v[k] < 0, a = 34 + 40 * Math.max(0, 1 - Math.abs(v[k]) / 130); im.data.set(own ? [40, 130, 215, a] : [214, 58, 40, a], k * 4); } tg.putImageData(im, 0, 0); g.drawImage(T, -S / 2, -S / 2, nx * S, ny * S);
+    const line = []; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const q = [v[j * nx + i], v[j * nx + i + 1], v[(j + 1) * nx + i + 1], v[(j + 1) * nx + i]], c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], p = []; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4]; if (a < 0 !== b < 0) { const t = a / (a - b), A = c[k], D = c[(k + 1) % 4]; p.push([(A[0] + (D[0] - A[0]) * t) * S, (A[1] + (D[1] - A[1]) * t) * S]); } } for (let k = 0; k + 1 < p.length; k += 2) line.push(p[k], p[k + 1]); }
+    g.lineCap = 'round'; for (const [w, c] of [[11, 'rgba(12,18,20,.55)'], [5, '#F4C95D']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); for (let k = 0; k < line.length; k += 2) { g.moveTo(...line[k]); g.lineTo(...line[k + 1]); } g.stroke(); }
+    // net of 10 km squares, scale, north
+    const km10 = 10000 / M.m; g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 2; g.beginPath(); for (let x = W / 2 - (M.x % 10000) / M.m - Math.ceil(W / km10) * km10; x < W; x += km10) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = H / 2 - (M.z % 10000) / M.m - Math.ceil(H / km10) * km10; y < H; y += km10) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+    // the attack on one of ours
+    const word = (t, x, y, px, c, w) => { g.font = `${w || 600} ${px}px ${f}`; g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,14,15,.85)'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y); }; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const hurt = C.attack && FS.career.base(C.attack); if (hurt) { const from = B.filter(b => b.side === 'enemy').sort((a, b) => Math.hypot(a.x - hurt.x, a.z - hurt.z) - Math.hypot(b.x - hurt.x, b.z - hurt.z))[0]; if (from) { const x0 = chartX(from), y0 = chartY(from), x1 = chartX(hurt), y1 = chartY(hurt), l = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / l, uy = (y1 - y0) / l, a = 38, e = l - 44; if (e > a + 20) { g.setLineDash([18, 12]); g.lineWidth = 8; g.strokeStyle = '#FF5A3C'; g.beginPath(); g.moveTo(x0 + ux * a, y0 + uy * a); g.lineTo(x0 + ux * (e - 16), y0 + uy * (e - 16)); g.stroke(); g.setLineDash([]); g.fillStyle = '#FF5A3C'; g.beginPath(); g.moveTo(x0 + ux * e, y0 + uy * e); g.lineTo(x0 + ux * (e - 28) - uy * 15, y0 + uy * (e - 28) + ux * 15); g.lineTo(x0 + ux * (e - 28) + uy * 15, y0 + uy * (e - 28) - ux * 15); g.fill(); } } }
+    const at = M.orders.find(q => q.id === warPick), taken = B.map(b => [chartX(b) - 34, chartY(b) - 34, chartX(b) + 34, chartY(b) + 34]), free = r => !taken.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+    for (const b of B) {
+      const x = chartX(b), y = chartY(b); if (x < -80 || x > W + 80 || y < -80 || y > H + 80) continue; const c = b.side === 'friend' ? '#6CB8EE' : b.side === 'enemy' ? '#FF6A4D' : '#A9AFAD', sel = at && at.base === b.id, P = FS.career.port(b.id), h = P ? P.hdg / DEG : 0, l = Math.max(30, P ? P.L / M.m / 2 : 0);
+      for (const [w, q] of [[13, 'rgba(12,18,20,.7)'], [7, '#D9DDDA']]) { g.lineCap = 'butt'; g.lineWidth = w; g.strokeStyle = q; g.beginPath(); g.moveTo(x - Math.sin(h) * (l + 12), y + Math.cos(h) * (l + 12)); g.lineTo(x + Math.sin(h) * (l + 12), y - Math.cos(h) * (l + 12)); g.stroke(); }
+      g.fillStyle = 'rgba(14,20,22,.85)'; g.beginPath(); g.arc(x, y, 27, 0, 7); g.fill(); if (b.side !== 'lost') { g.lineWidth = 8; g.strokeStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(x, y, 25, 0, 7); g.stroke(); g.strokeStyle = c; g.beginPath(); g.arc(x, y, 25, -Math.PI / 2, -Math.PI / 2 + b.hp / 100 * Math.PI * 2); g.stroke(); flag(g, b.side === 'friend' ? C.us : C.them, x - 16, y - 11, 32, 22); } else { g.fillStyle = c; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); }
+      if (sel || M.over === b) { g.lineWidth = sel ? 6 : 3; g.strokeStyle = '#FFC163'; g.beginPath(); g.arc(x, y, 35, 0, 7); g.stroke(); }
+      const t = b.name.replace(/ Air Base$/, ''), u = b.side === 'lost' ? 'lost' : C.attack === b.id ? 'under attack' : `${b.hp} %`; g.font = `600 25px ${f}`; const w = Math.max(g.measureText(t).width, u.length * 13) / 2 + 6, spots = [[x, y + 54], [x, y - 82], [x + w + 40, y - 14], [x - w - 40, y - 14]], q = spots.find(([a, d]) => free([a - w, d - 16, a + w, d + 42])) || spots[0]; taken.push([q[0] - w, q[1] - 16, q[0] + w, q[1] + 42]);
+      word(t, q[0], q[1], 25, '#F7F4EB'); word(u, q[0], q[1] + 28, 22, C.attack === b.id ? '#FFC163' : '#D5DBD8', 500);
+    }
+    const n = [1000, 2000, 5000, 10000, 20000, 50000].find(q => q / M.m > 130) || 50000, len = n / M.m; g.fillStyle = 'rgba(12,18,20,.55)'; g.fillRect(W - len - 74, H - 64, len + 50, 46); g.strokeStyle = '#F2EFE6'; g.lineWidth = 4; g.beginPath(); g.moveTo(W - 49 - len, H - 38); g.lineTo(W - 49 - len, H - 30); g.lineTo(W - 49, H - 30); g.lineTo(W - 49, H - 38); g.stroke(); word(`${n / 1000} km`, W - 49 - len / 2, H - 48, 20, '#F2EFE6');
+    g.textAlign = 'left'; word('Drag to move, scroll to zoom, click a base', 26, H - 30, 20, '#D5DBD8', 500); g.textAlign = 'center';
   }
   function drawWar() {
     const D = $('war'), K = FS.career, C = K.now; D.textContent = ''; const button = (t, cls, go) => { const b = make('button', t, cls); b.onclick = go; return b; };
