@@ -333,13 +333,16 @@ float fsLevel(float q) { return smoothstep(${m0.toFixed(2)}, ${m1.toFixed(2)}, q
     return new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
       vertexShader: `
 uniform vec2 uOrigin;
+uniform float uTime;
 varying vec3 vRel;
 varying vec2 vP;
 varying vec4 vS;
+varying float vThin;
+${FS.quality === 'low' || FS.quality === 'potato' || FS.fx === false || FS.block ? 'vec3 fsSwell(vec2 p, float h, float d) { return vec3(0.0); }' : FS.sky.GLSL_SWELL || 'vec3 fsSwell(vec2 p, float h, float d) { return vec3(0.0); }'}
 void main() {
-  float s = position.x * instanceColor.x, B = instanceColor.y, k = instanceColor.z, w = B * 1.15 + s * 0.17, u = 5.0 * B - s, h = k * u, z = position.z * w;
+  vThin = 1.0 - instanceMatrix[1][1]; float s = position.x * instanceColor.x, B = instanceColor.y, k = instanceColor.z, w = B * 1.15 + s * 0.17, u = 5.0 * B - s, h = k * u, z = position.z * w;
   vec3 p = vec3(sin(h) / k - sin(h) * z, 0.0, (1.0 - cos(h)) / k + cos(h) * z);
-  vec4 q = instanceMatrix * vec4(p, 1.0); vP = q.xz + uOrigin; vRel = q.xyz - cameraPosition; vS = vec4(position.x, position.z, z / B, s / B);
+  vec4 q = instanceMatrix * vec4(p, 1.0); vP = q.xz + uOrigin; { float sd = distance(q.xyz, cameraPosition); q.y += (fsSwell(vP, -9.0, sd).x + 0.12) * (1.0 - smoothstep(350.0, 900.0, sd)); } vRel = q.xyz - cameraPosition; vS = vec4(position.x, position.z, z / B, s / B);
   gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vRel * 0.998), 1.0);
 }`,
       fragmentShader: FS.sky.GLSL_HAZE + `
@@ -347,11 +350,12 @@ uniform sampler2D uSkyNoise;
 varying vec3 vRel;
 varying vec2 vP;
 varying vec4 vS;
+varying float vThin;
 void main() {
   float n = texture2D(uSkyNoise, vP * 0.034).b * 0.5 + texture2D(uSkyNoise, vP * 0.13).b * 0.5, e = abs(vS.y), old = vS.x;
   float arm = smoothstep(0.62, 0.86, e) * (1.0 - smoothstep(0.9, 1.0, e)) * (1.0 - smoothstep(0.1, 0.75, old));
   float core = (1.0 - smoothstep(0.55, 1.25, abs(vS.z))) * smoothstep(6.0, 10.0, vS.w) * (1.0 - smoothstep(0.35, 1.0, old));
-  float a = max(arm, core * 0.9) * smoothstep(0.12 + 0.36 * old, 0.42 + 0.34 * old, n) * smoothstep(0.0, 0.02, old);
+  float a = max(arm, core * 0.9) * smoothstep(0.12 + 0.36 * old + 0.3 * vThin, 0.42 + 0.34 * old + 0.45 * vThin, mix(n, texture2D(uSkyNoise, vP * 0.31).b * 0.6 + n * 0.4, step(0.1, vThin))) * smoothstep(0.0, 0.02, old) * (1.0 - 0.3 * vThin);
   if (a < 0.004) discard;
   gl_FragColor = vec4(fsHaze(uSunCol * (0.3 * max(uSunDir.y, 0.05)) + uAmb * 0.32, vRel), a);
   #include <tonemapping_fragment>
@@ -1048,9 +1052,9 @@ void main() {
     if (s.navy === undefined) enlist(c, s, n); const K = SHIP[s.kind], key = c.i + ',' + c.j + ',' + n, w = st.wrecks.get(key), T = s.navy === 1 ? [0.82, 0.94, 1.08] : s.navy === 2 ? [0.92, 0.8, 0.72] : [1, 1, 1];
     if (!w) {
       const a = s.at + s.way * clock * K.v / s.r, x = s.x + Math.cos(a) * s.r, z = s.z + Math.sin(a) * s.r, rot = a + s.way * Math.PI / 2;
-      put(m[K.model], x, Math.sin(clock * 0.7 + s.at) * 0.15, z, rot, 1, 1, 1, ...T); put(m.wake, x, 0.12, z, rot, 1, 1, 1, K.wake, K.b / 2, s.way / s.r);
+      const lift = (FS.sky.swell ? FS.sky.swell(x, z) : 0) * (K.b > 14 ? 0.3 : 0.85) + Math.sin(clock * 0.7 + s.at) * 0.15; put(m[K.model], x, lift, z, rot, 1, 1, 1, ...T); put(m.wake, x, 0.12, z, rot, 1, 1, 1, K.wake, K.b / 2, s.way / s.r);
       const f = { key, s, K, x: x + Math.cos(rot) * K.x, z: z + Math.sin(rot) * K.x, x0: x, z0: z, rot }; st.fleet.push(f);
-      if (s.navy === 2) { crewShip(f, s, key, Math.sin(clock * 0.7 + s.at) * 0.15); if (!f.site.left) sink(f); }
+      if (s.navy === 2) { crewShip(f, s, key, lift); if (!f.site.left) sink(f); }
       else if (s.navy === 1) { const M = FS.combat.me.p; if (Math.hypot(f.x - M.x, f.z - M.z) < NEARBY) s.told = true; st.escorts.push({ known: !!s.told, x: f.x, y: 8, z: f.z, name: K.name, range: K.site === 'aaa' ? 3200 : 5500 }); for (const [, ax, h, look] of K.arms) put(m[look], x + Math.cos(rot) * ax, h, z + Math.sin(rot) * ax, rot + (ax < 0 ? Math.PI : 0), 1, 1, 1, ...T); } return;
     }
     const t = (clock - w.t) / K.time; if (t < 0 || t >= 1) return;              // goes down by one end, leaning over
@@ -1080,7 +1084,7 @@ void main() {
         const l = Math.hypot(dx, dz) || 1, o = way * r.w * 0.24, big = k % 6 === 2, c = CARS[(k * 5 + r.id) % CARS.length], id = r.id * 1000 + k; if (st.smashed.has(id)) continue; const cx = x - dz / l * o, cy = r.y[i] + (r.y[i + 1] - r.y[i]) * f + 0.15, cz = z + dx / l * o; if (Math.abs(cx - cam.x) < 1600 && Math.abs(cz - cam.z) < 1600) st.cars.push({ id, x: cx, y: cy, z: cz, big }); put(big ? m.lorry : m.car, cx, cy, cz, Math.atan2(dz * way, dx * way), 1, 1, 1, c[0], c[1], c[2]);
       }
     }
-    m.rotor.n = m.ship.n = m.trawler.n = m.sail.n = m.wake.n = m.gunboat.n = m.missileboat.n = m.navgun.n = m.navsam.n = 0; st.fleet.length = st.escorts.length = 0; if ((st.tick & 63) === 0) for (const [k, q] of st.sites) if (q.boat && st.tick - q.tick > 8) st.sites.delete(k);
+    m.rotor.n = m.ship.n = m.trawler.n = m.sail.n = m.wake.n = m.gunboat.n = m.missileboat.n = m.navgun.n = m.navsam.n = 0; for (const q of FS.combat.skims || []) put(m.wake, q.x, 0.12, q.z, q.rot, 1, 0.4, 1, q.len, q.B, q.k); st.fleet.length = st.escorts.length = 0; if ((st.tick & 63) === 0) for (const [k, q] of st.sites) if (q.boat && st.tick - q.tick > 8) st.sites.delete(k);
     for (const c of st.cells.values()) if (!c.wait && c.d < near) {
       for (const k of c.turn) { if (c.hp && c.hp[k] <= 0) continue; const P = c.parts, o = k * 9, x = P[o] + c.x0, z = P[o + 1] + c.z0, h = P[o + 2] + P[o + 6] + 1.4; qt.setFromAxisAngle(UP, -P[o + 3]); q2.setFromAxisAngle(vc.set(0, 0, 1), clock * 1.1 + k * 1.7); qt.multiply(q2); mt.compose(va.set(x - FS.origin.x, h, z - FS.origin.z), qt, vb.set(1, 1, 1)); putMatrix(m.rotor, 1, 1, 1); }
       c.ships.forEach((s, n) => sail(c, s, n, m));

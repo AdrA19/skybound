@@ -51,7 +51,7 @@
     // Jet: rumble (replaced by the recording when there is one), turbine whine, afterburner
     N.rumble = hiss('lowpass', 500); N.burn = hiss('lowpass', 180);
     N.whine = osc('sine', N.air, 0); N.whine2 = osc('triangle', N.air, 0);
-    N.wind = hiss('bandpass', 500); N.roll = hiss('lowpass', 140); N.stall = hiss('lowpass', 60);
+    N.sea = hiss('lowpass', 420); N.wash = hiss('bandpass', 1500, 0.6); N.wind = hiss('bandpass', 500); N.roll = hiss('lowpass', 140); N.stall = hiss('lowpass', 60);
     N.breath = hiss('bandpass', 850, 1.2);
     N.motor = osc('sawtooth', N.air, 0); N.motor.f.value = 210;
     const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 900; hf.connect(master);
@@ -175,6 +175,8 @@
     set(N.roll.g, S.onGround ? live * Math.min(0.5, Math.hypot(S.v.x, S.v.z) * 0.012) : 0);
     set(N.horn.g, S.stall > 0.05 && !S.onGround ? live * 0.5 : 0, 0.02);
 
+    // The sea: long rollers, and the hiss of the foam a moment after each; louder on the beach than far out
+    { const a = clock * 0.62, roll = Math.pow(0.5 + 0.5 * Math.sin(a + 0.7 * Math.sin(a * 0.37)), 2), foam = Math.pow(0.5 + 0.5 * Math.sin(a - 0.9 + 0.7 * Math.sin(a * 0.37)), 3), k = (cockpit ? 0.35 : 1) * FS.sound.sea; set(N.sea.g, k * (0.1 + 0.34 * roll), 0.25); set(N.wash.g, k * FS.sound.beach * (0.015 + 0.13 * foam), 0.2); }
     // the pilot under load: strained breathing, muffled ears, heartbeat
     clock += dt; const load = K.arcade ? 0 : Math.min(1, Math.max(0, S.g - 4) / 4) * live, beat = clock % 2.1;
     set(N.breath.g, load * (beat < 0.35 ? 0.5 : beat > 0.55 && beat < 1.0 ? 0.28 : 0)); set(N.breath.f, beat < 0.4 ? 1100 : 650);
@@ -197,7 +199,7 @@
   }
 
   FS.sound = {
-    start, update,
+    start, update, sea: 0, beach: 0,          // how near the water is to the ear, 0..1, and the shore; set in main.js
     ringing() { if (ready()) { tone('sine', 4100, 4000, 5.5, 0.09); tone('sine', 5230, 5180, 4, 0.045); } },
     beep(freq, len) { if (ready()) { tone('square', freq, freq, len + 0.05, 0.07); tone('sine', freq * 2, freq * 2, len + 0.05, 0.05); } },
     // One kind of gun fires during this frame. rate = rounds per second, spin = 0..1 for rotary guns

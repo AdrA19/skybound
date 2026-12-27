@@ -202,6 +202,22 @@ gl_Position = projectionMatrix * mvPosition;
   }
 
   // ---------- terrain and water ----------
+  // The swell: x = height in metres, yz = slope to the east and south. p: world place, h: height of the ground (below 0: depth), d: metres from the eye.
+  // The near mesh really rises and sinks with it; near the shore it flattens and the breakers (fsSurf) take over
+  const GLSL_SWELL = `
+vec3 fsWave(vec2 p, vec2 dir, float len, float a, float speed) { float k = 6.2832 / len, s = dot(p, dir) * k + uTime * speed; float c = 0.5 + 0.5 * sin(s); return a * vec3(c * c * 2.0 - 0.75, dir * (2.0 * c * cos(s) * k)); }
+vec3 fsSwell(vec2 p, float h, float d) {
+  p = mod(p, 8192.0); float deep = smoothstep(-0.4, -5.0, h), near = 1.0 - smoothstep(900.0, 3200.0, d), fine = 1.0 - smoothstep(220.0, 900.0, d); if (deep * near <= 0.0) return vec3(0.0);
+  vec2 q = p + 7.0 * vec2(sin(p.y * 0.0123), sin(p.x * 0.0107));
+  vec3 s = fsWave(q, vec2(0.8, 0.6), 61.0, 0.42, 0.95) + fsWave(q, vec2(0.96, -0.28), 37.0, 0.26, 1.2) + fine * (fsWave(q, vec2(0.28, 0.96), 19.0, 0.13, 1.75) + fsWave(q, vec2(-0.6, 0.8), 11.3, 0.07, 2.3));
+  return s * (deep * near);
+}
+`;
+  // The two long waves of fsSwell in numbers, for what floats: metres above the calm sea far from the shore
+  function swell(x, z) {
+    if (!(L.water > 1)) return 0; const m = v => v - 8192 * Math.floor(v / 8192), px = m(x), pz = m(z), qx = px + 7 * Math.sin(pz * 0.0123), qz = pz + 7 * Math.sin(px * 0.0107), t = U.uTime.value;
+    const w = (dx, dz, len, a, v) => { const c = 0.5 + 0.5 * Math.sin((qx * dx + qz * dz) * 6.2832 / len + t * v); return a * (c * c * 2 - 0.75); }; return w(0.8, 0.6, 61, 0.42, 0.95) + w(0.96, -0.28, 37, 0.26, 1.2);
+  }
   const GLSL_WATER_FLAT = `
 vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   vec3 v = rel / max(length(rel), 0.001);
@@ -210,8 +226,15 @@ vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
 `;
   // uMirror: the world upside down, drawn by mirrorPass; its alpha is 0 where there is only sky
   // FS_WATER 1: one layer of waves. 2: three layers, gusts, sun glint that widens. 3: foam as well.
-  const GLSL_WATER = `
+  const GLSL_WATER = GLSL_SWELL + `
 uniform sampler2D uSkyNoise;
+// Breakers: lines of foam that follow the depth and roll toward the beach, thick at the front, torn behind. h: depth below 0
+float fsSurf(vec2 p, float h, float d) {
+  float zone = smoothstep(-3.4, -1.9, h) * smoothstep(0.12, -0.1, h) * (1.0 - smoothstep(900.0, 2600.0, d)); if (zone <= 0.0) return 0.0;
+  float lod = max(log2(d * 0.02 + 0.0001), 0.0), n = textureLod(uSkyNoise, p / 230.0, max(lod - 3.0, 0.0)).b, tear = textureLod(uSkyNoise, p / 19.0 + vec2(uTime * 0.008, 0.0), lod).b, s = fract(-h * 0.62 + uTime * -0.095 + n * 1.7);
+  float line = smoothstep(0.0, 0.07, s) * (1.0 - smoothstep(0.1, 0.62, s)); line *= mix(1.0, smoothstep(0.36, 0.62, tear), smoothstep(0.06, 0.3, s));
+  return zone * line * (0.55 + 0.45 * smoothstep(-2.4, -0.6, h));
+}
 #ifndef FS_NOMIRROR
 uniform sampler2D uMirror;
 uniform mat4 uMirrorM;
@@ -232,9 +255,10 @@ vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
   float gust = 0.5;
   vec2 w = (w1.xy * 2.0 - 1.0) * 1.7;
   #endif
+  vec3 sw = fsSwell(p, h, d);
   // Ruffled patches are duller, calm ones mirror the sky.
   float amp = 0.16 * mix(0.5, 1.25, gust) / (1.0 + d / 1500.0);
-  vec3 n = normalize(vec3(w.x * amp, 1.0, w.y * amp));
+  vec3 n = normalize(vec3(w.x * amp - sw.y * 1.5, 1.0, w.y * amp - sw.z * 1.5));
   float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, -v), 0.0, 1.0), 5.0);
   vec3 r = reflect(v, n);
   r.y = abs(r.y);
@@ -246,13 +270,17 @@ vec3 fsWater(vec3 lit, vec3 rel, vec2 p, float h, float shade) {
     vec4 q = uMirrorM * vec4(vW.x - uOrigin.x, 0.0, vW.z - uOrigin.y, 1.0);
     vec2 uv = q.xy / max(q.w, 0.001) + n.xz * vec2(0.22, 0.5) * (0.35 + 0.65 * exp(-d / 400.0));
     vec2 edge = smoothstep(vec2(0.0), vec2(0.04), uv) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - uv);
-    vec4 m = textureLod(uMirror, clamp(uv, 0.002, 0.998), 0.0); float k = m.a * edge.x * edge.y * uMirrorOn; far = mix(far, m.rgb, k); part = mix(part, min(1.0, part * 1.5 + 0.1), k);
+    vec4 m = textureLod(uMirror, clamp(uv, 0.002, 0.998), 0.0); float k = m.a * edge.x * edge.y * uMirrorOn * mix(1.0, 0.22, smoothstep(-0.8, -7.0, h)); far = mix(far, m.rgb, k); part = mix(part, min(1.0, part * 1.5 + 0.1), k);
   }
-  vec3 c = mix(lit, far, part);
+  vec3 c = mix(lit * (1.0 + 0.5 * clamp(sw.x, -0.5, 1.0)), far, part);
   c += uSunCol * (pow(max(dot(n, hv), 0.0), e) * (e * 0.04 + 0.3) * hf * shade);
+  #if FS_WATER > 1
+  float crest = smoothstep(0.6, 1.0, sw.x) * smoothstep(0.52, 0.7, textureLod(uSkyNoise, p / 23.0 + vec2(t * 0.01, 0.0), lod + 1.0).b * 0.55 + textureLod(uSkyNoise, p.yx / 6.1, lod + 3.0).b * 0.45) * smoothstep(0.3, 0.85, gust) * (1.0 - smoothstep(500.0, 1600.0, d)), surf = clamp(fsSurf(p, h, d) + 0.6 * crest, 0.0, 1.0);
+  c = mix(c, (uSunCol * max(uSunDir.y, 0.0) * shade * 0.75 + uAmb * 0.85) * 0.34, surf * 0.88);
+  #endif
   #if FS_WATER > 2
   float foam = smoothstep(-0.9, -0.05, h) * smoothstep(0.45, 0.7, w1.z) * (1.0 - smoothstep(800.0, 3000.0, d));
-  foam += 0.35 * smoothstep(0.75, 1.0, gust) * smoothstep(0.7, 0.8, w1.z * 0.6 + w2.z * 0.5) * (1.0 - smoothstep(500.0, 2000.0, d));
+  foam += 0.12 * smoothstep(0.75, 1.0, gust) * smoothstep(0.7, 0.8, w1.z * 0.6 + w2.z * 0.5) * (1.0 - smoothstep(500.0, 2000.0, d));
   c += (uSunCol * max(uSunDir.y, 0.0) * shade + uAmb) * (0.14 * foam);
   #endif
   return c;
@@ -273,7 +301,7 @@ attribute vec4 aM;
 varying vec4 vMask;
 varying vec4 vTN;
 varying float vHgt;
-`,
+${L.water > 1 ? 'uniform float uTime;\n' + GLSL_SWELL : ''}`,
       vertexMain: `
 float tileSize = length(modelMatrix[0].xyz);
 vec3 tileAt = (modelMatrix * vec4(position.x, 0.0, position.z, 1.0)).xyz;
@@ -283,6 +311,7 @@ vHgt = mix(aH.x, aH.y, tileMorph);
 vTN = mix(aN, aNP, tileMorph);
 vMask = aM;
 transformed = vec3(position.x, max(vHgt, 0.0) + position.y * tileSize * 0.03, position.z);
+${L.water > 1 ? 'if (vHgt < -0.4) { vec3 seaAt = (modelMatrix * vec4(position.x, 0.0, position.z, 1.0)).xyz; float seaD = distance(seaAt, cameraPosition); transformed.y += fsSwell(seaAt.xz + uOrigin, vHgt, seaD).x * (1.0 - smoothstep(350.0, 900.0, seaD)); }' : ''}
 `,
       fragPars: `
 varying vec4 vMask;
@@ -299,7 +328,9 @@ float fsRough = 1.0;
 vec3 fsNOut = fsN;
 terrainSurface(vec3(vW.x, vHgt, vW.z), fsN, vMask, fsSlope, fsDist, fsAlbedo, fsRough, fsNOut);
 fsAlbedo *= clamp(1.0 - 0.45 * vTN.w, 0.5, 1.4);   // hollows darker, ridges lighter
-float fsWet = 1.0 - smoothstep(-0.1, 0.1, vHgt);
+float fsRun = ${L.water > 1 ? '(1.0 - smoothstep(600.0, 1500.0, fsDist)) * (0.17 + 0.2 * sin(uTime * 0.6 + 2.2 * sin(vW.x * 0.021) + 1.9 * sin(vW.z * 0.018)))' : '0.0'};      // the last of each wave runs up the sand and back
+float fsWet = 1.0 - smoothstep(-0.1, 0.1, vHgt - fsRun);
+fsAlbedo *= 1.0 - 0.42 * smoothstep(0.75, 0.3, vHgt) * step(0.0001, abs(fsRun));                            // and leaves it dark
 vec3 fsBody = mix(vec3(0.012, 0.045, 0.06), vec3(0.07, 0.16, 0.14), exp(min(vHgt, 0.0) * 0.35));
 diffuseColor.rgb = mix(fsAlbedo, fsBody, fsWet);
 `,
@@ -1325,7 +1356,7 @@ void main() {
   }
 
   const sky = {
-    U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
+    swell, GLSL_SWELL, U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
     // heat picture on or off; false when this quality has no last step that could do it
     thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeBlockMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },

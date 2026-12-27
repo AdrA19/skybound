@@ -1796,7 +1796,7 @@
       if (sortie && !sortie.ok && !cur.crashed && FS.missions.state === 'failed') { if (!sortie.late) { sortie.late = clock + 4; note('Order failed', 'Time is up', 4); } else if (clock > sortie.late) warEnd('home'); }
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
       if (FS.combat.razed > razedWas) book.razed += FS.combat.razed - razedWas; razedWas = FS.combat.razed; if (FS.ground.broken > brokenWas) book.broken += FS.ground.broken - brokenWas; brokenWas = FS.ground.broken;
-      FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15, plane.d && FS.craft.wingTops(plane.d));
+      FS.combat.skimAll(dt, cur); FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15, plane.d && FS.craft.wingTops(plane.d));
       upFor = cur.onGround ? 0 : upFor + dt; wasDown = cur.onGround;
       plane.rig.throttle = input.thr; plane.rig.trail(dt, FS.combat.puff, cur.v); for (const e of FS.combat.enemies) if (e.alive && e.body) e.body.rig.trail(dt, FS.combat.puff, e.v);
       while (plane.rig.news.length) { const n = plane.rig.news.shift(); note(n[0], n[1], n[2] ? 5 : 3.5); FS.sound.beep(n[2] ? 700 : 520, n[2] ? 0.5 : 0.2); }
@@ -1834,6 +1834,11 @@
     FS.sky.setLanding(light, S);
     FS.sky.update(shownDt, cam, S, camera);
     if (mode === 'ejected') FS.sound.update(Object.assign(alone, S, { eng: 0, thr: 0, rpm: 0, ias: FS.eject.v.length(), brake: 0, dim: 0, onGround: false, stall: 0, tas: 0 }), shownDt, false);
+    if ((seaT -= dt) <= 0) {                                   // how much water lies round the ear, and how high above it
+      seaT = 0.3; let n = 0, k = 0; if (cam.y < 260 && !showroom.on) for (const [d, w] of [[0, 3], [60, 2], [150, 1.4], [320, 0.8]]) for (let i = 0; i < (d ? 6 : 1); i++) { const a = i * 1.047 + d; k += w; if (world.H(cam.x + Math.sin(a) * d, cam.z + Math.cos(a) * d) < 0) n += w; }
+      const s = k ? n / k : 0, up = clamp(1 - Math.max(0, cam.y - 5) / 220, 0, 1); seaTo[0] = mode === 'fly' || mode === 'crashed' || mode === 'ejected' ? Math.sqrt(s) * up * up * 0.8 : 0; seaTo[1] = s > 0 && s < 1 ? 1 : 0.35;
+    }
+    FS.sound.sea += (seaTo[0] - FS.sound.sea) * Math.min(1, dt * 1.5); FS.sound.beach += (seaTo[1] - FS.sound.beach) * Math.min(1, dt);
     if (mode === 'fly' || mode === 'crashed') { FS.sound.update(S, shownDt, cockpit, Math.hypot(cam.x - S.p.x, cam.y - S.p.y, cam.z - S.p.z)); if (mode === 'crashed') clock += dt; }
     FS.music.update(dt, (mode === 'fly' || mode === 'crashed') && (FS.combat.on || FS.combat.foes) ? 'fight' : 'calm', mode === 'menu' || mode === 'paused' || mode === 'map');
     // Out cold: all black. Then the eyes open, fall shut, open again, with ringing ears
@@ -1855,6 +1860,7 @@
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
+  let seaT = 0; const seaTo = [0, 0];
   let landT = 3, landWas = 'green', wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
   let compiling = false, shaders = false, finishing = false, loadTick = 0;

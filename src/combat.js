@@ -200,12 +200,28 @@ void main() {
   const eyeFar = (x, y, z) => { const e = FS.eye || me.p; return Math.hypot(x - e.x, y - e.y, z - e.z); };
   // The light an explosion throws on the land and on planes: one lamp, the strongest flash has it
   function flash(x, y, z, power, fade) { if (!lamp || power < lampI) return; lampI = power; lampK = fade; lamp.at.set(x, y, z); }
+  // Low over the water: whatever flies there tears it open. Two plumes of spray behind it, and a wake on the sea (skims, drawn by ground.js with the wakes of the ships).
+  // B: half as wide as the wake, lim: up to this height
+  const skims = [], turned = new Map();
+  function skim(o, p, v, B, lim, dt) {
+    if (p.y > lim || p.y < -1 || skims.length > 11) { turned.delete(o); return; } const sp = Math.hypot(v.x, v.z); if (sp < 35 || world.H(p.x, p.z) > -0.3) { turned.delete(o); return; }
+    const s = clamp(1 - p.y / lim, 0, 1), rot = Math.atan2(v.z, v.x), ux = v.x / sp, uz = v.z / sp; let q = turned.get(o); if (!q) turned.set(o, q = { rot, k: 0, len: 0 });
+    let d = rot - q.rot; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; q.rot = rot; if (dt > 0) q.k += (clamp(d / dt / sp, -0.01, 0.01) - q.k) * Math.min(1, dt * 3); q.len = Math.min(q.len + sp * dt, (60 + sp) * (0.4 + 0.6 * s));
+    skims.push({ x: p.x, z: p.z, rot, len: q.len, B: B * (0.5 + 0.5 * s), k: Math.abs(q.k) < 2e-5 ? 2e-5 : q.k }); if (dt <= 0) return;
+    const n = 13 * RICH * Math.sqrt(s) * Math.min(1, sp / 90) * Math.min(1.5, dt * 60), many = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    let keep = 0; for (let i = 0; i < many; i++) for (const e of [-1, 1]) { const back = rnd(0, sp * dt) + B * 1.5, out = B * rnd(0.3, 0.8) * e, up = rnd(3, 5 + 11 * s) * Math.min(1.3, 0.5 + B * 0.18); puff(p.x - ux * back - uz * out, 0.5, p.z - uz * back + ux * out, v.x * (keep = rnd(0.3, 0.86)) - uz * e * rnd(1, 7), up, v.z * keep + ux * e * rnd(1, 7), rnd(0.9, 2.2), 0.6 + B * 0.2, 2 + B * 0.8, 0.98, 1, 1.03, 0.3 + 0.4 * s); }
+  }
+  function skimAll(dt, S) {
+    skims.length = 0; if (me.alive && !S.onGround) { const B = S.spec.B || 10; skim(me, S.p, S.v, clamp(B * 0.4, 2.5, 11), 18 + B * 0.6, dt); }
+    for (const l of [enemies, pals]) for (const e of l) if (e.alive && e.show) skim(e, e.p, e.v, 4, 24, dt); for (const m of ms) if (m.on && m.t >= 0) skim(m, m.p, m.v, 2, 24, dt);
+  }
   function boom(p, size) {
     const far = eyeFar(p.x, p.y, p.z), n = (++booms > 3 ? 0.2 : far > 5000 ? 0.45 : 1) * RICH; world.ground(p.x, p.z, gndB); const low = p.y < gndB.h + 6 * size, wet = low && gndB.water;
     shake = Math.max(shake, 0.05 * Math.min(2, size) * clamp(1 - far / (330 * size), 0, 1)); flash(p.x, p.y + 5 * size, p.z, 26000 * size * size, 5);
     puff(p.x, p.y, p.z, 0, 0, 0, 0.09, 34 * size, 10 * size, 9, 6.5, 3.4, 0.5); puff(p.x, p.y, p.z, 0, 0, 0, 0.42, 8 * size, 150 * size, 0.95, 0.96, 1, -0.4);
     debris(p.x, p.y + 1, p.z, Math.round(rnd(4, 8) * n), Math.min(1.6, 0.7 * size), 34 * Math.sqrt(size));
     for (let i = 0; i < 26 * n; i++) { a5.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(25, 95) * Math.sqrt(size)); puff(p.x, p.y, p.z, a5.x, a5.y, a5.z, rnd(0.5, 1.7), rnd(0.25, 0.6), -0.15, 9, rnd(3.5, 6), 1.3, 1); }
+    if (wet) for (let i = 0; i < 34 * n; i++) { const a = Math.random() * 6.283, r = rnd(0, 3.5) * size, u = rnd(0.25, 1); puff(p.x + Math.cos(a) * r, gndB.h + 0.5, p.z + Math.sin(a) * r, Math.cos(a) * rnd(1, 7) * size, 46 * Math.sqrt(size) * u, Math.sin(a) * rnd(1, 7) * size, rnd(1.6, 3.6), 1.6 * size, 5.5 * size, 0.88, 0.92, 0.96, 0.62); }       // a column of water
     if (low) {
       for (let i = 0; i < 26 * n; i++) { const a = Math.random() * 6.283, q = rnd(24, 52) * size, c = wet ? 0.85 : rnd(0.24, 0.36); puff(p.x + Math.cos(a) * 3, gndB.h + 1, p.z + Math.sin(a) * 3, Math.cos(a) * q, rnd(0.5, 4), Math.sin(a) * q, rnd(1.4, 3.2), 3 * size, 11 * size, c, c * (wet ? 1.02 : 0.9), c * (wet ? 1.05 : 0.76), 0.5); }        // runs out along the ground
       if (wet) for (let i = 0; i < 34 * n; i++) puff(p.x + rnd(-3, 3) * size, gndB.h, p.z + rnd(-3, 3) * size, rnd(-7, 7) * size, rnd(20, 75) * size, rnd(-7, 7) * size, rnd(1.4, 3), 3 * size, 8 * size, 0.88, 0.92, 0.95, 0.7);      // a column of water
@@ -948,7 +964,7 @@ void main() {
   }
 
   const combat = {
-    enemies, events,
+    enemies, events, skims, skimAll,
     sides(foes, own) { foePool = foes; palPool = own; if (foes) { const e = enemies[0] || (enemies[0] = blankFoe()); for (const k of foes) if (!e.bodies[k + '!']) e.bodies[k + '!'] = makeBody(k, true); } }, set gaze(v) { gaze = v; }, get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, equip(i) { if (stores[i] && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get mine() { let b = null; for (const m of ms) if (m.on && m.mine && (!b || m.t < b.t)) b = m; for (const m of bombs) if (m.on && (!b || m.t < b.t)) b = m; return b; }, get stores() { return stores; },
     destroy(m) { if (m.on) m.now = true; },
     // only a missile without a target listens to the pilot; bombs never do
@@ -1127,7 +1143,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         if (m < 0.92) machNew = true; if (machNew && m > 0.98 && m < 1.1) { machNew = false; machT = 0.7; } machT -= dt;
         if (machT > 0 && S.p.y < 7000) for (let k = 0; k < 9 * RICH; k++) { const a = Math.random() * 6.283, r = B * rnd(0.12, 0.42); a4.set(Math.cos(a) * r, Math.sin(a) * r * 0.75, B * rnd(0.08, 0.2) + r * 0.35).applyQuaternion(qt); puff(S.p.x + a4.x - S.v.x * dt, S.p.y + a4.y - S.v.y * dt, S.p.z + a4.z - S.v.z * dt, S.v.x, S.v.y, S.v.z, 0.09, B * 0.14, B * 0.1, 0.94, 0.96, 1, 0.3 * Math.min(1, machT * 3)); }
         if (m >= 1 && machWas < 1 && machWas > 0.9) { puff(S.p.x, S.p.y, S.p.z, S.v.x, S.v.y, S.v.z, 0.5, B, B * 9, 0.95, 0.97, 1, -0.5); shake = Math.max(shake, 0.02); } machWas = m;
-        if (S.agl < 24 && S.tas > 65) { world.ground(S.p.x, S.p.z, gndB); const w = gndB.water, s = 1 - S.agl / 30, c = w ? 0.9 : 0.38; for (let k = 0; k < 3 * RICH; k++) puff(S.p.x + rnd(-0.4, 0.4) * B, gndB.h + 0.5, S.p.z + rnd(-0.4, 0.4) * B, S.v.x * 0.15 + rnd(-6, 6), rnd(2, w ? 11 : 6), S.v.z * 0.15 + rnd(-6, 6), rnd(1, 2.4), 1.5, w ? 6 : 9, c, c * (w ? 1.02 : 0.9), c * (w ? 1.05 : 0.76), 0.4 * s); }       // spray off the water, dust off the land
+        if (S.agl < 24 && S.tas > 65 && world.H(S.p.x, S.p.z) > 0) { world.ground(S.p.x, S.p.z, gndB); const w = gndB.water, s = 1 - S.agl / 30, c = w ? 0.9 : 0.38; for (let k = 0; k < 3 * RICH; k++) puff(S.p.x + rnd(-0.4, 0.4) * B, gndB.h + 0.5, S.p.z + rnd(-0.4, 0.4) * B, S.v.x * 0.15 + rnd(-6, 6), rnd(2, w ? 11 : 6), S.v.z * 0.15 + rnd(-6, 6), rnd(1, 2.4), 1.5, w ? 6 : 9, c, c * (w ? 1.02 : 0.9), c * (w ? 1.05 : 0.76), 0.4 * s); }       // spray off the water, dust off the land
       }
       const pull = clamp((S.g - 4) / 4, 0, 1) * clamp((S.ias - 60) / 60, 0, 1); qt.set(S.q.x, S.q.y, S.q.z, S.q.w);
       if (pull > 0.02 && dt > 0) for (const i of [1, 2]) { const h = S.spec.HULL[i]; a4.set(h.x, h.y, h.z).applyQuaternion(qt); for (let k = 0; k < 9; k++) { const b = k / 9 * dt; puff(S.p.x + a4.x - S.v.x * b, S.p.y + a4.y - S.v.y * b, S.p.z + a4.z - S.v.z * b, 0, 0, 0, 0.3, 0.35, 1.1, 0.92, 0.94, 0.97, 0.26 * pull); } }
