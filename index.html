@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="ebffcc7b8c 00059154281">
+<meta name="version" content="7c69b3d70b 00059157483">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -210,10 +210,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #load .fly{position:absolute;left:0;top:39%;width:100%;transition:transform .9s cubic-bezier(.3,.7,.3,1)}
 #hMore{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;box-sizing:border-box;margin:0 0 12px}#hMore::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#hMore[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}#hTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}#hTabs button{width:100%;box-sizing:border-box;margin:0;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap}#hTabs[hidden]{display:none}
 #repN{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);padding:10px 20px;background:rgba(14,22,23,.8);color:#F2EFE6;font-weight:600;z-index:6}#repN[hidden]{display:none}#pops{position:absolute;left:50%;top:57%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none}#pops div{text-shadow:0 1px 4px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.8);font-size:17px;font-weight:600;white-space:nowrap;animation:pop 2.6s ease-out forwards}#pops b{color:var(--amber);font-size:21px}@keyframes pop{0%{opacity:0;transform:translateY(10px) scale(.9)}8%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
-#hud.aa>#radio{display:none}#radio{position:absolute;left:32px;bottom:410px;width:350px;font-size:14px;line-height:1.4}#radioL p{margin:0 0 4px;padding:5px 10px;background:rgba(20,32,31,.72);border-left:3px solid #7CC4F2;transition:opacity 1.2s}#radioL p.me{border-color:var(--amber)}#radioL p.old{opacity:0}#radio:has(#radioF:not([hidden])) #radioL p.old{opacity:.7}
-#radioF{background:rgba(20,32,31,.92);padding:10px;pointer-events:auto}#radioF p{margin:0 0 6px;opacity:.85}#radioT{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;color:var(--paper);background:#0f1716;border:1px solid #56625f}#radioQ{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#radioQ button{font:inherit;font-size:13px;padding:4px 8px;color:var(--paper);background:#26302f;border:1px solid #3d4846;cursor:pointer}#radio.on::after{content:'Listening';display:inline-block;padding:4px 10px;background:#A8261C;font-weight:600}
+#hud.aa>#radio{display:none}#radio{position:absolute;left:32px;bottom:410px;width:350px;font-size:14px;line-height:1.4}#radioL p{margin:0 0 4px;padding:5px 10px;background:rgba(20,32,31,.72);border-left:3px solid #7CC4F2;transition:opacity 1.2s}#radioL p.me{border-color:var(--amber)}#radioL p.foe{border-color:#FF5A3C;background:rgba(74,20,14,.8)}#radioL p.foe b{color:#FF8A73}#radioL p.old{opacity:0}#radio:has(#radioF:not([hidden])) #radioL p.old{opacity:.7}
+#radioF{background:rgba(20,32,31,.92);padding:10px;pointer-events:auto}#radioF p{margin:0 0 6px;opacity:.85}#radioT{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;color:var(--paper);background:#0f1716;border:1px solid #56625f}#radioQ{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#radioQ button{font:inherit;font-size:13px;padding:4px 8px;color:var(--paper);background:#26302f;border:1px solid #3d4846;cursor:pointer}#radioN{padding:7px 10px;background:rgba(20,32,31,.92);border-left:3px solid #A8261C;font-size:16px;font-weight:600}#radioN[hidden]{display:none}#radioN::before{content:'';display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:#FF5A3C;animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.25}}
 .locked{opacity:.6}.lockbar{height:6px;background:#2c3634;margin:8px 0 14px}.lockbar i{display:block;height:100%;background:var(--amber)}
 #netB textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;font:12px/1.4 "JetBrains Mono",Consolas,monospace;color:var(--paper);background:#0f1716;border:1px solid #56625f;resize:vertical;word-break:break-all}#netB button{margin:4px 8px 8px 0}#netB h2{margin-top:20px}#netName{font:inherit;padding:8px 10px;color:var(--paper);background:#0f1716;border:1px solid #56625f;width:200px}
+#atlasBack{display:none}#atlas.first #atlasBack{display:inline-block}
 #load .fire{transform-box:fill-box;transform-origin:100% 50%;animation:fire .16s ease-in-out infinite alternate}@keyframes fire{to{transform:scale(1.16,.9)}}#load .fly svg{display:block;width:32vmin;margin-left:4%;animation:bob 4.5s ease-in-out infinite;overflow:visible}
 #load .say{position:absolute;left:7%;right:7%;bottom:7%}
 #load h1,#load .sub,#load .say{text-shadow:0 1px 10px rgba(8,16,20,.55),0 0 2px rgba(8,16,20,.5)}#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
@@ -338,7 +339,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   </div>
   <dl id="help" hidden></dl>
   <div id="pops" aria-live="polite"></div>
-  <div id="radio" hidden><div id="radioL" role="log"></div><div id="radioF" hidden><p id="radioW"></p><input type="text" id="radioT" maxlength="160" placeholder="Write a message, Enter sends" aria-label="Radio message" autocomplete="off"><div id="radioQ"></div></div></div>
+  <div id="radio" hidden><div id="radioL" role="log"></div><div id="radioN" aria-live="polite" hidden></div><div id="radioF" hidden><p id="radioW"></p><input type="text" id="radioT" maxlength="160" placeholder="Write a message, Enter sends" aria-label="Radio message" autocomplete="off"><div id="radioQ"></div></div></div>
   <div id="alt" class="read"><b>0</b><span>metres</span><i></i></div>
 </div>
 <canvas id="mini" width="330" height="330" hidden></canvas>
@@ -346,7 +347,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
   <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p>Marker: right click any other place. You see it from everywhere, through hills too. Right click it again to remove it.</p><p id="atlasR"></p><p class="w">Click a place, or press its number. Drag to move, wheel to zoom.</p></header>
-  <footer><button id="atlasAny" class="w">Somewhere at random (0)</button><button id="atlasX">Back to the flight (M)</button><button id="atlasMe" class="z">Find my plane</button><button id="atlasP" class="z" aria-label="Zoom in">+</button><button id="atlasN" class="z" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
+  <footer><button id="atlasAny" class="w">Somewhere at random (0)</button><button id="atlasBack">Back to the menu (Esc)</button><button id="atlasX">Back to the flight (M)</button><button id="atlasMe" class="z">Find my plane</button><button id="atlasP" class="z" aria-label="Zoom in">+</button><button id="atlasN" class="z" aria-label="Zoom out">&minus;</button><button id="atlasLo">Point lower</button><button id="atlasHi">Point higher</button><button id="atlasDel">Clear route</button><button id="atlasGo">Fly the route</button></footer>
 </section>
 
 <section class="shell" id="menu" aria-label="Main menu" data-page="home">
@@ -95039,7 +95040,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         const dx = e.p.x - S.p.x, dz = e.p.z - S.p.z; 
         let x = (dx * c + dz * s) / R, y = (dx * s - dz * c) / R;
         const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-        draw(x, y, shots ? e : e === target);
+        draw(x, y, shots ? e : e === target, e);
       }
     },
 
@@ -95138,7 +95139,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       g.fillStyle = 'rgba(20,32,31,.45)'; g.strokeStyle = 'rgba(242,239,230,.5)'; g.lineWidth = 1.5;
       g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y, R / 2, 0, 7); g.stroke();
       g.fillStyle = ink; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 4, y + 5); g.lineTo(x - 4, y + 5); g.fill();
-      combat.blips(S, (bx, by, sel) => { g.fillStyle = sel ? hot : amber; g.fillRect(x + bx * R - 3, y - by * R - 3, 6, 6); });
+      combat.blips(S, (bx, by, sel, e) => { const X = x + bx * R, Y = y - by * R; g.fillStyle = e.how !== 'pass' && told(e) ? hot : ink; g.fillRect(X - 3, Y - 3, 6, 6); if (sel) { g.strokeStyle = amber; g.lineWidth = 1.5; g.strokeRect(X - 6, Y - 6, 12, 12); } });          // enemies red, unknown planes light, the chosen one in a frame
       combat.blips(S, (bx, by, m) => { g.fillStyle = ink; g.beginPath(); g.arc(x + bx * R, y - by * R, 2, 0, 7); g.fill(); if (m === seen) { g.strokeStyle = ink; g.beginPath(); g.arc(x + bx * R, y - by * R, 6, 0, 7); g.stroke(); } }, true);
     },
   };
@@ -96086,9 +96087,12 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const REACH = 40000, $ = id => document.getElementById(id), WIND = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   let o = null, open = false, ear = null, warned = false, talk = true; const wait = [];
   const km = d => (d / 1000).toFixed(d < 9950 ? 1 : 0), side = a => WIND[Math.round((((a % 360) + 360) % 360) / 45) % 8], pick = l => l[Math.floor(Math.random() * l.length)];
+  // Named enemies, and other players you fight against: red
+  const foe = who => FS.combat.ACES.concat(FS.combat.BOSSES).some(a => a.call === who) || !!FS.net && FS.net.fight && FS.net.names.some(p => p.name === who);
   function line(who, text, mine) {
-    const L = $('radioL'); if (!L) return; const e = document.createElement('p'), b = document.createElement('b'); b.textContent = who + ': '; e.className = mine ? 'me' : ''; e.append(b, text); L.append(e); while (L.children.length > 6) L.firstElementChild.remove(); setTimeout(() => { if (e.classList) e.classList.add('old'); }, 9000); $('radio').hidden = false;
+    const L = $('radioL'); if (!L) return; const e = document.createElement('p'), b = document.createElement('b'); b.textContent = who + ': '; e.className = mine ? 'me' : foe(who) ? 'foe' : ''; e.append(b, text); L.append(e); while (L.children.length > 6) L.firstElementChild.remove(); setTimeout(() => { if (e.classList) e.classList.add('old'); }, 9000); $('radio').hidden = false;
   }
+  const heard = t => { const n = $('radioN'); n.hidden = false; n.textContent = t; };
   // An answer comes a moment later, with a click, and is read out if the browser has a voice of its own
   function say(who, text, after) { wait.push([after === undefined ? 0.7 + Math.random() * 0.6 : after, who, text]); }
   function speak(text) {
@@ -96102,7 +96106,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ['picture', /\b(enem\w+|bandits?|picture|contacts?|radar|threats?|hostile|see)\b/], ['way', /\b(where|way|heading|direction|vector|nearest|bearing|home|lost|base)\b/], ['status', /\b(status|report|how many|state|alive)\b/], ['hello', /\b(hi|hello|hey|radio check|check|anyone|copy|test)\b/], ['thanks', /\b(thanks?|thank you|good job|well done|nice)\b/],
   ];
   function ask(raw) {
-    const text = String(raw || '').trim().slice(0, 160); if (!text) return ''; if (/\bgolden\W*eagle\b/i.test(text)) { o.secret(); say('Radio', 'Golden Eagle, we know that voice. Every hangar is open for you.', 0.5); return 'secret'; } line('You', text, true); o.beep(1100); if (FS.net && FS.net.on && (text[0] === '@' || !WHAT.some(w => w[1].test(text.toLowerCase())))) { FS.net.say(text.replace(/^@\s*/, '')); return 'chat'; } const t = text.toLowerCase(), hit = WHAT.find(w => w[1].test(t)), what = hit ? hit[0] : '', C = FS.combat, S = o.S(), mates = C.wing(), lead = mates[0] ? mates[0].call : '';
+    const text = String(raw || '').trim().slice(0, 160); if (!text) return ''; if (/\bgolden\W*eagle\b/i.test(text)) { line('You', text, true); o.secret(); say('Radio', 'Golden Eagle, we know that voice. Every hangar is open for you.', 0.5); return 'secret'; } line('You', text, true); o.beep(1100); if (FS.net && FS.net.on && (text[0] === '@' || !WHAT.some(w => w[1].test(text.toLowerCase())))) { FS.net.say(text.replace(/^@\s*/, '')); return 'chat'; } const t = text.toLowerCase(), hit = WHAT.find(w => w[1].test(t)), what = hit ? hit[0] : '', C = FS.combat, S = o.S(), mates = C.wing(), lead = mates[0] ? mates[0].call : '';
     // wingmen first: they hear you wherever you are
     if (['attack', 'cover', 'land', 'away', 'status', 'thanks'].includes(what) && mates.length) {
       if (what === 'thanks') { say(lead, pick(['Any time.', 'My pleasure.', 'You owe me one.'])); return what; }
@@ -96143,8 +96147,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (!R) { o.note('No voice here', 'This browser cannot listen. Use the written radio', 4); return; }
       if (!warned && !o.allowed()) { warned = true; o.note('Voice radio', 'Your browser sends your voice to Google or Microsoft to understand it. Press again if that is fine', 7); return; } o.allow(); if (ear) return;
       try {
-        ear = new R(); ear.lang = 'en-US'; ear.interimResults = false; ear.maxAlternatives = 1; ear.onresult = e => { const r = e.results[e.results.length - 1]; if (r && r[0]) ask(r[0].transcript); }; ear.onerror = e => { o.note('Radio', e.error === 'not-allowed' ? 'The microphone is blocked for this page' : e.error === 'network' ? 'Voice needs the internet' : 'Nothing understood', 3); }; ear.onend = () => { ear = null; $('radio').classList.remove('on'); };
-        ear.start(); $('radio').hidden = false; $('radio').classList.add('on'); o.beep(900);
+        ear = new R(); ear.lang = 'en-US'; ear.interimResults = true; ear.maxAlternatives = 1; let said = ''; ear.onresult = e => { said = [...e.results].map(r => r[0] ? r[0].transcript : '').join(' ').replace(/\s+/g, ' ').trim(); heard(said || 'Listening'); }; ear.onerror = e => { o.note('Radio', e.error === 'not-allowed' ? 'The microphone is blocked for this page' : e.error === 'network' ? 'Voice needs the internet' : 'Nothing understood', 3); }; ear.onend = () => { ear = null; $('radio').classList.remove('on'); $('radioN').hidden = true; if (said) { const t = said; said = ''; ask(t); } };
+        ear.start(); $('radio').hidden = false; $('radio').classList.add('on'); heard('Listening'); o.beep(900);
       } catch (e) { ear = null; }
     },
     tick(dt) { if (!wait.length) return; wait[0][0] -= dt; if (wait[0][0] <= 0) { const [, who, text] = wait.shift(); o.beep(700); line(who, text); speak(text); } },
@@ -96791,6 +96795,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   addEventListener('keydown', e => {
     if (asking) { e.preventDefault(); const a = asking; asking = null; if (e.code !== 'Escape' && e.code) setKey(a, e.code); drawKeys(); return; }
+    if (first) { const n = /^(Digit|Numpad)([0-9])$/.exec(e.code); if (e.code === 'Escape') first.end(null); else if (n && +n[2] && first.list[+n[2] - 1]) first.end(first.list[+n[2] - 1].a); else if (n && !+n[2]) $('atlasAny').click(); e.preventDefault(); return; }
     if (typing(e) || (e.ctrlKey || e.metaKey || e.altKey) && !action[e.code]) return;
     if (watching() && mode === 'fly' && e.code === phys('Boom')) { e.preventDefault(); if (!e.repeat && shotCam.m) FS.combat.destroy(shotCam.m); return; }
     if (mode === 'crashed' && ask && /^(Digit|Numpad)[0-9]$/.test(e.code)) { const n = +e.code.slice(-1), q = ask[n - 1]; if (q || !n) { e.preventDefault(); startAt(q ? q.a : somewhere()); return; } }
@@ -97807,7 +97812,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     FS.map.open(S); $('atlas').hidden = false; $('hud').hidden = true;
   }
   function closeMap(byEsc) { FS.map.close(); $('atlas').hidden = true; resume(byEsc); }
-  $('atlasX').onclick = () => closeMap(); $('atlasMe').onclick = () => FS.map.centre(S);
+  $('atlasX').onclick = () => { if (first) first.end(null); else closeMap(); }; $('atlasMe').onclick = () => FS.map.centre(S);
   $('atlasLo').onclick = () => FS.map.lift(-150); $('atlasHi').onclick = () => FS.map.lift(150); $('atlasDel').onclick = () => FS.map.clearRoute();
   $('atlasGo').onclick = () => { closeMap(); FS.map.route.at = 0; autopilot(true); };
   $('atlasP').onclick = () => FS.map.zoom(1 / 1.5); $('atlasN').onclick = () => FS.map.zoom(1.5);
@@ -98071,13 +98076,13 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('region').onchange = () => drawFree();
   function drawFree() {
     const K = F.SPECS[cfg.plane][0]; $('freeP').textContent = `You fly the ${K.name}. Choose another plane in the hangar. Lift off at ${kts(K.VR)} knots.`;
-    const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
+    const sel = $('port'), was = sel.value; sel.textContent = ''; const land = landAt(), ROW = sel.parentElement ? (sel.parentElement.hidden = !land) : 0, c = land || home; world.airportsNear(c.x, c.z, land ? 21000 : 40000, ports);
     const list = ports.filter(a => world.baseOf(a) !== 'enemy' && (a.ship ? !K.liner : !K.liner || a.paved && a.L >= 1000) && (!land || world.regionAt(a.x, a.z) === land.kind)).slice(0, 14);
     if (!list.length) { if (land) { const e = make('option', 'None here, starts in the air'); e.value = ''; sel.append(e); return; } list.push(field()); }
     for (const a of list) { const e = make('option', `${a.name}, ${a.L} m${a.paved ? '' : ' grass'}`); e.value = a.id; sel.append(e); }
     const f0 = field(); sel.value = list.some(a => a.id === was) ? was : f0.id; if (sel.selectedIndex < 0) sel.selectedIndex = 0;
   }
-  $('bFree').onclick = () => { const land = landAt(); if (land && !$('port').value) { fly(withPlane({ airport: null, mode: 'air', x: land.x, z: land.z, hdg: 0 })); return; } const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); };
+  $('bFree').onclick = () => { const land = landAt(); if (land && !$('port').value) { fly(withPlane({ airport: null, mode: 'air', x: land.x, z: land.z, hdg: 0 })); return; } if (land) { const a = ports.find(p => p.id === $('port').value) || field(); fly(withPlane({ airport: a, mode: $('from').value })); return; } chooseStart(cfg.plane, a => fly(withPlane({ airport: a, mode: a.ship && $('from').value === 'final' ? 'runway' : $('from').value }))); };
 
   // Hangar: choosing a plane shows it behind the menu at once
   function setPlane(k) {
@@ -98103,7 +98108,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (group === FS.builder.GROUP) B.append(FS.builder.buttons(cfg.plane, ownPlane));
     if (started) B.append(make('p', 'Your current flight keeps its plane. The next one uses this.'));
     if (!FS.fun.has(cfg.plane)) { const n = FS.fun.NEED[cfg.plane], bar = make('div', undefined, 'lockbar'), i = make('i'); i.style.width = `${Math.min(100, FS.fun.D.pts / n * 100).toFixed(1)}%`; bar.append(i); B.append(make('p', `Locked. You have ${FS.fun.D.pts.toLocaleString('en')} of ${n.toLocaleString('en')} points. Shoot planes down, land well and win medals.`), bar); return; }
-    const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => fly(withPlane(runwayStart())); B.append(b);
+    const b = make('button', `Fly the ${K.name}`, 'go'); b.disabled = !canFly(); b.onclick = () => chooseStart(cfg.plane, a => fly(withPlane({ airport: a, mode: 'runway' }))); B.append(b);
   }
 
   // Plane builder (builder.js)
@@ -98323,13 +98328,23 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (!ask) return; ask = null; if (!FS.map.choosing) return;
     FS.map.close(); $('atlas').hidden = true; $('atlas').classList.remove('pick'); $('atlasT').textContent = `Map of ${seedText}`; if (mode !== 'menu') $('hud').hidden = false;
   }
-  $('atlasAny').onclick = () => { if (ask) startAt(somewhere()); };
+  $('atlasAny').onclick = () => { if (first) { const l = first.list; first.end(l[Math.floor(Math.random() * l.length)].a); } else if (ask) startAt(somewhere()); }; $('atlasBack').onclick = () => { if (first) first.end(null); };
+  // Every place to start from: friendly bases that were found, carriers, open airfields. Bases nobody has looked at yet stay out of it. [metres, airport]
+  function places(p, spec) {
+    const can = a => a.ship ? !spec.liner : !spec.liner || a.paved && a.L >= 1000, far = a => Math.hypot(a.x - p.x, a.z - p.z), near = world.airportsNear(p.x, p.z, 45000, []), l = [], by = (p, q) => p[0] - q[0];
+    for (const k of FS.ground.met) { const m = /^b(-?\d+),(-?\d+)$/.exec(k), a = m && world.airportInCell(+m[1], +m[2]); if (a && !a.ship && world.baseOf(a) === 'friend' && can(a) && !FS.ground.isDown(a.id)) l.push([far(a), a]); }
+    l.sort(by); l.length = Math.min(l.length, 14); const rest = near.filter(can).map(a => [far(a), a]).sort(by); for (const q of rest) if (q[1].ship && l.length < 18) l.push(q); let n = 0; for (const q of rest) if (!q[1].ship && !world.baseOf(q[1]) && n++ < 5) l.push(q); return l;
+  }
+  const placed = l => l.map(([d, a]) => ({ a, side: a.ship ? '' : world.baseOf(a), text: `${a.ship ? 'carrier, ' : world.baseOf(a) ? 'friendly base, ' : ''}${km(d)} km away` }));
+  // Before a new flight: the same map asks where to begin. go(airport); Esc or the button leads back to the menu
+  let first = null; function chooseStart(type, go) {
+    const spec = F.SPECS[type][cfg.mode === 'arcade' ? 1 : 0], usual = fieldFor(type); if (!FS.fun.has(type) || danger()) { go(usual); return; }                     // fly() says why not
+    const p = started ? cur.p : usual, l = places(p, spec).filter(q => q[1].id !== usual.id); l.unshift([Math.hypot(usual.x - p.x, usual.z - p.z), usual]); const list = placed(l); if (!started) list[0].text = 'the usual airfield';
+    first = { list, end(a) { first = null; FS.map.close(); $('atlas').hidden = true; $('atlas').classList.remove('pick'); $('atlas').classList.remove('first'); $('atlasT').textContent = `Map of ${seedText}`; if (a) go(a); else menu.hidden = false; } };
+    menu.hidden = true; $('atlas').classList.add('pick'); $('atlas').classList.add('first'); $('atlasT').textContent = `Where do you want to start with the ${nameOf(type)}?`; $('atlas').hidden = false; FS.map.choose(S, list, a => { if (first) first.end(a); });
+  }
   function askWhere() {                                       // false: nothing found yet
-    const l = []; for (const k of FS.ground.met) { const m = /^b(-?\d+),(-?\d+)$/.exec(k), a = m && world.airportInCell(+m[1], +m[2]); if (a && !a.ship && world.baseOf(a) === 'friend' && fits(a) && !FS.ground.isDown(a.id)) l.push([Math.hypot(a.x - cur.p.x, a.z - cur.p.z), a]); }
-    // friendly bases that were found come first, then the nearest carrier and the open airfields around; bases nobody has looked at yet stay out of it
-    l.sort((p, q) => p[0] - q[0]); l.length = Math.min(l.length, 4); const near = [], open = []; world.airportsNear(cur.p.x, cur.p.z, 45000, near); for (const a of near) if (fits(a) && (a.ship ? !cur.spec.liner : !world.baseOf(a))) open.push([Math.hypot(a.x - cur.p.x, a.z - cur.p.z), a]);
-    open.sort((p, q) => p[0] - q[0]); const ship = open.find(q => q[1].ship); if (ship) l.push(ship); for (const q of open) if (!q[1].ship && l.length < 8) l.push(q); if (!l.length) return false;
-    ask = l.map(([d, a]) => ({ a, side: a.ship ? '' : world.baseOf(a), text: `${a.ship ? 'carrier, ' : world.baseOf(a) ? 'friendly base, ' : ''}${km(d)} km away` })); askT = 7; return true;
+    const all = places(cur.p, cur.spec); if (!all.length) return false; ask = placed(all); askT = 7; return true;
   }
   function crashedNow() {
     mode = 'crashed'; keys.clear(); fireGun = fireMissile = false; FS.net.died();
@@ -98477,6 +98492,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // The display goes with the sight: gone before all is black, back when the eyes are open again
     const seen = (1 - Math.max(shut, clamp((dark - 0.3) / 0.4, 0, 1))).toFixed(2); if (seen !== seenWas) { seenWas = seen; for (const id of ['hud', 'ov', 'mini']) $(id).style.opacity = seen; }
     if (dark !== dimWas) { dimWas = dark; canvas.style.filter = cssWas || (dark > 0.02 ? `grayscale(${Math.min(1, dark * 1.8).toFixed(2)})` : '');  const d = $('dim'); d.hidden = dark <= 0; d.style.setProperty('--hole', `${Math.round(75 * (1 - dark))}%`); d.style.opacity = Math.min(1, 0.35 + dark).toFixed(2); }
+    if (first && !started) FS.map.draw(dt, S, false);
     if (started) { overlay(dt); if (mode !== 'map' && mode !== 'ejected') hud(dt); const small = cfg.mini && (mode === 'fly' || mode === 'crashed' && !FS.map.choosing); if ($('mini').hidden === small) $('mini').hidden = !small; FS.map.draw(dt, S, small); }
     if (!compiled) { loading(); return; }                       // nothing is drawn before all is ready: half a world costs as much time as a whole one
     const vis = visor(), hid = [], css = FS.sky.thermal(vis) || !vis ? '' : 'grayscale(1) contrast(1.3) brightness(.75) sepia(1) hue-rotate(225deg) saturate(2.4)'; FS.cockpit.ghost(vis); if (css !== cssWas) { cssWas = css; canvas.style.filter = css; dimWas = -1; }
