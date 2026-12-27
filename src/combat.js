@@ -487,7 +487,7 @@ void main() {
   }
   function release(s) {
     const b = bombs.find(x => !x.on); if (!b) return false;
-    b.on = true; b.t = 0; b.now = false; b.no = ++shotNo; b.name = s.name; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
+    b.on = true; b.foe = false; b.t = 0; b.now = false; b.no = ++shotNo; b.name = s.name; b.k = s.k; b.kg = s.kg; b.guided = s.k === 'laser'; b.target = b.guided && target && target.ground && lock >= 1 ? target : null;
     rackOf(s, b.p, b.v); if (b.target) b.spot.copy(b.target.p); else fallTo(b.p, b.v, b.spot);
     FS.sound.release(); return true;
   }
@@ -511,6 +511,7 @@ void main() {
   function near(p, r) { for (const e of enemies) if (e.alive && e.p.distanceTo(p) < r) down(e); }
   // A nuclear bomb blown up high above the land: only its ordinary explosive goes off
   function explode(b) {
+    if (b.foe && combat.struck) combat.struck(b.p);
     world.ground(b.p.x, b.p.z, gnd); const high = b.p.y - gnd.h;
     if (b.k === 'nuke' && !(b.now && high > 700)) { FS.nuke.start(b.p.x, b.p.y, b.p.z); events.push(['Nuclear detonation', 'Get away: the pressure front is coming']); return; }
     const s = Math.cbrt(b.kg / 227), r = 26 * s, d = b.p.distanceTo(me.p); boom(b.p, 1.5 * s);
@@ -580,6 +581,20 @@ void main() {
     b.rig = FS.damage.rig(b.group, b.rigInfo());
     return b;
   }
+  // Raiders of the anti-air mode: in over the target, bombs off, out, and round again if they have another run
+  function raid(e, dt) {
+    const u = e.goal, dx = u.x - e.p.x, dz = u.z - e.p.z, d = Math.hypot(dx, dz), R = e.plan; e.mind = 'raid'; e.mindT = 9;
+    if (e.leg === 'in') {
+      const high = e.p.y - u.y, fall = Math.sqrt(Math.max(1, high) * 2 / G), reach = Math.hypot(e.v.x, e.v.z) * fall;
+      e.want.set(dx, d > 2600 ? (e.level - e.p.y) * 1.4 : (u.y + Math.max(230, e.level - u.y - 160) - e.p.y) * 1.2, dz); e.want.normalize();
+      if (e.left > 0 && d < reach + 25 && (e.drop -= dt) <= 0) { e.drop = 0.22; e.left--; const b = bombs.find(x => !x.on); if (b) { b.on = true; b.t = 0; b.now = b.guided = false; b.foe = true; b.no = -1; b.name = 'bomb'; b.k = 'bomb'; b.kg = 227; b.target = null; b.p.copy(e.p).addScaledVector(e.u, -1.6); b.v.copy(e.v); b.v.y -= 2; } }
+      if (e.left <= 0 || d < 120) { e.leg = 'out'; e.runs--; e.away = e.turn * rnd(0.3, 0.9); }
+    } else {
+      e.want.copy(e.f).setY(0).normalize().addScaledVector(e.r, e.away * Math.max(0, 1 - d / 3500)); e.want.y = clamp((e.level + 250 - e.p.y) / 900, -0.2, 0.35); e.want.normalize();
+      if (d > 6500) { if (e.runs > 0 && !e.home2) { e.leg = 'in'; e.left = R.bombs; e.drop = 0; } else if (d > 9500) { e.alive = false; e.show = false; if (target === e) { target = null; lock = 0; } } }
+    }
+    return R.speed;
+  }
   function think(e, dt, T) {
     const toMe = a1.subVectors(me.p, e.p), dist = toMe.length() || 1, off = toMe.dot(e.f) / dist;     // 1 = straight ahead
     let chased = 1e9;
@@ -595,6 +610,7 @@ void main() {
       else { e.mind = 'attack'; e.mindT = 0.3; }
     }
     let speed = T.vMax * (0.8 + 0.15 * e.skill);
+    if (e.how === 'raid') { speed = raid(e, dt); return { dist, off, speed }; }
     if (e.how === 'pass') {
       if (e.way.distanceTo(e.p) > 700 && e.mind !== 'leave') { e.want.subVectors(e.way, e.p); e.mindT = 9; }
       else { e.mind = 'leave'; e.mindT = 9; e.want.copy(e.f).multiplyScalar(1000).addScaledVector(e.r, e.turn * 200); e.want.y = 180; }
@@ -753,7 +769,7 @@ void main() {
       shotT = arcade ? 0.35 : 0.7;
       a4.set(0, -1, 0).applyQuaternion(me.q);
       if (arms) a3.copy(arms.at(W.from + W.left - 1)).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
-      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, a4, null, null, K)) { W.left--; lastShot.wide = !!gaze && lock >= 1; }
+      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, me.turret ? null : a4, null, null, K)) { W.left--; lastShot.wide = !!gaze && lock >= 1; }
     }
     jamT -= dt; jamWait -= dt;
     if (input.flare && plan && plan.jam && jamWait <= 0) { jamT = 7; jamWait = 13; FS.sound.beep(1900, 0.35); events.push(['Jamming', 'Their radars see noise for seven seconds']); }
@@ -1065,7 +1081,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       return me.alive ? end : null;
     },
     // the plane the player sits in, as cells (damage.js)
-    use(rig, racks, group) { me.body = group || null; arms = racks || null; me.rig = rig; me.reach = rig ? rig.dim.length() * 0.52 : 6; },
+    // anti-air mode: raider i starts at p, bombs goal; opts: {runs, bombs, speed}. struck(p): called for each of their bombs that lands
+    struck: null, raider(i, p, goal, opts) { spawn(i, 1, 'raid'); const e = enemies[i]; e.goal = goal; e.plan = opts; e.runs = opts.runs; e.left = opts.bombs; e.drop = 0; e.leg = 'in'; e.home2 = false; e.level = p.y; e.p.set(p.x, p.y, p.z); world.ground(p.x, p.z, gnd); e.p.y = e.level = Math.max(p.y, gnd.h + 350); e.f.set(goal.x - p.x, 0, goal.z - p.z).normalize(); e.u.set(0, 1, 0); e.r.crossVectors(e.f, e.u).normalize(); e.sp = opts.speed; e.v.copy(e.f).multiplyScalar(e.sp); },
+    sendHome() { for (const e of enemies) if (e.alive && e.how === 'raid') { e.leg = 'out'; e.home2 = true; } },
+    use(rig, racks, group, turret) { me.turret = !!turret; me.body = group || null; arms = racks || null; me.rig = rig; me.reach = rig ? rig.dim.length() * 0.52 : 6; },
     // for missions: n fighters, how = 'hunt' | 'pass'
     // n hunters into places that are free, for the missions of free flight
     hunters(n) { let up = 0; for (let i = 0; i < Math.max(slots, 4) && up < n; i++) { const e = enemies[i]; if (!e || !e.alive && !e.show) { spawn(i, n, 'hunt'); up++; } } return up; },

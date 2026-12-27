@@ -275,18 +275,21 @@ attribute vec2 aU;
 varying vec2 vA;
 varying vec2 vU;
 varying vec3 vN, vP;
+varying float vD;
 uniform float uT;
 void main() {
   float u = aU.x, s = aU.y, a = position.x;
-  float swell = 0.9 + 0.22 * sin(min(u * 5.0, 1.0) * 3.1416) * s;
+  vD = u * length(modelMatrix[2].xyz) / max(length(modelMatrix[0].xyz), 0.001);      // how far from the start, in nozzle radii: a short flame must keep narrow as long as a long one
+  float swell = 0.9 + 0.22 * sin(min(u * 5.0, 1.0) * 3.1416) * s * smoothstep(0.55, 1.7, vD);
   float lash = fsN(vec3(cos(a) * 1.3, sin(a) * 1.3, u * 5.0 - uT * 7.0)) - 0.5;             // tongues that run down the flame
-  float r = s * swell * pow(max(1.0 - u, 0.0), 0.62) * (1.0 + lash * (0.25 + 1.5 * u) * smoothstep(0.0, 0.1, u)) * mix(0.66, 1.0, smoothstep(0.02, 0.12, u));      // narrow in the nozzle, or it shines through the metal; wide behind it
+  float r = s * swell * pow(max(1.0 - u, 0.0), 0.62) * (1.0 + lash * (0.25 + 1.5 * u) * smoothstep(0.7, 1.6, vD)) * mix(0.8, 1.0, smoothstep(0.55, 1.7, vD));      // narrow in the nozzle, or it shines through the metal; wide behind it
   vec4 p = modelViewMatrix * vec4(cos(a) * r, sin(a) * r, u, 1.0);
   vN = normalize(normalMatrix * vec3(cos(a), sin(a), 0.0)); vP = p.xyz; vU = aU; vA = vec2(cos(a), sin(a));
   gl_Position = projectionMatrix * p;
 }`, FNOISE + `
 varying vec2 vU, vA;
 varying vec3 vN, vP;
+varying float vD;
 uniform float uT, uDay;
 void main() {
   float u = clamp(vU.x, 0.0, 1.0), core = 1.0 - smoothstep(0.35, 0.95, vU.y);
@@ -295,7 +298,7 @@ void main() {
   float big = fsN(vec3(vA * 1.6, u * 7.0 - uT * 9.0)), fine = fsN(vec3(vA * 4.0, u * 20.0 - uT * 21.0)), gas = 0.5 + 0.7 * big + 0.35 * (fine - 0.5);
   // shock diamonds: they stand still, get closer together and weaker further out
   float w = pow(u, 0.86) * 27.0 - 1.1, knot = pow(0.5 + 0.5 * cos(w), 7.0) * (1.0 - smoothstep(0.08, 0.6, u)) * smoothstep(0.02, 0.06, u);
-  float fade = pow(1.0 - u, 1.7) * smoothstep(0.0, 0.025, u) * mix(1.0, smoothstep(0.015, 0.06, u), smoothstep(0.4, 0.8, vU.y));
+  float fade = pow(1.0 - u, 1.7) * smoothstep(0.0, 0.025, u) * mix(1.0, 0.25 + 0.75 * smoothstep(0.35, 0.9, vD), smoothstep(0.6, 0.95, vU.y));
   vec3 c = mix(vec3(0.42, 0.5, 1.35), vec3(0.95, 0.42, 0.62), smoothstep(0.03, 0.2, u));      // blue at the nozzle, violet, orange, dull red
   c = mix(c, vec3(1.35, 0.5, 0.13), smoothstep(0.14, 0.42, u)); c = mix(c, vec3(0.7, 0.13, 0.03), smoothstep(0.5, 1.0, u + (big - 0.5) * 0.3));
   c = c * gas * mix(0.55, 1.25, core) + vec3(1.7, 1.2, 1.0) * knot * core * 1.7;

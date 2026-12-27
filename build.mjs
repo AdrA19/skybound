@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = f => readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n');
-const PARTS = ['core', 'flight', 'sky', 'surfaces', 'models', 'terrain', 'airport', 'ground', 'flora', 'rubble', 'plane', 'cockpit', 'cockpits', 'paints', 'craft', 'hangar', 'arms', 'builder', 'damage', 'nuke', 'combat', 'eject', 'map', 'missions', 'career', 'sound', 'main'];
+const PARTS = ['core', 'flight', 'sky', 'surfaces', 'models', 'terrain', 'airport', 'ground', 'flora', 'rubble', 'plane', 'cockpit', 'cockpits', 'paints', 'craft', 'hangar', 'arms', 'builder', 'damage', 'nuke', 'combat', 'eject', 'map', 'missions', 'career', 'antiair', 'sound', 'main'];
 
 const names = (list, sep) => list.split(',').map(s => s.trim()).filter(Boolean)
   .map(s => { const [a, b] = s.split(/\s+as\s+/); return b ? sep(a, b) : a; }).join(', ');

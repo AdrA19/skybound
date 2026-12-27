@@ -37,7 +37,7 @@ button,input,select{font:inherit;color:inherit}
 #side{position:absolute;left:32px;bottom:322px;display:grid;gap:6px}#tally{white-space:pre;font-size:15px;font-weight:600;line-height:1.5}#tally.leak{color:#FF9A85}
 #arms{position:absolute;left:50%;bottom:204px;transform:translateX(-50%);white-space:pre;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
-#hud.out>*:not(#note){visibility:hidden}
+#hud.out>*:not(#note){visibility:hidden}#hud.aa>#nav,#hud.aa>#mark,#hud.aa>#spd,#hud.aa>#gee,#hud.aa>#side,#hud.aa>#eng,#hud.aa>#alt,#hud.aa>#goals,#hud.aa>#warn{display:none}#hud.aa>#note{top:150px}#hud.aa>#inv{bottom:28px}
 #ills{font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
 #flash{position:fixed;inset:0;pointer-events:none;background:#fffdf4}
 #lids{position:fixed;inset:0;pointer-events:none;background:#000}
@@ -125,7 +125,7 @@ button,input,select{font:inherit;color:inherit}
 #homePlane{display:flex;flex-direction:column}#homePlane .spec{margin:14px 0 0;max-width:none;font-size:13.5px;gap:5px 14px}#homePlane .row{margin:auto 0 0;padding-top:16px}
 #homeNext{position:absolute;right:clamp(16px,4vw/var(--u),78px);top:30px;width:330px}
 #homeNext .list{margin:12px 0 14px}
-#homeNext .go{width:100%}
+#homeNext .go{width:100%;margin-top:16px}#homeNext .facts{grid-template-columns:repeat(2,minmax(0,1fr))}#homeNext p:not(.sub){margin-top:12px;font-size:13.5px}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
 .tile{all:unset;box-sizing:border-box;cursor:pointer;padding:14px;min-height:88px;display:grid;grid-template-columns:22px minmax(0,1fr);align-content:center;gap:3px 11px;background:var(--tile);border:1px solid var(--edge);border-radius:7px}
 .tile svg{width:22px;height:22px;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -196,6 +196,7 @@ button,input,select{font:inherit;color:inherit}
 #goals .done{opacity:.6;text-decoration:line-through}#goals .later{opacity:.6}#goals .now{color:var(--amber)}
 #stats{top:auto!important;right:auto!important;left:220px!important;bottom:30px;font-size:13px}
 @media (min-width:651px){.shell[data-page=home]:not([data-mode=paused]) #head{min-height:346px}}
+#p-home>.card:last-child{display:flex;flex-direction:column}#quick{flex:1;grid-auto-rows:minmax(0,1fr)}
 @media (max-width:650px){#homeNext{display:none}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:470px){.shell .bar{flex-wrap:wrap;gap:0 18px;padding:8px 12px 0}.nav{margin:0;width:100%}.main{padding:16px 12px}#p-home,.split{grid-template-columns:minmax(0,1fr)}.panel,.shell[data-mode=paused] #head{padding-left:18px;padding-right:18px}.set{flex-wrap:wrap;padding:6px 0}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.keys{grid-template-columns:auto 1fr}.read b{font-size:32px}#eng{gap:14px}}
 #inv em{display:block;font-style:normal;font-size:11px;opacity:.8}#inv em.best{color:var(--amber);opacity:1;font-weight:600}.swap{position:sticky;top:0;z-index:2;background:#3b2c10;border-left:4px solid var(--amber);padding:10px 14px;margin:0 0 14px}.keys .moved{border-color:var(--amber);color:var(--amber)}
@@ -277,7 +278,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   window.LOAD = function (p, text) {
     var box = el('load'); if (!box) return; if (text && el('loadT').textContent !== text) el('loadT').textContent = text; if (p <= top) return; top = p;
     el('loadP').textContent = Math.round(p * 100) + '%'; el('loadB').style.transform = 'scaleX(' + p + ')'; el('loadF').style.transform = 'translateX(' + (p * 72).toFixed(1) + '%)';
-    if (p >= 1) { box.classList.add('gone'); clearInterval(clock); setTimeout(function () { box.remove(); }, 800); }
+    if (p >= 1) { box.classList.add('gone'); clearInterval(clock); off = setTimeout(function () { box.style.display = 'none'; }, 800); }
+  };
+  // The same screen again while something else takes long: open(text), then LOAD(share), LOAD(1) closes it
+  var off = 0; window.LOAD.open = function (text) {
+    var box = el('load'); clearTimeout(off); clearInterval(clock); top = 0; box.style.display = ''; box.style.transition = 'none'; box.classList.remove('gone'); el('loadT').textContent = text; el('loadP').textContent = '0%'; el('loadB').style.transform = 'scaleX(0)'; el('loadF').style.transform = 'none'; void box.offsetWidth; box.style.transition = ''; tip(); clock = setInterval(tip, 5000);
   };
 })();
 </script>
@@ -324,8 +329,8 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <nav class="nav" aria-label="Menu">
     <button data-page="home" id="nHome">Home</button>
     <button data-page="free">Free flight</button>
+    <button data-page="war">War</button>
     <button data-page="missions">Missions</button>
-    <button data-page="war">Career</button>
     <button data-page="hangar">Hangar</button>
     <button data-page="build">Builder</button>
     <button data-page="log">Logbook</button>
@@ -340,7 +345,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   </div>
   <div class="page" id="p-home"><div class="card" id="homeNext"></div><div class="card" id="homePlane"></div><div class="card"><h2>Quick start</h2><div class="tiles" id="quick"></div></div></div>
   <div class="page panel wide" id="p-missions" hidden><h1>Missions</h1><div class="tabs" id="cats" role="tablist"></div><div class="split"><div class="list" id="mList"></div><div class="brief" id="mBrief"></div></div></div>
-  <div class="page panel wide" id="p-war" hidden><h1>Career</h1><div id="war"></div></div>
+  <div class="page panel wide" id="p-war" hidden><h1>War</h1><div id="war"></div></div>
   <div class="page panel" id="p-free" hidden><h1>Free flight</h1><p id="freeP"></p>
     <label class="set">Start <select id="from" data-seg><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
     <label class="set">Region <select id="region" data-seg><option value="">Green land</option><option value="desert">Desert</option><option value="snow">Snow</option><option value="ocean">Ocean</option></select></label>

@@ -76,7 +76,7 @@
     const n = c.air > 60 ? 3 : 2, steps = { strike: [['base', { port: P, n: 4 }], ['leave', out]], cap: [['down', { n }]], defend: [['down', { n: 3, time: 300, port: P }]],
       sead: [q.id === 'guns' ? ['strike', { site: 'aaa', km: 8, need: 'gun', what: 'guns' }] : ['strike', { site: 'long', km: 10, need: 'radar', what: 'radar' }]], column: [['strike', { site: 'column', km: 7, n: 5, what: 'vehicles' }]],
       recon: [['over', { x: P.x, y: P.y, z: P.z, name: b.name, up: 1500 }], ['leave', out]], supply: [['drop', { at: P, what: 'building material' }]] }[q.kind];
-    const run = !!fromRunway && !own, m = { id: 'war-' + c.day + '-' + q.id, war: true, cat: 'Career', name: q.name, plane, at: run ? 'runway' : 'air', hour: q.hour, storm: q.storm, armed: plane !== LIFT, flak: c.sam > 8, text: q.text, steps: (run ? [['takeoff']] : []).concat(steps), field: A };
+    const run = !!fromRunway && !own, m = { id: 'war-' + c.day + '-' + q.id, war: true, cat: 'War', name: q.name, plane, at: run ? 'runway' : 'air', hour: q.hour, storm: q.storm, armed: plane !== LIFT, flak: c.sam > 8, text: q.text, steps: (run ? [['takeoff']] : []).concat(steps), field: A };
     return { m, opts: run ? { mission: m.id, type: plane, airport: A, mode: 'runway' } : { mission: m.id, type: plane, airport: null, mode: 'air', x, z, hdg, up: q.kind === 'supply' ? 0 : 500 } };
   }
   function begin(q, plane) { c.busy = { id: q.id, plane }; save(); }
