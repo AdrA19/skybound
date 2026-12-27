@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="d5f52a0778 00059175450">
+<meta name="version" content="30a8763ef2 00059175449">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -84847,7 +84847,7 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
   function setStorm(k) { front = goal = k; wait = k ? 1e9 : CHANCE; gloom = k; bang.on = 0; bang.wait = 2; wet = k; sinceSort = 1e9; if (hemi) shut(gloom); }
   function updateStorms(dt, cam, S) {
     if (!rain) return; const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, inside = !!FS.sky.indoor;
-    if (!inside && (wait -= dt) <= 0) { if (goal) { goal = 0; wait = BUILD + CHANCE; } else if (Math.random() < 0.25) { goal = 1; wait = BUILD + 180 + Math.random() * 120; } else wait = CHANCE; }
+    if (!inside && (wait -= dt) <= 0) { if (goal) { goal = 0; wait = BUILD + CHANCE; } else if (Math.random() < 0.5) { goal = 1; wait = BUILD + 180 + Math.random() * 120; } else wait = CHANCE; }
     if (!inside) front += Math.max(-dt / BUILD, Math.min(dt / BUILD, goal - front));
     const above = ramp(CLOUD_Y + 100, CLOUD_Y + 900, cam.y), F = U.uFlash.value; U.uStorm.value = inside ? 0 : front * (1 - 0.75 * above);
     if (front > 0.85 && !inside && dt > 0 && (bang.wait -= dt) <= 0) {

@@ -611,7 +611,7 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
   function setStorm(k) { front = goal = k; wait = k ? 1e9 : CHANCE; gloom = k; bang.on = 0; bang.wait = 2; wet = k; sinceSort = 1e9; if (hemi) shut(gloom); }
   function updateStorms(dt, cam, S) {
     if (!rain) return; const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, inside = !!FS.sky.indoor;
-    if (!inside && (wait -= dt) <= 0) { if (goal) { goal = 0; wait = BUILD + CHANCE; } else if (Math.random() < 0.25) { goal = 1; wait = BUILD + 180 + Math.random() * 120; } else wait = CHANCE; }
+    if (!inside && (wait -= dt) <= 0) { if (goal) { goal = 0; wait = BUILD + CHANCE; } else if (Math.random() < 0.5) { goal = 1; wait = BUILD + 180 + Math.random() * 120; } else wait = CHANCE; }
     if (!inside) front += Math.max(-dt / BUILD, Math.min(dt / BUILD, goal - front));
     const above = ramp(CLOUD_Y + 100, CLOUD_Y + 900, cam.y), F = U.uFlash.value; U.uStorm.value = inside ? 0 : front * (1 - 0.75 * above);
     if (front > 0.85 && !inside && dt > 0 && (bang.wait -= dt) <= 0) {
