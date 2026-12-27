@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="ef9c8f2db1 00058977675">
+<meta name="version" content="0fcb1d3972 00058990748">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -88206,6 +88206,7 @@ void main() {
       trawler: [32, g => { g.color('#2F5468').poly([[-11, -1, 3], [7, -1, 3], [8, 2.6, 3.4], [-12, 2.2, 3.4]], 0, 0, 3).poly([[7, -1, -3], [-11, -1, -3], [-12, 2.2, -3.4], [8, 2.6, -3.4]], 0, 0, 3).poly([[-11, -1, -3], [-11, -1, 3], [-12, 2.2, 3.4], [-12, 2.2, -3.4]], 0, 0, 3).poly([[7, -1, 3], [12, -1, 0], [14.5, 3.6, 0], [8, 2.6, 3.4]], 0, 0, 3).poly([[12, -1, 0], [7, -1, -3], [8, 2.6, -3.4], [14.5, 3.6, 0]], 0, 0, 3); g.color('#A58F6C').poly([[-12, 2.1, 3.3], [8, 2.3, 3.3], [14, 3.3, 0], [8, 2.3, -3.3], [-12, 2.1, -3.3]], 0, 0, 9); g.color('#E0DED6').box(0, 2.2, -2, 5, 6, 2, WALL.windows); g.color('#6B6F70').bar([-4, 2, 0], [-4, 11, 0], 0.3).bar([-4, 9, 0], [-11, 5, 0], 0.2); }],
       sail: [32, g => { g.color('#E9E7E0').poly([[-5, -0.6, 1.4], [3, -0.6, 1.4], [3, 1.1, 1.6], [-5, 1.1, 1.6]], 0, 0, 3).poly([[3, -0.6, -1.4], [-5, -0.6, -1.4], [-5, 1.1, -1.6], [3, 1.1, -1.6]], 0, 0, 3).poly([[3, -0.6, 1.4], [6.4, 1.2, 0], [3, 1.1, 1.6]], 0, 0, 3).poly([[6.4, 1.2, 0], [3, -0.6, -1.4], [3, 1.1, -1.6]], 0, 0, 3).poly([[-5, 1.1, 1.6], [3, 1.1, 1.6], [6.4, 1.2, 0], [3, 1.1, -1.6], [-5, 1.1, -1.6]], 0, 0, 9); g.bar([0.6, 1, 0], [0.6, 14, 0], 0.22); const a = [[0.3, 2.2, 0], [0.3, 13.6, 0], [-4.8, 2.2, 0.6]], b = [[1, 1.8, 0], [6, 1.4, 0], [1, 12, 0]]; for (const s of [a, b]) g.poly(s, 0, 0, 9).poly(s.slice().reverse(), 0, 0, 9); }],
       gun: [90, g => flakGun(g)],
+      gunboat: [24, g => gunboat(g)], missileboat: [24, g => missileboat(g)], navgun: [60, g => navgun(g)], navsam: [24, g => navsam(g)],
       // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
       manA: [8, g => { man(g, 0.28); }], manB: [8, g => { man(g, -0.28); }],
       manC: [8, g => { person(g, { hip: [-0.05, 0.5], legs: [{ z: -0.1, knee: [0.32, 0.47], foot: [0.27, 0.09] }, { z: 0.1, knee: [0.13, 0.09], foot: [-0.29, 0.1], down: true }], arms: [{ o: -1, elbow: [0.24, 0.74, -0.23], hand: [0.52, 0.83, -0.08] }, { o: 1, elbow: [0.24, 0.7, 0.23], hand: [0.5, 0.79, 0.07] }] }); g.color('#D8882A').bar([0.5, 0.81, 0], [0.7, 0.86, 0], 0.055, 0.045); g.color('#2B2F30').bar([0.7, 0.86, 0], [0.88, 0.905, 0], 0.028, 0.02); }],
@@ -88354,6 +88355,29 @@ void main() {
     g.color(STEEL); for (const z of [-0.62, -0.3, 0.3, 0.62]) { const a = [-0.5, 1.55, z], b = [4.3, 4.35, z], at = t => a.map((q, i) => q + (b[i] - q) * t); g.color('#34382F'); pipe(g, a, at(0.3), 0.13, 8); g.color(STEEL); pipe(g, at(0.3), b, 0.065, 7, 0.05); pipe(g, at(0.97), at(1.03), 0.1, 7, 0.12); }
     g.color(PAINT2).box(-1.75, 0.98, -0.75, -1.3, 1.1, -0.3).box(-1.85, 1.1, -0.75, -1.75, 1.55, -0.3).box(-1.75, 0.98, 0.3, -1.3, 1.1, 0.75).box(-1.85, 1.1, 0.3, -1.75, 1.55, 0.75);
   }
+  // ---------- warships. x = ahead, y = 0 the water line ----------
+  const NAVY = '#7D8A92', NAVY2 = '#6A767E', DECK = '#4E565A', SMOKE = '#2A3034';
+  // Hull from sections [x, half beam at the deck, half beam at the water, height of the deck], then deck, stern, a dark band at the water and a rail
+  function hullOf(g, S) {
+    for (let i = 0; i + 1 < S.length; i++) { const [x, b, w, y] = S[i], [X, B, W, Y] = S[i + 1], f = 0.9; for (const [c, p, q, P, Q] of [['#3A2826', -1.5, 0, -1.5, 0], [NAVY, 0, 1, 0, 1]]) { const lo = c === NAVY, z0 = lo ? w : w * f, z1 = lo ? b : w, Z0 = lo ? W : W * f, Z1 = lo ? B : W, y0 = lo ? 0.35 : -1.5, y1 = lo ? y : 0.35, Y1 = lo ? Y : 0.35; g.color(c).poly([[x, y0, z0], [X, y0, Z0], [X, Y1, Z1], [x, y1, z1]], 0, 0, 9).poly([[X, y0, -Z0], [x, y0, -z0], [x, y1, -z1], [X, Y1, -Z1]], 0, 0, 9); } g.color(DECK).poly([[x, y, b], [X, Y, B], [X, Y, -B], [x, y, -b]], 0, 0, 9); }
+    const [x, b, w, y] = S[0]; g.color(NAVY2).poly([[x, -1.5, -w], [x, -1.5, w], [x, y, b], [x, y, -b]], 0, 0, 9); g.color('#A9B1B5'); for (let i = 0; i + 1 < S.length; i++) { const [x, b, , y] = S[i], [X, B, , Y] = S[i + 1]; for (const s of [-1, 1]) { g.bar([x, y + 1, s * b], [X, Y + 1, s * B], 0.07).bar([x, y + 0.55, s * b], [X, Y + 0.55, s * B], 0.05); const n = Math.max(1, Math.round((X - x) / 2.6)); for (let k = 0; k < n; k++) { const t = k / n; g.bar([x + (X - x) * t, y + (Y - y) * t, s * (b + (B - b) * t)], [x + (X - x) * t, y + 1 + (Y - y) * t, s * (b + (B - b) * t)], 0.06); } } }
+  }
+  const house = (g, p, w, col) => { g.color(col || NAVY); prof(g, p, -w, w); };
+  function bridgeWindows(g, x, y, w, n, lean) { g.color('#16222A'); for (let i = 0; i < n; i++) { const a = -w + 2 * w * (i + 0.12) / n, b = -w + 2 * w * (i + 0.88) / n; g.poly([[x, y, b], [x, y, a], [x - lean, y + 0.95, a], [x - lean, y + 0.95, b]], 0, 0, 9); } }
+  function mast(g, x, y, h, r) { g.color(NAVY2); for (const [a, b] of [[-r, -r], [r, -r], [-r, r], [r, r]]) g.bar([x + a, y, b], [x + a * 0.25, y + h, b * 0.25], 0.14, 0.09); for (let i = 1; i < 5; i++) { const t = i / 5, q = r * (1 - 0.75 * t), Y = y + h * t; g.bar([x - q, Y, -q], [x + q, Y, q], 0.07).bar([x - q, Y, q], [x + q, Y, -q], 0.07); } g.color(SMOKE).box(x - 0.2, y + h * 0.72, -1.5, x + 0.25, y + h * 0.72 + 0.7, 1.5).bar([x, y + h, 0], [x, y + h + 2.6, 0], 0.08, 0.04).bar([x, y + h * 0.95, -1.4], [x, y + h * 0.95, 1.4], 0.07); }
+  const lifeRaft = (g, x, y, z) => { g.color('#D8D9D2'); pipe(g, [x - 0.65, y, z], [x + 0.65, y, z], 0.32, 10); g.color('#C2542E'); pipe(g, [x - 0.08, y, z], [x + 0.08, y, z], 0.335, 10); };
+  function gunboat(g) {
+    hullOf(g, [[-21, 3.3, 3.0, 2.3], [-12, 3.9, 3.5, 2.3], [2, 4.0, 3.4, 2.6], [11, 3.3, 2.2, 3.1], [17, 1.8, 0.8, 3.6], [21.5, 0.05, 0.03, 4.1]]); house(g, [[-6, 2.4], [6.2, 2.5], [6.2, 4.6], [5.6, 4.9], [-6, 4.9]], 2.7); house(g, [[-1.5, 4.9], [5.2, 4.9], [4.4, 7.0], [4.1, 7.2], [-1.5, 7.2]], 2.2, NAVY2); bridgeWindows(g, 4.94, 5.75, 2.0, 5, 0.36); for (const s of [-1, 1]) { g.color('#16222A').box(0.2, 5.8, s * 2.21 - 0.02, 3.8, 6.65, s * 2.21 + 0.02).box(-4.6, 3.3, s * 2.71 - 0.02, -4.0, 3.9, s * 2.71 + 0.02).box(-2.2, 3.3, s * 2.71 - 0.02, -1.6, 3.9, s * 2.71 + 0.02); lifeRaft(g, -4.6, 5.25, s * 2.1); }
+    mast(g, -0.4, 7.2, 5.2, 0.9); g.color('#E3E6E4').cyl(2.6, 0, 0.75, 7.2, 0.75, 7.8, 14).cyl(2.6, 0, 0.75, 7.8, 0.2, 8.4, 14, 0, true); g.color(SMOKE).box(-9.6, 2.4, -1.3, -7.0, 5.2, 1.3); g.color('#15181A').box(-9.3, 5.2, -1.0, -7.3, 5.35, 1.0); g.color(NAVY2).cyl(12.2, 0, 1.7, 2.9, 1.7, 3.5, 16, 0, true).cyl(-13.6, 0, 1.6, 2.2, 1.6, 2.8, 16, 0, true); g.color('#8E979B').bar([18, 3.7, 0], [18.8, 4.6, 0], 0.16).box(16.6, 3.6, -0.5, 17.4, 4.1, 0.5); g.color('#C9A227').box(-20.6, 2.3, -1.4, -19.2, 2.8, -0.6);
+  }
+  function missileboat(g) {
+    hullOf(g, [[-29, 4.0, 3.7, 2.8], [-16, 4.8, 4.3, 2.8], [4, 5.0, 4.3, 3.2], [15, 4.2, 2.9, 3.8], [23, 2.3, 1.0, 4.4], [29.5, 0.05, 0.03, 5.1]]); house(g, [[-7, 3.0], [11.5, 3.3], [11.0, 6.0], [10.2, 6.3], [-7, 6.3]], 3.7); house(g, [[0.5, 6.3], [9.6, 6.3], [8.5, 8.8], [8.1, 9.0], [0.5, 9.0]], 3.0, NAVY2); bridgeWindows(g, 9.23, 7.3, 2.8, 7, 0.42); for (const s of [-1, 1]) { g.color('#16222A').box(2.2, 7.4, s * 3.01 - 0.02, 7.6, 8.3, s * 3.01 + 0.02); for (let i = 0; i < 5; i++) g.color('#16222A').box(-5.6 + i * 3.1, 4.4, s * 3.71 - 0.02, -5.0 + i * 3.1, 5.0, s * 3.71 + 0.02); lifeRaft(g, -5.4, 6.7, s * 2.9); lifeRaft(g, -3.6, 6.7, s * 2.9); g.color(NAVY2).box(-3, 6.3, s * 3.6 - 0.05, 0.4, 7.2, s * 3.6 + 0.05); }
+    mast(g, 2.4, 9.0, 7.4, 1.25); g.color('#E3E6E4').cyl(6.6, 0, 1.15, 9.0, 1.2, 10.0, 16).cyl(6.6, 0, 1.2, 10.0, 0.3, 10.9, 16, 0, true); g.color(SMOKE).box(-12.6, 2.9, -1.7, -8.4, 6.8, 1.7); g.color('#15181A').box(-12.2, 6.8, -1.3, -8.8, 7.0, 1.3); g.color(NAVY2).cyl(18, 0, 1.9, 3.9, 1.9, 4.5, 18, 0, true).cyl(-19, 0, 2.6, 2.7, 2.6, 3.3, 18, 0, true);
+    for (const s of [-1, 1]) for (const x of [-4.6, -2.2]) { const a = [x, 6.9, s * 0.4], b = [x, 8.6, s * 3.6]; g.color('#89949A'); pipe(g, a, b, 0.55, 12); g.color(SMOKE); pipe(g, [b[0], b[1] - 0.02, b[2] - s * 0.02], [b[0], b[1] + 0.03, b[2] + s * 0.06], 0.46, 12); g.color(NAVY2); pipe(g, [x, 6.3, s * 1.6], [x, 7.5, s * 1.9], 0.14, 6); }                       // big missiles against ships, across the deck
+    g.color('#8E979B').bar([25, 4.7, 0], [26, 5.8, 0], 0.18).box(23, 4.5, -0.6, 24, 5.1, 0.6); g.color('#D9DBD5').box(-27.5, 2.82, -0.12, -22.5, 2.86, 0.12); for (let i = 0; i < 14; i++) { const t = i / 14 * 6.2832; g.box(-25 + Math.cos(t) * 2.4 - 0.2, 2.82, Math.sin(t) * 2.4 - 0.2, -25 + Math.cos(t) * 2.4 + 0.2, 2.86, Math.sin(t) * 2.4 + 0.2); }
+  }
+  function navgun(g) { g.color(NAVY2).cyl(0, 0, 1.35, 0, 1.3, 0.3, 16, 0, true); g.color(NAVY); prof(g, [[-1.7, 0.3], [1.3, 0.3], [1.75, 0.8], [1.15, 1.9], [0.7, 2.15], [-1.3, 2.15], [-1.75, 1.6]], -1.05, 1.05); g.color(SMOKE).box(-0.9, 2.15, -0.35, -0.2, 2.35, 0.35); prof(g, [[1.2, 0.95], [1.72, 0.85], [1.35, 1.65], [1.15, 1.75]], -0.3, 0.3); g.color('#3A4246'); pipe(g, [1.1, 1.3, 0], [2.6, 1.85, 0], 0.16, 10); g.color(SMOKE); pipe(g, [2.6, 1.85, 0], [5.3, 2.84, 0], 0.085, 9, 0.07); pipe(g, [5.2, 2.8, 0], [5.6, 2.95, 0], 0.12, 9); }
+  function navsam(g) { g.color(NAVY2).cyl(0, 0, 1.9, 0, 1.7, 0.7, 18, 0, true); g.color(NAVY); prof(g, [[-1.2, 0.7], [1.0, 0.7], [0.7, 2.1], [-0.9, 2.1]], -0.5, 0.5); for (const s of [-1, 1]) { for (const [y, z] of [[1.3, 1.05], [1.3, 1.85], [2.1, 1.05], [2.1, 1.85]]) { const a = [-2.2, y, s * z], b = [2.3, y + 1.9, s * z]; g.color('#8D989E'); pipe(g, a, b, 0.36, 10); g.color('#C8B45A'); pipe(g, b, [b[0] + 0.05, b[1] + 0.02, b[2]], 0.29, 10); g.color(SMOKE); pipe(g, [a[0] + 1.6, a[1] + 0.675, a[2]], [a[0] + 1.75, a[1] + 0.74, a[2]], 0.39, 10); } g.color(NAVY2).bar([0, 1.5, s * 0.4], [0, 2.0, s * 1.4], 0.4); } g.color('#D7DAD6').cyl(-0.1, 0, 0.55, 2.1, 0.5, 2.6, 12).cyl(-0.1, 0, 0.5, 2.6, 0.1, 3.1, 12, 0, true); }
   function sedan(g) {
     for (const x of [1.35, -1.35]) for (const o of [-1, 1]) { g.color('#1A1C1D'); prof(g, circle(x, 0.33, 0.33, 8), o * 0.84 - 0.1, o * 0.84 + 0.1); g.color('#9EA3A5'); prof(g, circle(x, 0.33, 0.17, 6), o * 0.945 - 0.01, o * 0.945 + 0.01); }
     g.color('#FFFFFF'); prof(g, [[-2.2, 0.32], [2.15, 0.32], [2.28, 0.55], [2.12, 0.78], [0.95, 0.93], [-2.1, 0.96], [-2.26, 0.7]], -0.9, 0.9); g.color('#242C31'); prof(g, [[-1.75, 0.94], [1.05, 0.9], [0.4, 1.4], [-1.15, 1.42]], -0.78, 0.78); g.color('#FFFFFF'); prof(g, [[-1.2, 1.4], [0.42, 1.38], [0.3, 1.46], [-1.05, 1.48]], -0.76, 0.76);
@@ -88573,6 +88597,7 @@ void main() {
   }
   // The thing whose box (grown by r) holds this point, or null. trees: ask for trees as well
   function probe(x, y, z, r, trees) {
+    if (st) for (const q of st.cars) if (Math.abs(q.x - x) < (q.big ? 5 : 2.4) + r && Math.abs(q.z - z) < (q.big ? 5 : 2.4) + r && y > q.y - 1 && y < q.y + (q.big ? 3.7 : 1.6) + r) { at.type = 5; at.c = null; at.k = 0; at.a = q; at.x = q.x; at.z = q.z; at.y = q.y; at.rot = 0; at.w = at.d = q.big ? 9 : 4; at.h = q.big ? 3.7 : 1.6; at.matter = 'car'; at.why = q.big ? 'a lorry' : 'a car'; return at; }
     if (st && y < 24) for (const f of st.fleet) if (Math.abs(f.x - x) < 80 && Math.abs(f.z - z) < 80 && y < f.K.h * (f.K.h < 15 ? 0.6 : 1) + r && box(x, z, f.x, f.z, f.rot, f.K.l, f.K.b, r)) return setShip(f);
     const c = st && cellAt(x, z);
     if (c) {
@@ -88657,9 +88682,10 @@ void main() {
   // Takes away strength; at zero the thing breaks. o: what probe() gave
   let bang = null;                                         // the explosion that is doing its work right now
   function hurt(o, dmg, dx, dz) {
+    if (o.type === 5) { o.a.hp = (o.a.hp === undefined ? 1.5 : o.a.hp) - dmg; if (o.a.hp > 0) return false; wreckCar(o.a); return true; }
     if (o.type === 4) { const f = o.a; f.s.hp = (f.s.hp === undefined ? f.K.hp : f.s.hp) - dmg; if (f.s.hp > 0 && !(bang && bang.total && dmg > bang.dmg * 0.4)) return false; sink(f); return true; }
     const M = MATTER[o.matter], full = M.hp * sizeOf(o);
-    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const sure = bang && bang.total && dmg > bang.dmg * 0.5 && !['earth', 'bridge'].includes(o.matter), part = sure ? 0 : bang ? chip(o, dmg, M) : -1,      // a missile or bomb that hits brings down a building of any size
+    if (o.type === 1) { const c = o.c; if (!c.hp) c.hp = new Float32Array(c.parts.length / 9).fill(NaN); const h = c.hp[o.k]; if (h <= 0) return false; const sure = bang && bang.total && dmg > bang.dmg * 0.5, part = sure ? 0 : bang ? chip(o, dmg, M) : -1,      // a missile or bomb that hits brings down a building of any size
       left = part === 0 ? 0 : (h === h ? h : full) - (part > 0 ? dmg * 0.75 : bang ? dmg * 1.6 : dmg); c.hp[o.k] = Math.max(left, 0); if (left > 0) return false; }
     else {                                               // farms and trees remember damage in a small table
       const k = o.x * 7 + o.z * 100003, left = (st.worn.has(k) ? st.worn.get(k) : o.type === 3 ? 2 : full) - dmg; if (left > 0) { if (st.worn.size > 300) st.worn.clear(); st.worn.set(k, left); return false; } st.worn.delete(k);
@@ -88698,7 +88724,8 @@ void main() {
   // Everything within r of a point; the nearer the worse. Works through the squares it touches.
   function blast(x, y, z, r, dmg, total) { if (!st) return; const was = bang; bang = { x, y, z, r, dmg, total }; bangAt(x, y, z, r, dmg); bang = was; }
   function bangAt(x, y, z, r, dmg) {
-    for (const s of st.around) if (Math.abs(s.x - x) < 700 && Math.abs(s.z - z) < 700) for (const u of s.units) if (u.alive) { const d = Math.hypot(u.p.x - x, u.p.y - y, u.p.z - z) - u.reach * 0.6; if (d < r) hitUnit(u, dmg * (1 - Math.max(0, d) / r)); }
+    for (const s of st.around) if (Math.abs(s.x - x) < 700 && Math.abs(s.z - z) < 700) for (const u of s.units) if (u.alive) { const d = Math.hypot(u.p.x - x, u.p.y - y, u.p.z - z) - u.reach * 0.6; if (d < r) hitUnit(u, bang && bang.total && d < r * 0.5 ? 1e5 : dmg * (1 - Math.max(0, d) / r)); }
+    for (const q of st.cars.slice()) if (Math.hypot(q.x - x, q.y - y, q.z - z) < r * 0.8) wreckCar(q);
     for (const f of st.fleet.slice()) if (Math.abs(f.x - x) < 90 + r && Math.abs(f.z - z) < 90 + r) { const K = f.K, d = far3(x, y, z, f.x, f.z, -1, f.rot, K.l, K.b, K.h + 1); if (d < r) hurt(setShip(f), dmg * (1 - d / r)); }
     const S = Q(); let seen = 0;
     for (let j = Math.floor((z - r) / S); j <= Math.floor((z + r) / S); j++) for (let i = Math.floor((x - r) / S); i <= Math.floor((x + r) / S); i++) {
@@ -88798,41 +88825,57 @@ void main() {
   }
   // ---------- ships ----------
   // By kind: length, beam, height, middle of the hull ahead of its origin, speed, strength, length of the wake, seconds until it is under
-  const SHIP = [{ l: 132, b: 20, h: 20, x: 5, v: 6, hp: 260, wake: 270, time: 45, model: 'ship', name: 'Cargo ship' }, { l: 26, b: 7, h: 9, x: 1, v: 4, hp: 40, wake: 75, time: 22, model: 'trawler', name: 'Fishing boat' }, { l: 11.5, b: 3.2, h: 12, x: 0.6, v: 2.5, hp: 12, wake: 24, time: 12, model: 'sail', name: 'Sailing boat' }];
+  const SHIP = [{ l: 132, b: 20, h: 20, x: 5, v: 6, hp: 260, wake: 270, time: 45, model: 'ship', name: 'Cargo ship' }, { l: 26, b: 7, h: 9, x: 1, v: 4, hp: 40, wake: 75, time: 22, model: 'trawler', name: 'Fishing boat' }, { l: 11.5, b: 3.2, h: 12, x: 0.6, v: 2.5, hp: 12, wake: 24, time: 12, model: 'sail', name: 'Sailing boat' },
+    { l: 43, b: 8, h: 11, x: 0, v: 10, hp: 70, wake: 120, time: 26, model: 'gunboat', name: 'Gunboat', site: 'aaa', arms: [['gun', 12.2, 3.5, 'navgun'], ['gun', -13.6, 2.8, 'navgun']] },
+    { l: 59, b: 10, h: 16, x: 0, v: 9, hp: 110, wake: 150, time: 34, model: 'missileboat', name: 'Missile boat', site: 'short', arms: [['gun', 18, 4.5, 'navgun'], ['short', -19, 3.3, 'navsam']] }];
+  // Some of the fishing and cargo ships are warships: gunboat or missile boat, on the side of the nearest air base. Hostile ones are anti-air sites that move
+  // (combat.js aims, locks and fires for them), friendly ones shoot at enemy planes (st.escorts)
+  function enlist(c, s, n) {
+    s.navy = 0; const r = FS.C.hash2f(n * 7 + 3, c.i * 31 + c.j, st.world.seed || 1); if (s.kind === 2 || r > (s.kind === 1 ? 0.7 : 0.34)) return; s.kind = r < (s.kind === 1 ? 0.38 : 0.12) ? 3 : 4; let side = null, d = 26000;
+    for (const a of st.world.airportsNear(s.x, s.z, 26000, [])) { const b = a.ship ? 'friend' : st.world.baseOf(a), q = Math.hypot(a.x - s.x, a.z - s.z); if (b && q < d) { d = q; side = b; } } const h = FS.C.hash2f(n + 11, c.i * 17 + c.j * 3, 5); s.navy = side === 'friend' && d < 3500 ? 1 : h < 0.6 ? 2 : 1;
+  }
+  function crewShip(f, s, key, y) {                          // the site of a hostile warship goes with it
+    const K = f.K, k = 'boat' + key; let q = st.sites.get(k); const co = Math.cos(f.rot), si = Math.sin(f.rot);
+    if (!q) { q = addSite({ key: k, kind: K.site, name: K.name, x: f.x, z: f.z, y: 4, r: 40, units: K.arms.map(([u, x, h]) => ({ k: u, x: f.x, y: h, z: f.z, rot: f.rot })) }, false); q.boat = true; q.units.forEach((u, i) => { u.at = K.arms[i]; u.look = [[K.arms[i][3], 'aim']]; u.name = K.name; u.hp = u.full = K.site === 'aaa' ? 9 : 12; u.reach = 5; }); }
+    q.x = f.x; q.z = f.z; q.tick = st.tick; f.site = q; const vx = co * K.v, vz = si * K.v; for (const u of q.units) { const [, x, h] = u.at; u.y = h + y; u.p.set(f.x0 + co * x, u.y + 1.6, f.z0 + si * x); u.v.set(vx, 0, vz); if (!(q.eyes && q.eyes.gun > 0) && u.alive) u.aim = f.rot + (x < 0 ? Math.PI : 0); }
+  }
   function sail(c, s, n, m) {
-    const K = SHIP[s.kind], key = c.i + ',' + c.j + ',' + n, w = st.wrecks.get(key);
+    if (s.navy === undefined) enlist(c, s, n); const K = SHIP[s.kind], key = c.i + ',' + c.j + ',' + n, w = st.wrecks.get(key), T = s.navy === 1 ? [0.82, 0.94, 1.08] : s.navy === 2 ? [0.92, 0.8, 0.72] : [1, 1, 1];
     if (!w) {
       const a = s.at + s.way * clock * K.v / s.r, x = s.x + Math.cos(a) * s.r, z = s.z + Math.sin(a) * s.r, rot = a + s.way * Math.PI / 2;
-      put(m[K.model], x, Math.sin(clock * 0.7 + s.at) * 0.15, z, rot, 1, 1, 1, 1, 1, 1); put(m.wake, x, 0.12, z, rot, 1, 1, 1, K.wake, K.b / 2, s.way / s.r);
-      st.fleet.push({ key, s, K, x: x + Math.cos(rot) * K.x, z: z + Math.sin(rot) * K.x, x0: x, z0: z, rot }); return;
+      put(m[K.model], x, Math.sin(clock * 0.7 + s.at) * 0.15, z, rot, 1, 1, 1, ...T); put(m.wake, x, 0.12, z, rot, 1, 1, 1, K.wake, K.b / 2, s.way / s.r);
+      const f = { key, s, K, x: x + Math.cos(rot) * K.x, z: z + Math.sin(rot) * K.x, x0: x, z0: z, rot }; st.fleet.push(f);
+      if (s.navy === 2) { crewShip(f, s, key, Math.sin(clock * 0.7 + s.at) * 0.15); if (!f.site.left) sink(f); }
+      else if (s.navy === 1) { st.escorts.push({ x: f.x, y: 8, z: f.z, name: K.name, range: K.site === 'aaa' ? 3200 : 5500 }); for (const [, ax, h, look] of K.arms) put(m[look], x + Math.cos(rot) * ax, h, z + Math.sin(rot) * ax, rot + (ax < 0 ? Math.PI : 0), 1, 1, 1, ...T); } return;
     }
     const t = (clock - w.t) / K.time; if (t < 0 || t >= 1) return;              // goes down by one end, leaning over
     qt.setFromAxisAngle(UP, -w.rot); q2.setFromAxisAngle(axis.set(0, 0, 1), w.end * 0.75 * t * t); qt.multiply(q2); q2.setFromAxisAngle(axis.set(1, 0, 0), w.lean * Math.min(1, t * 2)); qt.multiply(q2);
-    mt.compose(va.set(w.x - FS.origin.x, -(K.h * 1.3 + K.l * 0.3) * Math.pow(t, 1.7), w.z - FS.origin.z), qt, vb.set(1, 1, 1)); const g = 1 - 0.6 * Math.min(1, t * 3); putMatrix(m[K.model], g, g, g);
+    mt.compose(va.set(w.x - FS.origin.x, -(K.h * 1.3 + K.l * 0.3) * Math.pow(t, 1.7), w.z - FS.origin.z), qt, vb.set(1, 1, 1)); const g = 1 - 0.6 * Math.min(1, t * 3); putMatrix(m[K.model], g * T[0], g * T[1], g * T[2]);
     if (Math.random() < 0.35) FS.combat.puff(w.x + rnd(-0.5, 0.5) * K.l * 0.7, 0.4, w.z + rnd(-0.5, 0.5) * K.l * 0.7, 0, rnd(0.5, 2.5), 0, rnd(1, 2.5), K.b * 0.12, K.b * 0.35, 0.85, 0.9, 0.92, 0.4);       // air coming up
   }
   function setShip(f) { const K = f.K; at.type = 4; at.c = null; at.k = 0; at.a = f; at.x = f.x; at.z = f.z; at.y = -1; at.rot = f.rot; at.w = K.l; at.d = K.b; at.h = K.h + 1; at.matter = 'steel'; at.why = 'a ship'; return at; }
+  function wreckCar(q) { if (st.smashed.has(q.id)) return; st.smashed.add(q.id); st.cars.splice(st.cars.indexOf(q), 1); st.broken++; va.set(q.x, q.y + 1, q.z); FS.combat.boom(va, q.big ? 0.9 : 0.6); scatter({ x: q.x, y: q.y, z: q.z, w: 3, d: 3, h: 2 }, [0.16, 0.16, 0.17], q.big ? 9 : 5, 8); burn(q.x, q.y + 0.6, q.z, q.big ? 2 : 1.2, rnd(25, 50)); scorch(q.x, q.z, q.big ? 6 : 4); }
   function sink(f) {
-    if (st.wrecks.has(f.key)) return; const K = f.K, big = K.b / 20; st.wrecks.set(f.key, { t: clock, x: f.x0, z: f.z0, rot: f.rot, end: Math.random() < 0.5 ? -1 : 1, lean: rnd(-0.5, 0.5) }); st.fleet.splice(st.fleet.indexOf(f), 1); st.broken++;
+    if (st.wrecks.has(f.key)) return; const K = f.K, big = K.b / 20; st.wrecks.set(f.key, { t: clock, x: f.x0, z: f.z0, rot: f.rot, end: Math.random() < 0.5 ? -1 : 1, lean: rnd(-0.5, 0.5) }); st.fleet.splice(st.fleet.indexOf(f), 1); st.broken++; if (f.site) { for (const u of f.site.units) { u.alive = false; u.hp = 0; } f.site.left = 0; st.sitesDown++; st.sites.delete(f.site.key); st.near = 0; }
     const c = Math.cos(f.rot), s = Math.sin(f.rot); va.set(f.x, 4, f.z); FS.combat.boom(va, 0.7 + 1.6 * big); scatter({ x: f.x, y: 1, z: f.z, w: K.l * 0.5, d: K.l * 0.5, h: K.h * 0.6 }, [0.3, 0.27, 0.24], Math.round(5 + 11 * big), 8 + 6 * big);
     for (const u of K.l > 60 ? [-0.36, 0, 0.32] : [0]) burn(f.x + c * u * K.l, 2 + 5 * big, f.z + s * u * K.l, 1 + 4 * big, K.time * 0.6);
-    FS.combat.events.push([K.name + ' sunk', '']);
+    FS.combat.events.push([(f.s.navy === 2 ? 'Enemy ' + K.name.toLowerCase() : f.s.navy === 1 ? 'Friendly ' + K.name.toLowerCase() : K.name) + ' sunk', f.s.navy === 1 ? 'That was one of ours' : '']);
   }
 
   // ---------- every frame ----------
   let clock = 0;
   function moveThings(cam, dt) {
     const m = st.movers, near = st.q.view;
-    m.car.n = m.lorry.n = 0;
+    m.car.n = m.lorry.n = 0; st.cars.length = 0;
     if (cam.y < 2600) for (const r of st.traffic) {      // cars run by the clock, so nothing has to be remembered
       const len = (r.n - 1) * 16, n = Math.floor(len / (r.w > 8 ? 260 : 420)), R = st.q.cars;
       for (let k = 0; k < n; k++) {
         const way = k & 1 ? 1 : -1, v = 15 + (k * 7 % 5) * 2; let s = ((k + (r.id * 0.37 % 1)) * len / n + way * v * clock) % len; if (s < 0) s += len;
         const i = Math.min(r.n - 2, Math.floor(s / 16)), f = s / 16 - i, dx = r.x[i + 1] - r.x[i], dz = r.z[i + 1] - r.z[i], x = r.x[i] + dx * f, z = r.z[i] + dz * f; if (Math.abs(x - cam.x) > R || Math.abs(z - cam.z) > R) continue;
-        const l = Math.hypot(dx, dz) || 1, o = way * r.w * 0.24, big = k % 6 === 2, c = CARS[(k * 5 + r.id) % CARS.length]; put(big ? m.lorry : m.car, x - dz / l * o, r.y[i] + (r.y[i + 1] - r.y[i]) * f + 0.15, z + dx / l * o, Math.atan2(dz * way, dx * way), 1, 1, 1, c[0], c[1], c[2]);
+        const l = Math.hypot(dx, dz) || 1, o = way * r.w * 0.24, big = k % 6 === 2, c = CARS[(k * 5 + r.id) % CARS.length], id = r.id * 1000 + k; if (st.smashed.has(id)) continue; const cx = x - dz / l * o, cy = r.y[i] + (r.y[i + 1] - r.y[i]) * f + 0.15, cz = z + dx / l * o; if (Math.abs(cx - cam.x) < 1600 && Math.abs(cz - cam.z) < 1600) st.cars.push({ id, x: cx, y: cy, z: cz, big }); put(big ? m.lorry : m.car, cx, cy, cz, Math.atan2(dz * way, dx * way), 1, 1, 1, c[0], c[1], c[2]);
       }
     }
-    m.rotor.n = m.ship.n = m.trawler.n = m.sail.n = m.wake.n = 0; st.fleet.length = 0;
+    m.rotor.n = m.ship.n = m.trawler.n = m.sail.n = m.wake.n = m.gunboat.n = m.missileboat.n = m.navgun.n = m.navsam.n = 0; st.fleet.length = st.escorts.length = 0; if ((st.tick & 63) === 0) for (const [k, q] of st.sites) if (q.boat && st.tick - q.tick > 8) st.sites.delete(k);
     for (const c of st.cells.values()) if (!c.wait && c.d < near) {
       for (const k of c.turn) { if (c.hp && c.hp[k] <= 0) continue; const P = c.parts, o = k * 9, x = P[o] + c.x0, z = P[o + 1] + c.z0, h = P[o + 2] + P[o + 6] + 1.4; qt.setFromAxisAngle(UP, -P[o + 3]); q2.setFromAxisAngle(vc.set(0, 0, 1), clock * 1.1 + k * 1.7); qt.multiply(q2); mt.compose(va.set(x - FS.origin.x, h, z - FS.origin.z), qt, vb.set(1, 1, 1)); putMatrix(m.rotor, 1, 1, 1); }
       c.ships.forEach((s, n) => sail(c, s, n, m));
@@ -88841,7 +88884,7 @@ void main() {
     for (const L of [st.around, st.mates]) for (const s of L) {
       if (s.road && s.left) drive(s, dt);
       if (Math.abs(s.x - cam.x) > 6500 || Math.abs(s.z - cam.z) > 6500) continue;
-      for (const u of s.units) for (const [name, how] of LOOK[u.k]) { if (!u.alive && how === 'spin') continue; const t = u.alive ? 1 : 0.09; put(m[name], u.p.x, u.alive ? u.y : u.y - 0.4, u.p.z, how === 'aim' ? u.aim : how === 'spin' ? clock * 1.5 : u.rot, 1, u.alive ? 1 : 0.75, 1, t, t, t); }
+      for (const u of s.units) for (const [name, how] of u.look || LOOK[u.k]) { if (!u.alive && how === 'spin') continue; const t = u.alive ? 1 : 0.09; put(m[name], u.p.x, u.alive ? u.y : u.y - 0.4, u.p.z, how === 'aim' ? u.aim : how === 'spin' ? clock * 1.5 : u.rot, 1, u.alive ? 1 : 0.75, 1, t, t, t); }
     }
     groundCrew(cam, dt, m);
     for (const a of st.ports) if (a.ship && Math.abs(a.x - cam.x) < 5000 && Math.abs(a.z - cam.z) < 5000) { const h = Math.atan2(a.fz, a.fx); for (const [u, v, t] of [[95, -25, -0.9], [76, -25, -0.9], [57, -25, -0.9], [-22, -25, -0.9], [-58, 24, 0.9], [-77, 24, 0.9], [-96, 24, 0.9]]) put(m.parked, a.x + a.fx * u + a.rx * v, a.y + 0.05, a.z + a.fz * u + a.rz * v, h + t, 1, 1, 1, 1, 1, 1); }
@@ -88887,14 +88930,14 @@ void main() {
   FS.ground = {
     MATTER, meshCode, jobCode, LOOK,                     // for tools/ground.cjs
     get broken() { return st ? st.broken : 0; }, get razed() { return st ? st.razed : 0; }, get trees() { return st ? st.trees : 0; },
-    get sites() { return st ? st.around : NONE; }, get sitesDown() { return st ? st.sitesDown : 0; }, get fallen() { return warList().length; }, isDown: id => warList().includes(id), meet, knows: key => metList().has(key), get met() { return [...metList()]; },
+    get sites() { return st ? st.around : NONE; }, get escorts() { return st ? st.escorts : NONE; }, get sitesDown() { return st ? st.sitesDown : 0; }, get fallen() { return warList().length; }, isDown: id => warList().includes(id), meet, knows: key => metList().has(key), get met() { return [...metList()]; },
     useWar(l) { front = l ? l.slice() : null; war = null; if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); },
     newWar() { war = []; try { localStorage.removeItem(warKey()); } catch (e) { /* private mode */ } if (st) for (const [k, s] of st.sites) if (s.base) st.sites.delete(k); }, get mates() { return st ? st.mates : NONE; }, get allSites() { return st ? st.sites.values() : NONE; }, get state() { return st; },
 
     create(scene, world) {
       if (FS.flora) FS.flora.create(scene, world);
       const k = Math.min(FS.sight || 1, 2.2), q0 = QUALITY[FS.quality] || QUALITY.medium, q = Object.assign({}, q0, { view: Math.min(q0.view * k, 15000), road: Math.min(q0.road * k, 15000), cars: q0.cars * Math.min(k, 1.5), most: Math.round(q0.most * Math.min(k, 1.5)) });
-      st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), sitesDown: 0, around: [], mates: [], ports: [], traffic: [], fleet: [], wrecks: new Map(), movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
+      st = { q, scene, world, group: new THREE.Group(), cells: new Map(), plans: new Map(), roads: new Map(), sites: new Map(), sitesDown: 0, around: [], mates: [], ports: [], traffic: [], fleet: [], escorts: [], cars: [], smashed: new Set(), wrecks: new Map(), movers: {}, extra: [], asks: [], inbox: [], busy: 0, worker: null, run: null, alive: false, near: 0, full: false, lampsOld: true, ox: 0, oz: 0, lx: 0, lz: 0, vx: 0, vz: 0, tick: 0, smokeT: 0, ids: 0,
         gone: new Map(), bits: new Map(), scarred: new Map(), worn: new Map(), heaps: [], burns: [], later: [], falling: [], slow: [], junk: [], junkAt: 0, felled: [], felledAt: 0, fires: [], broken: 0, razed: 0, trees: 0 };
       st.M = meshCode(FS.C, FS.surfaces.WALL); st.stuff = stuffMaterial(); st.roadMat = roadMaterial(); uFar.value = q.road;
       for (let i = 0; i < q.junk; i++) st.junk.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, wa: 0, wb: 0, sx: 1, sy: 1, sz: 1, left: 0, y0: NaN, r: 1, g: 1, bl: 1 });
@@ -88912,7 +88955,7 @@ void main() {
         world.housesInCell = (ix, iz) => { const c = st.cells.get(keyOf(ix >> 2, iz >> 2)); return c && !c.wait ? c.houses[(ix & 3) + 4 * (iz & 3)] : NOHOUSES; };
       }
       // Something hard at this point? flight.js asks for every hit point of the plane.
-      world.solidAt = (x, y, z) => { const o = probe(x, y, z, 0.6, false); if (o && (o.type === 1 || o.type === 4)) return 'You hit ' + o.why; for (const s of st.around) if (Math.abs(s.x - x) < 300 && Math.abs(s.z - z) < 300) for (const u of s.units) if (y < u.y + u.h * (u.alive ? 1 : 0.6) && Math.hypot(u.p.x - x, u.p.z - z) < u.reach * 0.6) return 'You hit a ' + u.name.toLowerCase(); return null; };
+      world.solidAt = (x, y, z) => { const o = probe(x, y, z, 0.6, false); if (o && (o.type === 1 || o.type >= 4)) return 'You hit ' + o.why; for (const s of st.around) if (Math.abs(s.x - x) < 300 && Math.abs(s.z - z) < 300) for (const u of s.units) if (y < u.y + u.h * (u.alive ? 1 : 0.6) && Math.hypot(u.p.x - x, u.p.z - z) < u.reach * 0.6) return 'You hit a ' + u.name.toLowerCase(); return null; };
     },
 
     update(cam, S, dt, camera) {
@@ -88934,7 +88977,7 @@ void main() {
       if (dt > 0 && FS.combat) { smoke(cam, dt); flames(cam, dt); for (let i = st.later.length - 1; i >= 0; i--) { const l = st.later[i]; if ((l.t -= dt) <= 0) { st.later.splice(i, 1); blast(l.x, l.y, l.z, l.r, l.dmg); break; } } }
     },
 
-    reset() { if (st) { heal(); st.wrecks.clear(); for (const c of st.cells.values()) for (const s of c.ships || []) s.hp = undefined; st.razed = st.trees = st.sitesDown = 0; for (const s of st.sites.values()) ruin(s); } },
+    reset() { if (st) { heal(); st.wrecks.clear(); st.smashed.clear(); for (const [k, q] of st.sites) if (q.boat) st.sites.delete(k); for (const c of st.cells.values()) for (const s of c.ships || []) s.hp = undefined; st.razed = st.trees = st.sitesDown = 0; for (const s of st.sites.values()) ruin(s); } },
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
     flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
@@ -93788,7 +93831,7 @@ void main() {
           if (!o.alive || passes(m.p.x, m.p.y, m.p.z, dx - o.v.x * dt, dy - o.v.y * dt, dz - o.v.z * dt, o.p) > o.reach + 9) continue;
           const at = shotOn(o, m.p.x, m.p.y, m.p.z, dx, dy, dz, dt, m.mine ? (arcade ? 9 : 6) : 5); if (!at) continue;
           hit = true; (o.rig || o.body.rig).hit(at, o.player ? (arcade ? 1.5 : 2.4) : 2.8, 2.6, o.v, o.w || null, true);           // the blast takes out whatever is near it
-          if (o.player) FS.sound.thud(); else { hitT = 0.25; o.byMe = true; judge(o); if (o.alive && Math.random() < 0.6) down(o); }
+          if (o.player) FS.sound.thud(); else { hitT = 0.25; o.byMe = true; judge(o); if (o.alive) down(o); }        // one missile is enough for any plane
           break;
         }
         if (!hit && m.target && T.isFlare && m.p.distanceTo(T.ref.p) < 14) hit = true;
@@ -94293,6 +94336,10 @@ void main() {
     }
     airbase.call = Math.max(0, airbase.call - dt);
     for (const e of enemies) if (e.alive && e.how === 'hunt' && e.p.distanceTo(me.p) > 17000) { e.how = 'pass'; e.mind = 'leave'; e.mindT = 9; }        // too far: turns home
+    // friendly warships, too: tracers and bursts round the enemy
+    if (airbase.look - dt <= 0) for (const s of FS.ground.escorts) for (const e of enemies) if (e.alive && e.how !== 'pass' && Math.hypot(e.p.x - s.x, e.p.z - s.z) < s.range && e.p.y < 3500) {
+      for (let k = 0; k < 2; k++) puff(e.p.x + rnd(-45, 45), e.p.y + rnd(-30, 30), e.p.z + rnd(-45, 45), 0, 2, 0, rnd(1.5, 3), 3, 6, 0.1, 0.1, 0.1, 0.7); FS.sound.flak(0.4, e.p.distanceTo(me.p)); if (Math.random() < 0.04) { events.push([`${e.name} shot down`, `by a friendly ${s.name.toLowerCase()}`]); down(e, true); }
+    }
     // friendly bases shoot at enemies that come near
     if ((airbase.look -= dt) <= 0) { airbase.look = 0.45; for (const s of FS.ground.mates) for (const e of enemies) if (e.alive && e.how !== 'pass' && Math.hypot(e.p.x - s.x, e.p.z - s.z) < 4500 && e.p.y - s.y < 3500) {
       for (let k = 0; k < 3; k++) puff(e.p.x + rnd(-45, 45), e.p.y + rnd(-30, 30), e.p.z + rnd(-45, 45), 0, 2, 0, rnd(1.5, 3), 3, 6, 0.1, 0.1, 0.1, 0.7); FS.sound.flak(0.4, e.p.distanceTo(me.p));
@@ -94412,9 +94459,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           me.rig.tick(dt); me.rig.strain(Math.abs(S.g), (S.spec.fighter ? 12.5 : 6) * (arcade ? 1.7 : 1), me.v, me.w); S.dmg = me.rig.state;
           if (me.rig.broken && (me.rig.core < 0.4 || me.rig.cabin < 0.35)) end = S.agl > 5 ? 'Your plane broke apart' : 'Your plane was destroyed';
           // two planes in the same place
-          for (const e of enemies) if (e.alive && e.p.distanceTo(me.p) < (e.reach + me.reach) * 0.42) {
+          for (const L of [enemies, pals]) for (const e of L) if (e.alive && e.show && e.p.distanceTo(me.p) < (e.reach + me.reach) * 0.42) {
             b1.addVectors(e.p, me.p).multiplyScalar(0.5); b2.copy(b1).sub(me.p).applyQuaternion(qi.copy(me.q).invert()); if (me.rig.nearest(b2, b3)) me.rig.hit(b3.clone(), 1.8, 3, me.v, me.w, true);
-            b2.copy(b1).sub(e.p).applyQuaternion(qi.copy(e.q).invert()); if (e.body.rig.nearest(b2, b3)) e.body.rig.hit(b3.clone(), 2.6, 3, e.v, null, true); boom(b1, 0.8); down(e); events.push(['Collision', 'You hit another plane']);
+            b2.copy(b1).sub(e.p).applyQuaternion(qi.copy(e.q).invert()); if (e.body.rig.nearest(b2, b3)) e.body.rig.hit(b3.clone(), 2.6, 3, e.v, null, true); boom(b1, 0.8); if (L === pals) { e.alive = e.show = false; e.body.group.visible = false; debris(e.p.x, e.p.y, e.p.z, 9, 1.2, 30); events.push(['Collision', 'You hit a friendly jet']); } else { down(e); events.push(['Collision', 'You hit another plane']); }
           }
         }
         // armed: enemy fighters come from their bases. Unarmed: now and then a fighter comes to look
@@ -94470,7 +94517,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     lost(u) {
       razed++; if (target === u) { target = null; lock = 0; }
       const s = u.site; s.known = true; if (s.key) FS.ground.meet(String(s.key));
-      events.push([`${u.name} destroyed`, !s.left ? `${s.name} wiped out` : u.k === 'radar' ? 'Its launchers are blind now' : `${s.name}: ${s.left} left`]);
+      if (!s.boat) events.push([`${u.name} destroyed`, !s.left ? `${s.name} wiped out` : u.k === 'radar' ? 'Its launchers are blind now' : `${s.name}: ${s.left} left`]);
     },
     spark(x, y, z) { spark(b1.set(x, y, z)); }, puff,
     // builds one kind of enemy ahead of time; true while there is more to do
@@ -94550,6 +94597,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           if (o.front) { g.strokeStyle = amber; g.beginPath(); g.arc(o.x, o.y, 11, 0, 7); g.stroke(); g.fillStyle = amber; g.fillRect(o.x - 2, o.y - 2, 4, 4); }
         }
       }
+      for (const s of FS.ground.escorts) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d > 7000) continue; b3.set(s.x, s.y + 14, s.z); if (!clear(b3)) continue; project(b3.x, b3.y, b3.z, o); if (o.front && o.x > 0 && o.x < w && o.y > 0 && o.y < h) text(`${s.name}, friendly`, o.x, o.y - 10, '#7CC4F2'); }
       for (const e of pals) if (e.alive && clear(e.p)) { project(e.p.x, e.p.y, e.p.z, o); if (!o.front || o.x < 0 || o.x > w || o.y < 0 || o.y > h) continue; const d = e.p.distanceTo(me.p), r = clamp(6500 / d, 7, 26); g.strokeStyle = '#7CC4F2'; g.beginPath(); g.arc(o.x, o.y, r, 0, 7); g.stroke(); if (d < 6000) text(e.name, o.x, o.y + r + 12, '#7CC4F2'); }
       if (FS.ground) for (const q of FS.ground.sites) {        // targets on the ground: a small roof over each, the chosen one with a frame
         if (!q.left || !q.known || Math.abs(q.x - me.p.x) > 9000 || Math.abs(q.z - me.p.z) > 9000) continue;
@@ -94858,6 +94906,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       g.beginPath(); g.moveTo(x * s, z * s - k); g.lineTo(x * s + k, z * s + k * 0.8); g.lineTo(x * s - k, z * s + k * 0.8); g.closePath(); if (q.left) g.fill(); else g.stroke();
       if (big && !view.pick) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(q.name, x * s + 12, z * s); g.fillText(q.name, x * s + 12, z * s); }
     }
+    for (const q of FS.ground.escorts || []) { const x = (q.x - cx) * s, z = (q.z - cz) * s; if (Math.abs(q.x - cx) > R || Math.abs(q.z - cz) > R) continue; g.fillStyle = '#4FA3E3'; g.beginPath(); g.moveTo(x - 6, z - 2); g.lineTo(x + 6, z - 2); g.lineTo(x + 3, z + 4); g.lineTo(x - 3, z + 4); g.closePath(); g.fill(); }
     for (const e of FS.combat.enemies) if (e.alive) { const x = (e.p.x - cx) * s, z = (e.p.z - cz) * s; g.fillStyle = e.how === 'pass' ? INK : HOT; g.beginPath(); g.arc(x, z, big ? 5 : 4, 0, 7); g.fill(); }
     for (const e of FS.combat.pals || []) if (e.alive) { g.fillStyle = '#4FA3E3'; g.beginPath(); g.arc((e.p.x - cx) * s, (e.p.z - cz) * s, big ? 5 : 4, 0, 7); g.fill(); }
     g.save(); g.translate((S.p.x - cx) * s, (S.p.z - cz) * s); g.rotate(S.hdg * Math.PI / 180);

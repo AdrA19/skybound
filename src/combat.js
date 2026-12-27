@@ -421,7 +421,7 @@ void main() {
           if (!o.alive || passes(m.p.x, m.p.y, m.p.z, dx - o.v.x * dt, dy - o.v.y * dt, dz - o.v.z * dt, o.p) > o.reach + 9) continue;
           const at = shotOn(o, m.p.x, m.p.y, m.p.z, dx, dy, dz, dt, m.mine ? (arcade ? 9 : 6) : 5); if (!at) continue;
           hit = true; (o.rig || o.body.rig).hit(at, o.player ? (arcade ? 1.5 : 2.4) : 2.8, 2.6, o.v, o.w || null, true);           // the blast takes out whatever is near it
-          if (o.player) FS.sound.thud(); else { hitT = 0.25; o.byMe = true; judge(o); if (o.alive && Math.random() < 0.6) down(o); }
+          if (o.player) FS.sound.thud(); else { hitT = 0.25; o.byMe = true; judge(o); if (o.alive) down(o); }        // one missile is enough for any plane
           break;
         }
         if (!hit && m.target && T.isFlare && m.p.distanceTo(T.ref.p) < 14) hit = true;
@@ -926,6 +926,10 @@ void main() {
     }
     airbase.call = Math.max(0, airbase.call - dt);
     for (const e of enemies) if (e.alive && e.how === 'hunt' && e.p.distanceTo(me.p) > 17000) { e.how = 'pass'; e.mind = 'leave'; e.mindT = 9; }        // too far: turns home
+    // friendly warships, too: tracers and bursts round the enemy
+    if (airbase.look - dt <= 0) for (const s of FS.ground.escorts) for (const e of enemies) if (e.alive && e.how !== 'pass' && Math.hypot(e.p.x - s.x, e.p.z - s.z) < s.range && e.p.y < 3500) {
+      for (let k = 0; k < 2; k++) puff(e.p.x + rnd(-45, 45), e.p.y + rnd(-30, 30), e.p.z + rnd(-45, 45), 0, 2, 0, rnd(1.5, 3), 3, 6, 0.1, 0.1, 0.1, 0.7); FS.sound.flak(0.4, e.p.distanceTo(me.p)); if (Math.random() < 0.04) { events.push([`${e.name} shot down`, `by a friendly ${s.name.toLowerCase()}`]); down(e, true); }
+    }
     // friendly bases shoot at enemies that come near
     if ((airbase.look -= dt) <= 0) { airbase.look = 0.45; for (const s of FS.ground.mates) for (const e of enemies) if (e.alive && e.how !== 'pass' && Math.hypot(e.p.x - s.x, e.p.z - s.z) < 4500 && e.p.y - s.y < 3500) {
       for (let k = 0; k < 3; k++) puff(e.p.x + rnd(-45, 45), e.p.y + rnd(-30, 30), e.p.z + rnd(-45, 45), 0, 2, 0, rnd(1.5, 3), 3, 6, 0.1, 0.1, 0.1, 0.7); FS.sound.flak(0.4, e.p.distanceTo(me.p));
@@ -1045,9 +1049,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           me.rig.tick(dt); me.rig.strain(Math.abs(S.g), (S.spec.fighter ? 12.5 : 6) * (arcade ? 1.7 : 1), me.v, me.w); S.dmg = me.rig.state;
           if (me.rig.broken && (me.rig.core < 0.4 || me.rig.cabin < 0.35)) end = S.agl > 5 ? 'Your plane broke apart' : 'Your plane was destroyed';
           // two planes in the same place
-          for (const e of enemies) if (e.alive && e.p.distanceTo(me.p) < (e.reach + me.reach) * 0.42) {
+          for (const L of [enemies, pals]) for (const e of L) if (e.alive && e.show && e.p.distanceTo(me.p) < (e.reach + me.reach) * 0.42) {
             b1.addVectors(e.p, me.p).multiplyScalar(0.5); b2.copy(b1).sub(me.p).applyQuaternion(qi.copy(me.q).invert()); if (me.rig.nearest(b2, b3)) me.rig.hit(b3.clone(), 1.8, 3, me.v, me.w, true);
-            b2.copy(b1).sub(e.p).applyQuaternion(qi.copy(e.q).invert()); if (e.body.rig.nearest(b2, b3)) e.body.rig.hit(b3.clone(), 2.6, 3, e.v, null, true); boom(b1, 0.8); down(e); events.push(['Collision', 'You hit another plane']);
+            b2.copy(b1).sub(e.p).applyQuaternion(qi.copy(e.q).invert()); if (e.body.rig.nearest(b2, b3)) e.body.rig.hit(b3.clone(), 2.6, 3, e.v, null, true); boom(b1, 0.8); if (L === pals) { e.alive = e.show = false; e.body.group.visible = false; debris(e.p.x, e.p.y, e.p.z, 9, 1.2, 30); events.push(['Collision', 'You hit a friendly jet']); } else { down(e); events.push(['Collision', 'You hit another plane']); }
           }
         }
         // armed: enemy fighters come from their bases. Unarmed: now and then a fighter comes to look
@@ -1103,7 +1107,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     lost(u) {
       razed++; if (target === u) { target = null; lock = 0; }
       const s = u.site; s.known = true; if (s.key) FS.ground.meet(String(s.key));
-      events.push([`${u.name} destroyed`, !s.left ? `${s.name} wiped out` : u.k === 'radar' ? 'Its launchers are blind now' : `${s.name}: ${s.left} left`]);
+      if (!s.boat) events.push([`${u.name} destroyed`, !s.left ? `${s.name} wiped out` : u.k === 'radar' ? 'Its launchers are blind now' : `${s.name}: ${s.left} left`]);
     },
     spark(x, y, z) { spark(b1.set(x, y, z)); }, puff,
     // builds one kind of enemy ahead of time; true while there is more to do
@@ -1183,6 +1187,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           if (o.front) { g.strokeStyle = amber; g.beginPath(); g.arc(o.x, o.y, 11, 0, 7); g.stroke(); g.fillStyle = amber; g.fillRect(o.x - 2, o.y - 2, 4, 4); }
         }
       }
+      for (const s of FS.ground.escorts) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d > 7000) continue; b3.set(s.x, s.y + 14, s.z); if (!clear(b3)) continue; project(b3.x, b3.y, b3.z, o); if (o.front && o.x > 0 && o.x < w && o.y > 0 && o.y < h) text(`${s.name}, friendly`, o.x, o.y - 10, '#7CC4F2'); }
       for (const e of pals) if (e.alive && clear(e.p)) { project(e.p.x, e.p.y, e.p.z, o); if (!o.front || o.x < 0 || o.x > w || o.y < 0 || o.y > h) continue; const d = e.p.distanceTo(me.p), r = clamp(6500 / d, 7, 26); g.strokeStyle = '#7CC4F2'; g.beginPath(); g.arc(o.x, o.y, r, 0, 7); g.stroke(); if (d < 6000) text(e.name, o.x, o.y + r + 12, '#7CC4F2'); }
       if (FS.ground) for (const q of FS.ground.sites) {        // targets on the ground: a small roof over each, the chosen one with a frame
         if (!q.left || !q.known || Math.abs(q.x - me.p.x) > 9000 || Math.abs(q.z - me.p.z) > 9000) continue;
