@@ -1253,7 +1253,7 @@
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook); addEventListener('pagehide', () => FS.fun.save());
   FS.fun.create({ book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
-  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
+  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
 
   // ---------- menu ----------
   const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };

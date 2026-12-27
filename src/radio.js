@@ -21,7 +21,7 @@
     ['picture', /\b(enem\w+|bandits?|picture|contacts?|radar|threats?|hostile|see)\b/], ['way', /\b(where|way|heading|direction|vector|nearest|bearing|home|lost|base)\b/], ['status', /\b(status|report|how many|state|alive)\b/], ['hello', /\b(hi|hello|hey|radio check|check|anyone|copy|test)\b/], ['thanks', /\b(thanks?|thank you|good job|well done|nice)\b/],
   ];
   function ask(raw) {
-    const text = String(raw || '').trim().slice(0, 160); if (!text) return ''; line('You', text, true); o.beep(1100); if (FS.net && FS.net.on && (text[0] === '@' || !WHAT.some(w => w[1].test(text.toLowerCase())))) { FS.net.say(text.replace(/^@\s*/, '')); return 'chat'; } const t = text.toLowerCase(), hit = WHAT.find(w => w[1].test(t)), what = hit ? hit[0] : '', C = FS.combat, S = o.S(), mates = C.wing(), lead = mates[0] ? mates[0].call : '';
+    const text = String(raw || '').trim().slice(0, 160); if (!text) return ''; if (/\bgolden\W*eagle\b/i.test(text)) { o.secret(); say('Radio', 'Golden Eagle, we know that voice. Every hangar is open for you.', 0.5); return 'secret'; } line('You', text, true); o.beep(1100); if (FS.net && FS.net.on && (text[0] === '@' || !WHAT.some(w => w[1].test(text.toLowerCase())))) { FS.net.say(text.replace(/^@\s*/, '')); return 'chat'; } const t = text.toLowerCase(), hit = WHAT.find(w => w[1].test(t)), what = hit ? hit[0] : '', C = FS.combat, S = o.S(), mates = C.wing(), lead = mates[0] ? mates[0].call : '';
     // wingmen first: they hear you wherever you are
     if (['attack', 'cover', 'land', 'away', 'status', 'thanks'].includes(what) && mates.length) {
       if (what === 'thanks') { say(lead, pick(['Any time.', 'My pleasure.', 'You owe me one.'])); return what; }
