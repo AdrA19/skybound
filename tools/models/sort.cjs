@@ -1,7 +1,7 @@
 // Says what each loose object of a model is: wheel, leg, propeller, flap, aileron, elevator, rudder, canopy, cabin or body
 const fs=require('fs'),vm=require('vm'),{parts}=require('./parts.cjs');
 const root=require('path').join(__dirname,'../..'),rd=f=>fs.readFileSync(root+'/'+f,'utf8');let FS=null;
-exports.game=()=>{if(FS)return FS;const h=rd('index.html'),a=h.lastIndexOf('<script>\nconst THREE'),js=h.slice(a+9,h.indexOf('// ===== core.js ====='));const g={console,performance};g.self=g.window=g;vm.createContext(g);vm.runInContext(js+['core','flight','craft','hangar'].map(f=>rd('src/'+f+'.js')).join('\n')+';globalThis.FS=FS;',g);return FS=g.FS};
+exports.game=()=>{if(FS)return FS;const h=rd('index.html'),a=h.lastIndexOf('<script>\nconst THREE'),js=h.slice(a+9,h.indexOf('// ===== core.js ====='));const g={console,performance};g.self=g.window=g;vm.createContext(g);vm.runInContext(js+['core','flight','cockpits','craft','hangar','arms','fleet'].map(f=>rd('src/'+f+'.js')).join('\n')+';globalThis.FS=FS;',g);return FS=g.FS};
 const mid=(o,c)=>(o.lo[c]+o.hi[c])/2,size=(o,c)=>o.hi[c]-o.lo[c];
 exports.sort=(file,name)=>{
   const g=exports.game(),K=g.flight.SPECS[name][0],D=g.craft.D[name],r=parts(file),{P,I}=r,O=r.parts,n=P.length/3;
@@ -13,7 +13,7 @@ exports.sort=(file,name)=>{
   const avg=(l,c)=>l.reduce((s,o)=>s+mid(o,c),0)/l.length,far=W.filter(o=>Math.abs(mid(o,0))>0.12*K.B*0+0.6||false),mains=W.filter(o=>tail?mid(o,2)<0:mid(o,2)>avg(W,2)-0.01&&Math.abs(mid(o,0))>0.5);
   let zMain=avg(mains,2);if(name==='a380')zMain=-0.6;
   let turn=0;if(tail){turn=Math.atan2(one.y-main[0].y,one.z-main[0].z);const c=Math.cos(turn),s=Math.sin(turn);for(let i=0;i<n;i++){const y=P[i*3+1],z=P[i*3+2]-zMain;P[i*3+1]=y*c+z*s;P[i*3+2]=z*c-y*s;const b=r.N[i*3+1],d=r.N[i*3+2];r.N[i*3+1]=b*c+d*s;r.N[i*3+2]=d*c-b*s}zMain=0}
-  const dy=main[0].y,dz=main[0].z-zMain;for(let i=0;i<n;i++){P[i*3+1]+=dy;P[i*3+2]+=dz}for(const o of O)box(o);
+  const dy=main[0].y,dz=D.zn!=null&&!tail?D.zn-Math.min(...O.map(o=>o.lo[2])):main[0].z-zMain;for(let i=0;i<n;i++){P[i*3+1]+=dy;P[i*3+2]+=dz}for(const o of O)box(o);
   // --- lowest and highest skin of the big shapes at x, z
   const big=O.filter(o=>o.kind!=='wheel'&&(size(o,2)>K.B*0.25||size(o,0)>K.B*0.2)&&o.tris.length>300),cell=0.12*Math.max(1,K.B/14),grid=new Map();
   for(const o of big)for(const t of o.tris){const v=[0,1,2].map(q=>I[t*3+q]*3),x0=Math.min(...v.map(i=>P[i])),x1=Math.max(...v.map(i=>P[i])),z0=Math.min(...v.map(i=>P[i+2])),z1=Math.max(...v.map(i=>P[i+2])),lo=Math.min(...v.map(i=>P[i+1])),hi=Math.max(...v.map(i=>P[i+1]));for(let a=Math.floor(x0/cell);a<=x1/cell;a++)for(let b=Math.floor(z0/cell);b<=z1/cell;b++){const k=a*10000+b,e=grid.get(k);if(!e)grid.set(k,[lo,hi]);else{e[0]=Math.min(e[0],lo);e[1]=Math.max(e[1],hi)}}}
@@ -21,6 +21,7 @@ exports.sort=(file,name)=>{
   // --- legs: what hangs under the skin around each set of wheels
   const leg=o=>{const x=mid(o,0),z=mid(o,2);if(tail)return Math.abs(z-one.z)<Math.abs(z-main[0].z)?0:x<0?1:2;const noseZ=Math.min(...W.map(w=>mid(w,2)));return z<noseZ+1.2+0.02*K.B?0:x<0?1:2};
   const sets=[0,1,2].map(()=>null);for(const o of W){const i=leg(o);o.leg=i;const s=sets[i]||(sets[i]={lo:[9e9,9e9,9e9],hi:[-9e9,-9e9,-9e9],r:0});for(let c=0;c<3;c++){s.lo[c]=Math.min(s.lo[c],o.lo[c]);s.hi[c]=Math.max(s.hi[c],o.hi[c])}s.r=Math.max(s.r,size(o,1)/2)}
+  if(name==='tu95')for(const o of O)if(!o.kind&&o.lo[1]<main[0].y+0.35&&mid(o,2)>-3&&o.tris.length>2000){const i=mid(o,0)<0?1:2;o.kind='leg';o.leg=i;const s=sets[i]||(sets[i]={lo:[9e9,9e9,9e9],hi:[-9e9,-9e9,-9e9],r:0.6});for(let c=0;c<3;c++){s.lo[c]=Math.min(s.lo[c],o.lo[c]);s.hi[c]=Math.max(s.hi[c],o.hi[c])}}
   const fixed=!K.RETRACT;
   for(const o of O)if(!o.kind)for(let i=0;i<3;i++){const s=sets[i];if(!s)continue;const x=mid(o,0),z=mid(o,2),px=s.r*(i?1.7:0.9)+(D.skin==='liner'?0.5:0.1),pz=s.r*(D.skin==='liner'?3.2:3.4);
     if(x<s.lo[0]-px||x>s.hi[0]+px||z<s.lo[2]-pz||z>s.hi[2]+pz)continue; if(size(o,2)>s.hi[2]-s.lo[2]+s.r*5.5||size(o,0)>s.hi[0]-s.lo[0]+s.r*5)continue;
@@ -30,7 +31,7 @@ exports.sort=(file,name)=>{
   const props=[];
   if(D.props)for(const [px,py,,ps] of D.props){const R=1.25*ps,near=O.filter(o=>{if(o.kind)return false;const w=Math.max(size(o,0),size(o,1));return Math.hypot(mid(o,0)-px,mid(o,1)-py)<(D.props.length>2?0.95:1.5)*R&&size(o,2)<0.5&&size(o,2)<0.4*w&&w>0.4*R&&w<2.6*R&&mid(o,2)<0.5&&o.tris.length>60});
     // blades sit in one plane: take the depth where most of them are
-    let c=[];for(const a of near){const l=near.filter(o=>Math.abs(mid(o,2)-mid(a,2))<0.22&&o.tris.length===a.tris.length);if(l.length>c.length)c=l}
+    let c=[];for(const a of near){const l=near.filter(o=>Math.abs(mid(o,2)-mid(a,2))<(name==='tu95'?1:0.22)&&o.tris.length===a.tris.length);if(l.length>c.length)c=l}
     if(c.length<2)continue;const z0=Math.min(...c.map(o=>o.lo[2])),z1=Math.max(...c.map(o=>o.hi[2]));const all={lo:[0,1,2].map(q=>Math.min(...c.map(o=>o.lo[q]))),hi:[0,1,2].map(q=>Math.max(...c.map(o=>o.hi[q])))};
     // the spinner tells where the axle is
     const sp=O.filter(o=>!c.includes(o)&&Math.abs(size(o,0)-size(o,1))<0.12*size(o,0)&&size(o,0)>0.18&&size(o,0)<1.1&&o.lo[2]<z1&&o.hi[2]>z0-0.6&&o.hi[2]<z1+0.8&&mid(o,0)>all.lo[0]&&mid(o,0)<all.hi[0]).sort((a,b)=>a.lo[2]-b.lo[2])[0];

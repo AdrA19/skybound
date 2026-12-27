@@ -13,6 +13,7 @@
     sweden: { name: 'Sweden', fly: ['gripen'], start: {}, spare: 'gripen', foe: ['gripen'] }, finland: { name: 'Finland', fly: ['fa18', 'mig21', 'f35'], start: { mig21: 2 }, spare: 'fa18', foe: ['fa18', 'mig21'] }, poland: { name: 'Poland', fly: ['f16', 'mig29', 'f35'], start: { f16: 2 }, spare: 'mig29', foe: ['f16', 'mig29'] }, greece: { name: 'Greece', fly: ['f16', 'mirage', 'rafale'], start: { f16: 2, mirage: 1 }, spare: 'f4', foe: ['f16', 'mirage', 'rafale'] },
     turkey: { name: 'Turkey', fly: ['f16'], start: { f16: 3 }, spare: 'f4', foe: ['f16', 'f4'] }, india: { name: 'India', fly: ['mig21', 'mig29', 'mirage', 'su27', 'rafale'], start: { mirage: 2, mig21: 1 }, spare: 'mig29', foe: ['su27', 'mig29', 'mirage'] }, japan: { name: 'Japan', fly: ['f15', 'f35'], start: { f15: 2 }, spare: 'f4', foe: ['f15', 'f4'] }, korea: { name: 'South Korea', fly: ['f16', 'f15', 'f35'], start: { f16: 2, f15: 1 }, spare: 'f4', foe: ['f15', 'f16', 'f4'] },
   };
+  if (FS.fleet) { Object.assign(SHOP, FS.fleet.SHOP); for (const k in FS.fleet.WAR) { const [fly, start, spare, foe] = FS.fleet.WAR[k], C = COUNTRIES[k]; C.fly = fly.concat(C.fly); if (start) C.start = start; if (spare) C.spare = spare; if (foe) C.foe = foe; } }          // the planes of fleet.js
   const spare = () => COUNTRIES[c.us].spare, price = k => [Math.round(SHOP[k][0] * (COUNTRIES[c.us].fly.includes(k) ? 1 : 1.4) / 10) * 10, SHOP[k][1]];
   // Planes without a gun and without ground weapons cannot do every order
   const able = (k, q) => { const p = FS.arms && FS.arms.PLANES[k]; return !p || !!p.gun || !['strike', 'sead', 'column'].includes(q.kind) || (p.load || []).some(l => ['ground', 'tv', 'bomb', 'laser'].includes(l[0])); };
@@ -55,7 +56,7 @@
 
   // Today's orders. The same day always gives the same list
   function orders() {
-    if (!c || c.over) return []; const l = [], f = front(), T = f[0], U = f[1], hour = [6.5, 8, 10, 12, 14.5, 16.5, 18.2, 22][Math.floor(rnd(1) * 8)], add = (id, kind, name, b, text, good) => l.push({ id, kind, name, base: b.id, text, good, hour, storm: kind !== 'defend' && rnd(2) < 0.15, pay: PAY[kind] });
+    if (!c || c.over) return []; const l = [], f = front(), T = f[0], U = f[1], hour = [6.5, 8, 10, 12, 14.5, 16.5, 18.2, 22][Math.floor(rnd(1) * 8)], add = (id, kind, name, b, text, good) => l.push({ id, kind, name, base: b.id, text, good: good.concat(FS.fleet ? kind === 'supply' ? [] : ['strike', 'sead', 'column'].includes(kind) ? FS.fleet.HIT : FS.fleet.AIR : []), hour, storm: kind !== 'defend' && rnd(2) < 0.15, pay: PAY[kind] });
     if (c.attack) { const b = base(c.attack); add('defend', 'defend', `Defend ${b.name}`, b, 'Enemy fighters are on the way to this base of ours. Shoot down three in five minutes, or it gets hit hard.', ['f22', 'f15', 'su27', 'typhoon', 'rafale', 'gripen', 'mig29', 'mirage', 'f16', 'mig21']); }
     const strike = (id, b) => add(id, 'strike', `Strike ${b.name}`, b, `Destroy four targets on this base, then get out. ${c.intel === b.id ? 'Our pictures show where to hit: this strike counts more. ' : ''}${c.sam > 45 ? 'Its anti-air is strong.' : 'Its anti-air is weak.'} Destroy all shelters and the headquarters and it falls at once.`, ['a10', 'fa18', 'f16', 'f35', 'rafale', 'typhoon', 'gripen', 'f117', 'f4']);
     strike('strike', T); if (U) strike('strike2', U);

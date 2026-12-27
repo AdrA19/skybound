@@ -4,7 +4,7 @@
   'use strict';
   const KEY = 'flight-sim-fun', FREE = ['prop', 'sport', 'twin', 'extra', 'beaver', 'spitfire', 'f16', 'a320', 'c130'];
   // Points in all that a plane needs. Points are never spent: they only grow
-  const NEED = { sr22: 200, caravan: 300, b737: 400, mig21: 500, mustang: 600, crj: 600, atr72: 700, bf109: 900, pc12: 900, a10: 1100, kingair: 1200, f4: 1400, lightning: 1600, b787: 1800, fa18: 2000, g650: 2200, mirage: 2500, b777: 2800, gripen: 3200, mig29: 3700, b747: 4000, f15: 4600, f14: 5200, a380: 5600, f117: 6200, typhoon: 7000, su27: 7800, rafale: 8600, b1: 9500, concorde: 10500, f35: 11500, b52: 12500, b2: 14000, f22: 16000, sr71: 18000 };
+  const NEED = { sr22: 200, caravan: 300, b737: 400, mig21: 500, mustang: 600, crj: 600, atr72: 700, bf109: 900, pc12: 900, a10: 1100, kingair: 1200, f4: 1400, lightning: 1600, b787: 1800, fa18: 2000, g650: 2200, mirage: 2500, b777: 2800, gripen: 3200, mig29: 3700, b747: 4000, f15: 4600, f14: 5200, a380: 5600, f117: 6200, typhoon: 7000, su27: 7800, rafale: 8600, b1: 9500, concorde: 10500, f35: 11500, b52: 12500, b2: 14000, f22: 16000, sr71: 18000 }; if (FS.fleet) Object.assign(NEED, FS.fleet.NEED);
   const D = { pts: 0, all: false, streak: 0, daily: {}, aces: {}, from: false };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (Number.isFinite(o.pts)) D.pts = Math.max(0, Math.floor(o.pts)); D.all = o.all === true; D.from = o.from === true; if (Number.isFinite(o.streak)) D.streak = o.streak; for (const k of ['daily', 'aces']) if (o[k] && typeof o[k] === 'object') for (const q in o[k]) if (Number.isFinite(o[k][q])) D[k][String(q).slice(0, 20)] = o[k][q]; } catch (e) { /* nothing kept */ }
   // Experience: the same points, as levels. Level n begins at 75 n (n - 1)

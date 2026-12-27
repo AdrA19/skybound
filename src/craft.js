@@ -811,8 +811,8 @@ void main() {
     if (real[name]) return real[name];
     const m = FS.models.get(name), D0 = D[name], d = real[name] = Object.assign({}, D0, { model: m });
     const nose0 = D0.body[0][0], len0 = D0.body[D0.body.length - 1][0] - nose0, k = (m.hi[2] - m.lo[2]) / len0;
-    d.eye = m.eye || (name === 'b1' ? [0, 1.78, -15.95] : null) || (D0.skin === 'liner' || !m.parts.some(p => p.k === 'glass') ? [D0.eye[0], D0.eye[1], m.lo[2] + (D0.eye[2] - nose0) * k] : D0.eye);
-    if (m.jets) d.jets = D0.jets.map((j, i) => m.jets[i] || j);
+    d.eye = D0.eyeAt || m.eye || (name === 'b1' ? [0, 1.78, -15.95] : null) || (D0.skin === 'liner' || !m.parts.some(p => p.k === 'glass') ? [D0.eye[0], D0.eye[1], m.lo[2] + (D0.eye[2] - nose0) * k] : D0.eye);
+    if (m.jets && D0.jets) d.jets = D0.jets.map((j, i) => m.jets[i] || j);
     if (m.props.length) d.props = m.props.map(q => [...q.at, q.r / 0.86]);
     d.low = (x, z) => { const q = m.probe(x, z); return q ? q[0] : 9; }; d.high = (x, z) => { const q = m.probe(x, z); return q ? q[1] : -9; };
     // front and back edge of the wing at x
@@ -833,7 +833,7 @@ void main() {
     const group = new THREE.Group(), p = { group, d, moving: [], flames: [], fans: [], real: true, name, hide: [] }, id = 'real' + name + (enemy ? '!' : '');
     const mat = M[id] || (M[id] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), d.skin === 'liner' ? 0.34 : 0.5));
     if (!enemy) {                                                // the cabin of an airliner reaches to the nose
-      const e = d.eye, l = d.skin === 'liner'; p.cut = { lo: new THREE.Vector3(), hi: new THREE.Vector3(), box: l ? [[-3.6, -9, -99], [3.6, 9, e[2] + 1.8]] : (CUTS[name] || (q => q))([[-0.8, e[1] - 1.5, e[2] - 1.45], [0.8, e[1] + 0.8, e[2] + 1.3]]) };
+      const e = d.eye, l = d.skin === 'liner'; p.cut = { lo: new THREE.Vector3(), hi: new THREE.Vector3(), box: l ? [[-3.6, -9, -99], [3.6, 9, e[2] + 1.8]] : (CUTS[name] || (d.wide ? CUTS.b1 : q => q))([[-0.8, e[1] - 1.5, e[2] - 1.45], [0.8, e[1] + 0.8, e[2] + 1.3]]) };
       if (d.skin === 'light') { p.cut.box[0][0] = -1.2; p.cut.box[1][0] = 1.2; }
     }
     const shell = enemy ? mat : lit({ vertexColors: true, map: m.map }, d.skin === 'liner' ? 0.34 : 0.5, p.cut, PAINTED[name] && paneOf(name, false));
@@ -1015,7 +1015,7 @@ void main() {
   }
   // flames, propellers, and what damage.js wants to know
   function engines(p, d, group) {
-    const slits = ['f117', 'b2'].includes(p.kind || p.name);                  // stealth bombers: thin slits, no round pipe and no flame to see
+    const slits = ['f117', 'b2', 'b21'].includes(p.kind || p.name);                  // stealth bombers: thin slits, no round pipe and no flame to see
     if (p.real && p.name === 'a10') for (const x of [-1.45, 1.45]) add(group, shared.a10core || (shared.a10core = new THREE.CircleGeometry(0.66, 24)), new THREE.MeshBasicMaterial({ color: 0x07090a, side: THREE.DoubleSide }), { at: [x, 1.33, 2.86], cast: false });      // the model has nothing behind its fans
     if (d.jets && !slits) for (const [x, y, z, r] of d.jets) {
       const m = add(group, flameShape(), M.flame, { at: [x, y, z + (p.real && p.name === 'b1' ? 0.2 : -0.25) * r], cast: false, order: 6 }); p.flames.push(m); m.userData.flat = p.real && p.name === 'f22' ? 0.55 : 1;
@@ -1155,7 +1155,7 @@ void main() {
       const z = [a.z - back * w.r * 0.5, a.z + back * len]; return doors(P, d, a.x - wide * 0.8, a.x + wide * 0.8, Math.min(...z), Math.max(...z), paint);
     }) : [];
     // Weapons: hung under the wings, or kept inside behind doors when the plane has a bay
-    if (d.jets && !(d.racks || []).length) { const z = d.wing.a[2] + (d.wing.a[3] - d.wing.a[2]) * 0.22; P.store = doors(P, d, -0.62, 0.62, z - 1.9, z + 1.9, paint); P.storeAt = z; }
+    if (d.inside || d.jets && !(d.racks || []).length) { const z = d.wing.a[2] + (d.wing.a[3] - d.wing.a[2]) * 0.22; P.store = doors(P, d, -0.62, 0.62, z - 1.9, z + 1.9, paint); P.storeAt = z; }
     if (K.VTOL && P.real) P.vt = liftFan(P, paint);
     // One pair of places for every two things on board (arms.js), from the outside in; in a bay they are out of sight.
     // Each place is as wide as what hangs there, keeps clear of its neighbour and of the wheels

@@ -29,7 +29,7 @@
   // ---------- jet fighters ----------
   // like: whose body lines to start from. in: whose intakes ('f16' chin, 'typhoon' belly, 'f15' boxes, 'f22' cheeks, 'none').
   function fighter(key, o) {
-    const base = D[o.like || (o.two ? 'f15' : 'f16')], n = size(base.body), k = o.len / (n.L + 0.9), L = o.len * 0.955, zn = -0.6 * o.len, W = o.w || n.W * k, kb = (o.deep || 1) * k, ez0 = base.eye[2], ez = zn + (o.eyeT || (ez0 - n.z0) / n.L) * L;
+    const base = D[o.like || (o.two ? 'f15' : 'f16')], n = size(base.body), k = o.len / (n.L + 0.9), L = o.len * 0.955, Q = o.fit, mq = Q ? 0.045 * o.len : 0, zn = Q ? mq - Q.m : -0.6 * o.len, W = o.w || n.W * k, kb = (o.deep || 1) * k, ez0 = base.eye[2], ez = zn + (o.eyeT || (ez0 - n.z0) / n.L) * L;
     const body = base.body.map(([z, w, b, t, e]) => [zn + (z - n.z0) / n.L * L, w * W / n.W, b * kb, t * kb, o.facet || e]), ze = zn + L;
     if (o.open) { body[0] = [zn, o.open, -o.open, o.open, 2]; body[1] = [zn + 0.5, o.open * 1.12, -o.open * 1.12, o.open * 1.12, 2]; body[2] = [zn + 1.4, Math.max(body[2][1], o.open * 1.18), -o.open * 1.2, Math.max(body[2][3], o.open * 1.15), 2]; }
     if (o.blunt) { const b = o.blunt; body[0] = [zn, b * 0.5, -b * 0.7, b * 0.3, 2]; body[1] = [zn + 0.22, b, -b * 1.25, b * 0.75, 2]; body[2] = [zn + 0.8, b * 1.3, -b * 1.55, b * 1.1, 2]; for (let i = 3; i < body.length && body[i][0] < zn + 0.8; i++) body[i][0] = zn + 0.8 + i * 0.05; for (let i = 3; i < 6; i++) { body[i][1] = Math.max(body[i][1], b * 1.32); body[i][3] = Math.max(body[i][3], b * 1.12); body[i][2] = Math.min(body[i][2], -b * 1.5); } }
@@ -47,11 +47,12 @@
     if (!o.delta) { const ks = (o.stab || o.span * 0.6) / 2, sx = Math.min(W * 0.95, ks * 0.4), sy = o.stabY || -0.05; d.stab = { a: [sx, sy, ze - 1.75 * k, ze + 0.35 * k, 0.1 * k], b: [ks, sy - 0.05, ze - 0.35 * k, ze + 0.65 * k, 0.04], pivot: ze - 0.35 * k }; }
     if (o.canard) { const z = ez + 0.75; d.canard = { a: [at(body, z, 1) * 0.85, at(body, z, 3) * 0.55, z, z + 1.35 * k, 0.08], b: [o.canard / 2, at(body, z, 3) * 0.55 - 0.05, z + 0.95 * k, z + 1.55 * k, 0.03], pivot: z + 0.8 * k }; }
     if (o.pods) { d.pods = [o.pods]; delete d.jets; } else for (const x of o.two ? [-o.sep, o.sep] : [0]) d.jets.push([x, o.jy || 0, ze - 0.05 + (o.jz || 0), o.nr]);
+    if (Q) { d.fit = Q; d.zn = zn; d.jets = Q.j.flatMap(([x, y, z, r]) => (x ? [-x, x] : [0]).map(q => [q, y - Q.c, z + zn, r])); if (Q.eye) d.eyeAt = [0, Q.eye[0] - Q.c, Q.eye[1] + zn]; }
     if (o.nacelle) { d.ducts.push({ x: o.sep, st: o.nacelle }); }
     if (o.racks) for (const q of [0.82, 0.56, 0.32].slice(3 - o.racks)) { const x = x0 + (s - x0) * q, f = q; d.racks.push([x, (o.wy || 0) - 0.45, wg.a[2] + (wg.b[2] - wg.a[2]) * f + 1.1 * k + 0.4]); }
     if (o.tanks) d.tanks = o.tanks; if (o.guns) d.guns = o.guns;
     // flight data
-    const gx = o.gx || Math.max(1.05, W * 0.95), belly = Math.min(...body.map(r => r[2]), ...ducts.flatMap(u => u.st.map(r => r[2]))), h = -belly + (o.legs || 0.8), mz = 0.045 * o.len, nz = Math.max(ez + 0.9, -0.27 * o.len), tail = [at(body, ze - 0.4, 2), ze + 0.5];
+    const gx = Q ? Q.gx : o.gx || Math.max(1.05, W * 0.95), belly = Q ? Q.lo - Q.c : Math.min(...body.map(r => r[2]), ...ducts.flatMap(u => u.st.map(r => r[2]))), h = Q ? Q.c : -belly + (o.legs || 0.8), mz = 0.045 * o.len, nz = Q ? Q.n + zn : Math.max(ez + 0.9, -0.27 * o.len), tail = Q ? [Q.t - Q.c, zn + 0.92 * o.len] : [at(body, ze - 0.4, 2), ze + 0.5];
     const ar = o.span * o.span / o.S, CLA = clamp(1.42 * slope(ar, o.sweep), 2.6, 5.2), CL0 = 0.1, AMAX = o.amax || (o.delta ? 0.48 : 0.42), W0 = o.kg * G, CD0 = o.cd || 0.02, T = o.ab || o.mil, ROT = clamp(Math.atan2(h - 0.13 + tail[0], tail[1] - mz) - 0.05, 0.09, 0.2);
     // The drag of the sound barrier is set so that the plane reaches its real top speed at 11 km
     const m = o.mach, sig = Math.exp(-11 / 9.6), push = T * Math.pow(sig, 0.7) * (1 + 0.5 * m * (1 - sig)), q11 = 0.5 * RHO * sig * (295 * m) ** 2, late = 1 - 0.35 * clamp((m - 1.2) / 0.8, 0, 1), WD = clamp((push / (q11 * o.S) - CD0) / late, 0.004, 0.06);
@@ -59,7 +60,7 @@
     const spec = F.make(F.JET, {
       name: o.name, M: o.kg, S: o.S, B: o.span, C: o.S / o.span, IX: 7.9 * o.kg * (o.len / 15) ** 2, IY: 8.9 * o.kg * (o.len / 15) ** 2, IZ: 1.37 * o.kg * (o.span / 9.5) ** 2 + 2000, TMIL: o.mil, TAB: o.ab || 0, KI: 1 / (Math.PI * 0.7 * ar), CD0, CL0, CLA, AMAX, ST: [AMAX + 0.04, AMAX + 0.22, 0.3, 0.5],
       GMAX: o.g || 9, PMAX: o.roll || 3.8, WM: m < 1 ? [Math.max(0.5, m - 0.06), m + 0.12] : [0.92, 1.15], WD: m < 1 ? 0.05 : WD, VCTL: Vs1 * 1.15, ROT, Vs0: Vs1 * 0.92, Vs1, Vno: 400, Vne: o.vne || 450, VBREAK: o.vbreak || (o.vne || 450) + 90, VFINAL: Math.sqrt(2 * W0 / (RHO * o.S * (CL0 + 0.3 + CLA * 0.13))), VR: Math.sqrt(2 * W0 / (RHO * o.S * (CL0 + CLA * ROT))) * 0.96, VAIR: m < 1 ? 150 : 220, CAM: [7 + o.len * 0.8, 1.2 + o.len * 0.15],
-    }, [h, gx, nz, mz, 0.26 * k, 0.4 * k, 0.13], { nose: [body[1][2] - 0.1, zn + 0.5], tip: [s, wg.b[1], (wg.b[2] + wg.b[3]) / 2], low: [0, belly - 0.05, -0.1 * o.len], top: [canopy[3][3], ez], fin: [finTop(fin), ze], tail });
+    }, [h, gx, nz, mz, Q ? Q.rn : 0.26 * k, Q ? Q.rm : 0.4 * k, o.len > 28 ? 0.26 : 0.13], { nose: [Math.max(body[1][2] - 0.1, Q ? 0.5 - h : -9), zn + 0.5], tip: Q ? [Q.tip[0], Q.tip[1] - Q.c, Q.tip[2] + zn] : [s, wg.b[1], (wg.b[2] + wg.b[3]) / 2], low: [0, belly - 0.05, -0.1 * o.len], top: [canopy[3][3], ez], fin: [Q ? Q.H - Q.c : finTop(fin), ze], tail });
     if (!o.ab) spec.TAB = 0; if (o.cobra) spec.COBRA = o.cobra; if (o.ram) spec.RAM = o.ram; if (o.fan) spec.FAN = true; if (o.shell) spec.SHELL = o.shell;
     SPECS[key] = [spec, F.arcade(spec)];
   }
@@ -68,7 +69,7 @@
   // eng: list of [place along the half span, radius, length]; tailEng: [radius, length]; prop: [places, propeller radius, power as top speed in m/s]
   const NOSE = [[0, 0.025, -0.38, -0.31], [0.2, 0.28, -0.6, -0.05], [0.6, 0.53, -0.8, 0.28], [1.2, 0.78, -0.94, 0.65], [1.9, 0.95, -1.0, 0.94], [2.8, 1, -1.03, 1.03]], TAIL = [[0, 1, -1.02, 1.03], [0.42, 0.82, -0.58, 1.01], [0.67, 0.555, -0.1, 0.93], [0.88, 0.28, 0.3, 0.81], [1, 0.1, 0.5, 0.69]];
   function liner(key, o) {
-    const r = o.r, up = o.up || 1, dn = o.dn || 1, zn = -0.47 * o.len, ze = zn + o.len, tl = (o.tail || 6) * r, sharp = o.sharp || 1, body = [];
+    const r = o.r, up = o.up || 1, dn = o.dn || 1, Q = o.fit, tw = Q && Q.n > Q.m, mq = tw ? -0.08 * o.len : 0.03 * o.len, zn = Q ? mq - Q.m : -0.47 * o.len, ze = zn + o.len, tl = (o.tail || 6) * r, sharp = o.sharp || 1, body = [];
     for (const [z, w, b, t] of NOSE) body.push([zn + z * r * sharp, w * r, b * r * dn, t * r * (z < 1 ? 1 : up), 2]);
     const z1 = zn + 2.8 * r * sharp, z2 = ze - tl; for (const q of [0.25, 0.5, 0.75]) body.push([z1 + (z2 - z1) * q, r, -1.03 * r * dn, 1.03 * r * up, 2]);
     for (const [z, w, b, t] of TAIL) body.push([z2 + z * tl, w * r, b * r * dn, t * r * up, 2]);
@@ -84,7 +85,7 @@
     if (o.eng) d.pods = o.eng.map(([q, er, l]) => { const x = q * s; return [x, wy2(x) - er * 1.12 - (o.under || 0), le(x) - l * 0.72 + (o.back || 0), l, er]; });
     if (o.tailEng) { const [er, l] = o.tailEng; d.pods = [[r * 0.92 + er * 1.05, r * 0.42, z2 + tl * 0.05, l, er, 'tail']]; }
     if (o.prop) { const [qs, pr] = o.prop; d.props = []; for (const q of qs) for (const m of [-1, 1]) { const x = q * s; d.props.push([m * x, wy2(x) - 0.12 * r, le(x) - pr * 1.15, pr / 0.86]); if (m > 0) { const nr = pr * 0.24, z = le(x) - pr * 1.1, y = wy2(x) - 0.12 * r; d.ducts.push({ x, st: [[z, nr * 0.75, y - nr * 0.8, y + nr * 0.7, 2.4], [z + 0.5, nr, y - nr * 1.25, y + nr, 2.6], [z + pr * 1.4, nr * 1.05, y - nr * 1.3, y + nr, 2.6], [z + pr * 2.6, nr * 0.3, y - nr * 0.3, y + nr * 0.4, 2.2]] }); } } d.blades = o.blades || 6; }
-    const low = d.pods && !o.tailEng ? Math.min(...d.pods.map(p => p[1] - p[4])) : -1.03 * r * dn, belly = -1.12 * r * dn, h = Math.max(-low + (high ? 0.75 : 0.65 + 0.25 * k), -belly + (o.legs || 0.9)), xs = clamp(0.24 * Math.sqrt(k), 0.12, 0.34), mz = o.mz || 0.028 * o.len, nz = zn + 2.6 * r * sharp, tail = [at(body, z2 + tl * 0.35, 2), z2 + tl * 0.35];
+    const low = d.pods && !o.tailEng ? Math.min(...d.pods.map(p => p[1] - p[4])) : -1.03 * r * dn, belly = Q ? Q.lo - Q.c : -1.12 * r * dn, h = Q ? Q.c : Math.max(-low + (high ? 0.75 : 0.65 + 0.25 * k), -belly + (o.legs || 0.9)), xs = clamp(0.24 * Math.sqrt(k), 0.12, 0.34), mz = Q ? mq : o.mz || 0.028 * o.len, nz = Q ? Q.n + zn : zn + 2.6 * r * sharp, tail = Q ? [Q.t - Q.c + (tw ? 0.3 : 0), zn + 0.92 * o.len] : [at(body, z2 + tl * 0.35, 2), z2 + tl * 0.35]; if (Q) { d.fit = Q; d.zn = zn; }
     const ar = o.span * o.span / o.S, CLA = o.cla || clamp(1.1 * slope(ar, o.sweep), 2.6, 5.6), CL0 = o.delta ? 0.05 : 0.3, W0 = o.kg * G, FL = o.delta ? [0, 0.05, 0.1] : o.prop ? [0, 0.6, 1.2] : [0, 0.5, 0.95], AMAX = o.delta ? 0.33 : 0.2, ROT = clamp(Math.atan2(h - xs + tail[0], tail[1] - mz) - 0.03, 0.09, o.delta ? 0.24 : 0.2), f1 = FL[1];
     const Vs1 = Math.sqrt(2 * W0 / (RHO * o.S * (CL0 + CLA * AMAX))), fast = o.prop ? o.prop[2] * 1.12 : Math.min(192, 340 * o.mach * 0.68), CD0 = o.cd || (o.prop ? 0.027 : o.len > 55 ? 0.0132 : 0.0162), KI = 1 / (Math.PI * 0.8 * ar);
     const g = {
@@ -93,7 +94,7 @@
     };
     if (o.prop) { const V = o.prop[2], CL = 2 * W0 / (RHO * V * V * o.S), Dg = 0.5 * RHO * V * V * o.S * (CD0 + KI * CL * CL); Object.assign(g, { jet: false, TS: Dg / 0.49, VZ: 1.3 * V, TMIL: Dg, SPOOL: [0.35, 0.7], DISC: o.prop[0].length * 2 * 3.14 * o.prop[1] ** 2, IDLE: 0.05 }); }
     else { g.TMIL = o.T; if (o.ab) Object.assign(g, { TAB: o.ab, SPOOL: [0.15, 0.35] }); g.WM = o.mach > 1 ? [0.95, 1.2] : [o.mach - 0.03, o.mach + 0.08]; if (o.mach > 1) { const sig = Math.exp(-11 / 9.6); g.WD = clamp((o.ab * Math.pow(sig, 0.7) * (1 + 0.5 * o.mach * (1 - sig)) / (0.5 * RHO * sig * (295 * o.mach) ** 2 * o.S) - CD0) / 0.65, 0.004, 0.05); g.Vno = 260; g.Vne = 280; g.VBREAK = 420; } }
-    const rn = clamp(0.3 * Math.sqrt(k) + 0.08, 0.3, 0.62), rm = clamp(0.5 * Math.sqrt(k) + 0.08, 0.42, 0.68), gx = o.gx || (high ? r * 1.0 : r * 1.55 + 0.6 * k), spec = F.make(F.LINER, g, [h, gx, nz, mz, rn, rm, xs],
+    const rn = clamp(0.3 * Math.sqrt(k) + 0.08, 0.3, 0.62), rm = clamp(0.5 * Math.sqrt(k) + 0.08, 0.42, 0.68), gx = Q ? Q.gx : o.gx || (high ? r * 1.0 : r * 1.55 + 0.6 * k), spec = F.make(F.LINER, g, [h, gx, nz, mz, Q ? Q.rn : rn, Q ? Q.rm : rm, xs, tw ? Q.hn : undefined],
       { nose: [body[1][2], zn + 0.5], tip: [s, wg.b[1], (wg.b[2] + wg.b[3]) / 2], low: d.pods && !o.tailEng ? [d.pods[0][0], low - 0.02, d.pods[0][2] + 1] : [0, belly - 0.05, 0], lowWhy: d.pods && !o.tailEng ? 'An engine hit the ground' : undefined, belly: belly - 0.03, top: [1.1 * r * up, zn + 4 * r], fin: [finTop(fin), ze - 1], tail });
     if (o.kg > 150000) d.bogie = true; SPECS[key] = [spec, F.arcade(spec)];
   }
