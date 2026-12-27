@@ -1183,6 +1183,7 @@ void main() {
     },
 
     reset() { if (st) { heal(); st.wrecks.clear(); st.smashed.clear(); for (const [k, q] of st.sites) if (q.boat) st.sites.delete(k); for (const c of st.cells.values()) for (const s of c.ships || []) s.hp = undefined; st.razed = st.trees = st.sitesDown = 0; for (const s of st.sites.values()) ruin(s); } },
+    shape: k => st && st.movers[k] ? st.movers[k].mesh.geometry : null,
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
     // A runway made ready for a new start: holes, burnt ground, fires, wreckage and planes in the way are gone
     sweep(a) {

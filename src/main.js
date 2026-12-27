@@ -802,22 +802,13 @@
       const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#2c3334'); v.addColorStop(0.6, '#465052'); v.addColorStop(1, '#333b3c'); g.fillStyle = v; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = x % 16 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.10)'; g.fillRect(x, 0, 4, h); }
       for (let i = 0; i < 9; i++) { g.fillStyle = '#d6e6ec'; g.fillRect(30 + i * 110, 92, 84, 38); g.fillStyle = '#2a3132'; g.fillRect(71 + i * 110, 92, 3, 38); } g.fillStyle = '#22292a'; for (let i = 0; i <= 9; i++) g.fillRect(i * 110 + 4, 0, 12, h); g.fillStyle = '#e39a35'; g.fillRect(0, h - 46, w, 7); g.fillStyle = '#20262799'; g.fillRect(0, h - 39, w, 39);
     });
-    // The open door: the airfield outside at this hour of the day; drawn anew when you come in
-    const door = paint(1024, 430, () => {}), out = door.map.image; showroom.outside = hour => {
-      const g = out.getContext('2d'), w = 1024, h = 430, D = window.DAY ? DAY(hour) : null, css = c => `rgb(${c.map(Math.round).join(',')})`, mixed = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), H = 292; if (!D) return; let k = 5; const r = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
-      const v = g.createLinearGradient(0, 40, 0, H); [0, 0.35, 0.62, 0.86, 1].forEach((q, i) => v.addColorStop(q, css(D.sky[i]))); g.fillStyle = v; g.fillRect(0, 0, w, H + 2); if (D.night) for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(230,238,250,${0.25 + r() * 0.6})`; g.fillRect(130 + r() * 764, 54 + r() * 190, 1.6, 1.6); }
-      const sx = 640, sy = 60 + D.y * 2.9, q = g.createRadialGradient(sx, sy, 4, sx, sy, D.night ? 60 : 190); q.addColorStop(0, `rgba(${D.glow.map(Math.round).join(',')},.85)`); q.addColorStop(1, `rgba(${D.glow.map(Math.round).join(',')},0)`); g.fillStyle = q; g.fillRect(130, 40, 764, H - 40); if (sy < H) { g.fillStyle = css(D.disc); g.beginPath(); g.arc(sx, sy, D.night ? 9 : 15, 0, 7); g.fill(); }
-      for (let i = 0; i < 9; i++) { const x = 130 + r() * 764, y = 70 + r() * 120, m = 40 + r() * 70; g.fillStyle = css(mixed(D.sky[3], D.night ? [40, 55, 75] : [255, 255, 255], 0.55)); g.globalAlpha = 0.5; for (let c = 0; c < 6; c++) { g.beginPath(); g.ellipse(x + (r() - 0.5) * m * 1.6, y + (r() - 0.5) * m * 0.22, m * (0.3 + r() * 0.3), m * 0.13, 0, 0, 7); g.fill(); } g.globalAlpha = 1; }
-      const hill = (c, y, a, f) => { g.fillStyle = css(c); g.beginPath(); g.moveTo(0, H + 2); for (let x = 0; x <= w; x += 8) g.lineTo(x, y - a * (0.6 * Math.sin(x * f + a) + 0.4 * Math.sin(x * f * 2.7 + 1.3 * a))); g.lineTo(w, H + 2); g.fill(); }; hill(mixed(D.land[0], D.sky[4], 0.45), H - 34, 20, 0.011); hill(mixed(D.land[0], D.sky[4], 0.15), H - 16, 11, 0.019);
-      g.fillStyle = css(D.land[1]); for (let x = 120; x < 900; x += 5) { const t = 8 + r() * 15; g.beginPath(); g.moveTo(x - 5, H + 2); g.lineTo(x, H - t); g.lineTo(x + 5, H + 2); g.fill(); }
-      const lit = D.night ? 0.16 : Math.min(1, (D.sky[2][0] + D.sky[2][1] + D.sky[2][2]) / 560), day = c => css(c.map((q, i) => q * lit * (0.75 + 0.25 * D.sky[4][i] / 255))), e = g.createLinearGradient(0, H, 0, H + 40); e.addColorStop(0, day([108, 138, 78])); e.addColorStop(1, day([86, 118, 60])); g.fillStyle = e; g.fillRect(0, H, w, 42);
-      const a = g.createLinearGradient(0, H + 36, 0, h); a.addColorStop(0, day([128, 132, 132])); a.addColorStop(1, day([150, 154, 152])); g.fillStyle = a; g.fillRect(0, H + 36, w, h); g.fillStyle = day([150, 156, 150]); g.fillRect(0, H + 10, w, 7); g.strokeStyle = day([222, 170, 60]); g.lineWidth = 5; g.beginPath(); g.moveTo(512, h); g.lineTo(512, H + 52); g.quadraticCurveTo(512, H + 40, 560, H + 38); g.lineTo(w, H + 37); g.stroke();
-      if (D.night || lit < 0.55) for (let i = 0; i < 16; i++) { const x = 140 + i * 50; for (const [y, c] of [[H + 9, '255,226,160'], [H + 18, '110,170,255']]) { const l = g.createRadialGradient(x, y, 0, x, y, 9); l.addColorStop(0, `rgba(${c},.95)`); l.addColorStop(1, `rgba(${c},0)`); g.fillStyle = l; g.fillRect(x - 9, y - 9, 18, 18); } }
-      g.fillStyle = '#2c3334'; g.fillRect(0, 0, w, 52); g.fillRect(0, 0, 130, h); g.fillRect(w - 130, 0, 130, h); g.fillStyle = '#39423f'; for (let i = 0; i < 4; i++) { g.fillRect(8 + i * 30, 52, 26, h); g.fillRect(w - 34 - i * 30, 52, 26, h); } g.fillStyle = '#e39a35'; g.fillRect(126, 52, 4, h); g.fillRect(w - 130, 52, 4, h); door.map.needsUpdate = true;
-    };
+    // The open door: its leaves stand folded at both sides; behind it lies the airfield of apron.js at this hour of the day
+    const leaf = paint(128, 430, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#2c3334'); v.addColorStop(1, '#414b4b'); g.fillStyle = v; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 4, 0, 3, h); } g.fillStyle = '#e39a35'; g.fillRect(0, h - 40, w, 6); }), rim = new THREE.MeshBasicMaterial({ color: 0xe39a35 }), beam = new THREE.MeshBasicMaterial({ color: 0x262d2e });
+    showroom.outside = hour => { const R = showroom; if (R.out && Math.abs(R.outHour - hour) < 0.15) return; if (R.out) FS.apron.drop(R.out); R.out = FS.apron.build(hour); R.outHour = hour; scene.add(R.out); };
     const roof = paint(1024, 1024, (g, w, h) => { g.fillStyle = '#1b2021'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b3233'; for (let i = 0; i < 9; i++) g.fillRect(0, 56 + i * 113, w, 12); for (let x = 0; x < 4; x++) for (let y = 0; y < 8; y++) { g.fillStyle = '#fff8e6'; g.fillRect(120 + x * 245, 96 + y * 113, 74, 18); } });
     const G = new THREE.Group(), flat = new THREE.PlaneGeometry(1, 1), tall = new THREE.PlaneGeometry(1, 0.42), add = (g, m, x, y, z, rx, ry) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.rotation.set(rx, ry, 0); q.castShadow = q.receiveShadow = false; q.frustumCulled = false; G.add(q); };
-    add(flat, floor, 0, 0, 0, -Math.PI / 2, 0); add(flat, roof, 0, 0.42, 0, Math.PI / 2, 0); add(tall, door, 0, 0.21, -0.5, 0, 0); add(tall, wall, 0, 0.21, 0.5, 0, Math.PI); add(tall, wall, -0.5, 0.21, 0, 0, Math.PI / 2); add(tall, wall, 0.5, 0.21, 0, 0, -Math.PI / 2);
+    add(flat, floor, 0, 0, 0, -Math.PI / 2, 0); add(flat, roof, 0, 0.42, 0, Math.PI / 2, 0); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.034, 0.37, 0.007), leaf, s * (0.482 - i * 0.031), 0.185, -0.497 + i * 0.0085, 0, 0); add(new THREE.BoxGeometry(0.004, 0.37, 0.009), rim, s * 0.371, 0.185, -0.47, 0, 0); }
+    add(new THREE.BoxGeometry(1, 0.052, 0.03), beam, 0, 0.395, -0.488, 0, 0); add(new THREE.BoxGeometry(0.746, 0.004, 0.032), rim, 0, 0.369, -0.488, 0, 0); add(tall, wall, 0, 0.21, 0.5, 0, Math.PI); add(tall, wall, -0.5, 0.21, 0, 0, Math.PI / 2); add(tall, wall, 0.5, 0.21, 0, 0, -Math.PI / 2);
     scene.add(G); return G;
   }
   function hangarView(dt) {
@@ -830,6 +821,7 @@
     }
     if (R.spin && !R.drag) R.a += dt * 0.12;
     R.group.visible = true; R.group.position.set(R.S.p.x - FS.origin.x, R.floor, R.S.p.z - FS.origin.z);
+    if (R.out) { const y = -R.S.hdg / DEG, w = R.size * 1.8; R.out.visible = true; R.out.rotation.y = y; R.out.position.set(R.group.position.x - Math.sin(y) * w, R.floor, R.group.position.z - Math.cos(y) * w); R.out.userData.move(dt); }
     // the plane stands in the free part of the window, right of the panel
     const d = R.size * 1.35 * R.z, y = R.S.p.y + R.size * 0.02, side = innerWidth > 470 ? 0.3 * d * Math.min(1.2, camera.aspect / 1.9) : 0, h = R.a - R.S.hdg / DEG;
     const top = R.floor + R.size * 3.6 * 0.42 - R.size * 0.12, up = Math.asin(clamp((top - y) / d, 0.02, 1)); if (R.p > up) R.p = up;       // under the roof, always
@@ -838,7 +830,7 @@
     if (Math.abs(camera.fov - 42) > 0.01 || camera.near !== 0.2) { camera.fov = 42; camera.near = 0.2; camera.updateProjectionMatrix(); } camSnap = true; return false;
   }
   function leaveHangar() {
-    const R = showroom; FS.sky.indoor = false; R.on = false; R.type = ''; R.group.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
+    const R = showroom; FS.sky.indoor = false; R.on = false; R.type = ''; R.group.visible = false; if (R.out) R.out.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
   }
   const roomFree = e => showroom.on && !(e.target.closest && e.target.closest('.panel, .bar, .foot'));
   $('menu').addEventListener('pointerdown', e => { if (!roomFree(e)) return; showroom.drag = true; showroom.spin = false; try { $('menu').setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
@@ -1472,7 +1464,8 @@
   function drawHangar() {
     const l = $('hList'), B = $('hSpec'), K = F.SPECS[cfg.plane][0]; l.textContent = B.textContent = '';
     const T = $('hTabs'); T.textContent = ''; if (!GROUPS.some(x => x[0] === group)) group = GROUPS.find(x => x[1].includes(cfg.plane))[0];
-    for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; drawHangar(); }; T.append(b); }
+    for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; T.hidden = true; drawHangar(); }; T.append(b); }
+    const more = $('hMore'); more.textContent = group; more.setAttribute('aria-expanded', String(!T.hidden)); more.onclick = () => { T.hidden = !T.hidden; more.setAttribute('aria-expanded', String(!T.hidden)); };
     for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
     if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
     const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane])), make('p', `Take-off speed ${kts(K.VR)} knots, stalls at ${kts(K.Vs1)}`)); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));

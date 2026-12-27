@@ -522,7 +522,7 @@ void main() {
 
   let inCloud = 0;
   function updateClouds(dt, cam, S) {
-    if (!cloudMesh) return;
+    if (!cloudMesh) return; cloudMesh.visible = !FS.sky.indoor;
     const w = S && S.wind, D = U.uDrift.value;
     if (w && Number.isFinite(w.x + w.z)) { D.x = mod(D.x + w.x * dt, TILE); D.y = mod(D.y + w.z * dt, TILE); }
     sinceSort += dt;
