@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="c56b869cb7 00059213525">
+<meta name="version" content="05feb78dde 00059218442">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -383,6 +383,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Start <select id="from" data-seg><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
     <label class="set">Region <select id="region" data-seg><option value="">Green land</option><option value="desert">Desert</option><option value="snow">Snow</option><option value="ocean">Ocean</option></select></label>
     <label class="set">Airport <select id="port"></select></label>
+    <label class="set">Your side <select id="solo" data-seg><option value="">Normal</option><option value="1">Solo</option></select></label><p id="soloP"></p>
     <label class="set">Time of day <select id="hour" data-seg><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label>
     <label class="set">Flight model <select id="fmode" data-seg><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     <div class="row"><button class="go" id="bFree" disabled>Fly</button></div>
@@ -82478,6 +82479,15 @@ function core() {
 
     // Aircraft carriers: at anchor in deep water, where a cell has no airport. To everybody else they are an airfield with a short, high runway
     function findShip(cx, cz) {
+      if (W.solo) {                                        // alone: one carrier, the first one in deep water around the middle of the world
+        if (W.shipCell === undefined) {
+          W.shipCell = '';
+          for (var r = 1; r <= 16 && !W.shipCell; r++) for (var i = -r; i <= r && !W.shipCell; i++) for (var j = -r; j <= r && !W.shipCell; j++) {
+            if (Math.max(Math.abs(i), Math.abs(j)) !== r || findAirport(i, j)) continue; W.solo = false; var found = findShip(i, j); W.solo = true; if (found) W.shipCell = i + ',' + j;
+          }
+        }
+        if (cx + ',' + cz !== W.shipCell) return null;
+      }
       var id = hash2i(cx, cz, seed ^ 0x6ca3); if (hash2f(cx, cz, seed ^ 0x3d17) > 0.5) return null;
       for (var k = 0; k < 14; k++) {
         var x = Math.round(cx * G + M + hash2f(k, 0, id) * (G - 2 * M)), z = Math.round(cz * G + M + hash2f(k, 1, id) * (G - 2 * M)), deep = H0(x, z) < -14;
@@ -83082,9 +83092,13 @@ function core() {
     W.baseOf = function (a) {
       if (!a) return null; if (a.base !== undefined) return a.base; a.base = null; if (!homeA) homeA = W.firstAirport();
       if (!sure) { sure = W.airportsNear(homeA.x, homeA.z, 45000, []).filter(function (q) { return q.cls > 1 && Math.sqrt(dist2(homeA, q.x, q.z)) > 14000; }).slice(0, 2); }
-      if (a.cls < 2) return null; if (a === homeA) return a.base = 'friend';
+      if (W.solo) {                                        // alone against all: one base is yours, every other one is theirs
+        if (!W.mine) W.mine = homeA.cls > 1 ? homeA : W.airportsNear(homeA.x, homeA.z, 60000, []).filter(function (q) { return q.cls > 1; }).sort(function (p, q) { return dist2(homeA, p.x, p.z) - dist2(homeA, q.x, q.z); })[0] || homeA;
+        if (a === W.mine) return a.base = 'friend';
+      }
+      if (a.cls < 2) return null; if (a === homeA) return a.base = W.solo ? null : 'friend';
       var d = Math.sqrt(dist2(homeA, a.x, a.z)), r = hash2f(a.cx, a.cz, seed ^ 0x3b45e);
-      a.base = sure[0] === a ? 'enemy' : sure[1] === a ? 'friend' : r < 0.44 ? d > 14000 ? 'enemy' : 'friend' : r < 0.72 ? 'friend' : null;
+      a.base = sure[0] === a ? 'enemy' : sure[1] === a ? W.solo ? 'enemy' : 'friend' : r < 0.44 ? d > 14000 || W.solo ? 'enemy' : 'friend' : r < 0.72 ? W.solo ? 'enemy' : 'friend' : null;
       if (a.base) a.name = a.name.replace(/ (Regional|International|Hub)$/, ' Air Base');
       return a.base;
     };
@@ -83630,7 +83644,7 @@ const wrap180 = d => { d = (d + 540) % 360; return (d < 0 ? d + 360 : d) - 180; 
 // ---------- state ----------
 const SHOWN = ['ias', 'tas', 'alt', 'agl', 'vs', 'pitch', 'alpha', 'beta', 'g', 'stall', 'rpm', 'thr', 'eng', 'flapPos', 'trim',
   'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev', 'hov', 'lift', 'jv'];
-const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'cobV', 'hold', 'wire', 'cat'];
+const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'cobV', 'cobH', 'hold', 'wire', 'cat'];
 const REFS = ['onGround', 'crashed', 'landing', 'pA', 'spec', 'dmg'];
 
 // What is left of the plane, worked out from its real shape by damage.js. lift: share of the wing left; x, z: how far the middle of the
@@ -83723,7 +83737,8 @@ const waveDrag = mach => K.jet ? K.WD * ss(K.WM[0], K.WM[1], mach) * (1 - 0.35 *
 function fbw(S, V, QS, alpha, sb, ias, CL, onWheels, load) {
   const w = S.w, ctl = ss(0.35 * K.VCTL, K.VCTL, ias);
   if (S.cob > 0 && !onWheels) {                                 // wings held still, only the nose moves
-    const up = S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
+    // Arcade: right round until the nose points backwards, and it stays there as long as the key is held
+    const back = alpha < -1.4 ? alpha + 2 * Math.PI : alpha, up = K.arcade ? S.cob === 1 ? 4.6 * clamp((Math.PI - back) * 2.2, -1, 1) : -Math.min(4.6, 0.7 + 2.6 * back) : S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
     MX += K.IX * 9 * (up - w.x) + (K.IZ - K.IY) * w.y * w.z; MY += K.IY * 5 * (-0.6 * sb - w.y) + (K.IX - K.IZ) * w.z * w.x; MZ += K.IZ * 6 * (0 - w.z) + (K.IY - K.IX) * w.x * w.y;
     return;
   }
@@ -83919,7 +83934,9 @@ function step(S, input, world) {
   K = S.spec;
   // Pugachev's cobra. cob 1: limiter off, the nose swings up past vertical while the plane flies on and brakes hard; 2: the nose drops back
   if (S.cobT > 0) S.cobT -= K.DT;
-  if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) { S.cob = 1; S.cobV = S.tas; }
+  if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) { S.cob = 1; S.cobV = S.tas; S.cobH = 0; }
+  else if (K.arcade && S.cob === 1) { S.cobH += K.DT; if (!input.cobra && S.cobH > 0.25 || S.cobH > 5 || S.tas < 30) S.cob = 2; }
+  else if (K.arcade && S.cob === 2) { if (Math.abs(S.alpha) < 0.25) { S.cob = 0; S.cobT = 1; } }
   else if (S.cob === 1 && (!input.cobra && S.alpha > 0.5 || S.alpha > K.COBRA || S.tas < 14)) S.cob = 2;
   else if (S.cob === 2 && S.alpha < 0.3) { S.cob = 0; S.cobT = 2.5; }
   const dt = K.DT, p = S.p, v = S.v, w = S.w, q = S.q;
@@ -83956,7 +83973,7 @@ function step(S, input, world) {
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
   const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (S.onGround ? 1 : 1.7) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
-     thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
+     thrust(S.eng, fwd, sigma, mach)) * (S.cob > 0 && K.arcade ? 0.12 : 1) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
   if (S.dmg.hurt) {                                        // lift and thrust pull where the remaining wing and engines are
@@ -83968,7 +83985,7 @@ function step(S, input, world) {
 
   let fbx = 0, fby = 0, fbz = -T * (1 - hover);
   if (V > 0.1) {
-    const nx = bx / V, ny = by / V, nz = bz / V, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1), d = QS * CD;
+    const nx = bx / V, ny = by / V, nz = bz / V, flip = S.cob > 0 && K.arcade, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1) * (flip ? 0.25 : 1), d = QS * CD * (flip ? 0.14 : 1);          // the arcade cobra keeps most of its speed
     fbx = -nx * d - QS * K.CYB * sb;
     fby = -nz * l - ny * d;
     fbz += ny * l - nz * d;
@@ -89040,7 +89057,7 @@ void main() {
   // (combat.js aims, locks and fires for them), friendly ones shoot at enemy planes (st.escorts)
   function enlist(c, s, n) {
     s.navy = 0; const r = FS.C.hash2f(n * 7 + 3, c.i * 31 + c.j, st.world.seed || 1); if (s.kind === 2 || r > (s.kind === 1 ? 0.7 : 0.34)) return; s.kind = r < (s.kind === 1 ? 0.38 : 0.12) ? 3 : 4; let side = null, d = 26000;
-    for (const a of st.world.airportsNear(s.x, s.z, 26000, [])) { const b = a.ship ? 'friend' : st.world.baseOf(a), q = Math.hypot(a.x - s.x, a.z - s.z); if (b && q < d) { d = q; side = b; } } const h = FS.C.hash2f(n + 11, c.i * 17 + c.j * 3, 5); s.navy = side === 'friend' && d < 3500 ? 1 : h < 0.6 ? 2 : 1;
+    for (const a of st.world.airportsNear(s.x, s.z, 26000, [])) { const b = a.ship ? 'friend' : st.world.baseOf(a), q = Math.hypot(a.x - s.x, a.z - s.z); if (b && q < d) { d = q; side = b; } } const h = FS.C.hash2f(n + 11, c.i * 17 + c.j * 3, 5); s.navy = st.world.solo ? 2 : side === 'friend' && d < 3500 ? 1 : h < 0.6 ? 2 : 1;
   }
   function crewShip(f, s, key, y) {                          // the site of a hostile warship goes with it
     const K = f.K, k = 'boat' + key; let q = st.sites.get(k); const co = Math.cos(f.rot), si = Math.sin(f.rot);
@@ -94639,10 +94656,11 @@ void main() {
       const s = Math.acos(Math.min(1, c)) * (gaze ? 5 : K && K.drop ? 0.4 : 1.5) + d / (gaze ? 40000 : 9000) + (K && !wantsGround ? 0.35 : 0) + (AIR[u.k] || u.k === 'radar' ? 0.02 : 0.032) - (u === target ? 0.02 : 0);
       if (s < score) { score = s; best = u; }
     } }
-    if (best !== target) { target = best; lock = 0; }
+    const keep = me.cob && target && target.alive && lock > 0;          // in the cobra the nose looks anywhere: the lock stays on what it had
+    if (best !== target && !keep) { target = best; lock = 0; }
     if (K && K.far && target && (target.ground ? K.ground : K.air)) {
       const d = a1.subVectors(target.p, me.p).length(), c = a1.dot(K.drop ? me.f : eye) / d, before = lock;
-      if (d < K.far * (arcade ? 1.2 : 1) && c > (gaze && !K.drop ? 0.97 : cone)) lock = Math.min(1, lock + dt / (K.lock * (arcade ? 0.45 : 1))); else lock = Math.max(0, lock - dt * 2);
+      if (d < K.far * (arcade ? 1.2 : 1) && c > (gaze && !K.drop ? 0.97 : cone) || keep) lock = Math.min(1, lock + dt / (K.lock * (arcade ? 0.45 : 1))); else lock = Math.max(0, lock - dt * 2);
       if (lock >= 1 && before < 1) FS.sound.beep(1500, 0.18);
       else if (lock > 0 && lock < 1 && Math.floor(lock * 5) !== Math.floor(before * 5)) FS.sound.beep(900, 0.05);
     } else lock = 0;
@@ -94686,7 +94704,7 @@ void main() {
       shotT = arcade ? 0.35 : 0.7;
       a4.set(0, -1, 0).applyQuaternion(me.q);
       if (arms) a3.copy(arms.at(slotOf(W, W.left - 1))).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
-      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, me.turret ? null : a4, null, null, K)) { W.left--; lastShot.wide = !!gaze && lock >= 1; }
+      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, me.turret ? null : a4, null, null, K)) { W.left--; lastShot.wide = (!!gaze || me.cob) && lock >= 1; }
     }
     jamT -= dt; jamWait -= dt;
     if (input.flare && plan && plan.jam && jamWait <= 0) { jamT = 7; jamWait = 13; FS.sound.beep(1900, 0.35); events.push(['Jamming', 'Their radars see noise for seven seconds']); }
@@ -94813,7 +94831,7 @@ void main() {
   let byPal = false; const pick2 = l => l[Math.floor(Math.random() * l.length)];
   function flyPals(dt) {
     let hunted = null, hd = 14000; for (const e of enemies) if (e.alive && e.how !== 'pass' && !e.peer) { const d = e.p.distanceTo(me.p); if (d < hd) { hd = d; hunted = e; } }
-    const ready = !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
+    const ready = !world.solo && !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
     if (ready && !palSay.away && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length + waiting.length < 2) { waiting.push([s, false]); break; } }
     if (peace || custom || on || palSay.away) waiting.length = 0; else if (waiting.length && me.alive && clearWay(waiting[0][0].port)) palUp(...waiting.shift());
     pals.forEach((e, i) => {
@@ -94973,7 +94991,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     },
     summon(most, from) {
       most = most || 2;
-      if (custom || peace || on || !armed) return [-1]; const up = pals.filter(e => e.alive).length + waiting.length; palSay.away = false; if (up >= most) return [0];
+      if (custom || peace || on || !armed || world.solo) return [-1]; const up = pals.filter(e => e.alive).length + waiting.length; palSay.away = false; if (up >= most) return [0];
       let best = null, bd = 45000; for (const a of world.airportsNear(me.p.x, me.p.z, 45000, [])) if (a.ship || world.baseOf(a) === 'friend' && !FS.ground.isDown(a.id)) { const d = Math.hypot(a.x - me.p.x, a.z - me.p.z); if (d < bd) { bd = d; best = a; } }
       if (from) { best = from; bd = Math.hypot(from.x - me.p.x, from.z - me.p.z); } if (!best) return [-2]; for (let i = up; i < most; i++) waiting.push([{ port: best, name: best.name || 'the carrier', x: best.x, z: best.z }, true]); palSay.t = 50; return [most - up, best.name || 'the carrier', bd, clearWay(best)];
     },
@@ -94984,7 +95002,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // S = the plane's real state (not the shown one); input = {gun, missile, flare}
     update(dt, S, input, running) {
       clock += dt; tick++; for (const g of glares) if (g.t > 0) { g.t -= dt; g.s.left(Math.max(0, g.t / 0.05)); }
-      me.p.set(S.p.x, S.p.y, S.p.z); me.v.set(S.v.x, S.v.y, S.v.z); me.alive = !S.crashed; me.landed = !!S.onGround;
+      me.p.set(S.p.x, S.p.y, S.p.z); me.v.set(S.v.x, S.v.y, S.v.z); me.cob = S.cob > 0; me.alive = !S.crashed; me.landed = !!S.onGround;
       me.f.set(0, 0, -1).applyQuaternion(qt.set(S.q.x, S.q.y, S.q.z, S.q.w)); me.q.copy(qt); me.w.set(S.w.x, S.w.y, S.w.z); let end = null;
       hitT -= dt;
       if (running && dt > 0) {
@@ -96122,7 +96140,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (!box) box = document.getElementById('pops'); if (!box || !document.createElement) return; const e = document.createElement('div'), b = document.createElement('b'); b.textContent = n ? '+' + n : ''; e.append(b, ' ' + text); box.append(e); while (box.children.length > 4) box.firstElementChild.remove(); setTimeout(() => e.remove && e.remove(), 2600);
   }
   function add(n, why) {
-    if (!(n > 0)) return; n = Math.round(n); const was = D.pts; D.pts += n; soon = 3; pop(why, n); { const a = level(was), b = level(); if (b.n > a.n) { o.news(b.title !== a.title ? `Promoted to ${b.title}` : `Level ${b.n}`, b.title !== a.title ? `Level ${b.n}` : b.title); o.beep(); } }
+    if (!(n > 0)) return; n = Math.round(n * (o && o.solo && o.solo() ? 1.5 : 1));          // alone against all pays half as much again
+    const was = D.pts; D.pts += n; soon = 3; pop(why, n); { const a = level(was), b = level(); if (b.n > a.n) { o.news(b.title !== a.title ? `Promoted to ${b.title}` : `Level ${b.n}`, b.title !== a.title ? `Level ${b.n}` : b.title); o.beep(); } }
     if (!D.all) for (const k in NEED) if (was < NEED[k] && D.pts >= NEED[k]) { o.news(`${o.nameOf(k)} unlocked`, 'It stands in the hangar'); o.beep(); }
   }
   FS.fun = {
@@ -96268,6 +96287,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const b = base(REACH), far = b ? null : base(150000), who = b ? b.a.name || 'Carrier' : 'Radio';
     if (!b) { say('Radio', far ? `Only noise. No friendly base within ${REACH / 1000} km. The nearest is ${far.a.name || 'a carrier'}, ${km(far.d)} km ${side(far.to)}.` : 'Only noise. Nobody friendly is near.', 0.5); return 'none'; }
     if (['attack', 'cover', 'land', 'away', 'status'].includes(what)) { say(who, 'You have no wingmen in the air. Ask for some.'); return what; }
+    if (what === 'help' && o.world.solo) { say(who, pick(['Negative. You are all we have.', 'There is nobody left to send. It is up to you.', 'You are alone out there. We are sorry.'])); return what; }
     if (what === 'help') {
       const one = /\b(one|1|a|single)\b (wing|jet|fighter)/.test(t), [n, from, , free] = C.summon(one ? 1 : 2, b.a);
       say(who, n > 0 ? `Copy. ${n === 1 ? 'One jet is' : 'Two jets are'} coming from ${from}.${free ? '' : ' They start when the runway is free.'}` : n === 0 ? 'You already have all the jets we can spare.' : 'Negative. We cannot send anyone on this flight.'); return what;
@@ -96336,7 +96356,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function newPc() { return new RTCPeerConnection({ iceServers: ICE }); }
   async function invite() {
     if (links.size >= MOST) { state = 'Eight players at most.'; draw(); return; } host = true; me = 1; if (wait) try { wait.pc.close(); } catch (e) { /* unused */ } state = 'Making the code…'; code = ''; draw();
-    try { const pc = newPc(), ev = pc.createDataChannel('ev'), st = pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }); await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); wait = { pc, ev, st, id: next++ }; code = await pack({ v: 1, id: wait.id, seed: o.seed, hour: o.hour(), arcade: o.arcade(), fight, sdp: pc.localDescription.sdp }); state = 'Send this code to one friend, then paste the answer below.'; } catch (e) { state = 'This browser cannot connect to others.'; } draw();
+    try { const pc = newPc(), ev = pc.createDataChannel('ev'), st = pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }); await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); wait = { pc, ev, st, id: next++ }; code = await pack({ v: 1, id: wait.id, seed: o.seed, solo: o.solo(), hour: o.hour(), arcade: o.arcade(), fight, sdp: pc.localDescription.sdp }); state = 'Send this code to one friend, then paste the answer below.'; } catch (e) { state = 'This browser cannot connect to others.'; } draw();
   }
   async function answer(text) {
     if (!wait) { state = 'Make an invite code first.'; draw(); return; }
@@ -96346,7 +96366,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   async function join(text) {
     try {
       const q = await unpack(text); if (q.v !== 1 || typeof q.sdp !== 'string' || !num(q.id, 1e6)) throw new Error('code'); const seed = word(q.seed, 60);
-      if (seed !== o.seed) { try { sessionStorage.setItem(WAIT, text); } catch (e) { state = 'Open the world ' + seed + ' first.'; draw(); return; } o.world(seed); return; }          // the same world for all: the page starts again with it and goes on by itself
+      if (seed !== o.seed || (q.solo === true) !== o.solo()) { try { sessionStorage.setItem(WAIT, text); } catch (e) { state = 'Open the world ' + seed + ' first.'; draw(); return; } o.world(seed, q.solo === true); return; }          // the same world for all: the page starts again with it and goes on by itself
       leave(); host = false; me = q.id; fight = q.fight !== false; o.rules(q.arcade === true, num(q.hour, 24) ? Math.abs(q.hour) : 12); state = 'Making the answer…'; draw();
       const pc = newPc(), got2 = {}; pc.ondatachannel = e => { got2[e.channel.label] = e.channel; if (got2.ev && got2.st) { const l = wire(1, pc, got2.ev, got2.st); if (got2.ev.readyState === 'open' && !l.up) got2.ev.onopen(); } };
       await pc.setRemoteDescription({ type: 'offer', sdp: q.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); back = await pack({ id: me, sdp: pc.localDescription.sdp }); state = 'Send this answer back to your friend. The game connects by itself once it is pasted there.';
@@ -96738,13 +96758,13 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
+  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, solo: false, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
     if (Number.isFinite(o.hour)) cfg.hour = clamp(o.hour, 0, 24);
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
-    cfg.invert = o.invert === true; cfg.talk = o.talk !== false; cfg.mic = o.mic === true; if (typeof o.call === 'string') cfg.call = o.call.slice(0, 16); cfg.fx = o.fx !== false;
+    cfg.invert = o.invert === true; cfg.talk = o.talk !== false; cfg.mic = o.mic === true; cfg.solo = o.solo === true; if (typeof o.call === 'string') cfg.call = o.call.slice(0, 16); cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
     cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.shuffle = o.shuffle === true; cfg.full = o.full === true; cfg.camOff = o.camOff === true; if (o.ui >= 0.6 && o.ui <= 1.4) cfg.ui = o.ui; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if ([0, 2, 3.5].includes(o.shake)) cfg.shake = o.shake; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
@@ -96771,7 +96791,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   let leaving = false; const reload = () => { leaving = true; location.reload(); };          // a reload the game wants itself: no question
   // Quality, render distance, shaders and blocks are built into the ground, the trees and the shaders, so they need a fresh start. All changes wait for one button,
   // and a free flight goes on at the same place afterwards
-  const AGAIN = 'skybound-again', ran = { quality: cfg.quality, block: cfg.block, fx: cfg.fx, sight: cfg.sight };
+  const AGAIN = 'skybound-again', ranSolo = cfg.solo, ran = { quality: cfg.quality, block: cfg.block, fx: cfg.fx, sight: cfg.sight };
   function waiting() { $('apply').hidden = Object.keys(ran).every(k => ran[k] === cfg[k]); }
   function applyNow() {
     if (locked2('the new graphics must wait')) return; let k = { page: 'options' };
@@ -96779,7 +96799,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     try { sessionStorage.setItem(AGAIN, JSON.stringify(k)); } catch (e) { /* private mode: starts at the menu */ } reload();
   }
   function goOn() {
-    let k = null; try { k = JSON.parse(sessionStorage.getItem(AGAIN) || 'null'); sessionStorage.removeItem(AGAIN); } catch (e) { /* nothing kept */ } if (!k) return; if (k.page || !F.SPECS[k.type]) { show('options'); return; }
+    let k = null; try { k = JSON.parse(sessionStorage.getItem(AGAIN) || 'null'); sessionStorage.removeItem(AGAIN); } catch (e) { /* nothing kept */ } if (!k) return; if (k.solo && F.SPECS[k.solo]) { show('free'); chooseStart(k.solo, a => fly(withPlane({ airport: a, mode: k.from === 'air' || k.from === 'final' && !a.ship ? k.from : 'runway' }))); return; } if (k.page || !F.SPECS[k.type]) { show('options'); return; }
     if (![k.x, k.y, k.z, k.hdg, k.thr, k.hour].every(Number.isFinite)) return; const c = String(k.field || '').split(',').map(Number), a = k.field && c.every(Number.isFinite) ? world.airportInCell(c[0], c[1]) : null; hourFrom = k.hour;
     fly(a ? { type: k.type, arcade: k.arcade, airport: a, mode: 'runway' } : { type: k.type, arcade: k.arcade, airport: null, mode: 'air', x: k.x, z: k.z, hdg: k.hdg }); hourFrom = null; if (mode !== 'fly') return;
     if (!a) for (const q of [cur, prev, S]) q.p.y = Math.max(k.y, Math.max(0, world.H(k.x, k.z)) + 60); if (!a) input.thr = clamp(k.thr, 0, 1); const t = setInterval(() => { if (mode !== 'fly') clearInterval(t); else if (settle <= 0) { clearInterval(t); pause(); $('state').textContent = 'New graphics are on'; } }, 60);
@@ -96815,7 +96835,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   // ---------- world ----------
   const seed = FS.C.hashStr(seedText);
-  const world = FS.C.makeWorld(seed);
+  const world = FS.C.makeWorld(seed); world.solo = cfg.solo;
   FS.world = world;
   const home = world.firstAirport();
   if (!home) { loadSeed(randomSeed()); return; }
@@ -96938,7 +96958,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
-    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust, also in the air (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold)'], ['Backspace', 'Eject (hold)']]],
+    ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust, also in the air (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold); in Arcade right round, flying backwards'], ['Backspace', 'Eject (hold)']]],
     ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Digit8', 'Call friendly jets'], ['Digit0', 'Friendly jets: go away / come back'], ['Digit9', 'Radio: write to base and wingmen'], ['Digit7', 'Radio: speak (hold)'], ['Backslash', 'Replay of the last kill'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Blow up the plane and start again somewhere'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
@@ -97135,7 +97155,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   canvas.addEventListener('pointermove', e => {
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
     if (FS.antiair.on && mode === 'fly' && !watching()) { const k = 0.0017 * cfg.sens / Math.max(1, zoom); FS.antiair.aim(e.movementX * k, e.movementY * k * (cfg.invert ? -1 : 1)); return; }
-    if (watching() && steered() && !freeLook && !keys.has('KeyB')) { const k = 0.0016 * cfg.sens / Math.max(1, shotCam.zoom); shotCam.sx = (shotCam.sx || 0) + e.movementX * k; shotCam.sy = (shotCam.sy || 0) + e.movementY * k * (cfg.invert ? -1 : 1); return; }
+    if (watching() && steered() && !freeLook && !keys.has('KeyB') && stickMode()) { const k = 0.0042 * cfg.sens; shotCam.vx = clamp((shotCam.vx || 0) + e.movementX * k, -1, 1); shotCam.vy = clamp((shotCam.vy || 0) + e.movementY * k * (cfg.invert ? -1 : 1), -1, 1); return; }          // the mouse is the stick of the missile, too
+    if (watching() && steered() && !freeLook && !keys.has('KeyB') && cfg.control !== 'keys') { const k = 0.0016 * cfg.sens / Math.max(1, shotCam.zoom); shotCam.sx = (shotCam.sx || 0) + e.movementX * k; shotCam.sy = (shotCam.sy || 0) + e.movementY * k * (cfg.invert ? -1 : 1); return; }
     if (watching()) { turnLook(e.movementX, e.movementY, 0.004); return; }
     if (mode === 'crashed') { turnLook(e.movementX, e.movementY, 0.0035); return; }
     if (spy.on && mode === 'fly') { const k = spy.wide / innerHeight, h = S.hdg / DEG, a = e.movementX * k, b = -e.movementY * k; spy.x += a * Math.cos(h) + b * Math.sin(h); spy.z += a * Math.sin(h) - b * Math.cos(h); return; }
@@ -97481,7 +97502,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // ---------- missile camera: rides behind the last missile or bomb, then stays for a blink to see the hit, then goes back to the plane ----------
   const shotCam = { on: false, auto: false, hand: false, no: 0, zoom: 1, zoomTo: 1, m: null, hold: 0, t: 0, big: false, p: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1) }, watching = () => shotCam.on && (shotCam.m || shotCam.hold > 0) && mode === 'fly';
   const steered = () => FS.combat.steers(shotCam.m);
-  function watch(m, keep) { const C = shotCam; if (!C.m && !(C.hold > 0)) keepView(); C.m = m; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); if (!keep) look.x = look.y = 0; }
+  function watch(m, keep) { const C = shotCam; if (!C.m && !(C.hold > 0)) keepView(); C.m = m; C.vx = C.vy = 0; C.id = m.no; C.no = Math.max(C.no, m.no); C.hold = 0; C.d.copy(m.v).normalize(); if (!keep) look.x = look.y = 0; }
   // The missile camera borrows the direction you look in. What you saw before comes back when it ends; where you aim is never touched
   const before2 = { x: 0, y: 0, kept: false };
   function keepView() { if (before2.kept) return; before2.x = look.x; before2.y = look.y; before2.kept = true; }
@@ -97501,7 +97522,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left';
     world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground`, b.x, b.y + b.h + 38); ovX.textAlign = 'center';
     // The marks lie on the first hill in the way, never behind it
-    if (!steered()) return; const under = (v, s) => world.H(m.p.x + v.x * s, m.p.z + v.z * s) > m.p.y + v.y * s, ahead = (v, k, id) => {
+    if (!steered()) return; if (stickMode()) { const cx = uw / 2, cy = uh / 2, R = 90; ovX.strokeStyle = 'rgba(242,239,230,.35)'; ovX.lineWidth = 1.5; ovX.strokeRect(cx - R, cy - R, 2 * R, 2 * R); ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(cx + (shotCam.vx || 0) * R, cy + (shotCam.vy || 0) * R, 7, 0, 7); ovX.stroke(); ovX.strokeStyle = '#F2EFE6'; ovX.lineWidth = 2; } const under = (v, s) => world.H(m.p.x + v.x * s, m.p.z + v.z * s) > m.p.y + v.y * s, ahead = (v, k, id) => {
       for (let s = 40; s < k; s += 40) if (under(v, s)) { let a = s - 40, b = s; for (let i = 0; i < 9; i++) { const c = (a + b) / 2; if (under(v, c)) b = c; else a = c; } k = b; break; }          // found to the metre, and it glides: steps of 40 m made the circle jump
       const was = shotCam[id]; k = shotCam[id] = was > 0 && shotCam.kOf === m.no ? was + (k - was) * 0.12 : k; return project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark); };
     if (ahead(t2.copy(m.v).normalize(), 1500, 'k1').front) { ovX.beginPath(); ovX.moveTo(mark.x - 16, mark.y); ovX.lineTo(mark.x - 5, mark.y); ovX.moveTo(mark.x + 5, mark.y); ovX.lineTo(mark.x + 16, mark.y); ovX.moveTo(mark.x, mark.y - 16); ovX.lineTo(mark.x, mark.y - 5); ovX.moveTo(mark.x, mark.y + 5); ovX.lineTo(mark.x, mark.y + 16); ovX.stroke(); }       // where it flies
@@ -97528,6 +97549,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (n && C.m && n.no > C.no) { C.no = n.no; C.next = true; note(`${n.name || 'Missile'} away`, `${keyName('BracketLeft')} shows it`, 2); }
     if (C.m && !freeLook && !keys.has('KeyB') && steered()) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
     if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 5 : 0.7; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6 / (1 + 0.25 * Math.max(0, C.zoom - 1)))).normalize(); } else { C.hold -= dt; if (C.hold <= 0 && C.next && n) { C.next = false; watch(n, true); C.p.copy(n.p); } else if (C.hold <= 0) { C.next = false; if (C.auto) C.on = C.auto = false; camSnap = true; backView(); return false; } }
+    if (stickMode() && steered() && (C.vx || C.vy)) { const f = v => v * (0.35 + 0.65 * Math.abs(v)), k = 0.95 * dt * grip / Math.max(1, C.zoom); FS.combat.steer(C.m, f(C.vx || 0) * k, -f(C.vy || 0) * k); }
     if (C.sx || C.sy) { const k = 1 - Math.exp(-dt * 16), x = (C.sx || 0) * k, y = (C.sy || 0) * k; C.sx -= x; C.sy -= y; if (Math.abs(C.sx) + Math.abs(C.sy) < 1e-6) C.sx = C.sy = 0; if (steered()) FS.combat.steer(C.m, x, y); else C.sx = C.sy = 0; }          // the hand moves in steps, the aim glides
     const zk = axis('Equal', 'Minus'); if (zk) zoomBy(Math.exp(zk * 1.6 * dt)); C.zoom += (C.zoomTo - C.zoom) * (1 - Math.exp(-dt * 10));
     // Circles all the way round the missile; after a hit it draws back, from a nuclear bomb by kilometres, to see the whole cloud
@@ -97989,7 +98011,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   try { const b = JSON.parse(localStorage.getItem('flight-sim-log') || '{}'); for (const k in book) if (k === 'medals') { if (b.medals && typeof b.medals === 'object') for (const m of FS.missions.LIST) { const x = b.medals[m.id]; if (x && ['Gold', 'Silver', 'Bronze'].includes(x.medal)) book.medals[m.id] = { medal: x.medal, why: String(x.why || '').slice(0, 60) }; } } else if (Number.isFinite(b[k])) book[k] = b[k]; } catch (e) { /* broken: start a new one */ }
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook); addEventListener('pagehide', () => FS.fun.save());
-  FS.fun.create({ book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
+  FS.fun.create({ solo: () => world.solo, book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
   FS.radio.create({ call: () => cfg.call || 'Alfa', world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
 
   // ---------- menu ----------
@@ -98323,6 +98345,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const far = k => { const [land, trees] = FS.terrain.reach(k); $('sightKm').textContent = `${Math.round(land / 1000)} km, trees ${(trees / 1000).toFixed(1)} km`; };
   $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); waiting(); };
   $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
+  const soloText = () => { $('soloP').textContent = cfg.solo ? 'You are alone. One base and one carrier are yours, everything else is theirs, all warships too. No wingmen. All points count one and a half times.' : 'Friendly and enemy bases, wingmen and carriers.'; }; $('solo').value = cfg.solo ? '1' : ''; soloText(); $('solo').onchange = e => { cfg.solo = !!e.target.value; save(); soloText(); };
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
   const steerText = () => { $('controlP').textContent = { mouse: 'The plane flies to where you point.', stick: 'The mouse is a stick: the further you move it, the harder the plane turns.', keys: `${keyName('KeyW')} ${keyName('KeyA')} ${keyName('KeyS')} ${keyName('KeyD')} steer. The mouse only looks around.` }[cfg.control]; }; steerText();
   $('control').onchange = e => { cfg.control = e.target.value; save(); steerText(); if (cur) aimAtNose(); };
@@ -98461,8 +98484,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // Playing with others (net.js): the host's rules and hour for all, no computer enemies, everybody starts apart
   let hush = false, netKills = 0; setCall(callOf());
   FS.net.create({
-    seed: FS.worldName, hour: () => cfg.hour, arcade: () => cfg.mode === 'arcade', name: callOf, plane: () => /^own/.test(cfg.plane) ? 'f16' : started ? startOpts.type : cfg.plane, paint: () => cfg.paint[started ? startOpts.type : cfg.plane] || 'own', nameOf: k => F.SPECS[k][0].name, kills: () => netKills,
-    world(seed) { loadSeed(seed); }, open() { const t = setInterval(() => { if (canFly()) { clearInterval(t); show('net'); } }, 300); }, rules(arcade, hour) { cfg.mode = arcade ? 'arcade' : 'normal'; hourFrom = hour; hourNow = hour; FS.sky.setHour(hour); },
+    seed: FS.worldName, solo: () => ranSolo, hour: () => cfg.hour, arcade: () => cfg.mode === 'arcade', name: callOf, plane: () => /^own/.test(cfg.plane) ? 'f16' : started ? startOpts.type : cfg.plane, paint: () => cfg.paint[started ? startOpts.type : cfg.plane] || 'own', nameOf: k => F.SPECS[k][0].name, kills: () => netKills,
+    world(seed, solo) { cfg.solo = solo; save(); loadSeed(seed); }, open() { const t = setInterval(() => { if (canFly()) { clearInterval(t); show('net'); } }, 300); }, rules(arcade, hour) { cfg.mode = arcade ? 'arcade' : 'normal'; hourFrom = hour; hourNow = hour; FS.sky.setHour(hour); },
     say(who, text) { FS.radio.say(who, text, 0); }, killed(p) { netKills++; book.kills++; saveBook(); FS.fun.kill({ name: p.name }); note('You got them', `${p.name} is down`, 4); },
     quiet(v) { if (v === hush) return; hush = v; FS.combat.roam = v ? false : cfg.roam; FS.combat.flak = v ? false : cfg.aa; },
     fly(id, fight) { const a = home, h = id * 2.4, r = 3500; if (fight) fly(withPlane({ airport: null, mode: 'air', x: a.x + Math.sin(h) * r, z: a.z - Math.cos(h) * r, hdg: ((h * DEG + 180) % 360 + 360) % 360 })); else { fly(withPlane({ airport: fieldFor(cfg.plane), mode: 'runway' })); const f = startOpts.airport; if (f && cur.onGround) for (const q of [cur, prev, S]) { q.p.x += f.fx * 40 * (id - 1) * (Math.abs(((q.hdg - f.hdg) % 360 + 540) % 360 - 180) < 90 ? 1 : -1); q.p.z += f.fz * 40 * (id - 1) * (Math.abs(((q.hdg - f.hdg) % 360 + 540) % 360 - 180) < 90 ? 1 : -1); } } },
@@ -98521,7 +98544,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   }
   $('atlasAny').onclick = () => { if (first) { const l = first.list; first.end(l[Math.floor(Math.random() * l.length)].a); } else if (ask) startAt(somewhere()); }; $('atlasBack').onclick = () => { if (first) first.end(null); };
   // Every place to start from: friendly bases that were found, carriers, open airfields. Bases nobody has looked at yet stay out of it. [metres, airport]
+  // The only base that is yours in solo mode; known from the start
+  const soloBase = () => { const h = world.firstAirport(); world.baseOf(h); const a = world.mine || h; FS.ground.meet('b' + a.id); return a; };
   function places(p, spec) {
+    if (world.solo) soloBase();
     const can = a => a.ship ? !spec.liner : !spec.liner || a.paved && a.L >= 1000, far = a => Math.hypot(a.x - p.x, a.z - p.z), near = world.airportsNear(p.x, p.z, 45000, []), l = [], by = (p, q) => p[0] - q[0];
     for (const k of FS.ground.met) { const m = /^b(-?\d+),(-?\d+)$/.exec(k), a = m && world.airportInCell(+m[1], +m[2]); if (a && !a.ship && world.baseOf(a) === 'friend' && can(a) && !FS.ground.isDown(a.id)) l.push([far(a), a]); }
     l.sort(by); l.length = Math.min(l.length, 14); const rest = near.filter(can).map(a => [far(a), a]).sort(by); for (const q of rest) if (q[1].ship && l.length < 18) l.push(q); let n = 0; for (const q of rest) if (!q[1].ship && !world.baseOf(q[1]) && n++ < 5) l.push(q); return l;
@@ -98529,7 +98555,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const placed = l => l.map(([d, a]) => ({ a, side: a.ship ? '' : world.baseOf(a), text: `${a.ship ? 'carrier, ' : world.baseOf(a) ? 'friendly base, ' : ''}${km(d)} km away` }));
   // Before a new flight: the same map asks where to begin. go(airport); Esc or the button leads back to the menu
   let first = null; function chooseStart(type, go) {
-    const spec = F.SPECS[type][cfg.mode === 'arcade' ? 1 : 0], usual = fieldFor(type); if (!FS.fun.has(type) || danger()) { go(usual); return; }                     // fly() says why not
+    if (cfg.solo !== ranSolo && !locked2('the side can wait')) { try { sessionStorage.setItem(AGAIN, JSON.stringify({ solo: type, from: page === 'free' ? $('from').value : 'runway' })); } catch (e) { /* private mode */ } reload(); return; }          // who owns the bases is settled when the world loads
+    const spec = F.SPECS[type][cfg.mode === 'arcade' ? 1 : 0], usual = world.solo && (!F.SPECS[type][0].liner || soloBase().paved && soloBase().L >= 1000) ? soloBase() : fieldFor(type); if (!FS.fun.has(type) || danger()) { go(usual); return; }                     // fly() says why not
     const p = started ? cur.p : usual, l = places(p, spec).filter(q => q[1].id !== usual.id); l.unshift([Math.hypot(usual.x - p.x, usual.z - p.z), usual]); const list = placed(l); if (!started) list[0].text = 'the usual airfield';
     first = { list, end(a) { first = null; FS.map.close(); $('atlas').hidden = true; $('atlas').classList.remove('pick'); $('atlas').classList.remove('first'); $('atlasT').textContent = `Map of ${seedText}`; if (a) go(a); else menu.hidden = false; } };
     menu.hidden = true; $('atlas').classList.add('pick'); $('atlas').classList.add('first'); $('atlasT').textContent = `Where do you want to start with the ${nameOf(type)}?`; $('atlas').hidden = false; FS.map.choose(S, list, a => { if (first) first.end(a); });

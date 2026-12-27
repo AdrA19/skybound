@@ -113,6 +113,7 @@
     const b = base(REACH), far = b ? null : base(150000), who = b ? b.a.name || 'Carrier' : 'Radio';
     if (!b) { say('Radio', far ? `Only noise. No friendly base within ${REACH / 1000} km. The nearest is ${far.a.name || 'a carrier'}, ${km(far.d)} km ${side(far.to)}.` : 'Only noise. Nobody friendly is near.', 0.5); return 'none'; }
     if (['attack', 'cover', 'land', 'away', 'status'].includes(what)) { say(who, 'You have no wingmen in the air. Ask for some.'); return what; }
+    if (what === 'help' && o.world.solo) { say(who, pick(['Negative. You are all we have.', 'There is nobody left to send. It is up to you.', 'You are alone out there. We are sorry.'])); return what; }
     if (what === 'help') {
       const one = /\b(one|1|a|single)\b (wing|jet|fighter)/.test(t), [n, from, , free] = C.summon(one ? 1 : 2, b.a);
       say(who, n > 0 ? `Copy. ${n === 1 ? 'One jet is' : 'Two jets are'} coming from ${from}.${free ? '' : ' They start when the runway is free.'}` : n === 0 ? 'You already have all the jets we can spare.' : 'Negative. We cannot send anyone on this flight.'); return what;

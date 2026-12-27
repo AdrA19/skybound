@@ -800,10 +800,11 @@ void main() {
       const s = Math.acos(Math.min(1, c)) * (gaze ? 5 : K && K.drop ? 0.4 : 1.5) + d / (gaze ? 40000 : 9000) + (K && !wantsGround ? 0.35 : 0) + (AIR[u.k] || u.k === 'radar' ? 0.02 : 0.032) - (u === target ? 0.02 : 0);
       if (s < score) { score = s; best = u; }
     } }
-    if (best !== target) { target = best; lock = 0; }
+    const keep = me.cob && target && target.alive && lock > 0;          // in the cobra the nose looks anywhere: the lock stays on what it had
+    if (best !== target && !keep) { target = best; lock = 0; }
     if (K && K.far && target && (target.ground ? K.ground : K.air)) {
       const d = a1.subVectors(target.p, me.p).length(), c = a1.dot(K.drop ? me.f : eye) / d, before = lock;
-      if (d < K.far * (arcade ? 1.2 : 1) && c > (gaze && !K.drop ? 0.97 : cone)) lock = Math.min(1, lock + dt / (K.lock * (arcade ? 0.45 : 1))); else lock = Math.max(0, lock - dt * 2);
+      if (d < K.far * (arcade ? 1.2 : 1) && c > (gaze && !K.drop ? 0.97 : cone) || keep) lock = Math.min(1, lock + dt / (K.lock * (arcade ? 0.45 : 1))); else lock = Math.max(0, lock - dt * 2);
       if (lock >= 1 && before < 1) FS.sound.beep(1500, 0.18);
       else if (lock > 0 && lock < 1 && Math.floor(lock * 5) !== Math.floor(before * 5)) FS.sound.beep(900, 0.05);
     } else lock = 0;
@@ -847,7 +848,7 @@ void main() {
       shotT = arcade ? 0.35 : 0.7;
       a4.set(0, -1, 0).applyQuaternion(me.q);
       if (arms) a3.copy(arms.at(slotOf(W, W.left - 1))).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
-      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, me.turret ? null : a4, null, null, K)) { W.left--; lastShot.wide = !!gaze && lock >= 1; }
+      if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, me.turret ? null : a4, null, null, K)) { W.left--; lastShot.wide = (!!gaze || me.cob) && lock >= 1; }
     }
     jamT -= dt; jamWait -= dt;
     if (input.flare && plan && plan.jam && jamWait <= 0) { jamT = 7; jamWait = 13; FS.sound.beep(1900, 0.35); events.push(['Jamming', 'Their radars see noise for seven seconds']); }
@@ -974,7 +975,7 @@ void main() {
   let byPal = false; const pick2 = l => l[Math.floor(Math.random() * l.length)];
   function flyPals(dt) {
     let hunted = null, hd = 14000; for (const e of enemies) if (e.alive && e.how !== 'pass' && !e.peer) { const d = e.p.distanceTo(me.p); if (d < hd) { hd = d; hunted = e; } }
-    const ready = !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
+    const ready = !world.solo && !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
     if (ready && !palSay.away && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length + waiting.length < 2) { waiting.push([s, false]); break; } }
     if (peace || custom || on || palSay.away) waiting.length = 0; else if (waiting.length && me.alive && clearWay(waiting[0][0].port)) palUp(...waiting.shift());
     pals.forEach((e, i) => {
@@ -1134,7 +1135,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     },
     summon(most, from) {
       most = most || 2;
-      if (custom || peace || on || !armed) return [-1]; const up = pals.filter(e => e.alive).length + waiting.length; palSay.away = false; if (up >= most) return [0];
+      if (custom || peace || on || !armed || world.solo) return [-1]; const up = pals.filter(e => e.alive).length + waiting.length; palSay.away = false; if (up >= most) return [0];
       let best = null, bd = 45000; for (const a of world.airportsNear(me.p.x, me.p.z, 45000, [])) if (a.ship || world.baseOf(a) === 'friend' && !FS.ground.isDown(a.id)) { const d = Math.hypot(a.x - me.p.x, a.z - me.p.z); if (d < bd) { bd = d; best = a; } }
       if (from) { best = from; bd = Math.hypot(from.x - me.p.x, from.z - me.p.z); } if (!best) return [-2]; for (let i = up; i < most; i++) waiting.push([{ port: best, name: best.name || 'the carrier', x: best.x, z: best.z }, true]); palSay.t = 50; return [most - up, best.name || 'the carrier', bd, clearWay(best)];
     },
@@ -1145,7 +1146,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // S = the plane's real state (not the shown one); input = {gun, missile, flare}
     update(dt, S, input, running) {
       clock += dt; tick++; for (const g of glares) if (g.t > 0) { g.t -= dt; g.s.left(Math.max(0, g.t / 0.05)); }
-      me.p.set(S.p.x, S.p.y, S.p.z); me.v.set(S.v.x, S.v.y, S.v.z); me.alive = !S.crashed; me.landed = !!S.onGround;
+      me.p.set(S.p.x, S.p.y, S.p.z); me.v.set(S.v.x, S.v.y, S.v.z); me.cob = S.cob > 0; me.alive = !S.crashed; me.landed = !!S.onGround;
       me.f.set(0, 0, -1).applyQuaternion(qt.set(S.q.x, S.q.y, S.q.z, S.q.w)); me.q.copy(qt); me.w.set(S.w.x, S.w.y, S.w.z); let end = null;
       hitT -= dt;
       if (running && dt > 0) {

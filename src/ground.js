@@ -1092,7 +1092,7 @@ void main() {
   // (combat.js aims, locks and fires for them), friendly ones shoot at enemy planes (st.escorts)
   function enlist(c, s, n) {
     s.navy = 0; const r = FS.C.hash2f(n * 7 + 3, c.i * 31 + c.j, st.world.seed || 1); if (s.kind === 2 || r > (s.kind === 1 ? 0.7 : 0.34)) return; s.kind = r < (s.kind === 1 ? 0.38 : 0.12) ? 3 : 4; let side = null, d = 26000;
-    for (const a of st.world.airportsNear(s.x, s.z, 26000, [])) { const b = a.ship ? 'friend' : st.world.baseOf(a), q = Math.hypot(a.x - s.x, a.z - s.z); if (b && q < d) { d = q; side = b; } } const h = FS.C.hash2f(n + 11, c.i * 17 + c.j * 3, 5); s.navy = side === 'friend' && d < 3500 ? 1 : h < 0.6 ? 2 : 1;
+    for (const a of st.world.airportsNear(s.x, s.z, 26000, [])) { const b = a.ship ? 'friend' : st.world.baseOf(a), q = Math.hypot(a.x - s.x, a.z - s.z); if (b && q < d) { d = q; side = b; } } const h = FS.C.hash2f(n + 11, c.i * 17 + c.j * 3, 5); s.navy = st.world.solo ? 2 : side === 'friend' && d < 3500 ? 1 : h < 0.6 ? 2 : 1;
   }
   function crewShip(f, s, key, y) {                          // the site of a hostile warship goes with it
     const K = f.K, k = 'boat' + key; let q = st.sites.get(k); const co = Math.cos(f.rot), si = Math.sin(f.rot);

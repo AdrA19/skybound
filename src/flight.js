@@ -148,7 +148,7 @@ const wrap180 = d => { d = (d + 540) % 360; return (d < 0 ? d + 360 : d) - 180; 
 // ---------- state ----------
 const SHOWN = ['ias', 'tas', 'alt', 'agl', 'vs', 'pitch', 'alpha', 'beta', 'g', 'stall', 'rpm', 'thr', 'eng', 'flapPos', 'trim',
   'brake', 'e', 'a', 'r', 'wheelSpin', 't', 'gearPos', 'dim', 'mach', 'out', 'chute', 'rev', 'hov', 'lift', 'jv'];
-const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'cobV', 'hold', 'wire', 'cat'];
+const INNER = ['hdg', 'bank', 'spinV', 'load', 'airT', 'contT', 'pend', 'pSink', 'pBounce', 'pU', 'pV', 'pHdg', 'pSpd', 'tail', 'cob', 'cobT', 'cobV', 'cobH', 'hold', 'wire', 'cat'];
 const REFS = ['onGround', 'crashed', 'landing', 'pA', 'spec', 'dmg'];
 
 // What is left of the plane, worked out from its real shape by damage.js. lift: share of the wing left; x, z: how far the middle of the
@@ -241,7 +241,8 @@ const waveDrag = mach => K.jet ? K.WD * ss(K.WM[0], K.WM[1], mach) * (1 - 0.35 *
 function fbw(S, V, QS, alpha, sb, ias, CL, onWheels, load) {
   const w = S.w, ctl = ss(0.35 * K.VCTL, K.VCTL, ias);
   if (S.cob > 0 && !onWheels) {                                 // wings held still, only the nose moves
-    const up = S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
+    // Arcade: right round until the nose points backwards, and it stays there as long as the key is held
+    const back = alpha < -1.4 ? alpha + 2 * Math.PI : alpha, up = K.arcade ? S.cob === 1 ? 4.6 * clamp((Math.PI - back) * 2.2, -1, 1) : -Math.min(4.6, 0.7 + 2.6 * back) : S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
     MX += K.IX * 9 * (up - w.x) + (K.IZ - K.IY) * w.y * w.z; MY += K.IY * 5 * (-0.6 * sb - w.y) + (K.IX - K.IZ) * w.z * w.x; MZ += K.IZ * 6 * (0 - w.z) + (K.IY - K.IX) * w.x * w.y;
     return;
   }
@@ -437,7 +438,9 @@ function step(S, input, world) {
   K = S.spec;
   // Pugachev's cobra. cob 1: limiter off, the nose swings up past vertical while the plane flies on and brakes hard; 2: the nose drops back
   if (S.cobT > 0) S.cobT -= K.DT;
-  if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) { S.cob = 1; S.cobV = S.tas; }
+  if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) { S.cob = 1; S.cobV = S.tas; S.cobH = 0; }
+  else if (K.arcade && S.cob === 1) { S.cobH += K.DT; if (!input.cobra && S.cobH > 0.25 || S.cobH > 5 || S.tas < 30) S.cob = 2; }
+  else if (K.arcade && S.cob === 2) { if (Math.abs(S.alpha) < 0.25) { S.cob = 0; S.cobT = 1; } }
   else if (S.cob === 1 && (!input.cobra && S.alpha > 0.5 || S.alpha > K.COBRA || S.tas < 14)) S.cob = 2;
   else if (S.cob === 2 && S.alpha < 0.3) { S.cob = 0; S.cobT = 2.5; }
   const dt = K.DT, p = S.p, v = S.v, w = S.w, q = S.q;
@@ -474,7 +477,7 @@ function step(S, input, world) {
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
   const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (S.onGround ? 1 : 1.7) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
-     thrust(S.eng, fwd, sigma, mach)) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
+     thrust(S.eng, fwd, sigma, mach)) * (S.cob > 0 && K.arcade ? 0.12 : 1) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
   if (S.dmg.hurt) {                                        // lift and thrust pull where the remaining wing and engines are
@@ -486,7 +489,7 @@ function step(S, input, world) {
 
   let fbx = 0, fby = 0, fbz = -T * (1 - hover);
   if (V > 0.1) {
-    const nx = bx / V, ny = by / V, nz = bz / V, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1), d = QS * CD;
+    const nx = bx / V, ny = by / V, nz = bz / V, flip = S.cob > 0 && K.arcade, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1) * (flip ? 0.25 : 1), d = QS * CD * (flip ? 0.14 : 1);          // the arcade cobra keeps most of its speed
     fbx = -nx * d - QS * K.CYB * sb;
     fby = -nz * l - ny * d;
     fbz += ny * l - nz * d;

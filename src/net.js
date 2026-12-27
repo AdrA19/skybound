@@ -25,7 +25,7 @@
   function newPc() { return new RTCPeerConnection({ iceServers: ICE }); }
   async function invite() {
     if (links.size >= MOST) { state = 'Eight players at most.'; draw(); return; } host = true; me = 1; if (wait) try { wait.pc.close(); } catch (e) { /* unused */ } state = 'Making the code…'; code = ''; draw();
-    try { const pc = newPc(), ev = pc.createDataChannel('ev'), st = pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }); await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); wait = { pc, ev, st, id: next++ }; code = await pack({ v: 1, id: wait.id, seed: o.seed, hour: o.hour(), arcade: o.arcade(), fight, sdp: pc.localDescription.sdp }); state = 'Send this code to one friend, then paste the answer below.'; } catch (e) { state = 'This browser cannot connect to others.'; } draw();
+    try { const pc = newPc(), ev = pc.createDataChannel('ev'), st = pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }); await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); wait = { pc, ev, st, id: next++ }; code = await pack({ v: 1, id: wait.id, seed: o.seed, solo: o.solo(), hour: o.hour(), arcade: o.arcade(), fight, sdp: pc.localDescription.sdp }); state = 'Send this code to one friend, then paste the answer below.'; } catch (e) { state = 'This browser cannot connect to others.'; } draw();
   }
   async function answer(text) {
     if (!wait) { state = 'Make an invite code first.'; draw(); return; }
@@ -35,7 +35,7 @@
   async function join(text) {
     try {
       const q = await unpack(text); if (q.v !== 1 || typeof q.sdp !== 'string' || !num(q.id, 1e6)) throw new Error('code'); const seed = word(q.seed, 60);
-      if (seed !== o.seed) { try { sessionStorage.setItem(WAIT, text); } catch (e) { state = 'Open the world ' + seed + ' first.'; draw(); return; } o.world(seed); return; }          // the same world for all: the page starts again with it and goes on by itself
+      if (seed !== o.seed || (q.solo === true) !== o.solo()) { try { sessionStorage.setItem(WAIT, text); } catch (e) { state = 'Open the world ' + seed + ' first.'; draw(); return; } o.world(seed, q.solo === true); return; }          // the same world for all: the page starts again with it and goes on by itself
       leave(); host = false; me = q.id; fight = q.fight !== false; o.rules(q.arcade === true, num(q.hour, 24) ? Math.abs(q.hour) : 12); state = 'Making the answer…'; draw();
       const pc = newPc(), got2 = {}; pc.ondatachannel = e => { got2[e.channel.label] = e.channel; if (got2.ev && got2.st) { const l = wire(1, pc, got2.ev, got2.st); if (got2.ev.readyState === 'open' && !l.up) got2.ev.onopen(); } };
       await pc.setRemoteDescription({ type: 'offer', sdp: q.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); back = await pack({ id: me, sdp: pc.localDescription.sdp }); state = 'Send this answer back to your friend. The game connects by itself once it is pasted there.';

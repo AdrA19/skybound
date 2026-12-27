@@ -20,7 +20,8 @@
     if (!box) box = document.getElementById('pops'); if (!box || !document.createElement) return; const e = document.createElement('div'), b = document.createElement('b'); b.textContent = n ? '+' + n : ''; e.append(b, ' ' + text); box.append(e); while (box.children.length > 4) box.firstElementChild.remove(); setTimeout(() => e.remove && e.remove(), 2600);
   }
   function add(n, why) {
-    if (!(n > 0)) return; n = Math.round(n); const was = D.pts; D.pts += n; soon = 3; pop(why, n); { const a = level(was), b = level(); if (b.n > a.n) { o.news(b.title !== a.title ? `Promoted to ${b.title}` : `Level ${b.n}`, b.title !== a.title ? `Level ${b.n}` : b.title); o.beep(); } }
+    if (!(n > 0)) return; n = Math.round(n * (o && o.solo && o.solo() ? 1.5 : 1));          // alone against all pays half as much again
+    const was = D.pts; D.pts += n; soon = 3; pop(why, n); { const a = level(was), b = level(); if (b.n > a.n) { o.news(b.title !== a.title ? `Promoted to ${b.title}` : `Level ${b.n}`, b.title !== a.title ? `Level ${b.n}` : b.title); o.beep(); } }
     if (!D.all) for (const k in NEED) if (was < NEED[k] && D.pts >= NEED[k]) { o.news(`${o.nameOf(k)} unlocked`, 'It stands in the hangar'); o.beep(); }
   }
   FS.fun = {

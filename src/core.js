@@ -243,6 +243,15 @@ function core() {
 
     // Aircraft carriers: at anchor in deep water, where a cell has no airport. To everybody else they are an airfield with a short, high runway
     function findShip(cx, cz) {
+      if (W.solo) {                                        // alone: one carrier, the first one in deep water around the middle of the world
+        if (W.shipCell === undefined) {
+          W.shipCell = '';
+          for (var r = 1; r <= 16 && !W.shipCell; r++) for (var i = -r; i <= r && !W.shipCell; i++) for (var j = -r; j <= r && !W.shipCell; j++) {
+            if (Math.max(Math.abs(i), Math.abs(j)) !== r || findAirport(i, j)) continue; W.solo = false; var found = findShip(i, j); W.solo = true; if (found) W.shipCell = i + ',' + j;
+          }
+        }
+        if (cx + ',' + cz !== W.shipCell) return null;
+      }
       var id = hash2i(cx, cz, seed ^ 0x6ca3); if (hash2f(cx, cz, seed ^ 0x3d17) > 0.5) return null;
       for (var k = 0; k < 14; k++) {
         var x = Math.round(cx * G + M + hash2f(k, 0, id) * (G - 2 * M)), z = Math.round(cz * G + M + hash2f(k, 1, id) * (G - 2 * M)), deep = H0(x, z) < -14;
@@ -847,9 +856,13 @@ function core() {
     W.baseOf = function (a) {
       if (!a) return null; if (a.base !== undefined) return a.base; a.base = null; if (!homeA) homeA = W.firstAirport();
       if (!sure) { sure = W.airportsNear(homeA.x, homeA.z, 45000, []).filter(function (q) { return q.cls > 1 && Math.sqrt(dist2(homeA, q.x, q.z)) > 14000; }).slice(0, 2); }
-      if (a.cls < 2) return null; if (a === homeA) return a.base = 'friend';
+      if (W.solo) {                                        // alone against all: one base is yours, every other one is theirs
+        if (!W.mine) W.mine = homeA.cls > 1 ? homeA : W.airportsNear(homeA.x, homeA.z, 60000, []).filter(function (q) { return q.cls > 1; }).sort(function (p, q) { return dist2(homeA, p.x, p.z) - dist2(homeA, q.x, q.z); })[0] || homeA;
+        if (a === W.mine) return a.base = 'friend';
+      }
+      if (a.cls < 2) return null; if (a === homeA) return a.base = W.solo ? null : 'friend';
       var d = Math.sqrt(dist2(homeA, a.x, a.z)), r = hash2f(a.cx, a.cz, seed ^ 0x3b45e);
-      a.base = sure[0] === a ? 'enemy' : sure[1] === a ? 'friend' : r < 0.44 ? d > 14000 ? 'enemy' : 'friend' : r < 0.72 ? 'friend' : null;
+      a.base = sure[0] === a ? 'enemy' : sure[1] === a ? W.solo ? 'enemy' : 'friend' : r < 0.44 ? d > 14000 || W.solo ? 'enemy' : 'friend' : r < 0.72 ? W.solo ? 'enemy' : 'friend' : null;
       if (a.base) a.name = a.name.replace(/ (Regional|International|Hub)$/, ' Air Base');
       return a.base;
     };

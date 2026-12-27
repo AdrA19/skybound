@@ -382,6 +382,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Start <select id="from" data-seg><option value="runway">On the runway</option><option value="final">On approach</option><option value="air">In the air</option></select></label>
     <label class="set">Region <select id="region" data-seg><option value="">Green land</option><option value="desert">Desert</option><option value="snow">Snow</option><option value="ocean">Ocean</option></select></label>
     <label class="set">Airport <select id="port"></select></label>
+    <label class="set">Your side <select id="solo" data-seg><option value="">Normal</option><option value="1">Solo</option></select></label><p id="soloP"></p>
     <label class="set">Time of day <select id="hour" data-seg><option value="8.5">Morning</option><option value="12">Midday</option><option value="16.5">Afternoon</option><option value="18.2">Sunset</option><option value="22">Night</option></select></label>
     <label class="set">Flight model <select id="fmode" data-seg><option value="normal">Normal</option><option value="arcade">Arcade</option></select></label>
     <div class="row"><button class="go" id="bFree" disabled>Fly</button></div>
