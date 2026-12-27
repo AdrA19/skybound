@@ -48,6 +48,21 @@
   try { setHash(seedText); } catch (e) { /* some hosts block it */ }
   // A new world reloads the page, so nothing from the old one can leak into it.
   let leaving = false; const reload = () => { leaving = true; location.reload(); };          // a reload the game wants itself: no question
+  // Quality, render distance, shaders and blocks are built into the ground, the trees and the shaders, so they need a fresh start. All changes wait for one button,
+  // and a free flight goes on at the same place afterwards
+  const AGAIN = 'skybound-again', ran = { quality: cfg.quality, block: cfg.block, fx: cfg.fx, sight: cfg.sight };
+  function waiting() { $('apply').hidden = Object.keys(ran).every(k => ran[k] === cfg[k]); }
+  function applyNow() {
+    if (locked2('the new graphics must wait')) return; let k = { page: 'options' };
+    if (started && homeless() && !sortie && !startOpts.aa && !cur.crashed && !FS.net.on && (mode === 'paused' || mode === 'fly')) k = { type: startOpts.type, arcade: !!startOpts.arcade, x: cur.p.x, y: cur.p.y, z: cur.p.z, hdg: cur.hdg, thr: input.thr, hour: hourNow, field: cur.onGround ? `${Math.floor(cur.p.x / FS.C.CELL)},${Math.floor(cur.p.z / FS.C.CELL)}` : '' };
+    try { sessionStorage.setItem(AGAIN, JSON.stringify(k)); } catch (e) { /* private mode: starts at the menu */ } reload();
+  }
+  function goOn() {
+    let k = null; try { k = JSON.parse(sessionStorage.getItem(AGAIN) || 'null'); sessionStorage.removeItem(AGAIN); } catch (e) { /* nothing kept */ } if (!k) return; if (k.page || !F.SPECS[k.type]) { show('options'); return; }
+    if (![k.x, k.y, k.z, k.hdg, k.thr, k.hour].every(Number.isFinite)) return; const c = String(k.field || '').split(',').map(Number), a = k.field && c.every(Number.isFinite) ? world.airportInCell(c[0], c[1]) : null; hourFrom = k.hour;
+    fly(a ? { type: k.type, arcade: k.arcade, airport: a, mode: 'runway' } : { type: k.type, arcade: k.arcade, airport: null, mode: 'air', x: k.x, z: k.z, hdg: k.hdg }); hourFrom = null; if (mode !== 'fly') return;
+    if (!a) for (const q of [cur, prev, S]) q.p.y = Math.max(k.y, Math.max(0, world.H(k.x, k.z)) + 60); if (!a) input.thr = clamp(k.thr, 0, 1); const t = setInterval(() => { if (mode !== 'fly') clearInterval(t); else if (settle <= 0) { clearInterval(t); pause(); $('state').textContent = 'New graphics are on'; } }, 60);
+  }
   function loadSeed(s) { location.hash = encodeURIComponent(s); reload(); }
 
   // ---------- renderer ----------
@@ -1254,7 +1269,7 @@
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook); addEventListener('pagehide', () => FS.fun.save());
   FS.fun.create({ book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
-  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
+  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
 
   // ---------- menu ----------
   const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -1565,7 +1580,7 @@
   // Options
   $('seed').value = seedText; $('hour').value = String(cfg.hour); if ($('hour').selectedIndex < 0) $('hour').value = '16.5'; $('where').textContent = `You are in ${seedText}.`;
   const far = k => { const [land, trees] = FS.terrain.reach(k); $('sightKm').textContent = `${Math.round(land / 1000)} km, trees ${(trees / 1000).toFixed(1)} km`; };
-  $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); reload(); };
+  $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); waiting(); };
   $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
   $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };
@@ -1635,12 +1650,12 @@
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
   $('ease').checked = cfg.ease; $('ease').onchange = e => { cfg.ease = e.target.checked; save(); };
-  $('block').checked = cfg.block; $('block').onchange = e => { cfg.block = e.target.checked; save(); reload(); };
-  $('quality').onchange = e => { cfg.quality = e.target.value; save(); reload(); };
+  $('block').checked = cfg.block; $('block').onchange = e => { cfg.block = e.target.checked; save(); waiting(); };
+  $('quality').onchange = e => { cfg.quality = e.target.value; save(); waiting(); };
   $('mirror').checked = cfg.mirror; $('mirror').onchange = e => { cfg.mirror = FS.mirror = e.target.checked; save(); };
   $('shake').value = String(cfg.shake); $('shake').onchange = e => { cfg.shake = +e.target.value; save(); };
   $('rays').value = String(cfg.rays); $('rays').onchange = e => { cfg.rays = FS.rays = +e.target.value; save(); };
-  $('fx').onchange = e => { cfg.fx = e.target.checked; save(); reload(); };
+  $('fx').onchange = e => { cfg.fx = e.target.checked; save(); waiting(); };
 
   // ---------- flights, missions, pause ----------
   function openMenu(state, title, text, go, to) {                 // over a flight: pause, or the result of a mission
@@ -1692,7 +1707,7 @@
     openMenu('Mission complete', result.m.daily ? 'Daily challenge' : `${result.medal} medal`, `${result.m.name}: ${result.why}.${result.m.daily ? ' Copy your score on the Missions page.' : ` Next in the library: ${n.name}.`}`, 'Keep flying', 'missions');
   }
   $('bGo').onclick = () => { if (mode === 'paused') resume(); else fly(withPlane(runwayStart())); };
-  $('bAgain').onclick = () => again(); $('bPlane').onclick = () => show('hangar');
+  $('applyGo').onclick = applyNow; $('bAgain').onclick = () => again(); $('bPlane').onclick = () => show('hangar');
   // R in free flight: the plane blows up and the map asks where to go on. Not while somebody is after you
   let blown = false;
   function blowUp() {
@@ -1949,7 +1964,7 @@
     if (r < 1 || !shaders) { LOAD(0.5 + 0.42 * r, r < 1 ? 'Building the world' : 'Preparing the graphics'); return; }
     if (finishing) return; performance.mark('world ready');
     finishing = true; LOAD(0.95, 'Rolling out the plane');
-    const done = () => { FS.sky.render(renderer, scene, camera); compiled = true; LOAD(1, 'Ready'); $('bGo').textContent = 'Take off'; $('state').textContent = 'Ready'; ready(); if (page !== 'home') show(page); $('bGo').focus(); };
+    const done = () => { FS.sky.render(renderer, scene, camera); compiled = true; LOAD(1, 'Ready'); $('bGo').textContent = 'Take off'; $('state').textContent = 'Ready'; ready(); if (page !== 'home') show(page); $('bGo').focus(); goOn(); };
     Promise.resolve().then(() => FS.sky.compile(renderer, scene, camera)).then(done, done);
   }
 
