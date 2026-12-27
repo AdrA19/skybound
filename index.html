@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="2b427ce4bd 00058993240">
+<meta name="version" content="f7a1f20bd4 00058996149">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -38,18 +38,18 @@ button,input,select{font:inherit;color:inherit}
 #side{position:absolute;left:32px;bottom:322px;display:grid;gap:6px}#tally{white-space:pre;font-size:15px;font-weight:600;line-height:1.5}#tally.leak{color:#FF9A85}
 #arms{position:absolute;left:50%;bottom:204px;transform:translateX(-50%);white-space:pre;font-size:16px}
 #gee{position:absolute;left:32px;bottom:126px;font-size:16px}
-#hud.out>*:not(#note){visibility:hidden}#hud.aa>#nav,#hud.aa>#mark,#hud.aa>#spd,#hud.aa>#gee,#hud.aa>#side,#hud.aa>#eng,#hud.aa>#alt,#hud.aa>#goals,#hud.aa>#warn{display:none}#hud.aa>#note{top:150px}#hud.aa>#inv{bottom:28px}
+#hud.out>*:not(#note){visibility:hidden}#hud.aa>#nav,#hud.aa>#mark,#hud.aa>#spd,#hud.aa>#gee,#hud.aa>#side,#hud.aa>#eng,#hud.aa>#alt,#hud.aa>#goals,#hud.aa>#warn{display:none}#hud.aa>#note{top:176px}#hud.aa>#inv{bottom:28px}
 #ills{font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
 #flash{position:fixed;inset:0;pointer-events:none;background:#fffdf4}
 #lids{position:fixed;inset:0;pointer-events:none;background:#000}
 #dim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent var(--hole,60%),rgba(0,0,0,.99) calc(var(--hole,60%) + 28%))}
-#nav{position:absolute;top:22px;left:50%;transform:translateX(-50%);text-align:center}
-#nav b{display:block;font-size:30px;line-height:1.1;font-weight:600}
+#nav{position:absolute;top:62px;left:50%;transform:translateX(-50%);text-align:center}
+#nav b{display:none;font-size:30px;line-height:1.1;font-weight:600}
 #nav span{font-size:16px}
 #heat{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:150px;height:6px;background:rgba(242,239,230,.2);font-size:0}#heat i{display:block;height:100%;background:rgba(242,239,230,.75)}#heat.warm i{background:var(--amber)}#heat.hot i{background:var(--red)}
 #warn{position:absolute;top:32%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:min(26px,calc(2.1vw/var(--u)));font-weight:600;color:var(--red)}
 #mark{position:absolute;left:0;top:0;font-size:14px;white-space:nowrap;padding-left:10px;border-left:2px solid var(--amber)}
-#note{position:absolute;top:110px;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;background:rgba(20,32,31,.78);padding:12px 20px;text-shadow:none}
+#note{position:absolute;top:104px;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;background:rgba(20,32,31,.78);padding:12px 20px;text-shadow:none}
 #note b{display:block;font-size:26px;font-weight:600}
 #stats{position:absolute;left:32px;top:22px;font-size:14px;white-space:pre}
 #help{position:absolute;right:32px;top:24px;bottom:136px;margin:0;overflow:hidden;font-size:13px;line-height:1.45;display:grid;grid-template-columns:auto auto;gap:0 12px;align-content:start}
@@ -96810,6 +96810,20 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     R.plan((x, z, size, left) => { ovX.fillStyle = left > 0.95 ? 'rgba(242,239,230,.75)' : left > 0.05 ? 'rgba(255,193,99,.9)' : 'rgba(229,83,61,.9)'; ovX.fillRect(x0 + x * k, y0 + z * k, size * k + 0.5, size * k + 0.5); });
   }
   // The marker from the map (right click): seen from everywhere, through hills too; at the edge of the picture when it lies outside
+  // Compass at the top: a strip that slides with the heading, 150 degrees wide. Below it small marks: airport (triangle), mission (diamond), your marker (pink), enemies (red)
+  function compass() {
+    const W = clamp(uw * 0.4, 300, 640), x0 = uw / 2, y = 14, H = 30, k = W / 150, h = S.hdg, f = family(), side = d => ((d - h + 540) % 360) - 180, fade = a => clamp((75 - Math.abs(a)) / 16, 0, 1), way = p => bearing(p.x - S.p.x, p.z - S.p.z);
+    const g = ovX.createLinearGradient(x0 - W / 2, 0, x0 + W / 2, 0); for (const [t, a] of [[0, 0], [0.14, 0.5], [0.86, 0.5], [1, 0]]) g.addColorStop(t, `rgba(14,22,23,${a})`); ovX.fillStyle = g; ovX.fillRect(x0 - W / 2, y, W, H);
+    ovX.textAlign = 'center'; ovX.textBaseline = 'middle'; ovX.lineWidth = 1.5;
+    for (let d = Math.ceil((h - 75) / 5) * 5; d <= h + 75; d += 5) {
+      const a = d - h, x = x0 + a * k, q = ((d % 360) + 360) % 360, big = q % 30 === 0, main = q % 90 === 0; ovX.globalAlpha = fade(a) * (big ? 1 : 0.6); if (Math.abs(a) < 9 && big) ovX.globalAlpha = 0; ovX.strokeStyle = '#F2EFE6'; ovX.beginPath(); ovX.moveTo(x, y + H); ovX.lineTo(x, y + H - (big ? 9 : q % 10 ? 4 : 7)); ovX.stroke();
+      if (big) { ovX.font = `${main ? 700 : 600} ${main ? 17 : 13}px ${f}`; ovX.fillStyle = main ? '#FFC163' : '#F2EFE6'; ovX.fillText(main ? 'NESW'[q / 90] : String(q).padStart(3, '0'), x, y + 11); } else if (q % 45 === 0) { ovX.globalAlpha = fade(a); ovX.font = `600 12px ${f}`; ovX.fillStyle = '#F2EFE6'; ovX.fillText({ 45: 'NE', 135: 'SE', 225: 'SW', 315: 'NW' }[q], x, y + 11); }
+    }
+    ovX.globalAlpha = 1; const at = (b, col, draw, stay) => { let a = side(b); if (Math.abs(a) > 72) { if (!stay) return; a = Math.sign(a) * 72; } ovX.fillStyle = col; ovX.beginPath(); draw(x0 + a * k, y + H + 8); ovX.closePath(); ovX.fill(); };
+    if (!FS.antiair.on) at(way(target), sideOf(target)[1] || '#F2EFE6', (x, y) => { ovX.moveTo(x, y - 5); ovX.lineTo(x + 5, y + 4); ovX.lineTo(x - 5, y + 4); }, true); const m = FS.missions.mark, p = FS.map.marker; if (m) at(way(m), '#FFC163', (x, y) => { ovX.moveTo(x, y - 6); ovX.lineTo(x + 5, y); ovX.lineTo(x, y + 6); ovX.lineTo(x - 5, y); }, true);
+    if (p) at(way(p), '#FF5FA8', (x, y) => ovX.arc(x, y, 4.5, 0, 7), true); for (const e of FS.combat.enemies) if (e.alive && e.how !== 'pass' && e.p.distanceTo(FS.combat.me.p) < 20000) at(way(e.p), '#FF6A4D', (x, y) => ovX.rect(x - 3, y - 3, 6, 6), false);
+    ovX.fillStyle = 'rgba(14,22,23,.92)'; ovX.strokeStyle = '#FFC163'; ovX.lineWidth = 1.5; ovX.beginPath(); ovX.moveTo(x0 - 27, y - 4); ovX.lineTo(x0 + 27, y - 4); ovX.lineTo(x0 + 27, y + 20); ovX.lineTo(x0 + 6, y + 20); ovX.lineTo(x0, y + 28); ovX.lineTo(x0 - 6, y + 20); ovX.lineTo(x0 - 27, y + 20); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.font = `700 18px ${f}`; ovX.fillStyle = '#F2EFE6'; ovX.fillText(String(Math.round(h) % 360).padStart(3, '0'), x0, y + 9);
+  }
   function pin() {
     const p = FS.map.marker; if (!p) return; const from = watching() && shotCam.m ? shotCam.m.p : S.p, d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z), o = project(p.x, p.y, p.z, mark), w = uw, h = uh; let x = o.x, y = o.y, out = false;
     if (!o.front || x < 40 || x > w - 40 || y < 70 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 70), Math.abs(ay) / (h / 2 - 120)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; out = true; }
@@ -96843,7 +96857,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, uw, uh); if (FS.antiair.on) { aaMarks(); return; } if (spy.on) { spyMarks(); return; } if (visor()) { heatSpots(); gazeRing(); } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, uw, uh, project, shotCam.m, `600 14px ${family()}`); C.radar(ovX, S, uh, shotCam.m); instrumentsHurt(); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
+    ovX.clearRect(0, 0, uw, uh); if (!spy.on) compass(); if (FS.antiair.on) { aaMarks(); return; } if (spy.on) { spyMarks(); return; } if (visor()) { heatSpots(); gazeRing(); } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, uw, uh, project, shotCam.m, `600 14px ${family()}`); C.radar(ovX, S, uh, shotCam.m); instrumentsHurt(); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     {
       f.set(0, 0, -1).applyQuaternion(q);
       projectStill(f, mark);
@@ -97525,7 +97539,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function aaMarks() {
     const A = FS.antiair, C = FS.combat, x = uw / 2, y = uh / 2, f = family(), far = watching(); if (far) { shotMarks(); if (shotCam.m) C.marks(ovX, uw, uh, project, shotCam.m, `600 14px ${f}`); C.radar(ovX, S, uh, shotCam.m); } else { ovX.strokeStyle = 'rgba(242,239,230,.8)'; ovX.lineWidth = 1.5; for (const r of [26, 62]) { ovX.beginPath(); ovX.arc(x, y, r, 0, 7); ovX.stroke(); } ovX.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ovX.moveTo(x + a * 5, y + b * 5); ovX.lineTo(x + a * 26, y + b * 26); } ovX.stroke();
     C.draw(ovX, uw, uh, project, S, `600 14px ${f}`); }
-    const w = 320, X = x - w / 2, Y = 74; ovX.textAlign = 'center'; ovX.textBaseline = 'middle'; ovX.font = `600 16px ${f}`; ovX.fillStyle = '#F2EFE6'; ovX.shadowColor = 'rgba(0,0,0,.7)'; ovX.shadowBlur = 4; ovX.fillText(A.wave ? `Wave ${A.wave}     ${C.foes} left     ${C.kills} shot down` : `First wave in ${Math.max(1, Math.ceil(A.next))} s`, x, Y - 18); ovX.shadowBlur = 0; ovX.shadowColor = 'transparent';
+    const w = 320, X = x - w / 2, Y = 104; ovX.textAlign = 'center'; ovX.textBaseline = 'middle'; ovX.font = `600 16px ${f}`; ovX.fillStyle = '#F2EFE6'; ovX.shadowColor = 'rgba(0,0,0,.7)'; ovX.shadowBlur = 4; ovX.fillText(A.wave ? `Wave ${A.wave}     ${C.foes} left     ${C.kills} shot down` : `First wave in ${Math.max(1, Math.ceil(A.next))} s`, x, Y - 18); ovX.shadowBlur = 0; ovX.shadowColor = 'transparent';
     ovX.fillStyle = 'rgba(20,32,31,.6)'; ovX.fillRect(X, Y, w, 14); ovX.fillStyle = A.hp > 50 ? '#6CB8EE' : A.hp > 25 ? '#FFC163' : '#FF6A4D'; ovX.fillRect(X + 2, Y + 2, (w - 4) * A.hp / 100, 10); ovX.fillStyle = '#F2EFE6'; ovX.font = `600 13px ${f}`; ovX.fillText(`${A.base.name}  ${Math.round(A.hp)} %`, x, Y + 28);
   }
   function frame(now) {
