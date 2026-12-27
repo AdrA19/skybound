@@ -47,7 +47,15 @@
   function fill() { let i = 0; stores = (plan ? plan.load : []).map(([k, n, name, kg]) => { const s = { k, K: FS.arms.AGILE[name] ? Object.assign({}, STORE[k], { g: FS.arms.AGILE[name] }) : STORE[k], n, left: n, name, kg: kg || 0, from: i }; i += n; return s; }); sel = 0; barrels = FS.arms.parts(plan && plan.gun).map(q => ({ q, left: q.rounds, due: 1, spin: 0, turn: 0, n: 0 })); count(); flares = plan && plan.flares === 0 ? 0 : arcade ? 30 : 20; }
   function pick(d) { if (!stores.length) return; for (let i = 1; i <= stores.length; i++) { const j = (sel + d * i + stores.length * 9) % stores.length; if (stores[j].left > 0) { if (j !== sel) { sel = j; lock = 0; } return; } } }
   // Is the thing at place i (counted through all stores) still there? The last of each kind leaves first
-  const hangs = i => { for (const s of stores) if (i >= s.from && i < s.from + s.n) return i - s.from < s.left; return false; };
+  // Places that broke off with their wing are left out; weapons in a bay inside the body stay as long as the body does
+  const lostAt = new Set(); let wholeWas = 1; const slotOf = (s, k) => { let last = s.from; for (let i = s.from; i < s.from + s.n; i++) if (!lostAt.has(i)) { last = i; if (--k < 0) return i; } return last; }, room = s => { let n = 0; for (let i = s.from; i < s.from + s.n; i++) if (!lostAt.has(i)) n++; return n; };
+  const hangs = i => { if (lostAt.has(i)) return false; for (const s of stores) if (i >= s.from && i < s.from + s.n) { let k = 0; for (let j = s.from; j < i; j++) if (!lostAt.has(j)) k++; return k < s.left; } return false; };
+  function racksLeft() {
+    const w = me.rig ? me.rig.whole : 1; if (w === wholeWas) return; wholeWas = w; let gone = 0; const was = new Set(lostAt); lostAt.clear(); for (const b of barrels) b.dead = false; if (!me.rig || !me.rig.broken) return;
+    for (const b of barrels) b.dead = b.q.at.every(p => !me.rig.carries(p[0], p[2] + 1)); if (!arms || !arms.out) return;
+    for (const s of stores) { const up = []; for (let i = s.from; i < s.from + s.n; i++) { if (!was.has(i) && up.length < s.left) up.push(i); const p = arms.at(i); if (was.has(i) || !me.rig.carries(p.x, p.z)) lostAt.add(i); } const left = up.filter(i => !lostAt.has(i)).length; gone += s.left - left; s.left = left; }
+    if (gone) { count(); events.push(['Weapons lost', `${gone} went down with the wing`]); }
+  }
   const seen = () => plan && plan.seen || 1;                   // stealth
   const events = [];                                          // short messages for main.js: [title, text]
   const me = { player: true, p: new V3(), v: new V3(), f: new V3(0, 0, -1), q: new THREE.Quaternion(), w: new V3(), alive: false, size: 6, rig: null, reach: 6 };
@@ -67,7 +75,7 @@
   }
   // Keeps o.open up to date, looking about three times a second; one missed look does not lose a target yet
   function lookAt(o, p, dt) { if ((o.eyeT = (o.eyeT || 0) - dt) > 0) return; o.eyeT = 0.3 + Math.random() * 0.1; const see = openLine(me.p, p); o.open = see || o.open !== false && !o.missed; o.missed = !see; }
-  const onRadar = e => e.alive && e.open !== false && e.p.distanceTo(me.p) <= RADAR();
+  const onRadar = e => e.alive && !(e.ace && e.ace.trick === 'ghost' && e.p.distanceTo(me.p) > 2600) && e.open !== false && e.p.distanceTo(me.p) <= RADAR();
   // Whose plane is it? Unknown until it is close, shoots at you, was hit by you or flies with you because you called it. Missions and dogfights say it before
   const CLOSE = 4500, told = e => e.told || (e.told = custom || on || !!e.called || !!e.byMe || e.p.distanceTo(me.p) < CLOSE);
   let custom = false, trailT = 0, machWas = 0, machT = 0, machNew = true;
@@ -499,7 +507,7 @@ void main() {
   }
   // The next bomb of this store: where it hangs and how fast it leaves
   function rackOf(s, p, v) {
-    a4.set(0, -1, 0).applyQuaternion(me.q); const i = s.from + s.left - 1;
+    a4.set(0, -1, 0).applyQuaternion(me.q); const i = slotOf(s, s.left - 1);
     if (arms) p.copy(arms.at(i)).applyQuaternion(me.q).add(me.p); else p.copy(me.p).addScaledVector(a4, 1.5);
     v.copy(me.v).addScaledVector(a4, 2);
   }
@@ -542,6 +550,10 @@ void main() {
   // ---------- damage ----------
   function down(e, other) {                                   // out of the fight: burns and falls. other: a wingman or a friendly base did it, that is not your kill
     if (!e.alive) return;
+    if (e.lives > 0) {                                          // aces and bosses take more than one hit: a cloud of flares, and they fly on
+      e.lives--; e.body.rig.repair(); boom(e.p, 0.7); dropFlares(e.p, e.v, 6); hitT = 0.4; if (target === e) lock = 0; events.push([`${e.name} is hit`, e.lives ? `${e.lives + 1} more to go` : 'One more hit']); if (FS.radio && e.ace) FS.radio.say(e.ace.call, e.ace.boss ? 'We are hit! Keep her level!' : aceSay(['Lucky shot.', 'You will pay for that.', 'Is that all you have?']), 0.4); return;
+    }
+    if (e.ace && FS.fun) { FS.fun.D.aces[e.ace.id] = (FS.fun.D.aces[e.ace.id] || 0) + (other ? 0 : 1); if (FS.radio) FS.radio.say(e.ace.call, e.ace.boss ? 'Mayday, mayday! Abandon the plane!' : aceSay(['Well flown. I am out.', 'Impossible!', 'We meet again, pilot.']), 0.3); }
     e.alive = false; e.fall = rnd(1.5, 5); boom(e.p, 1.1); orphans(e);
     if (target === e) { target = null; lock = 0; }
     if (!other) { if (combat.onKill) combat.onKill(e); kills++; events.push(['Enemy down', `${kills} shot down`]); }
@@ -561,13 +573,47 @@ void main() {
   let warmed = 0;
   const blankFoe = () => ({ p: new V3(), v: new V3(), f: new V3(0, 0, -1), u: new V3(0, 1, 0), r: new V3(1, 0, 0), want: new V3(), way: new V3(), q: new THREE.Quaternion(), bodies: {}, body: null, alive: false, show: false });
   let foePool = null, palPool = null;                        // the career: which planes the two countries fly
+  // ---------- enemies with a name ----------
+  // trick: ghost = off the radar until close, brake = stands on its tail and lets you fly past, swarm = brings friends, wall = flares without end, sniper = missiles from far away
+  const ACES = [
+    { id: 'volkov', call: 'Frost', name: 'Viktor "Frost" Volkov', plane: 'su27', paint: 'winter', trick: 'brake', lives: 2, worth: 400, say: 'Let us see who turns better.' }, { id: 'kade', call: 'Shade', name: 'Iris "Shade" Kade', plane: 'f22', paint: 'night', trick: 'ghost', lives: 1, worth: 500, say: 'You will not see me coming.' },
+    { id: 'moreau', call: 'Longbow', name: 'Remy "Longbow" Moreau', plane: 'typhoon', paint: 'navy', trick: 'sniper', lives: 1, worth: 400, say: 'I have you from here already.' }, { id: 'tanaka', call: 'Hornet', name: 'Aya "Hornet" Tanaka', plane: 'mig29', paint: 'gold', trick: 'swarm', lives: 1, worth: 450, say: 'My wing and I will take care of you.' },
+    { id: 'brandt', call: 'Iron', name: 'Otto "Iron" Brandt', plane: 'f15', paint: 'red', trick: 'wall', lives: 3, worth: 500, say: 'Bring everything you have.' },
+  ], BOSSES = [
+    { id: 'leviathan', call: 'Leviathan', name: 'Leviathan', plane: 'b52', paint: 'night', boss: true, lives: 5, worth: 1000, v: 190, escort: 2, say: 'This is Leviathan. Gunners, that one is yours.' }, { id: 'meteor', call: 'Meteor', name: 'Meteor', plane: 'b1', paint: 'red', boss: true, lives: 3, worth: 900, v: 275, escort: 1, say: 'Meteor on the run in. Try to keep up.' },
+    { id: 'manta', call: 'Manta', name: 'Manta', plane: 'b2', paint: 'own', trick: 'ghost', boss: true, lives: 3, worth: 1000, v: 205, escort: 2, say: 'Nobody has seen us yet.' },
+  ];
+  const aceSay = l => l[Math.floor(Math.random() * l.length)], HEAVY = { jet: true, vMin: 120, vMax: 290, g: 2.4, acc: 5, roll: 0.5, gun: 1500, near: 900, far: 5000, spawn: 5500, size: 22 }; let aceT = 0;
+  function nameIt(i, A) {
+    const e = enemies[i], id = A.plane + '!' + A.id; e.body.group.visible = false; e.body = e.bodies[id] || (e.bodies[id] = makeBody(A.plane, !A.boss && A.paint === 'own')); if (FS.craft.livery && A.paint !== 'own') FS.craft.livery(e.body, A.paint); e.body.rig.repair(); e.reach = e.body.rig.dim.length() * 0.52; e.key = A.plane; e.guns = FS.arms.parts((FS.arms.PLANES[A.plane] || {}).gun); e.shell = e.guns[0] || PLAIN;
+    e.ace = A; e.name = A.name; e.title = A.name; e.worth = A.worth; e.lives = A.lives; e.skill = 1; e.told = !A.trick || A.trick !== 'ghost'; if (A.boss) { e.T = HEAVY; e.how = 'boss'; e.gunT = 0; e.sp = A.v; world.ground(e.p.x, e.p.z, gnd); e.p.y = Math.max(gnd.h + 1400, me.p.y + 300); e.level = e.p.y; e.f.set(me.f.x, 0, me.f.z).normalize(); e.p.set(me.p.x + e.f.x * 4200 + rnd(-900, 900), e.p.y, me.p.z + e.f.z * 4200 + rnd(-900, 900)); e.u.set(0, 1, 0); e.r.crossVectors(e.f, e.u); }
+    else { e.T = Object.assign({}, PILOT.jet, { g: 8.6, roll: 3.8, vMax: 305, far: A.trick === 'sniper' ? 9500 : 5000 }); if (A.trick === 'sniper') e.msl = 3; }
+    events.push([A.boss ? `${A.name}, a ${FS.flight.SPECS[A.plane][0].name}` : A.name, A.boss ? 'A giant. It takes many hits' : `An ace in the ${FS.flight.SPECS[A.plane][0].name}`]); if (FS.radio) FS.radio.say(A.call, A.say, 1.2); return e;
+  }
+  // Brings a named enemy: id, or a random ace. Friends come with it
+  function sendAce(id) {
+    const A = id ? ACES.concat(BOSSES).find(a => a.id === id) : ACES[Math.floor(Math.random() * ACES.length)]; if (!A) return null; const free = []; for (let i = 0; i < 6 && free.length < 1 + (A.escort || (A.trick === 'swarm' ? 2 : 0)); i++) if (!(enemies[i] && (enemies[i].alive || enemies[i].show))) free.push(i);
+    if (!free.length) return null; free.forEach((i, k) => { spawn(i, free.length, 'hunt'); if (!k) nameIt(i, A); else { const e = enemies[i], b = enemies[free[0]]; e.p.set(b.p.x + (k & 1 ? 90 : -90), b.p.y + 25, b.p.z + 70); } }); return enemies[free[0]];
+  }
+  function aceFly(e, dt) {
+    const A = e.ace, d = e.p.distanceTo(me.p); e.trick = (e.trick === undefined ? 4 : e.trick) - dt;
+    if (A.trick === 'wall') { let near = 1e9; for (const m of ms) if (m.on && m.target === e) near = Math.min(near, m.p.distanceTo(e.p)); if (near < 1500 && e.trick <= 0) { e.trick = 1.1; dropFlares(e.p, e.v, 8); } }
+    if (A.trick === 'brake' && e.trick <= 0 && d < 700 && a5.subVectors(e.p, me.p).dot(me.f) > 0 && me.f.dot(e.f) > 0.6) { e.trick = 9; e.sp *= 0.45; for (let k = 0; k < 14; k++) puff(e.p.x + rnd(-3, 3), e.p.y + rnd(-1, 2), e.p.z + rnd(-3, 3), e.v.x * 0.5, 2, e.v.z * 0.5, 0.7, 2, 9, 0.95, 0.96, 1, 0.5); if (FS.radio) FS.radio.say(A.call, 'Surprise.', 0.1); }
+  }
+  // A giant: flies on its way in a wide bend, its gunners fire at whoever comes close
+  function bossFly(e, dt) {
+    if (e.body.rig.tick(dt)) judge(e); if (!e.alive) return; const A = e.ace, d = e.p.distanceTo(me.p); e.bend = (e.bend || 0) + dt; const h = Math.atan2(e.f.x, -e.f.z) + 0.018 * dt * Math.sin(e.bend * 0.05) * 3; world.ground(e.p.x + e.f.x * 2500, e.p.z + e.f.z * 2500, gnd); e.level = Math.max(e.level, gnd.h + 700);
+    e.f.set(Math.sin(h), clamp((e.level - e.p.y) / 1200, -0.12, 0.2), -Math.cos(h)).normalize(); e.u.set(0, 1, 0).addScaledVector(e.f, -e.f.y).normalize(); e.r.crossVectors(e.f, e.u).normalize(); e.sp += (A.v - e.sp) * Math.min(1, dt * 0.3); e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); mt.makeBasis(e.r, e.u, a4.copy(e.f).negate()); e.q.setFromRotationMatrix(mt); e.pull = 0; e.rollIn = 0;
+    if (me.alive && !peace && d < 1500 && (e.gunT -= dt) <= 0) { e.gunT = e.burst2 > 0 ? 0.09 : rnd(0.9, 2); if (!(e.burst2 > 0)) e.burst2 = 9; else e.burst2--; a3.copy(e.p).addScaledVector(e.f, -e.reach * 0.6); const t = d / 900; a1.copy(me.p).addScaledVector(me.v, t).addScaledVector(e.v, -t).sub(a3).normalize(); a1.x += gauss() * 0.02; a1.y += gauss() * 0.02; a1.z += gauss() * 0.02; bullet(a3, a1.normalize(), e.v, 2, 0.006, 0, null); if (e.burst2 % 3 === 0) FS.sound.shots(d, 20); }
+    if (e.body.rig.broken && (e.smoke -= dt) <= 0) { e.smoke = 0.05; puff(e.p.x, e.p.y, e.p.z, 0, 1, 0, 2.4, 4, 9, 0.12, 0.12, 0.12, 0.5); }
+  }
   function spawn(i, n, how) {
     const T = how && kind !== 'war' ? PILOT.jet : PILOT[kind], e = enemies[i] || (enemies[i] = blankFoe());
     const pool = T.jet ? foePool || FS.hangar.FOES : kind === 'war' ? FS.hangar.WAR : ['lite', 'sport'], name = pool[Math.floor(Math.random() * pool.length)], id = name + (how === 'pass' ? '' : '!');
     if (e.body) e.body.group.visible = false;
     e.body = e.bodies[id] || (e.bodies[id] = makeBody(name, how !== 'pass')); e.body.rig.repair(); e.reach = e.body.rig.dim.length() * 0.52; e.q = e.q || new THREE.Quaternion();
     e.guns = FS.arms.parts((FS.arms.PLANES[name] || {}).gun); e.shell = e.guns[0] || PLAIN; e.key = name;
-    e.byMe = e.told = false; e.roll = 0; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
+    e.byMe = e.told = false; e.ace = null; e.title = ''; e.worth = 0; e.lives = 0; e.trick = 4; e.roll = 0; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
     const ang = Math.atan2(me.f.x, me.f.z) + (i - (n - 1) / 2) * 0.35 + rnd(-0.2, 0.2), d = T.spawn * rnd(0.9, 1.15);
     e.p.set(me.p.x + Math.sin(ang) * d, 0, me.p.z + Math.cos(ang) * d);
     world.ground(e.p.x, e.p.z, gnd);
@@ -662,6 +708,7 @@ void main() {
     return { dist, off, speed };
   }
   function flyEnemy(e, dt, T) {
+    if (e.how === 'boss') { bossFly(e, dt); return; } if (e.ace) aceFly(e, dt);
     if (e.roll > 0) { roll(e, dt); return; }
     if (e.body.rig.tick(dt)) judge(e);
     if (!e.alive) return;
@@ -760,7 +807,7 @@ void main() {
     if (fires) { if (target) leadPoint(target, a2); a5.copy(me.p).addScaledVector(me.f, 420); }
     for (const b of barrels) {
       const q = b.q, spin = q.spin || 0; b.spin = spin ? clamp(b.spin + (fires ? dt / spin : -dt / 0.6), 0, 1) : 1;
-      if (!fires || b.left <= 0) { b.due = Math.min(1, b.due + dt * q.rate); continue; }
+      if (!fires || b.left <= 0 || b.dead) { b.due = Math.min(1, b.due + dt * q.rate); continue; }
       const rate = q.rate * (0.3 + 0.7 * b.spin); b.due += dt * rate; let shots = 0;
       for (; b.due >= 1 && b.left > 0 && shots < 9; shots++) {                                        // every single round, also several between two frames
         b.due -= 1; if (!arcade) b.left--;
@@ -789,7 +836,7 @@ void main() {
     else if (input.missile && shotT <= 0) {
       shotT = arcade ? 0.35 : 0.7;
       a4.set(0, -1, 0).applyQuaternion(me.q);
-      if (arms) a3.copy(arms.at(W.from + W.left - 1)).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
+      if (arms) a3.copy(arms.at(slotOf(W, W.left - 1))).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
       if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, me.turret ? null : a4, null, null, K)) { W.left--; lastShot.wide = !!gaze && lock >= 1; }
     }
     jamT -= dt; jamWait -= dt;
@@ -797,7 +844,7 @@ void main() {
     if (jamT > 0) for (const m of ms) if (m.on && m.target === me && Math.random() < dt * 1.6) m.target = null;
     if (input.flare && flareT <= 0 && flares > 0) { flareT = 0.6; flares -= 2; dropFlares(me.p, me.v, 4); FS.sound.flare(); }
     if (arcade) {
-      if (!bare && (reload -= dt) <= 0) { reload = 4; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
+      if (!bare && (reload -= dt) <= 0) { reload = 4; const s = stores.find(s => s.left < room(s) && s.k !== 'nuke'), n = stores.find(s => s.left < room(s) && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
     }
   }
   // Where to point the nose so that the bullets meet the enemy
@@ -954,7 +1001,8 @@ void main() {
     // Far from any base the sky is not empty either: now and then one or two fighters on patrol find you, as long as an enemy base within 60 km still stands
     if (foes) patrolT = Math.max(patrolT, 45); else if (S.agl > 120 && (patrolT -= dt) <= 0) {
       patrolT = 40; const home = world.airportsNear(me.p.x, me.p.z, 60000, []).find(a => !a.ship && world.baseOf(a) === 'enemy' && !FS.ground.isDown(a.id));
-      if (home) { const n = Math.random() < 0.55 ? 2 : 1; let up = 0; for (let i = 0; i < slots && up < n; i++) { const e = enemies[i]; if (e && (e.alive || e.show)) continue; spawn(i, n, 'hunt'); e2 = enemies[i]; e2.p.x += (e2.p.x - me.p.x) * 0.5; e2.p.z += (e2.p.z - me.p.z) * 0.5; world.ground(e2.p.x, e2.p.z, gnd); e2.p.y = Math.max(e2.p.y, gnd.h + 500); e2.home = null; up++; }
+      if (home && (aceT -= 1) < 0 && Math.random() < 0.3) { aceT = 3; sendAce(Math.random() < 0.25 ? BOSSES[Math.floor(Math.random() * BOSSES.length)].id : ''); patrolT = rnd(110, 160); }
+      else if (home) { const n = Math.random() < 0.55 ? 2 : 1; let up = 0; for (let i = 0; i < slots && up < n; i++) { const e = enemies[i]; if (e && (e.alive || e.show)) continue; spawn(i, n, 'hunt'); e2 = enemies[i]; e2.p.x += (e2.p.x - me.p.x) * 0.5; e2.p.z += (e2.p.z - me.p.z) * 0.5; world.ground(e2.p.x, e2.p.z, gnd); e2.p.y = Math.max(e2.p.y, gnd.h + 500); e2.home = null; up++; }
         if (up) { if (informed()) { events.push([up > 1 ? 'Enemy fighters' : 'Enemy fighter', `${Math.round(e2.p.distanceTo(me.p) / 1000)} km away, coming for you`]); FS.sound.beep(620, 0.3); } patrolT = rnd(70, 120) / Math.max(0.35, seen()); } }
     }
     airbase.call = Math.max(0, airbase.call - dt);
@@ -978,7 +1026,7 @@ void main() {
   }
 
   const combat = {
-    enemies, events, skims, skimAll, fell: down,
+    enemies, events, skims, skimAll, fell: down, ACES, BOSSES, sendAce,
     sides(foes, own) { foePool = foes; palPool = own; if (foes) { const e = enemies[0] || (enemies[0] = blankFoe()); for (const k of foes) if (!e.bodies[k + '!']) e.bodies[k + '!'] = makeBody(k, true); } }, set gaze(v) { gaze = v; }, get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, equip(i) { if (stores[i] && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get mine() { let b = null; for (const m of ms) if (m.on && m.mine && (!b || m.t < b.t)) b = m; for (const m of bombs) if (m.on && (!b || m.t < b.t)) b = m; return b; }, get stores() { return stores; },
     destroy(m) { if (m.on) m.now = true; },
     // only a missile without a target listens to the pilot; bombs never do
@@ -1038,7 +1086,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
       if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
-      bare = !!o.empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; rearmed = false; count(); }         // the flight begins with empty racks: the ground crew loads them
+      bare = !!o.empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; if (!arcade) for (const b of barrels) b.left = 0; rearmed = false; count(); }         // the flight begins with empty racks: the ground crew loads them
       palSay.away = false; again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
     },
     // Fighting on or off while you fly. Off: enemies turn away, their missiles lose you, anti-air is quiet, nobody new turns up. In a mission its enemies stay, so that it can be finished, but nobody shoots
@@ -1083,7 +1131,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         for (const e of enemies) { if (e.alive) { flyEnemy(e, dt, e.T); } else if (e.show) fall(e, dt); if (e.alive && e.how !== 'pass') left++; if (e.show) seen++; }
         foes = left;
         { let o = null, d = 1e9; for (const e of enemies) if (e.alive) { const q = e.p.distanceTo(me.p); if (q < d) { d = q; o = e; } } FS.sound.other(d, o ? -(a5.subVectors(o.p, me.p).dot(a4.subVectors(o.v, me.v))) / Math.max(d, 1) : 0, o ? o.T.jet : true); }
-        if (armed && me.alive) weapons(dt, input);
+        racksLeft(); if (armed && me.alive) weapons(dt, input);
         if (on && !left && me.alive) { if ((waveT -= dt) <= 0) { waveT = 5; nextWave(); } }
         // the player's plane: broken parts change how it flies at once
         if (me.rig && me.alive) {
@@ -1154,7 +1202,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // builds one kind of enemy ahead of time; true while there is more to do
     warm() { const n = FS.hangar.FOES[warmed]; if (!n) return false; const b = makeBody(n, true); const e = enemies[0] || (enemies[0] = blankFoe()); e.bodies[n + '!'] = b; warmed++; return true; },
     sweep(on) { for (const e of pals) if (e.show && on(e.p.x, e.p.z)) { world.ground(e.p.x, e.p.z, gnd); if (e.p.y < gnd.h + 40) { e.alive = e.show = false; e.roll = 0; if (e.body) e.body.group.visible = false; } } },
-    heal() { if (me.rig) me.rig.repair(); fill(); for (const m of ms) if (m.target === me) m.on = false; },
+    heal(empty) { if (me.rig) me.rig.repair(); fill(); bare = !!empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; if (!arcade) for (const b of barrels) b.left = 0; rearmed = false; crew.on = false; count(); }          // on a runway the ground crew loads everything first
+      for (const m of ms) if (m.target === me) m.on = false; },
     // White vapour off the wing tips in hard turns, smoke from the tyres at touchdown
     // tops: places on the upper side of the right wing, [x, y, z, chord] (craft.js)
     effects(dt, S, landed, tops) {

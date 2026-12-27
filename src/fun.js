@@ -32,6 +32,8 @@
     },
     raze(n) { add(25 * n, n > 1 ? `${n} targets destroyed` : 'Target destroyed'); },
     landed(l) { const [n, t] = l.sink < 0.8 ? [80, 'Butter landing'] : l.sink < 1.6 ? [50, 'Smooth landing'] : l.sink < 3 ? [25, 'Landed'] : [10, 'Down, somehow']; add(n, t); },
+    // today's task: true when it is a new best
+    today(date, score) { const best = D.daily[date] || 0; if (score > best) D.daily[date] = score; const l = Object.keys(D.daily).sort(); while (l.length > 60) delete D.daily[l.shift()]; add(Math.round(score / 40), 'Daily challenge'); save(); return score > best; },
     medal(m) { add({ Gold: 300, Silver: 200, Bronze: 100 }[m] || 0, `${m} medal`); },
     reset() { row = 0; rowT = 0; lowT = 0; chased = 0; },
     // Every frame of a flight: low flying, close passes, missiles that missed

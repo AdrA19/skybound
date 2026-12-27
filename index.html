@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="10b9ba5d21 00059083948">
+<meta name="version" content="534a2e7845 00059131415">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -87775,16 +87775,56 @@ uniform vec4 uRect[${RECTS}];
   // Aircraft carrier. x = to the right, -z = the bow, y = 0 is the deck, 19.5 m above the water
   let shipGeo = null;
   function shipGeometry() {
-    if (shipGeo) return shipGeo; const g = new FS.surfaces.Mesher(), grey = '#6F787E', dark = '#3A3F43', white = '#DDDDD6', yellow = '#C9A93A', b = (c, x0, y0, z0, x1, y1, z1) => g.color(c).box(x0, y0, z0, x1, y1, z1);
-    for (let k = 0; k < 7; k++) b(grey, -19 + k * 2.4, -22, -140 - k * 4, 19 - k * 2.4, -4, -136 - k * 4 + (k ? 0 : 4));          // the bow, narrower step by step
-    b(grey, -19, -22, -136, 19, -4, 150); b('#7A2F2A', -19.2, -23, -137, 19.2, -19, 151); b(grey, -29, -9, -120, 26, -3.4, 140); b(grey, -33, -3.4, -165, 33, -0.4, 165); b(dark, -33, -0.4, -165, 33, 0, 165);
-    for (const z of [-70, 20, 95]) b('#23282B', 32.6, -11, z - 13, 33.2, -4, z + 13);                                              // lifts
+    if (shipGeo) return shipGeo; const g = new FS.surfaces.Mesher(), grey = '#6F787E', grey2 = '#606A70', light = '#8A9399', dark = '#34393D', black = '#17191A', white = '#DDDDD6', yellow = '#C9A93A', red = '#A33A2C', glass = '#1B262C';
+    const b = (c, x0, y0, z0, x1, y1, z1) => g.color(c).box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1)), rod = (c, p, q, r, n) => g.color(c).rod(p, q, r, r, n || 6), ball = (c, x, y, z, r, ry) => g.color(c).ball([x, y, z], r, ry || r, r, 14, 9);
+    // hull: cut through at every station [z, half width at the keel, at the water, at the hangar deck, under the flight deck]
+    const ST = [[-166, 0.3, 0.6, 4, 13], [-156, 0.8, 2.2, 7.5, 18], [-142, 2.4, 5.5, 11, 23], [-120, 6, 11, 16, 28], [-90, 11, 16.5, 20, 30], [-40, 15, 19.5, 21.5, 30.5], [60, 15, 19.5, 21.5, 30.5], [120, 14, 19, 21, 30], [150, 12, 18, 20, 28], [164, 10, 17, 19, 26]];
+    const cut = (l, k) => l.map(([z, a, w, h, d]) => { const p = k ? [[a, -23], [w * 1.004 + 0.06, -19.3], [w * 1.004 + 0.06, -18.4]] : [[w * 0.99, -18.6], [h, -10], [h + 0.4, -7.5], [d, -3.4], [d, -0.6]], r = p.map(([x, y]) => [x, y, z]); return r.concat(p.slice().reverse().map(([x, y]) => [-x, y, z])); });
+    g.color(grey).loft(cut(ST), { capA: true, capB: true }); g.color('#6E2A25').loft(cut(ST, true), { capA: true, capB: true });
+    for (const s of [-1, 1]) { for (let z = -130; z < 150; z += 14) b(grey2, s * 21.6, -9.6, z, s * 21.95, -8.2, z + 7); for (let z = -110; z < 140; z += 9) b(glass, s * 20.9, -13.2, z, s * 21.6, -12.6, z + 0.7); rod(light, [s * 20.6, -14.6, -90], [s * 20.8, -14.6, 130], 0.12); rod(dark, [s * 9, -9.5, -147], [s * 9.6, -12.8, -146.5], 0.35, 8); b(dark, s * 8.6, -14, -147.4, s * 10.6, -12.6, -146); }          // vents, portholes, anchors
+    // flight deck with cut corners
+    const D = [[-25, -165], [25, -165], [33, -152], [33, 158], [27, 165], [-27, 165], [-33, 158], [-33, -152]], up = D.slice().reverse().map(([x, z]) => [x, 0, z]); g.color(dark).poly(up); D.forEach(([x, z], i) => { const [X, Z] = D[(i + 1) % D.length]; g.color(grey2).poly([[X, -0.6, Z], [x, -0.6, z], [x, 0, z], [X, 0, Z]]).poly([[x, -0.6, z], [X, -0.6, Z], [X, 0, Z], [x, 0, z]]); }); g.color(grey2).poly(D.map(([x, z]) => [x, -0.6, z]));
+    // four lifts: platforms beside the hull with the open hangar behind them
+    for (const [s, z] of [[1, -78], [1, 36], [1, 108], [-1, 118]]) { b(black, s * 21, -10, z - 12, s * 30.7, -3.2, z + 12); b('#3C474D', s * 21.2, -10.1, z - 12, s * 30.9, -9.8, z + 12); b(dark, s * 33, -0.7, z - 12.5, s * 43, 0, z + 12.5); b(grey, s * 33, -1.7, z - 12.5, s * 43, -0.7, z - 11.7); b(grey, s * 33, -1.7, z + 11.7, s * 43, -0.7, z + 12.5); for (const q of [-9, -3, 3, 9]) rod(grey2, [s * 42, -0.8, z + q], [s * 31, -5.2, z + q], 0.22); for (const q of [-12.4, 12.1]) b(yellow, s * 33, 0, z + q, s * 43, 0.05, z + q + 0.3); b(yellow, s * 42.6, 0, z - 12.5, s * 42.9, 0.05, z + 12.5); }
     const y = 0.05, line = (c, x0, z0, x1, z1) => b(c, x0, 0, z0, x1, y, z1);
-    line(white, -13, -160, -12.4, 160); line(white, 12.4, -160, 13, 160); for (let z = 155; z > -160; z -= 16) line(yellow, -0.35, z - 9, 0.35, z); line(white, -12.4, 161, 12.4, 162.5);
-    for (let k = 0; k < 4; k++) b('#17191A', -16, 0, 108 - k * 13, 16, 0.09, 108.4 - k * 13);                                       // arrestor wires
-    for (const x of [-5.2, 5.2]) line('#8D8F8A', x - 0.25, -160, x + 0.25, 60); for (const x of [-9, 9]) line(white, x - 1.4, 118, x + 1.4, 150);
+    line(white, -13, -160, -12.4, 160); line(white, 12.4, -160, 13, 160); for (let z = 155; z > -160; z -= 16) line(yellow, -0.35, z - 9, 0.35, z); line(white, -12.4, 161, 12.4, 162.5); for (let z = 156; z > -40; z -= 6) line(red, 15.6, z - 3, 16, z);
+    for (let k = 0; k < 4; k++) { rod(black, [-16, 0.07, 108.2 - k * 13], [16, 0.07, 108.2 - k * 13], 0.05); for (const s of [-1, 1]) { b(yellow, s * 16, 0, 107.6 - k * 13, s * 17.2, 0.16, 108.8 - k * 13); b(grey2, s * 14.2, 0, 107.9 - k * 13, s * 14.6, 0.09, 108.5 - k * 13); } }         // arrestor wires on their sheaves
+    for (const x of [-5.2, 5.2]) { line('#8D8F8A', x - 0.45, -160, x + 0.45, 60); line(black, x - 0.07, -160, x + 0.07, 60); b(grey2, x - 0.5, 0, 57, x + 0.5, 0.2, 58.4); } for (const x of [-9, 9]) line(white, x - 1.4, 118, x + 1.4, 150);
     for (const [x, c] of [[-27, 6], [-21, 8]]) { line(white, x - 2.2, -140, x - 1.2, -128); line(white, x + 1.2, -140, x + 2.2, -128); line(white, x - 1.2, -140, x + 1.2, -139); line(white, x - 1.2, -134.5, x + 1.2, -133.5); line(white, x - 1.2, -129, x + 1.2, -128); }
-    b(grey, 21, 0, -45, 31, 9, 1); b(grey, 22, 9, -40, 30.5, 15, -6); b('#1F2629', 21.7, 11, -41, 30.8, 13.4, -5); b(grey, 23, 15, -34, 30, 20, -14); b(dark, 25, 20, -27, 28, 30, -21); b(grey, 23.4, 24, -25, 29.6, 24.6, -23); b(white, 21.6, 1.5, -38, 21.9, 6.5, -30);
+    for (const x of [-22, 22]) for (const z of [-40, -10, 60]) if (x < 0) { for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832; line(white, x + Math.cos(a) * 5 - 0.35, z + Math.sin(a) * 5 - 0.35, x + Math.cos(a) * 5 + 0.35, z + Math.sin(a) * 5 + 0.35); } line(white, x - 1.6, z - 2, x - 1.1, z + 2); line(white, x + 1.1, z - 2, x + 1.6, z + 2); line(white, x - 1.1, z - 0.25, x + 1.1, z + 0.25); }          // places for helicopters
+    for (let x = -30; x <= 30; x += 7.5) for (let z = -148; z < 156; z += 9.5) b(black, x - 0.16, 0, z - 0.16, x + 0.16, 0.012, z + 0.16); for (let i = 0; i < 16; i++) { const x = ((i * 37) % 70 - 35) / 9; b('#24282B', x + (i & 1 ? 2.3 : -2.6), 0, 78 + (i * 13) % 34, x + (i & 1 ? 2.7 : -2.2), 0.02, 104 + (i * 13) % 40); }             // rings to tie planes down, marks of tyres
+    for (const x of [-5.2, 5.2]) { const z = 66; g.color(grey2).poly([[x - 4.6, 0.05, z], [x + 4.6, 0.05, z], [x + 4.6, 0.32, z + 3.4], [x - 4.6, 0.32, z + 3.4]].reverse()); }             // the plates that catch the jet blast, folded down
+    // edges: walkway, rail, nets, rafts, aerials
+    for (const s of [-1, 1]) {
+      const gap = z => s > 0 ? [-78, 36, 108].some(q => Math.abs(z - q) < 14) : Math.abs(z - 118) < 14;
+      for (let z = -150; z < 156; z += 6) { if (gap(z + 3)) continue; b(grey2, s * 33, -1.75, z, s * 35, -1.6, z + 6); for (const h of [-1.1, -0.65]) rod(light, [s * 34.9, h, z], [s * 34.9, h, z + 6], 0.035, 4); rod(light, [s * 34.9, -1.6, z], [s * 34.9, -0.62, z], 0.045, 4); if (((z / 6) | 0) % 2 === 0) { rod(white, [s * 34.2, -2.35, z + 1], [s * 34.2, -2.35, z + 2.8], 0.42, 10); rod(white, [s * 34.2, -2.35, z + 3.3], [s * 34.2, -2.35, z + 5.1], 0.42, 10); } }
+      for (const z of [-140, -118, 72, 148]) if (!gap(z)) { rod(light, [s * 34.6, -1.4, z], [s * 39.5, 6.5, z], 0.07, 5); b(grey2, s * 34.2, -1.8, z - 0.4, s * 35, -1.0, z + 0.4); }
+      for (const z of [-132, 136]) { const X = s * 36.6; if (gap(z)) continue; b(grey2, s * 32.8, -4.6, z - 3.4, s * 39.2, -4.1, z + 3.4); b(grey, s * 32.8, -9, z - 2.4, s * 34.6, -4.6, z + 2.4); rod(light, [X, -4.1, z], [X, -3.0, z], 0.9, 14); b(white, X - 0.65, -3.0, z - 0.7, X + 0.65, -1.5, z + 0.7); rod(white, [X, -1.5, z], [X, -0.5, z], 0.62, 14); ball(white, X, -0.5, z, 0.62); rod(black, [X, -2.4, z], [X + s * 2.4, -2.2, z], 0.13, 8); }                  // the fast guns against missiles
+    }
+    for (const [x, z] of [[-36.8, 96], [36.8, 146]]) { b(grey2, x - 2.6, -4.4, z - 2.6, x + 2.6, -3.9, z + 2.6); rod(grey, [x, -3.9, z], [x, -2.6, z], 0.7, 12); b(light, x - 1.5, -2.6, z - 1.6, x + 1.5, -0.7, z + 1.2); for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) b(dark, x - 1.3 + i * 0.68, -2.45 + k * 0.85, z - 1.66, x - 0.78 + i * 0.68, -1.75 + k * 0.85, z - 1.6); }            // missile boxes
+    b(grey2, -37.4, -1.2, 44, -33, -0.9, 51); b(dark, -36.6, -0.9, 47, -35.8, 2.4, 48); b(black, -37.8, 0.2, 47.2, -34.6, 0.9, 47.8); b('#D8862C', -36.5, -0.6, 48, -35.9, 2.2, 48.1); for (const q of [-37.5, -37, -35.3, -34.8]) ball('#3FB56B', q, 0.55, 48, 0.17); ball(red, -36.2, 2.2, 48.1, 0.18);          // lights that show the landing path
+    b(black, -17, -14.5, 163.6, 17, -7.6, 164.4); b(grey2, -18, -15, 163, 18, -14.4, 167.5); for (let x = -17.5; x <= 17.5; x += 2.5) rod(light, [x, -14.4, 167.3], [x, -13.3, 167.3], 0.05, 4); rod(light, [-17.5, -13.3, 167.3], [17.5, -13.3, 167.3], 0.05, 4); for (let k = 0; k < 6; k++) b(k & 1 ? red : white, -12 + k * 4, -0.62, 165, -8 + k * 4, -0.05, 165.2);      // stern
+    // island
+    b(grey, 21, 0, -45, 31, 9, 1); b(grey2, 20.6, 8.8, -45.6, 31.4, 9.1, 1.6); b(grey, 21.8, 9.1, -41, 30.6, 12.2, -5); b(grey2, 20.8, 12.1, -43, 31.2, 12.4, -4); b(grey, 21.4, 12.4, -41.6, 30.8, 15.6, -8); b(glass, 21.25, 13.4, -41.8, 30.95, 14.9, -10); for (let z = -41.4; z < -10; z += 1.75) b(grey, 21.15, 13.3, z - 0.1, 31.05, 15, z + 0.1); for (let x = 21.4; x < 31; x += 1.55) b(grey, x - 0.1, 13.3, -41.95, x + 0.1, 15, -41.7); b(grey2, 20.7, 15.6, -42.6, 31.3, 15.95, -7);
+    b(grey, 22.4, 15.95, -36, 30, 18.6, -13); b(glass, 22.25, 16.8, -36.2, 30.15, 18, -20); for (let z = -35.6; z < -20; z += 1.6) b(grey, 22.15, 16.7, z - 0.1, 30.25, 18.1, z + 0.1); b(grey2, 22, 18.6, -36.6, 30.4, 18.9, -12.4); b(light, 19.4, 12.3, -34, 21, 12.6, -24); for (let z = -34; z <= -24; z += 2.5) rod(light, [19.5, 12.6, z], [19.5, 13.6, z], 0.05, 4); rod(light, [19.5, 13.6, -34], [19.5, 13.6, -24], 0.05, 4);
+    g.color(dark).poly([[23.6, 18.9, -13], [29.4, 18.9, -13], [29, 23.4, -14.5], [24, 23.4, -14.5]].reverse()); b(dark, 23.8, 15.9, -13, 29.2, 23.4, -6.5); b(black, 24.3, 23.4, -12.6, 28.7, 23.6, -7); for (const z of [-11, -8.6]) rod(grey2, [26.5, 23.4, z], [27.6, 24.8, z + 0.6], 0.7, 10);        // funnel
+    { const x = 26.4, z = -25, h = 21; for (const [p, q] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) rod(light, [x + p, 18.8, z + q], [x + p * 0.25, 18.8 + h, z + q * 0.25], 0.16); for (let i = 1; i < 8; i++) { const t = i / 8, w = 1.5 * (1 - 0.75 * t), Y = 18.8 + h * t; for (const [p, q, P, Q] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { rod(light, [x + p * w, Y, z + q * w], [x + P * w, Y, z + Q * w], 0.06, 4); rod(light, [x + p * w, Y, z + q * w], [x + P * w * 1.1, Y - h / 8, z + Q * w * 1.1], 0.05, 4); } }
+      for (const [Y, w] of [[27, 5.2], [32, 4], [36.5, 2.6]]) { rod(light, [x, Y, z - w], [x, Y, z + w], 0.1); for (const q of [-w, -w / 2, w / 2, w]) { rod(light, [x, Y, z + q], [x, Y + 1.6, z + q], 0.05, 4); b(dark, x - 0.2, Y - 0.6, z + q - 0.2, x + 0.2, Y, z + q + 0.2); } } rod(light, [x, 39, z], [x, 46, z], 0.09); ball(red, x, 46, z, 0.22);
+      b(dark, x - 0.5, 29.2, z - 4.4, x + 0.1, 31.4, z - 0.9); for (let i = 0; i < 6; i++) b(light, x - 0.62, 29.35 + i * 0.34, z - 4.4, x - 0.5, 29.47 + i * 0.34, z - 0.9); }
+    rod(grey2, [25.8, 18.9, -33], [25.8, 21.2, -33], 0.6, 12); g.color('#4C565C').poly([[22.6, 21.1, -34.2], [29, 21.1, -34.2], [29, 24, -33.2], [22.6, 24, -33.2]]).poly([[22.6, 21.1, -34.2], [29, 21.1, -34.2], [29, 24, -33.2], [22.6, 24, -33.2]].reverse()); for (let i = 0; i < 7; i++) rod(light, [22.7 + i * 1.03, 21.2, -34.1], [22.7 + i * 1.03, 23.9, -33.2], 0.05, 4);          // the large radar
+    ball(white, 23.4, 20.2, -17, 1.3); ball(white, 29, 20, -17.4, 1.0); ball(white, 29.4, 10.6, -2, 1.5); rod(grey2, [23.4, 18.9, -17], [23.4, 19.3, -17], 0.7, 10); ball(white, 24, 10.4, -1.6, 1.1);
+    // number of the ship on both sides of the island and on the bow, from strokes
+    const DIG = { 7: [0, 1, 2], 2: [0, 1, 6, 4, 3] }, seg = (put, n, x, y0, w, h, t) => { const S = [[0, h - t, w, h], [w - t, h / 2, w, h], [w - t, 0, w, h / 2], [0, 0, w, t], [0, 0, t, h / 2], [0, h / 2, t, h], [0, h / 2 - t / 2, w, h / 2 + t / 2]]; for (const k of DIG[n]) { const [a, c, d, e] = S[k]; put(x + a, y0 + c, x + d, y0 + e); } };
+    [7, 2].forEach((n, i) => { seg((a, c, d, e) => b(white, 31, c, -a, 31.08, e, -d), n, 12 + i * 5.6, 2.2, 4.4, 5.6, 0.95); seg((a, c, d, e) => b(white, 20.92, c, a, 21, e, d), n, -34 + i * 5.6, 2.2, 4.4, 5.6, 0.95); seg((a, c, d, e) => line(white, a, -c, d, -e), n, -9.6 + i * 10.6, 141, 8.6, 12, 1.7); });
+    for (const z of [-39, -28, -15, -4]) { b(dark, 20.9, 0.2, z, 21, 2.3, z + 1.1); b(yellow, 20.85, 2.3, z - 0.1, 21, 2.45, z + 1.2); } for (let z = -42; z < 0; z += 5) b(glass, 20.93, 5.6, z, 21, 6.3, z + 0.9); for (let i = 0; i < 15; i++) rod(light, [20.7, 0.5 + i * 0.58, -20.4], [20.7, 0.5 + i * 0.58, -19.6], 0.035, 4); for (const z of [-20.4, -19.6]) rod(light, [20.7, 0, z], [20.7, 9.2, z], 0.05, 4);
+    for (const [x0, z0, x1, z1, Y] of [[20.7, -45.4, 31.3, 1.4, 9.1], [20.9, -42.8, 31.1, -4.2, 12.4], [20.8, -42.4, 31.2, -7.2, 15.95], [22.1, -36.4, 30.3, -12.6, 18.9]]) for (const [A, B] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) { rod(light, [A[0], Y + 1, A[1]], [B[0], Y + 1, B[1]], 0.035, 4); const n = Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) / 3); for (let k = 0; k < n; k++) { const t = k / n, X = A[0] + (B[0] - A[0]) * t, Z = A[1] + (B[1] - A[1]) * t; rod(light, [X, Y, Z], [X, Y + 1, Z], 0.035, 4); } }
+    // on deck behind and before the island: tractors, a crane, fire engine, bomb carts
+    const wheel = (x, z, r) => rod(black, [x - 0.18, r, z], [x + 0.18, r, z], r, 10), tug = (x, z) => { b(yellow, x - 0.9, 0.35, z - 1.6, x + 0.9, 0.95, z + 1.6); b(yellow, x - 0.8, 0.95, z + 0.2, x + 0.8, 1.35, z + 1.5); b(dark, x - 0.5, 0.95, z - 0.7, x + 0.5, 1.1, z - 0.1); rod(black, [x, 0.95, z - 0.9], [x, 1.45, z - 0.7], 0.04, 5); for (const p of [-0.85, 0.85]) for (const q of [-1.05, 1.05]) wheel(x + p, z + q, 0.36); };
+    tug(24.5, 6); tug(28, 8.5); tug(26, -52); tug(-29.5, 20); for (const [x, z] of [[23, 15], [26, 15], [29, 15]]) { b('#5C6656', x - 0.7, 0.4, z - 1.7, x + 0.7, 0.55, z + 1.7); for (const p of [-0.6, 0.6]) for (const q of [-1.2, 1.2]) wheel(x + p, z + q, 0.24); for (const p of [-0.35, 0.35]) { rod('#8E968C', [x + p, 0.78, z - 1.5], [x + p, 0.78, z + 1.2], 0.2, 9); rod(yellow, [x + p, 0.78, z - 1.2], [x + p, 0.78, z - 1.1], 0.21, 9); } }
+    b(yellow, 23, 0.7, -66, 27, 2.3, -57); b(glass, 23.1, 2.3, -65.8, 25, 3.5, -63.6); b(yellow, 25.2, 2.3, -63, 26.8, 3.4, -58); for (const x of [23.1, 26.9]) for (const z of [-64.4, -61.5, -58.6]) wheel(x, z, 0.75); rod(yellow, [26, 3.2, -59], [26, 9.5, -71], 0.35, 8); rod(black, [26, 9.4, -70.8], [26, 4.2, -70.8], 0.04, 4); b(black, 25.7, 3.6, -71.1, 26.3, 4.2, -70.5);                       // crane
+    b(red, 27.4, 0.5, 20, 29.4, 2.2, 25.4); b(glass, 27.5, 1.5, 24.4, 29.3, 2.5, 25.5); b(white, 27.38, 1.2, 20.2, 29.42, 1.4, 24.2); for (const x of [27.5, 29.3]) for (const z of [21.2, 24.2]) wheel(x, z, 0.42);
+    // people in the coloured shirts of a deck crew
+    [[20, 9, '#C9A93A'], [18.6, 12, '#5B8F52'], [21, -52, '#8A3FA0'], [22.4, -55, '#A33A2C'], [-31, 26, '#C9A93A'], [-30, 14, '#3F6FA8'], [31, 30, '#A33A2C'], [18.4, -8, '#E6E6E0'], [17.8, -24, '#5B8F52'], [-31.5, 60, '#8A3FA0'], [-31, 62, '#5B8F52']].forEach(([x, z, c]) => { for (const p of [-0.11, 0.11]) rod('#2B3440', [x + p, 0, z], [x + p, 0.86, z], 0.09, 6); b(c, x - 0.24, 0.84, z - 0.14, x + 0.24, 1.46, z + 0.14); for (const p of [-0.3, 0.3]) rod(c, [x + p, 1.4, z], [x + p * 1.25, 0.86, z - 0.08], 0.065, 6); ball(c, x, 1.65, z, 0.14); b(black, x - 0.1, 1.62, z - 0.16, x + 0.1, 1.7, z - 0.1); });
     return shipGeo = g.build();
   }
 
@@ -88247,9 +88287,7 @@ void main() {
       rotor: [48, g => { for (let k = 0; k < 3; k++) { const a = k * 2.0944, c = Math.cos(a), s = Math.sin(a), at = (r, o) => [c * r - s * o, s * r + c * o, 3.6]; g.color('#E2E4E3'); const p = [at(1, -0.6), at(8, -1.7), at(38, -0.3), at(38, 0.15), at(8, 0.9), at(1, 0.6)]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#C9CCCB').box(-1.1, -1.1, 3, 1.1, 1.1, 4.8); }],
       car: [0, g => sedan(g)],
       lorry: [0, g => lorry(g)],
-      ship: [32, g => { g.color('#7A2F26').poly([[-60, -2, 9], [48, -2, 9], [50, 7, 10], [-61, 7, 10]], 0, 0, 3).poly([[48, -2, -9], [-60, -2, -9], [-61, 7, -10], [50, 7, -10]], 0, 0, 3).poly([[-60, -2, -9], [-60, -2, 9], [-61, 7, 10], [-61, 7, -10]], 0, 0, 3).poly([[48, -2, 9], [68, -2, 0], [74, 9, 0], [50, 7, 10]], 0, 0, 3).poly([[68, -2, 0], [48, -2, -9], [50, 7, -10], [74, 9, 0]], 0, 0, 3); g.color('#6C6E69').poly([[-61, 7, 10], [50, 7, 10], [74, 9, 0], [50, 7, -10], [-61, 7, -10]], 0, 0, 9); g.color('#D9D7CF').box(-56, 7, -9, -44, 22, 9, WALL.windows); g.color('#A8402F').box(-59, 7, -3, -56.5, 26, 3); let k = 0; for (let x = -38; x < 44; x += 13.4) for (let z = -8; z < 8; z += 5.4) { g.color(['#8A3B2C', '#2F5468', '#A5843A', '#5D6B4D', '#9A9C9A'][(k * 7 + (k >> 2)) % 5]).box(x, 7, z, x + 12.4, 9.6 + 2.6 * ((k * 5) % 4), z + 5, WALL.steel); k++; } }],
-      trawler: [32, g => { g.color('#2F5468').poly([[-11, -1, 3], [7, -1, 3], [8, 2.6, 3.4], [-12, 2.2, 3.4]], 0, 0, 3).poly([[7, -1, -3], [-11, -1, -3], [-12, 2.2, -3.4], [8, 2.6, -3.4]], 0, 0, 3).poly([[-11, -1, -3], [-11, -1, 3], [-12, 2.2, 3.4], [-12, 2.2, -3.4]], 0, 0, 3).poly([[7, -1, 3], [12, -1, 0], [14.5, 3.6, 0], [8, 2.6, 3.4]], 0, 0, 3).poly([[12, -1, 0], [7, -1, -3], [8, 2.6, -3.4], [14.5, 3.6, 0]], 0, 0, 3); g.color('#A58F6C').poly([[-12, 2.1, 3.3], [8, 2.3, 3.3], [14, 3.3, 0], [8, 2.3, -3.3], [-12, 2.1, -3.3]], 0, 0, 9); g.color('#E0DED6').box(0, 2.2, -2, 5, 6, 2, WALL.windows); g.color('#6B6F70').bar([-4, 2, 0], [-4, 11, 0], 0.3).bar([-4, 9, 0], [-11, 5, 0], 0.2); }],
-      sail: [32, g => { g.color('#E9E7E0').poly([[-5, -0.6, 1.4], [3, -0.6, 1.4], [3, 1.1, 1.6], [-5, 1.1, 1.6]], 0, 0, 3).poly([[3, -0.6, -1.4], [-5, -0.6, -1.4], [-5, 1.1, -1.6], [3, 1.1, -1.6]], 0, 0, 3).poly([[3, -0.6, 1.4], [6.4, 1.2, 0], [3, 1.1, 1.6]], 0, 0, 3).poly([[6.4, 1.2, 0], [3, -0.6, -1.4], [3, 1.1, -1.6]], 0, 0, 3).poly([[-5, 1.1, 1.6], [3, 1.1, 1.6], [6.4, 1.2, 0], [3, 1.1, -1.6], [-5, 1.1, -1.6]], 0, 0, 9); g.bar([0.6, 1, 0], [0.6, 14, 0], 0.22); const a = [[0.3, 2.2, 0], [0.3, 13.6, 0], [-4.8, 2.2, 0.6]], b = [[1, 1.8, 0], [6, 1.4, 0], [1, 12, 0]]; for (const s of [a, b]) g.poly(s, 0, 0, 9).poly(s.slice().reverse(), 0, 0, 9); }],
+      ship: [32, g => freighter(g, WALL)], trawler: [32, g => trawler(g)], sail: [32, g => yacht(g)],
       gun: [90, g => flakGun(g)],
       gunboat: [24, g => gunboat(g)], missileboat: [24, g => missileboat(g)], navgun: [60, g => navgun(g)], navsam: [24, g => navsam(g)],
       // people, 1.8 m: walking (two pictures) and kneeling with a tool. White parts take the colour of the vest
@@ -88403,22 +88441,75 @@ void main() {
   // ---------- warships. x = ahead, y = 0 the water line ----------
   const NAVY = '#7D8A92', NAVY2 = '#6A767E', DECK = '#4E565A', SMOKE = '#2A3034';
   // Hull from sections [x, half beam at the deck, half beam at the water, height of the deck], then deck, stern, a dark band at the water and a rail
-  function hullOf(g, S) {
-    for (let i = 0; i + 1 < S.length; i++) { const [x, b, w, y] = S[i], [X, B, W, Y] = S[i + 1], f = 0.9; for (const [c, p, q, P, Q] of [['#3A2826', -1.5, 0, -1.5, 0], [NAVY, 0, 1, 0, 1]]) { const lo = c === NAVY, z0 = lo ? w : w * f, z1 = lo ? b : w, Z0 = lo ? W : W * f, Z1 = lo ? B : W, y0 = lo ? 0.35 : -1.5, y1 = lo ? y : 0.35, Y1 = lo ? Y : 0.35; g.color(c).poly([[x, y0, z0], [X, y0, Z0], [X, Y1, Z1], [x, y1, z1]], 0, 0, 9).poly([[X, y0, -Z0], [x, y0, -z0], [x, y1, -z1], [X, Y1, -Z1]], 0, 0, 9); } g.color(DECK).poly([[x, y, b], [X, Y, B], [X, Y, -B], [x, y, -b]], 0, 0, 9); }
+  function hullOf(g, S, C) { const NAVY = C ? C.top : '#7D8A92', NAVY2 = C ? C.stern || C.top : '#6A767E', DECK = C ? C.deck : '#4E565A', LOW = C ? C.low : '#3A2826';
+    for (let i = 0; i + 1 < S.length; i++) { const [x, b, w, y] = S[i], [X, B, W, Y] = S[i + 1], f = 0.9; for (const [c, p, q, P, Q] of [[LOW, -1.5, 0, -1.5, 0], [NAVY, 0, 1, 0, 1]]) { const lo = p === 0, z0 = lo ? w : w * f, z1 = lo ? b : w, Z0 = lo ? W : W * f, Z1 = lo ? B : W, y0 = lo ? 0.35 : -1.5, y1 = lo ? y : 0.35, Y1 = lo ? Y : 0.35; g.color(c).poly([[x, y0, z0], [X, y0, Z0], [X, Y1, Z1], [x, y1, z1]], 0, 0, 9).poly([[X, y0, -Z0], [x, y0, -z0], [x, y1, -z1], [X, Y1, -Z1]], 0, 0, 9); } g.color(DECK).poly([[x, y, b], [X, Y, B], [X, Y, -B], [x, y, -b]], 0, 0, 9); }
     const [x, b, w, y] = S[0]; g.color(NAVY2).poly([[x, -1.5, -w], [x, -1.5, w], [x, y, b], [x, y, -b]], 0, 0, 9); g.color('#A9B1B5'); for (let i = 0; i + 1 < S.length; i++) { const [x, b, , y] = S[i], [X, B, , Y] = S[i + 1]; for (const s of [-1, 1]) { g.bar([x, y + 1, s * b], [X, Y + 1, s * B], 0.07).bar([x, y + 0.55, s * b], [X, Y + 0.55, s * B], 0.05); const n = Math.max(1, Math.round((X - x) / 2.6)); for (let k = 0; k < n; k++) { const t = k / n; g.bar([x + (X - x) * t, y + (Y - y) * t, s * (b + (B - b) * t)], [x + (X - x) * t, y + 1 + (Y - y) * t, s * (b + (B - b) * t)], 0.06); } } }
   }
   const house = (g, p, w, col) => { g.color(col || NAVY); prof(g, p, -w, w); };
   function bridgeWindows(g, x, y, w, n, lean) { g.color('#16222A'); for (let i = 0; i < n; i++) { const a = -w + 2 * w * (i + 0.12) / n, b = -w + 2 * w * (i + 0.88) / n; g.poly([[x, y, b], [x, y, a], [x - lean, y + 0.95, a], [x - lean, y + 0.95, b]], 0, 0, 9); } }
   function mast(g, x, y, h, r) { g.color(NAVY2); for (const [a, b] of [[-r, -r], [r, -r], [-r, r], [r, r]]) g.bar([x + a, y, b], [x + a * 0.25, y + h, b * 0.25], 0.14, 0.09); for (let i = 1; i < 5; i++) { const t = i / 5, q = r * (1 - 0.75 * t), Y = y + h * t; g.bar([x - q, Y, -q], [x + q, Y, q], 0.07).bar([x - q, Y, q], [x + q, Y, -q], 0.07); } g.color(SMOKE).box(x - 0.2, y + h * 0.72, -1.5, x + 0.25, y + h * 0.72 + 0.7, 1.5).bar([x, y + h, 0], [x, y + h + 2.6, 0], 0.08, 0.04).bar([x, y + h * 0.95, -1.4], [x, y + h * 0.95, 1.4], 0.07); }
+  // Small things every ship carries
+  const lifeRing = (g, x, y, z, s) => { g.color('#D2602F'); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832, b = (i + 1) / 8 * 6.2832; g.color(i % 2 ? '#E8E6DE' : '#D2602F').bar([x + Math.cos(a) * 0.34, y + Math.sin(a) * 0.34, z + s * 0.05], [x + Math.cos(b) * 0.34, y + Math.sin(b) * 0.34, z + s * 0.05], 0.11); } };
+  const bollard = (g, x, y, z) => { for (const d of [-0.22, 0.22]) { g.color('#2A3034'); pipe(g, [x + d, y, z], [x + d, y + 0.42, z], 0.1, 8); } g.bar([x - 0.42, y + 0.05, z], [x + 0.42, y + 0.05, z], 0.14); };
+  const sailor = (g, x, y, z, c) => { g.color('#27313F'); for (const d of [-0.1, 0.1]) pipe(g, [x, y, z + d], [x, y + 0.84, z + d], 0.085, 6); g.color(c).box(x - 0.13, y + 0.82, z - 0.23, x + 0.13, y + 1.42, z + 0.23); for (const d of [-0.28, 0.28]) pipe(g, [x, y + 1.36, z + d], [x + 0.12, y + 0.86, z + d * 1.15], 0.06, 6); g.color('#C08E6E').box(x - 0.09, y + 1.46, z - 0.08, x + 0.1, y + 1.7, z + 0.08); g.color(c).box(x - 0.12, y + 1.66, z - 0.11, x + 0.14, y + 1.78, z + 0.11); };
+  // Rubber boat on its cradle, with the arm that lifts it out
+  const dinghy = (g, x, y, z) => { g.color('#2E3438'); for (const s of [-1, 1]) { pipe(g, [x - 2, y + 0.55, z + s * 0.72], [x + 1.3, y + 0.6, z + s * 0.72], 0.27, 9); pipe(g, [x + 1.3, y + 0.6, z + s * 0.72], [x + 2.4, y + 0.85, z], 0.26, 9, 0.18); } g.color('#C8652F').box(x - 1.9, y + 0.32, z - 0.6, x + 1.4, y + 0.5, z + 0.6).box(x - 0.5, y + 0.5, z - 0.3, x + 0.2, y + 1.15, z + 0.3); g.color('#17191B').box(x - 2.35, y + 0.4, z - 0.22, x - 1.95, y + 1.2, z + 0.22); g.color('#6A767E').box(x - 1.4, y, z - 0.85, x - 1.2, y + 0.3, z + 0.85).box(x + 0.8, y, z - 0.85, x + 1, y + 0.3, z + 0.85); };
+  const crane = (g, x, y, z, a, b, h) => { g.color('#8E979B'); pipe(g, [x, y, z], [x, y + h, z], 0.2, 10, 0.16); pipe(g, [x, y + h * 0.92, z], [x + a, y + h * 1.25, z + b], 0.13, 8, 0.08); g.color('#17191B').bar([x + a, y + h * 1.24, z + b], [x + a, y + h * 0.7, z + b], 0.04); };
+  // Heavy machine gun behind a shield
+  const mgun = (g, x, y, z, s) => { g.color('#6A767E'); pipe(g, [x, y, z], [x, y + 0.95, z], 0.09, 8); g.color('#7D8A92').box(x + 0.25, y + 0.75, z - 0.5, x + 0.31, y + 1.55, z + 0.5); g.color('#22282B').box(x - 0.35, y + 0.98, z - 0.09, x + 0.3, y + 1.16, z + 0.09); pipe(g, [x + 0.3, y + 1.08, z], [x + 1.45, y + 1.12, z], 0.035, 6); g.color('#5B6048').box(x - 0.2, y + 0.82, z + 0.1, x + 0.1, y + 1.02, z + 0.38); };
+  const whip = (g, x, y, z, h) => { g.color('#C6CBCD').bar([x, y, z], [x - h * 0.06, y + h, z], 0.05, 0.02); g.color('#2A3034').box(x - 0.1, y, z - 0.1, x + 0.1, y + 0.35, z + 0.1); };
+  // White number on both sides of the bow, from strokes. at(x): [y, half width] of the hull there
+  const NUM = [[0, 1, 2, 3, 4, 5], [1, 2], [0, 1, 6, 4, 3], [0, 1, 6, 2, 3], [5, 6, 1, 2], [0, 5, 6, 2, 3], [0, 5, 6, 4, 2, 3], [0, 1, 2], [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 5, 6]];
+  const number = (g, n, x, y, w, h, at) => { const t = h * 0.17, S = [[0, h - t, w, h], [w - t, h / 2, w, h], [w - t, 0, w, h / 2], [0, 0, w, t], [0, 0, t, h / 2], [0, h / 2, t, h], [0, h / 2 - t / 2, w, h / 2 + t / 2]]; g.color('#E4E6E2'); String(n).split('').forEach((c, i, l) => { for (const s of [-1, 1]) for (const k of NUM[+c]) { const [a, b, d, e] = S[k], o = s > 0 ? i : l.length - 1 - i, q = v => s > 0 ? x + o * w * 1.35 + v : x + o * w * 1.35 + (w - v), P = (v, u) => [q(v), y + u, s * (at(q(v), y + u) + 0.05)], f = [P(a, b), P(d, b), P(d, e), P(a, e)]; g.poly(f, 0, 0, 9).poly(f.slice().reverse(), 0, 0, 9); } }); };
+  const sideOfHull = S => (x, y) => { let i = 0; while (i < S.length - 2 && x > S[i + 1][0]) i++; const [a, b, w, h] = S[i], [A, B, W, H] = S[i + 1], t = clamp((x - a) / (A - a), 0, 1), top = h + (H - h) * t, u = clamp((y - 0.35) / (top - 0.35), 0, 1); return (w + (W - w) * t) * (1 - u) + (b + (B - b) * t) * u; };
+  const dishOn = (g, x, y, z, r) => { g.color('#8E979B'); pipe(g, [x, y - 0.9, z], [x, y, z], 0.12, 8); g.color('#D7DAD6'); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832, p = [[x, y, z], [x + r * 0.35, y + Math.cos(a) * r, z + Math.sin(a) * r], [x + r * 0.35, y + Math.cos(b) * r, z + Math.sin(b) * r]]; g.poly(p, 0, 0, 9).poly(p.slice().reverse(), 0, 0, 9); } g.color('#2A3034').bar([x, y, z], [x + r * 0.75, y, z], 0.05); };
+  function warThings(g, S, n, k) {                             // k: 1 gunboat, 1.35 missile boat
+    const at = sideOfHull(S), top = x => { let i = 0; while (i < S.length - 2 && x > S[i + 1][0]) i++; const t = clamp((x - S[i][0]) / (S[i + 1][0] - S[i][0]), 0, 1); return S[i][3] + (S[i + 1][3] - S[i][3]) * t; }, bow = S[S.length - 1][0], stern = S[0][0];
+    number(g, n, bow - 11 * k, 1.35, 0.95 * k, 1.5 * k, at); for (const s of [-1, 1]) {
+      for (const x of [stern + 1.6, stern + 7 * k, bow - 5.5 * k]) bollard(g, x, top(x), s * (at(x, top(x)) - 0.55)); g.color('#2A3034').box(bow - 5 * k, top(bow - 5 * k) - 1.5, s * at(bow - 5 * k, 1.6) - 0.12, bow - 4.2 * k, top(bow - 5 * k) - 0.7, s * at(bow - 4.2 * k, 1.6) + 0.2 * s); pipe(g, [bow - 4.7 * k, 2.3, s * (at(bow - 4.7 * k, 2.3) + 0.12)], [bow - 4.9 * k, 1.0, s * (at(bow - 4.9 * k, 1) + 0.16)], 0.1, 6);          // anchor
+      for (let x = stern + 3; x < bow - 13 * k; x += 2.7) g.color('#20292E').box(x, 1.55, s * at(x, 1.8) - 0.05, x + 0.34, 1.89, s * at(x, 1.8) + 0.05); g.color('#2A3034').box(stern + 5, 0.55, s * at(stern + 5, 0.7) - 0.08, stern + 6.6, 1.15, s * at(stern + 6, 0.7) + 0.08);
+      for (let x = stern + 2; x < bow - 8 * k; x += 9) lifeRing(g, x, top(x) + 0.62, s * (at(x, top(x)) + 0.02), s); g.color('#C9CCC8').bar([stern + 0.6, 0.62, s * at(stern + 1, 0.6)], [bow - 6 * k, 0.75, s * at(bow - 6 * k, 0.75)], 0.09); }
+    g.color('#3A4246'); for (const x of [stern + 10 * k, bow - 7.2 * k]) g.box(x, top(x), -0.55, x + 1.1, top(x) + 0.22, 0.55); g.color('#8E979B').bar([bow - 0.6, S[S.length - 1][3], 0], [bow - 0.6, S[S.length - 1][3] + 2.4, 0], 0.06); g.color('#C9CCC8').bar([stern + 0.15, S[0][3], 0], [stern - 0.5, S[0][3] + 3, 0], 0.07); const f = [[stern - 0.2, S[0][3] + 1.7, 0], [stern - 0.45, S[0][3] + 2.9, 0], [stern - 2.1, S[0][3] + 2.7, 0.25], [stern - 1.9, S[0][3] + 1.5, 0.2]]; g.color('#B9C4CC').poly(f, 0, 0, 9).poly(f.slice().reverse(), 0, 0, 9);
+  }
   const lifeRaft = (g, x, y, z) => { g.color('#D8D9D2'); pipe(g, [x - 0.65, y, z], [x + 0.65, y, z], 0.32, 10); g.color('#C2542E'); pipe(g, [x - 0.08, y, z], [x + 0.08, y, z], 0.335, 10); };
+  // ---------- civil ships ----------
+  function freighter(g, WALL) {
+    const S = [[-61, 9.4, 8.2, 7.4], [-50, 10, 9.4, 7], [40, 10, 9.4, 7], [54, 8.6, 6.4, 7.6], [65, 4.8, 2.4, 9], [74, 0.2, 0.1, 10.2]], at = sideOfHull(S); hullOf(g, S, { top: '#7A2F26', low: '#4A1F1A', deck: '#6C6E69', stern: '#6A281F' }); number(g, 907, 52, 4.4, 1.7, 2.3, at);
+    for (const s of [-1, 1]) { g.color('#E4E2D8'); for (let i = 0; i < 9; i++) g.box(-20 + i * 5.4, 3.4, s * 10.02 - 0.03, -17 + i * 5.4 + (i % 3) * 0.6, 5.2, s * 10.02 + 0.03); g.color('#2A2C2B').box(60, 5, s * at(60, 5.4) - 0.2, 61.4, 6.4, s * at(61, 5.4) + 0.2); for (const x of [-56, -30, 0, 30, 56]) bollard(g, x, x > 50 ? 7.8 : 7.05, s * (at(x, 7) - 0.8)); }
+    // containers in stacks, ribbed, with gaps between the bays
+    let k = 0; const COL = ['#8A3B2C', '#2F5468', '#A5843A', '#5D6B4D', '#9A9C9A', '#3B6E8F', '#B5562B', '#D8D6CC']; for (let x = -36; x < 44; x += 13.4) for (let z = -8.6; z < 7; z += 2.9) { const n = 1 + (k * 7 + (k >> 1) * 3) % 4; for (let i = 0; i < n; i++) { const c = COL[(k * 5 + i * 3) % COL.length]; g.color(c).box(x, 7 + i * 2.65, z, x + 12.2, 9.55 + i * 2.65, z + 2.75, WALL.steel); g.color('#2A2C2B').box(x + 12.2, 7.1 + i * 2.65, z + 1.3, x + 12.26, 9.45 + i * 2.65, z + 1.42); } k++; } g.color('#4E504C'); for (let x = -37.2; x < 46; x += 13.4) for (const z of [-9.4, 9.4]) g.box(x, 7, z - 0.25, x + 0.6, 12.5, z + 0.25);
+    g.color('#E3E1D8').box(-57, 7, -9, -44, 13, 9, WALL.windows).box(-56, 13, -8.4, -44.6, 19, 8.4, WALL.windows).box(-55.4, 19, -7.6, -45.4, 21.6, 7.6); g.color('#C9C7BD').box(-57.4, 12.9, -9.6, -43.5, 13.2, 9.6).box(-56.4, 18.9, -9.4, -44.1, 19.2, 9.4).box(-55.8, 21.6, -9.8, -44.8, 21.95, 9.8); g.color('#16222A').box(-45.42, 19.9, -7.2, -45.34, 21.2, 7.2); for (const s of [-1, 1]) { g.box(-54.6, 19.9, s * 7.61 - 0.03, -46, 21.2, s * 7.61 + 0.03); }
+    g.color('#D9562B'); for (const s of [-1, 1]) { pipe(g, [-54, 14.7, s * 9.6], [-48.6, 14.7, s * 9.6], 1.1, 12, 0.9); g.color('#8E8F8A').bar([-53.2, 13.2, s * 8.8], [-53.2, 16.8, s * 10], 0.2).bar([-49.4, 13.2, s * 8.8], [-49.4, 16.8, s * 10], 0.2).color('#D9562B'); }                          // lifeboats
+    g.color('#1F4E6B').box(-61, 7.2, -2.6, -57.6, 25, 2.6); g.color('#E4E2D8').box(-61.05, 21, -2.65, -57.55, 22.6, 2.65); g.color('#1A1C1D').box(-60.6, 25, -2.2, -58, 25.5, 2.2); for (const z of [-1, 1]) pipe(g, [-59.3, 25.3, z], [-59.3, 27, z], 0.4, 9);
+    g.color('#D8D6CC').bar([-50, 21.9, 0], [-50, 31, 0], 0.32, 0.16).bar([-50, 27, -3.4], [-50, 27, 3.4], 0.14).bar([-50, 29, -2], [-50, 29, 2], 0.1); g.color('#E9E7E0').box(-49.8, 26, -1.9, -49.3, 26.5, 1.9); g.color('#D8D6CC').bar([66, 9.2, 0], [66, 18, 0], 0.4, 0.2).bar([66, 15, -1.6], [66, 15, 1.6], 0.12); g.color('#5B5D58').box(61, 8.7, -1.6, 63.4, 9.9, 1.6); for (const s of [-1, 1]) pipe(g, [62, 9.4, s * 1.9], [62, 9.4, s * 3.1], 0.6, 10); for (const [x, z] of [[-42, 7], [48, -4], [-42.4, -6]]) sailor(g, x, x > 0 ? 7.4 : 7.05, z, '#D2602F');
+  }
+  function trawler(g) {
+    const S = [[-12, 3.3, 2.7, 2.2], [-6, 3.5, 3.0, 2.0], [3, 3.4, 2.8, 2.3], [8, 2.6, 1.6, 2.9], [12, 1.1, 0.4, 3.6], [14.6, 0.05, 0.03, 4.2]], at = sideOfHull(S); hullOf(g, S, { top: '#2F5F7C', low: '#7A2F26', deck: '#A58F6C', stern: '#2A5570' }); number(g, 62, 8.4, 1.5, 0.62, 0.95, at); for (const s of [-1, 1]) { g.color('#E8E6DE').bar([-12, 2.25, s * 3.32], [3, 2.35, s * 3.42], 0.16).bar([3, 2.35, s * 3.42], [8, 2.95, s * 2.62], 0.16).bar([8, 2.95, s * 2.62], [14.4, 4.2, s * 0.1], 0.16); g.color('#1C1F20'); for (const x of [-9, -5, -1, 3]) pipe(g, [x, 1.0, s * (at(x, 1) + 0.2)], [x, 1.9, s * (at(x, 1.9) + 0.22)], 0.24, 8); }
+    g.color('#E9E7DF'); prof(g, [[1, 2.3], [6.4, 2.6], [6.0, 5.4], [5.6, 5.7], [1, 5.7]], -1.9, 1.9); g.color('#B5452F').box(0.6, 5.7, -2.2, 6.3, 5.95, 2.2); g.color('#16222A').box(6.05, 4.15, -1.6, 6.2, 5.2, 1.6).box(1.8, 4.2, -1.94, 5.2, 5.1, -1.89).box(1.8, 4.2, 1.89, 5.2, 5.1, 1.94).box(0.95, 2.5, -0.5, 1.02, 4.5, 0.4); g.color('#E9E7DF'); for (const z of [-0.8, 0, 0.8]) g.box(6.1, 4.1, z - 0.05, 6.24, 5.25, z + 0.05); g.color('#2A2C2B'); pipe(g, [0.2, 2.3, 1.2], [0.2, 7.2, 1.2], 0.26, 9); g.color('#B5452F'); pipe(g, [0.2, 6, 1.2], [0.2, 6.5, 1.2], 0.28, 9);
+    g.color('#C9C39A').bar([3.4, 5.9, 0], [3.4, 12.5, 0], 0.2, 0.1).bar([3.4, 9.6, -1.2], [3.4, 9.6, 1.2], 0.08); g.color('#E9E7E0').box(3.1, 7.2, -0.9, 3.4, 7.5, 0.9); whip(g, 5, 5.9, -1.6, 4); whip(g, 5, 5.9, 1.6, 3.4); g.color('#17191B'); for (const s of [-1, 1]) g.bar([3.4, 12, 0], [-11.6, 2.4, s * 3], 0.035).bar([3.4, 12, 0], [13.6, 4.1, 0], 0.03);
+    g.color('#C2682E'); for (const s of [-1, 1]) g.bar([-10.6, 2.1, s * 2.6], [-10.6, 7.4, s * 2.1], 0.26).bar([-10.6, 4.4, s * 2.4], [-8.2, 2.1, s * 2.4], 0.16); g.bar([-10.6, 7.3, -2.3], [-10.6, 7.3, 2.3], 0.28); g.color('#2C6E5A'); pipe(g, [-8, 3.1, -1.7], [-8, 3.1, 1.7], 0.95, 14); g.color('#C9CCC8'); for (const z of [-1.8, 1.8]) pipe(g, [-8, 3.1, z - 0.08], [-8, 3.1, z + 0.08], 1.2, 14); g.color('#2C6E5A').bar([-8, 4, 0.4], [-10.6, 7, 0.3], 0.3, 0.16).bar([-8, 4, -0.5], [-10.6, 7, -0.4], 0.26, 0.14);           // gallows, drum and net
+    for (let i = 0; i < 9; i++) g.color(['#D9862B', '#3F7FA6', '#E4E2D8'][i % 3]).box(-5 + (i % 3) * 1.05, 2.1 + (i > 5 ? 0.45 : 0), 1.2 + (i % 2) * 0.75, -4.1 + (i % 3) * 1.05, 2.52 + (i > 5 ? 0.45 : 0), 1.85 + (i % 2) * 0.75); g.color('#D2602F'); for (const [x, z] of [[-4.6, -2.2], [-3.9, -2.5], [-3.4, -2]]) g.cyl(x, z, 0.1, 2.1, 0.34, 2.4, 9).cyl(x, z, 0.34, 2.4, 0.08, 2.75, 9, 0, true); lifeRing(g, 2.2, 3.4, 1.95, 1); lifeRing(g, 2.2, 3.4, -1.95, -1); sailor(g, -6, 2.0, -1.6, '#D8A62B'); sailor(g, -3, 2.05, 0.6, '#D8A62B');
+  }
+  function yacht(g) {
+    const S = [[-5.4, 1.35, 1.1, 1.05], [-2, 1.7, 1.45, 1.0], [1.6, 1.55, 1.2, 1.08], [4.2, 0.95, 0.5, 1.2], [6.6, 0.04, 0.02, 1.4]]; hullOf(g, S, { top: '#EDEBE4', low: '#27506B', deck: '#B08C5C', stern: '#EDEBE4' }); for (const s of [-1, 1]) g.color('#27506B').bar([-5.4, 0.82, s * 1.33], [1.6, 0.86, s * 1.51], 0.09).bar([1.6, 0.86, s * 1.51], [6.3, 1.18, s * 0.12], 0.08);
+    g.color('#F2F0EA'); prof(g, [[-1.6, 1.0], [2.9, 1.1], [2.2, 1.62], [-1.6, 1.78]], -0.92, 0.92); g.color('#16222A'); for (const s of [-1, 1]) for (const x of [-1.1, -0.1, 0.9]) g.box(x, 1.3, s * 0.93 - 0.02, x + 0.7, 1.55, s * 0.93 + 0.02); g.box(-1.63, 1.15, -0.35, -1.58, 1.7, 0.35); g.color('#8A6A42').box(-4.8, 0.95, -1.05, -1.8, 1.3, -0.7).box(-4.8, 0.95, 0.7, -1.8, 1.3, 1.05); g.color('#C9CCCC'); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832, b = (i + 1) / 10 * 6.2832; g.bar([-4.1, 1.75 + Math.cos(a) * 0.42, Math.sin(a) * 0.42], [-4.1, 1.75 + Math.cos(b) * 0.42, Math.sin(b) * 0.42], 0.05); } g.bar([-4.1, 0.95, 0], [-4.1, 1.75, 0], 0.1);
+    g.color('#D5D8D8'); pipe(g, [0.7, 1.0, 0], [0.7, 14.6, 0], 0.1, 8, 0.06); pipe(g, [0.6, 2.35, 0], [-4.7, 2.25, 0.5], 0.07, 7); g.bar([0.7, 9, -0.9], [0.7, 9, 0.9], 0.06); g.color('#3A3E40'); for (const p of [[-5.3, 1.1, 0], [6.5, 1.4, 0], [0.4, 1.1, 1.5], [0.4, 1.1, -1.5]]) g.bar([0.7, 14.4, 0], p, 0.025);
+    // sails with a belly, from strips; seams and a number
+    const cloth = (A, B, C, b, c) => { const n = 7, m = 5, P = (i, j) => { const u = i / n, v = j / m, l = A.map((q, k) => q + (C[k] - q) * u), r = B.map((q, k) => q + (C[k] - q) * u), w = Math.sin(v * 3.1416) * b * (1 - u * 0.8); return l.map((q, k) => q + (r[k] - q) * v + (k === 2 ? w : 0)); }; for (let i = 0; i < n; i++) { g.color(i % 3 === 2 ? c : '#EFEDE6'); for (let j = 0; j < m; j++) { const f = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)]; g.poly(f, 0, 0, 9).poly(f.slice().reverse(), 0, 0, 9); } } };
+    cloth([0.58, 2.5, 0], [-4.6, 2.4, 0.5], [0.62, 14.2, 0], 0.75, '#E2E0D8'); cloth([6.2, 1.7, 0.05], [0.9, 2.1, 0.95], [0.85, 12.6, 0], 0.65, '#E2E0D8'); g.color('#A8261C'); pipe(g, [6.45, 1.5, 0], [0.8, 13.6, 0], 0.05, 6); for (const s of [-1, 1]) { g.color('#C9CCCC'); for (const x of [-5, -3, -1, 1.2, 3.4]) g.bar([x, 1.05, s * (sideOfHull(S)(x, 1) - 0.06)], [x, 1.6, s * (sideOfHull(S)(x, 1) - 0.06)], 0.035); } sailor(g, -4.6, 0.95, 0.1, '#D2602F'); sailor(g, -2.6, 0.95, -0.55, '#3F6FA8');
+  }
   function gunboat(g) {
     hullOf(g, [[-21, 3.3, 3.0, 2.3], [-12, 3.9, 3.5, 2.3], [2, 4.0, 3.4, 2.6], [11, 3.3, 2.2, 3.1], [17, 1.8, 0.8, 3.6], [21.5, 0.05, 0.03, 4.1]]); house(g, [[-6, 2.4], [6.2, 2.5], [6.2, 4.6], [5.6, 4.9], [-6, 4.9]], 2.7); house(g, [[-1.5, 4.9], [5.2, 4.9], [4.4, 7.0], [4.1, 7.2], [-1.5, 7.2]], 2.2, NAVY2); bridgeWindows(g, 4.94, 5.75, 2.0, 5, 0.36); for (const s of [-1, 1]) { g.color('#16222A').box(0.2, 5.8, s * 2.21 - 0.02, 3.8, 6.65, s * 2.21 + 0.02).box(-4.6, 3.3, s * 2.71 - 0.02, -4.0, 3.9, s * 2.71 + 0.02).box(-2.2, 3.3, s * 2.71 - 0.02, -1.6, 3.9, s * 2.71 + 0.02); lifeRaft(g, -4.6, 5.25, s * 2.1); }
     mast(g, -0.4, 7.2, 5.2, 0.9); g.color('#E3E6E4').cyl(2.6, 0, 0.75, 7.2, 0.75, 7.8, 14).cyl(2.6, 0, 0.75, 7.8, 0.2, 8.4, 14, 0, true); g.color(SMOKE).box(-9.6, 2.4, -1.3, -7.0, 5.2, 1.3); g.color('#15181A').box(-9.3, 5.2, -1.0, -7.3, 5.35, 1.0); g.color(NAVY2).cyl(12.2, 0, 1.7, 2.9, 1.7, 3.5, 16, 0, true).cyl(-13.6, 0, 1.6, 2.2, 1.6, 2.8, 16, 0, true); g.color('#8E979B').bar([18, 3.7, 0], [18.8, 4.6, 0], 0.16).box(16.6, 3.6, -0.5, 17.4, 4.1, 0.5); g.color('#C9A227').box(-20.6, 2.3, -1.4, -19.2, 2.8, -0.6);
+    warThings(g, [[-21, 3.3, 3.0, 2.3], [-12, 3.9, 3.5, 2.3], [2, 4.0, 3.4, 2.6], [11, 3.3, 2.2, 3.1], [17, 1.8, 0.8, 3.6], [21.5, 0.05, 0.03, 4.1]], 341, 1); dinghy(g, -17.6, 2.35, 1.5); crane(g, -15.6, 2.3, -2.4, -1.6, 2.4, 2.6); for (const s of [-1, 1]) { mgun(g, 3.6, 4.9, s * 2.45, s); whip(g, -5.6, 4.9, s * 2.4, 6.5); g.color(NAVY2).box(-1.5, 7.2, s * 2.15 - 0.03, 4, 7.28, s * 2.15 + 0.03); g.color('#A9B1B5'); for (let i = 0; i < 7; i++) g.bar([-5.8 + i * 0.75, 4.9, s * 2.68], [-5.8 + i * 0.75, 5.8, s * 2.68], 0.045); g.bar([-5.8, 5.8, s * 2.68], [-1.3, 5.8, s * 2.68], 0.05); g.color('#2A3034').box(-3.4, 2.7, s * 2.71 - 0.03, -2.7, 4.5, s * 2.71 + 0.03); g.color('#8E979B').box(4.6, 7.2, s * 1.6 - 0.25, 5.0, 7.7, s * 1.6 + 0.25); for (let i = 0; i < 6; i++) g.color('#3A4246').box(-3.2 + (i % 3) * 0.42, 5, s * (1.05 + 0.4 * (i > 2)) - 0.15, -2.9 + (i % 3) * 0.42, 5.75, s * (1.05 + 0.4 * (i > 2)) + 0.15); }
+    dishOn(g, 0.9, 8.4, 0, 0.62); for (let i = 0; i < 8; i++) g.color('#A9B1B5').bar([-6.05, 2.7 + i * 0.29, -0.3], [-6.05, 2.7 + i * 0.29, 0.3], 0.05); sailor(g, -11.2, 2.35, 1.9, '#4E6C8C'); sailor(g, 8.9, 3.0, -1.5, '#4E6C8C'); sailor(g, -4.9, 4.9, 0.4, '#D2602F');
   }
   function missileboat(g) {
     hullOf(g, [[-29, 4.0, 3.7, 2.8], [-16, 4.8, 4.3, 2.8], [4, 5.0, 4.3, 3.2], [15, 4.2, 2.9, 3.8], [23, 2.3, 1.0, 4.4], [29.5, 0.05, 0.03, 5.1]]); house(g, [[-7, 3.0], [11.5, 3.3], [11.0, 6.0], [10.2, 6.3], [-7, 6.3]], 3.7); house(g, [[0.5, 6.3], [9.6, 6.3], [8.5, 8.8], [8.1, 9.0], [0.5, 9.0]], 3.0, NAVY2); bridgeWindows(g, 9.23, 7.3, 2.8, 7, 0.42); for (const s of [-1, 1]) { g.color('#16222A').box(2.2, 7.4, s * 3.01 - 0.02, 7.6, 8.3, s * 3.01 + 0.02); for (let i = 0; i < 5; i++) g.color('#16222A').box(-5.6 + i * 3.1, 4.4, s * 3.71 - 0.02, -5.0 + i * 3.1, 5.0, s * 3.71 + 0.02); lifeRaft(g, -5.4, 6.7, s * 2.9); lifeRaft(g, -3.6, 6.7, s * 2.9); g.color(NAVY2).box(-3, 6.3, s * 3.6 - 0.05, 0.4, 7.2, s * 3.6 + 0.05); }
     mast(g, 2.4, 9.0, 7.4, 1.25); g.color('#E3E6E4').cyl(6.6, 0, 1.15, 9.0, 1.2, 10.0, 16).cyl(6.6, 0, 1.2, 10.0, 0.3, 10.9, 16, 0, true); g.color(SMOKE).box(-12.6, 2.9, -1.7, -8.4, 6.8, 1.7); g.color('#15181A').box(-12.2, 6.8, -1.3, -8.8, 7.0, 1.3); g.color(NAVY2).cyl(18, 0, 1.9, 3.9, 1.9, 4.5, 18, 0, true).cyl(-19, 0, 2.6, 2.7, 2.6, 3.3, 18, 0, true);
     for (const s of [-1, 1]) for (const x of [-4.6, -2.2]) { const a = [x, 6.9, s * 0.4], b = [x, 8.6, s * 3.6]; g.color('#89949A'); pipe(g, a, b, 0.55, 12); g.color(SMOKE); pipe(g, [b[0], b[1] - 0.02, b[2] - s * 0.02], [b[0], b[1] + 0.03, b[2] + s * 0.06], 0.46, 12); g.color(NAVY2); pipe(g, [x, 6.3, s * 1.6], [x, 7.5, s * 1.9], 0.14, 6); }                       // big missiles against ships, across the deck
+    warThings(g, [[-29, 4.0, 3.7, 2.8], [-16, 4.8, 4.3, 2.8], [4, 5.0, 4.3, 3.2], [15, 4.2, 2.9, 3.8], [23, 2.3, 1.0, 4.4], [29.5, 0.05, 0.03, 5.1]], 78, 1.35); dinghy(g, -14.8, 2.95, 3.1); crane(g, -16.8, 2.8, -3.3, 2.4, 2.2, 3); for (const s of [-1, 1]) { mgun(g, 9.6, 6.3, s * 3.3, s); whip(g, -6.4, 6.3, s * 3.4, 8.5); whip(g, 1, 9, s * 2.7, 6); g.color('#2A3034').box(-6.9, 3.4, s * 3.71 - 0.03, -6.1, 5.3, s * 3.71 + 0.03); g.color('#A9B1B5'); for (let i = 0; i < 12; i++) g.bar([0.7 + i * 0.72, 9, s * 2.98], [0.7 + i * 0.72, 9.9, s * 2.98], 0.045); g.bar([0.7, 9.9, s * 2.98], [8.6, 9.9, s * 2.98], 0.05); for (let i = 0; i < 8; i++) g.color('#3A4246').box(-1 + (i % 4) * 0.45, 6.35, s * (1.9 + 0.45 * (i > 3)) - 0.17, -0.65 + (i % 4) * 0.45, 7.2, s * (1.9 + 0.45 * (i > 3)) + 0.17); g.color('#8E979B').box(8.2, 9, s * 2.2 - 0.3, 8.7, 9.6, s * 2.2 + 0.3); }
+    dishOn(g, 4.2, 10.6, 0, 0.95); g.color('#D7DAD6').cyl(-5.8, 0, 0.7, 6.3, 0.7, 7.1, 14).cyl(-5.8, 0, 0.7, 7.1, 0.15, 7.7, 14, 0, true); for (let i = 0; i < 11; i++) g.color('#A9B1B5').bar([-7.06, 3.2 + i * 0.29, -0.35], [-7.06, 3.2 + i * 0.29, 0.35], 0.05); sailor(g, -21.6, 2.8, 2.9, '#4E6C8C'); sailor(g, 13.6, 3.7, 2.2, '#4E6C8C'); sailor(g, -1.2, 9.0, -0.6, '#D2602F'); sailor(g, -13, 2.85, -3.4, '#C9A93A');
     g.color('#8E979B').bar([25, 4.7, 0], [26, 5.8, 0], 0.18).box(23, 4.5, -0.6, 24, 5.1, 0.6); g.color('#D9DBD5').box(-27.5, 2.82, -0.12, -22.5, 2.86, 0.12); for (let i = 0; i < 14; i++) { const t = i / 14 * 6.2832; g.box(-25 + Math.cos(t) * 2.4 - 0.2, 2.82, Math.sin(t) * 2.4 - 0.2, -25 + Math.cos(t) * 2.4 + 0.2, 2.86, Math.sin(t) * 2.4 + 0.2); }
   }
   function navgun(g) { g.color(NAVY2).cyl(0, 0, 1.35, 0, 1.3, 0.3, 16, 0, true); g.color(NAVY); prof(g, [[-1.7, 0.3], [1.3, 0.3], [1.75, 0.8], [1.15, 1.9], [0.7, 2.15], [-1.3, 2.15], [-1.75, 1.6]], -1.05, 1.05); g.color(SMOKE).box(-0.9, 2.15, -0.35, -0.2, 2.35, 0.35); prof(g, [[1.2, 0.95], [1.72, 0.85], [1.35, 1.65], [1.15, 1.75]], -0.3, 0.3); g.color('#3A4246'); pipe(g, [1.1, 1.3, 0], [2.6, 1.85, 0], 0.16, 10); g.color(SMOKE); pipe(g, [2.6, 1.85, 0], [5.3, 2.84, 0], 0.085, 9, 0.07); pipe(g, [5.2, 2.8, 0], [5.6, 2.95, 0], 0.12, 9); }
@@ -92284,7 +92375,7 @@ void main() {
     }
     uFlame.uT.value = t % 1000; uFlame.uDay.value = 0.5 + 0.7 * (FS.sky.night || 0);          // pale in sunlight, bright at night
     for (const m of p.flames) {
-      const r = m.userData.r; m.visible = burn > 0.02;
+      const r = m.userData.r, k = p.rig; if (k && k.broken) { if (m.userData.whole !== k.whole) { m.userData.whole = k.whole; const j = p.d.jets && p.d.jets[p.flames.indexOf(m)]; m.userData.gone = !!j && !k.holds(j[0], j[1], j[2] - 0.35); } } else m.userData.gone = false; m.visible = burn > 0.02 && !m.userData.gone; if (m.userData.gone) continue;
       m.scale.set(r, r * m.userData.flat, r * (4 + 9.5 * burn) * (1 + 0.025 * Math.sin(t * 7.3) + 0.02 * Math.sin(t * 11.9)));
       if (FS.sky.heat && p.group.visible && !(p.cold > 0)) FS.sky.heat.push({ m, r, k: 0.45 + 0.55 * burn, len: r * (9 + 9 * burn) });       // the hot air behind it shimmers
     }
@@ -92430,7 +92521,7 @@ void main() {
     if (A && A.gun && A.gun.pod) { const [x, y, z] = A.gun.at[0]; add(G, build(g => { g.color('#8A9196').rod([0, 0, 0.35], [0, 0, 3.6], 0.27, 0.27, 16).rod([0, 0, 0], [0, 0, 0.35], 0.14, 0.27, 16).rod([0, 0, 3.6], [0, 0, 4.4], 0.27, 0.06, 16); g.color('#2B2E30').rod([0, 0, -0.25], [0, 0, 0.05], 0.09, 0.09, 12); g.color('#7D868B').box(-0.05, 0.2, 1.2, 0.05, 0.75, 2.6); }), M.parts, { at: [x, y, z] }); }
     P.racks = spots;
     // where things hang, for combat.js: number i, counted through the whole load
-    P.arms = P.racks.length ? { at: i => P.racks[clamp(i, 0, P.racks.length - 1)].position } : P.store ? { at: i => v3.set(i % 2 ? 0.32 : -0.32, under(d, 0.3, P.storeAt) - 0.25, P.storeAt - 0.6 + (i >> 1) % 3 * 0.6) } : undefined;
+    P.arms = P.racks.length ? { out: true, at: i => P.racks[clamp(i, 0, P.racks.length - 1)].position } : P.store ? { at: i => v3.set(i % 2 ? 0.32 : -0.32, under(d, 0.3, P.storeAt) - 0.25, P.storeAt - 0.6 + (i >> 1) % 3 * 0.6) } : undefined;
     // cockpit, placed from the pilot's eye
     P.brakes = brakePanels(P, d, (d.look ? d.look[0] : '#6B757B').slice(1));
     P.now = { e: 0, a: 0, r: 0, f: 0, b: 0, open: 1, hy: 0, hp: 0 };                  // what the moving parts show; they chase the controls
@@ -93437,6 +93528,12 @@ void main() {
         for (const p of parts) { p.mesh.geometry = p.whole; if (p.dark) { p.dark.removeFromParent(); p.dark = null; } if (p.g) { p.g.dispose(); p.g = p.live = null; } p.burnt = false; }
         for (const h of hangers) if (!h.vis) { h.c.visible = true; h.vis = true; h.c.scale.setScalar(1); }
       },
+      // Is anything left of the plane at this place? (a burner without a tail must go out)
+      holds(x, y, z) { const r = vs * 1.7; for (const c of list) if (hp[c] > 0 && Math.abs(cx(c) - x) < r && Math.abs(cy(c) - y) < r && Math.abs(cz(c) - z) < r) return true; return false; },
+      // Is there still something of the plane over or under this place? What hangs under a lost wing is lost
+      carries(x, z) { const r = vs * 1.7; for (const c of list) if (hp[c] > 0 && Math.abs(cx(c) - x) < r && Math.abs(cz(c) - z) < r) return true; return false; },
+      // Shown whole for a while (hangar); the function it returns brings the damage back
+      freshen() { const h = list.map(c => hp[c]), inside = R.inside, tank = R.tank, limp = R.limp; R.repair(); return () => { const dead = []; list.forEach((c, i) => { hp[c] = h[i]; if (h[i] <= 0) dead.push(c); }); R.inside = inside; R.tank = tank; R.limp = limp; if (dead.length) { R.broken = true; hide(dead); } count(); }; },
       // The plane from above, for the damage picture: draw(x, z, size, share left)
       plan(draw) { const m = new Map(); for (const c of list) { const k = col(c); let e = m.get(k); if (!e) m.set(k, e = [0, 0, cx(c), cz(c)]); e[0] += Math.max(0, Math.min(1, hp[c])); e[1]++; } for (const e of m.values()) draw(e[2], e[3], vs, e[0] / e[1]); },
     };
@@ -93715,7 +93812,15 @@ void main() {
   function fill() { let i = 0; stores = (plan ? plan.load : []).map(([k, n, name, kg]) => { const s = { k, K: FS.arms.AGILE[name] ? Object.assign({}, STORE[k], { g: FS.arms.AGILE[name] }) : STORE[k], n, left: n, name, kg: kg || 0, from: i }; i += n; return s; }); sel = 0; barrels = FS.arms.parts(plan && plan.gun).map(q => ({ q, left: q.rounds, due: 1, spin: 0, turn: 0, n: 0 })); count(); flares = plan && plan.flares === 0 ? 0 : arcade ? 30 : 20; }
   function pick(d) { if (!stores.length) return; for (let i = 1; i <= stores.length; i++) { const j = (sel + d * i + stores.length * 9) % stores.length; if (stores[j].left > 0) { if (j !== sel) { sel = j; lock = 0; } return; } } }
   // Is the thing at place i (counted through all stores) still there? The last of each kind leaves first
-  const hangs = i => { for (const s of stores) if (i >= s.from && i < s.from + s.n) return i - s.from < s.left; return false; };
+  // Places that broke off with their wing are left out; weapons in a bay inside the body stay as long as the body does
+  const lostAt = new Set(); let wholeWas = 1; const slotOf = (s, k) => { let last = s.from; for (let i = s.from; i < s.from + s.n; i++) if (!lostAt.has(i)) { last = i; if (--k < 0) return i; } return last; }, room = s => { let n = 0; for (let i = s.from; i < s.from + s.n; i++) if (!lostAt.has(i)) n++; return n; };
+  const hangs = i => { if (lostAt.has(i)) return false; for (const s of stores) if (i >= s.from && i < s.from + s.n) { let k = 0; for (let j = s.from; j < i; j++) if (!lostAt.has(j)) k++; return k < s.left; } return false; };
+  function racksLeft() {
+    const w = me.rig ? me.rig.whole : 1; if (w === wholeWas) return; wholeWas = w; let gone = 0; const was = new Set(lostAt); lostAt.clear(); for (const b of barrels) b.dead = false; if (!me.rig || !me.rig.broken) return;
+    for (const b of barrels) b.dead = b.q.at.every(p => !me.rig.carries(p[0], p[2] + 1)); if (!arms || !arms.out) return;
+    for (const s of stores) { const up = []; for (let i = s.from; i < s.from + s.n; i++) { if (!was.has(i) && up.length < s.left) up.push(i); const p = arms.at(i); if (was.has(i) || !me.rig.carries(p.x, p.z)) lostAt.add(i); } const left = up.filter(i => !lostAt.has(i)).length; gone += s.left - left; s.left = left; }
+    if (gone) { count(); events.push(['Weapons lost', `${gone} went down with the wing`]); }
+  }
   const seen = () => plan && plan.seen || 1;                   // stealth
   const events = [];                                          // short messages for main.js: [title, text]
   const me = { player: true, p: new V3(), v: new V3(), f: new V3(0, 0, -1), q: new THREE.Quaternion(), w: new V3(), alive: false, size: 6, rig: null, reach: 6 };
@@ -93735,7 +93840,7 @@ void main() {
   }
   // Keeps o.open up to date, looking about three times a second; one missed look does not lose a target yet
   function lookAt(o, p, dt) { if ((o.eyeT = (o.eyeT || 0) - dt) > 0) return; o.eyeT = 0.3 + Math.random() * 0.1; const see = openLine(me.p, p); o.open = see || o.open !== false && !o.missed; o.missed = !see; }
-  const onRadar = e => e.alive && e.open !== false && e.p.distanceTo(me.p) <= RADAR();
+  const onRadar = e => e.alive && !(e.ace && e.ace.trick === 'ghost' && e.p.distanceTo(me.p) > 2600) && e.open !== false && e.p.distanceTo(me.p) <= RADAR();
   // Whose plane is it? Unknown until it is close, shoots at you, was hit by you or flies with you because you called it. Missions and dogfights say it before
   const CLOSE = 4500, told = e => e.told || (e.told = custom || on || !!e.called || !!e.byMe || e.p.distanceTo(me.p) < CLOSE);
   let custom = false, trailT = 0, machWas = 0, machT = 0, machNew = true;
@@ -94167,7 +94272,7 @@ void main() {
   }
   // The next bomb of this store: where it hangs and how fast it leaves
   function rackOf(s, p, v) {
-    a4.set(0, -1, 0).applyQuaternion(me.q); const i = s.from + s.left - 1;
+    a4.set(0, -1, 0).applyQuaternion(me.q); const i = slotOf(s, s.left - 1);
     if (arms) p.copy(arms.at(i)).applyQuaternion(me.q).add(me.p); else p.copy(me.p).addScaledVector(a4, 1.5);
     v.copy(me.v).addScaledVector(a4, 2);
   }
@@ -94210,6 +94315,10 @@ void main() {
   // ---------- damage ----------
   function down(e, other) {                                   // out of the fight: burns and falls. other: a wingman or a friendly base did it, that is not your kill
     if (!e.alive) return;
+    if (e.lives > 0) {                                          // aces and bosses take more than one hit: a cloud of flares, and they fly on
+      e.lives--; e.body.rig.repair(); boom(e.p, 0.7); dropFlares(e.p, e.v, 6); hitT = 0.4; if (target === e) lock = 0; events.push([`${e.name} is hit`, e.lives ? `${e.lives + 1} more to go` : 'One more hit']); if (FS.radio && e.ace) FS.radio.say(e.ace.call, e.ace.boss ? 'We are hit! Keep her level!' : aceSay(['Lucky shot.', 'You will pay for that.', 'Is that all you have?']), 0.4); return;
+    }
+    if (e.ace && FS.fun) { FS.fun.D.aces[e.ace.id] = (FS.fun.D.aces[e.ace.id] || 0) + (other ? 0 : 1); if (FS.radio) FS.radio.say(e.ace.call, e.ace.boss ? 'Mayday, mayday! Abandon the plane!' : aceSay(['Well flown. I am out.', 'Impossible!', 'We meet again, pilot.']), 0.3); }
     e.alive = false; e.fall = rnd(1.5, 5); boom(e.p, 1.1); orphans(e);
     if (target === e) { target = null; lock = 0; }
     if (!other) { if (combat.onKill) combat.onKill(e); kills++; events.push(['Enemy down', `${kills} shot down`]); }
@@ -94229,13 +94338,47 @@ void main() {
   let warmed = 0;
   const blankFoe = () => ({ p: new V3(), v: new V3(), f: new V3(0, 0, -1), u: new V3(0, 1, 0), r: new V3(1, 0, 0), want: new V3(), way: new V3(), q: new THREE.Quaternion(), bodies: {}, body: null, alive: false, show: false });
   let foePool = null, palPool = null;                        // the career: which planes the two countries fly
+  // ---------- enemies with a name ----------
+  // trick: ghost = off the radar until close, brake = stands on its tail and lets you fly past, swarm = brings friends, wall = flares without end, sniper = missiles from far away
+  const ACES = [
+    { id: 'volkov', call: 'Frost', name: 'Viktor "Frost" Volkov', plane: 'su27', paint: 'winter', trick: 'brake', lives: 2, worth: 400, say: 'Let us see who turns better.' }, { id: 'kade', call: 'Shade', name: 'Iris "Shade" Kade', plane: 'f22', paint: 'night', trick: 'ghost', lives: 1, worth: 500, say: 'You will not see me coming.' },
+    { id: 'moreau', call: 'Longbow', name: 'Remy "Longbow" Moreau', plane: 'typhoon', paint: 'navy', trick: 'sniper', lives: 1, worth: 400, say: 'I have you from here already.' }, { id: 'tanaka', call: 'Hornet', name: 'Aya "Hornet" Tanaka', plane: 'mig29', paint: 'gold', trick: 'swarm', lives: 1, worth: 450, say: 'My wing and I will take care of you.' },
+    { id: 'brandt', call: 'Iron', name: 'Otto "Iron" Brandt', plane: 'f15', paint: 'red', trick: 'wall', lives: 3, worth: 500, say: 'Bring everything you have.' },
+  ], BOSSES = [
+    { id: 'leviathan', call: 'Leviathan', name: 'Leviathan', plane: 'b52', paint: 'night', boss: true, lives: 5, worth: 1000, v: 190, escort: 2, say: 'This is Leviathan. Gunners, that one is yours.' }, { id: 'meteor', call: 'Meteor', name: 'Meteor', plane: 'b1', paint: 'red', boss: true, lives: 3, worth: 900, v: 275, escort: 1, say: 'Meteor on the run in. Try to keep up.' },
+    { id: 'manta', call: 'Manta', name: 'Manta', plane: 'b2', paint: 'own', trick: 'ghost', boss: true, lives: 3, worth: 1000, v: 205, escort: 2, say: 'Nobody has seen us yet.' },
+  ];
+  const aceSay = l => l[Math.floor(Math.random() * l.length)], HEAVY = { jet: true, vMin: 120, vMax: 290, g: 2.4, acc: 5, roll: 0.5, gun: 1500, near: 900, far: 5000, spawn: 5500, size: 22 }; let aceT = 0;
+  function nameIt(i, A) {
+    const e = enemies[i], id = A.plane + '!' + A.id; e.body.group.visible = false; e.body = e.bodies[id] || (e.bodies[id] = makeBody(A.plane, !A.boss && A.paint === 'own')); if (FS.craft.livery && A.paint !== 'own') FS.craft.livery(e.body, A.paint); e.body.rig.repair(); e.reach = e.body.rig.dim.length() * 0.52; e.key = A.plane; e.guns = FS.arms.parts((FS.arms.PLANES[A.plane] || {}).gun); e.shell = e.guns[0] || PLAIN;
+    e.ace = A; e.name = A.name; e.title = A.name; e.worth = A.worth; e.lives = A.lives; e.skill = 1; e.told = !A.trick || A.trick !== 'ghost'; if (A.boss) { e.T = HEAVY; e.how = 'boss'; e.gunT = 0; e.sp = A.v; world.ground(e.p.x, e.p.z, gnd); e.p.y = Math.max(gnd.h + 1400, me.p.y + 300); e.level = e.p.y; e.f.set(me.f.x, 0, me.f.z).normalize(); e.p.set(me.p.x + e.f.x * 4200 + rnd(-900, 900), e.p.y, me.p.z + e.f.z * 4200 + rnd(-900, 900)); e.u.set(0, 1, 0); e.r.crossVectors(e.f, e.u); }
+    else { e.T = Object.assign({}, PILOT.jet, { g: 8.6, roll: 3.8, vMax: 305, far: A.trick === 'sniper' ? 9500 : 5000 }); if (A.trick === 'sniper') e.msl = 3; }
+    events.push([A.boss ? `${A.name}, a ${FS.flight.SPECS[A.plane][0].name}` : A.name, A.boss ? 'A giant. It takes many hits' : `An ace in the ${FS.flight.SPECS[A.plane][0].name}`]); if (FS.radio) FS.radio.say(A.call, A.say, 1.2); return e;
+  }
+  // Brings a named enemy: id, or a random ace. Friends come with it
+  function sendAce(id) {
+    const A = id ? ACES.concat(BOSSES).find(a => a.id === id) : ACES[Math.floor(Math.random() * ACES.length)]; if (!A) return null; const free = []; for (let i = 0; i < 6 && free.length < 1 + (A.escort || (A.trick === 'swarm' ? 2 : 0)); i++) if (!(enemies[i] && (enemies[i].alive || enemies[i].show))) free.push(i);
+    if (!free.length) return null; free.forEach((i, k) => { spawn(i, free.length, 'hunt'); if (!k) nameIt(i, A); else { const e = enemies[i], b = enemies[free[0]]; e.p.set(b.p.x + (k & 1 ? 90 : -90), b.p.y + 25, b.p.z + 70); } }); return enemies[free[0]];
+  }
+  function aceFly(e, dt) {
+    const A = e.ace, d = e.p.distanceTo(me.p); e.trick = (e.trick === undefined ? 4 : e.trick) - dt;
+    if (A.trick === 'wall') { let near = 1e9; for (const m of ms) if (m.on && m.target === e) near = Math.min(near, m.p.distanceTo(e.p)); if (near < 1500 && e.trick <= 0) { e.trick = 1.1; dropFlares(e.p, e.v, 8); } }
+    if (A.trick === 'brake' && e.trick <= 0 && d < 700 && a5.subVectors(e.p, me.p).dot(me.f) > 0 && me.f.dot(e.f) > 0.6) { e.trick = 9; e.sp *= 0.45; for (let k = 0; k < 14; k++) puff(e.p.x + rnd(-3, 3), e.p.y + rnd(-1, 2), e.p.z + rnd(-3, 3), e.v.x * 0.5, 2, e.v.z * 0.5, 0.7, 2, 9, 0.95, 0.96, 1, 0.5); if (FS.radio) FS.radio.say(A.call, 'Surprise.', 0.1); }
+  }
+  // A giant: flies on its way in a wide bend, its gunners fire at whoever comes close
+  function bossFly(e, dt) {
+    if (e.body.rig.tick(dt)) judge(e); if (!e.alive) return; const A = e.ace, d = e.p.distanceTo(me.p); e.bend = (e.bend || 0) + dt; const h = Math.atan2(e.f.x, -e.f.z) + 0.018 * dt * Math.sin(e.bend * 0.05) * 3; world.ground(e.p.x + e.f.x * 2500, e.p.z + e.f.z * 2500, gnd); e.level = Math.max(e.level, gnd.h + 700);
+    e.f.set(Math.sin(h), clamp((e.level - e.p.y) / 1200, -0.12, 0.2), -Math.cos(h)).normalize(); e.u.set(0, 1, 0).addScaledVector(e.f, -e.f.y).normalize(); e.r.crossVectors(e.f, e.u).normalize(); e.sp += (A.v - e.sp) * Math.min(1, dt * 0.3); e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); mt.makeBasis(e.r, e.u, a4.copy(e.f).negate()); e.q.setFromRotationMatrix(mt); e.pull = 0; e.rollIn = 0;
+    if (me.alive && !peace && d < 1500 && (e.gunT -= dt) <= 0) { e.gunT = e.burst2 > 0 ? 0.09 : rnd(0.9, 2); if (!(e.burst2 > 0)) e.burst2 = 9; else e.burst2--; a3.copy(e.p).addScaledVector(e.f, -e.reach * 0.6); const t = d / 900; a1.copy(me.p).addScaledVector(me.v, t).addScaledVector(e.v, -t).sub(a3).normalize(); a1.x += gauss() * 0.02; a1.y += gauss() * 0.02; a1.z += gauss() * 0.02; bullet(a3, a1.normalize(), e.v, 2, 0.006, 0, null); if (e.burst2 % 3 === 0) FS.sound.shots(d, 20); }
+    if (e.body.rig.broken && (e.smoke -= dt) <= 0) { e.smoke = 0.05; puff(e.p.x, e.p.y, e.p.z, 0, 1, 0, 2.4, 4, 9, 0.12, 0.12, 0.12, 0.5); }
+  }
   function spawn(i, n, how) {
     const T = how && kind !== 'war' ? PILOT.jet : PILOT[kind], e = enemies[i] || (enemies[i] = blankFoe());
     const pool = T.jet ? foePool || FS.hangar.FOES : kind === 'war' ? FS.hangar.WAR : ['lite', 'sport'], name = pool[Math.floor(Math.random() * pool.length)], id = name + (how === 'pass' ? '' : '!');
     if (e.body) e.body.group.visible = false;
     e.body = e.bodies[id] || (e.bodies[id] = makeBody(name, how !== 'pass')); e.body.rig.repair(); e.reach = e.body.rig.dim.length() * 0.52; e.q = e.q || new THREE.Quaternion();
     e.guns = FS.arms.parts((FS.arms.PLANES[name] || {}).gun); e.shell = e.guns[0] || PLAIN; e.key = name;
-    e.byMe = e.told = false; e.roll = 0; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
+    e.byMe = e.told = false; e.ace = null; e.title = ''; e.worth = 0; e.lives = 0; e.trick = 4; e.roll = 0; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
     const ang = Math.atan2(me.f.x, me.f.z) + (i - (n - 1) / 2) * 0.35 + rnd(-0.2, 0.2), d = T.spawn * rnd(0.9, 1.15);
     e.p.set(me.p.x + Math.sin(ang) * d, 0, me.p.z + Math.cos(ang) * d);
     world.ground(e.p.x, e.p.z, gnd);
@@ -94330,6 +94473,7 @@ void main() {
     return { dist, off, speed };
   }
   function flyEnemy(e, dt, T) {
+    if (e.how === 'boss') { bossFly(e, dt); return; } if (e.ace) aceFly(e, dt);
     if (e.roll > 0) { roll(e, dt); return; }
     if (e.body.rig.tick(dt)) judge(e);
     if (!e.alive) return;
@@ -94428,7 +94572,7 @@ void main() {
     if (fires) { if (target) leadPoint(target, a2); a5.copy(me.p).addScaledVector(me.f, 420); }
     for (const b of barrels) {
       const q = b.q, spin = q.spin || 0; b.spin = spin ? clamp(b.spin + (fires ? dt / spin : -dt / 0.6), 0, 1) : 1;
-      if (!fires || b.left <= 0) { b.due = Math.min(1, b.due + dt * q.rate); continue; }
+      if (!fires || b.left <= 0 || b.dead) { b.due = Math.min(1, b.due + dt * q.rate); continue; }
       const rate = q.rate * (0.3 + 0.7 * b.spin); b.due += dt * rate; let shots = 0;
       for (; b.due >= 1 && b.left > 0 && shots < 9; shots++) {                                        // every single round, also several between two frames
         b.due -= 1; if (!arcade) b.left--;
@@ -94457,7 +94601,7 @@ void main() {
     else if (input.missile && shotT <= 0) {
       shotT = arcade ? 0.35 : 0.7;
       a4.set(0, -1, 0).applyQuaternion(me.q);
-      if (arms) a3.copy(arms.at(W.from + W.left - 1)).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
+      if (arms) a3.copy(arms.at(slotOf(W, W.left - 1))).applyQuaternion(me.q).add(me.p); else a3.copy(me.p).addScaledVector(a4, 1.5);
       if (launch(a3, me.f, me.v, true, lock >= 1 ? target : null, me.turret ? null : a4, null, null, K)) { W.left--; lastShot.wide = !!gaze && lock >= 1; }
     }
     jamT -= dt; jamWait -= dt;
@@ -94465,7 +94609,7 @@ void main() {
     if (jamT > 0) for (const m of ms) if (m.on && m.target === me && Math.random() < dt * 1.6) m.target = null;
     if (input.flare && flareT <= 0 && flares > 0) { flareT = 0.6; flares -= 2; dropFlares(me.p, me.v, 4); FS.sound.flare(); }
     if (arcade) {
-      if (!bare && (reload -= dt) <= 0) { reload = 4; const s = stores.find(s => s.left < s.n && s.k !== 'nuke'), n = stores.find(s => s.left < s.n && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
+      if (!bare && (reload -= dt) <= 0) { reload = 4; const s = stores.find(s => s.left < room(s) && s.k !== 'nuke'), n = stores.find(s => s.left < room(s) && s.k === 'nuke'); if (s) s.left++; if (n && ++slowT >= 16) { slowT = 0; n.left++; } if (plan && plan.flares !== 0) flares = Math.min(30, flares + 1); }
     }
   }
   // Where to point the nose so that the bullets meet the enemy
@@ -94622,7 +94766,8 @@ void main() {
     // Far from any base the sky is not empty either: now and then one or two fighters on patrol find you, as long as an enemy base within 60 km still stands
     if (foes) patrolT = Math.max(patrolT, 45); else if (S.agl > 120 && (patrolT -= dt) <= 0) {
       patrolT = 40; const home = world.airportsNear(me.p.x, me.p.z, 60000, []).find(a => !a.ship && world.baseOf(a) === 'enemy' && !FS.ground.isDown(a.id));
-      if (home) { const n = Math.random() < 0.55 ? 2 : 1; let up = 0; for (let i = 0; i < slots && up < n; i++) { const e = enemies[i]; if (e && (e.alive || e.show)) continue; spawn(i, n, 'hunt'); e2 = enemies[i]; e2.p.x += (e2.p.x - me.p.x) * 0.5; e2.p.z += (e2.p.z - me.p.z) * 0.5; world.ground(e2.p.x, e2.p.z, gnd); e2.p.y = Math.max(e2.p.y, gnd.h + 500); e2.home = null; up++; }
+      if (home && (aceT -= 1) < 0 && Math.random() < 0.3) { aceT = 3; sendAce(Math.random() < 0.25 ? BOSSES[Math.floor(Math.random() * BOSSES.length)].id : ''); patrolT = rnd(110, 160); }
+      else if (home) { const n = Math.random() < 0.55 ? 2 : 1; let up = 0; for (let i = 0; i < slots && up < n; i++) { const e = enemies[i]; if (e && (e.alive || e.show)) continue; spawn(i, n, 'hunt'); e2 = enemies[i]; e2.p.x += (e2.p.x - me.p.x) * 0.5; e2.p.z += (e2.p.z - me.p.z) * 0.5; world.ground(e2.p.x, e2.p.z, gnd); e2.p.y = Math.max(e2.p.y, gnd.h + 500); e2.home = null; up++; }
         if (up) { if (informed()) { events.push([up > 1 ? 'Enemy fighters' : 'Enemy fighter', `${Math.round(e2.p.distanceTo(me.p) / 1000)} km away, coming for you`]); FS.sound.beep(620, 0.3); } patrolT = rnd(70, 120) / Math.max(0.35, seen()); } }
     }
     airbase.call = Math.max(0, airbase.call - dt);
@@ -94646,7 +94791,7 @@ void main() {
   }
 
   const combat = {
-    enemies, events, skims, skimAll, fell: down,
+    enemies, events, skims, skimAll, fell: down, ACES, BOSSES, sendAce,
     sides(foes, own) { foePool = foes; palPool = own; if (foes) { const e = enemies[0] || (enemies[0] = blankFoe()); for (const k of foes) if (!e.bodies[k + '!']) e.bodies[k + '!'] = makeBody(k, true); } }, set gaze(v) { gaze = v; }, get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, equip(i) { if (stores[i] && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get mine() { let b = null; for (const m of ms) if (m.on && m.mine && (!b || m.t < b.t)) b = m; for (const m of bombs) if (m.on && (!b || m.t < b.t)) b = m; return b; }, get stores() { return stores; },
     destroy(m) { if (m.on) m.now = true; },
     // only a missile without a target listens to the pilot; bombs never do
@@ -94706,7 +94851,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       shotT = flareT = 0; me.heat = 0; me.hot = false; razed = 0; threat = ''; forced = !!o.flak; airliner = !!o.airliner;
       if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
-      bare = !!o.empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; rearmed = false; count(); }         // the flight begins with empty racks: the ground crew loads them
+      bare = !!o.empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; if (!arcade) for (const b of barrels) b.left = 0; rearmed = false; count(); }         // the flight begins with empty racks: the ground crew loads them
       palSay.away = false; again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
     },
     // Fighting on or off while you fly. Off: enemies turn away, their missiles lose you, anti-air is quiet, nobody new turns up. In a mission its enemies stay, so that it can be finished, but nobody shoots
@@ -94751,7 +94896,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         for (const e of enemies) { if (e.alive) { flyEnemy(e, dt, e.T); } else if (e.show) fall(e, dt); if (e.alive && e.how !== 'pass') left++; if (e.show) seen++; }
         foes = left;
         { let o = null, d = 1e9; for (const e of enemies) if (e.alive) { const q = e.p.distanceTo(me.p); if (q < d) { d = q; o = e; } } FS.sound.other(d, o ? -(a5.subVectors(o.p, me.p).dot(a4.subVectors(o.v, me.v))) / Math.max(d, 1) : 0, o ? o.T.jet : true); }
-        if (armed && me.alive) weapons(dt, input);
+        racksLeft(); if (armed && me.alive) weapons(dt, input);
         if (on && !left && me.alive) { if ((waveT -= dt) <= 0) { waveT = 5; nextWave(); } }
         // the player's plane: broken parts change how it flies at once
         if (me.rig && me.alive) {
@@ -94822,7 +94967,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // builds one kind of enemy ahead of time; true while there is more to do
     warm() { const n = FS.hangar.FOES[warmed]; if (!n) return false; const b = makeBody(n, true); const e = enemies[0] || (enemies[0] = blankFoe()); e.bodies[n + '!'] = b; warmed++; return true; },
     sweep(on) { for (const e of pals) if (e.show && on(e.p.x, e.p.z)) { world.ground(e.p.x, e.p.z, gnd); if (e.p.y < gnd.h + 40) { e.alive = e.show = false; e.roll = 0; if (e.body) e.body.group.visible = false; } } },
-    heal() { if (me.rig) me.rig.repair(); fill(); for (const m of ms) if (m.target === me) m.on = false; },
+    heal(empty) { if (me.rig) me.rig.repair(); fill(); bare = !!empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; if (!arcade) for (const b of barrels) b.left = 0; rearmed = false; crew.on = false; count(); }          // on a runway the ground crew loads everything first
+      for (const m of ms) if (m.target === me) m.on = false; },
     // White vapour off the wing tips in hard turns, smoke from the tyres at touchdown
     // tops: places on the upper side of the right wing, [x, y, z, chord] (craft.js)
     effects(dt, S, landed, tops) {
@@ -95449,12 +95595,35 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     { id: 'g-night', cat: 'Ground attack', name: 'Nighthawk', plane: 'f117', at: 'air', hour: 23, armed: true, flak: true, par: [170, 280], text: 'A radar site guards this valley and it cannot see you: the F-117 was built for this night. Two guided bombs, no gun. Climb, lock the radar, wait for RELEASE, go home.', steps: [['strike', { site: 'long', km: 20, need: 'radar', what: 'radar' }], ['reach', { km: 10, turn: 90, up: 2400 }]] },
     { id: 'g-photo', cat: 'Ground attack', name: 'Photo run', plane: 'sr71', at: 'air', hour: 12, armed: true, flak: true, par: [260, 380], text: 'No weapons, only cameras. Fly high and fast past two missile sites to the waypoint. When a missile comes, press {KeyX} to jam it and do not slow down.', steps: [['climb', { up: 8000 }], ['gauntlet', { km: 60, high: true, sites: [['long', 28], ['long', 44]] }]] },
     { id: 'c-waves', cat: 'Challenges', name: 'Last one standing', plane: 'f22', at: 'air', hour: 16, armed: true, text: 'Wave after wave. Shoot down six and you have earned a rest.', steps: [['kill', { n: 1 }], ['kill', { n: 2 }], ['kill', { n: 3 }]] },
+    // ---- enemies with a name (ACES and BOSSES in combat.js)
+    { id: 'a-volkov', cat: 'Aces and bosses', name: 'Frost', plane: 'f16', at: 'air', hour: 11, armed: true, par: [100, 200], text: 'Viktor Volkov flies a white Su-27 and brakes so hard that you shoot past. Keep your distance. He takes three hits.', steps: [['ace', { who: 'volkov' }]] },
+    { id: 'a-kade', cat: 'Aces and bosses', name: 'Shade', plane: 'typhoon', at: 'air', hour: 19.2, armed: true, par: [110, 220], text: 'Iris Kade hunts at dusk in a black F-22. Your radar only sees her from close by. Use your eyes.', steps: [['ace', { who: 'kade' }]] },
+    { id: 'a-moreau', cat: 'Aces and bosses', name: 'Longbow', plane: 'f15', at: 'air', hour: 14, armed: true, par: [100, 200], text: 'Remy Moreau fires from far away. Dodge the first missiles, then close in fast.', steps: [['ace', { who: 'moreau' }]] },
+    { id: 'a-tanaka', cat: 'Aces and bosses', name: 'Hornet and her wing', plane: 'su27', at: 'air', hour: 9, armed: true, par: [130, 260], text: 'Aya Tanaka never comes alone. Two wingmen cover her golden MiG-29. Only she counts.', steps: [['ace', { who: 'tanaka' }]] },
+    { id: 'a-brandt', cat: 'Aces and bosses', name: 'Iron', plane: 'f22', at: 'air', hour: 16, armed: true, par: [130, 260], text: 'Otto Brandt never runs out of flares, and his red F-15 takes four hits. Missiles alone will not do: use your gun.', steps: [['ace', { who: 'brandt' }]] },
+    { id: 'a-meteor', cat: 'Aces and bosses', name: 'Catch the Meteor', plane: 'f15', at: 'air', hour: 12, armed: true, par: [110, 210], text: 'A B-1 bomber races away at almost the speed of sound. Full burner, four hits.', steps: [['ace', { who: 'meteor' }]] },
+    { id: 'a-manta', cat: 'Aces and bosses', name: 'The Manta', plane: 'rafale', at: 'air', hour: 18.6, armed: true, par: [130, 260], text: 'A stealth bomber with two escorts. It is there, somewhere ahead of you. Your radar will not help until you are close.', steps: [['ace', { who: 'manta' }]] },
+    { id: 'a-leviathan', cat: 'Aces and bosses', name: 'Leviathan', plane: 'f14', at: 'air', hour: 15, armed: true, par: [150, 300], text: 'A black B-52, two escorts and gunners who do not sleep. Six hits bring it down. Do not sit behind it.', steps: [['ace', { who: 'leviathan' }]] },
   ];
+  // One task a day, the same for everyone: made from the date alone. Its score goes from 0 to 10,000
+  const DAILY = [
+    (r, p) => ({ name: 'Ring race', plane: p(['f16', 'typhoon', 'sport', 'extra', 'gripen']), par: [70, 100], text: 'Twelve rings, as fast as you can.', steps: [['rings', { n: 12, gap: 1150, r: 60, wild: 30 + r(5) * 20, up: 160 }]] }),
+    (r, p) => ({ name: 'Two in the sun', plane: p(['f16', 'f15', 'mig29', 'su27', 'rafale']), armed: true, par: [90, 170], text: 'Two enemies. The faster, the better.', steps: [['kill', { n: 2 }]] }),
+    (r, p) => ({ name: 'Below the radar', plane: p(['f16', 'mirage', 'a10', 'fa18']), par: [90, 130], text: 'Ten kilometres below 120 metres, at full speed.', steps: [['low', { up: 120, km: 10 }]] }),
+    (r, p) => ({ name: 'Feather landing', plane: p(['prop', 'a320', 'b737', 'spitfire', 'c130']), at: 'final', sink: [0.7, 1.5], text: 'One landing. Only how softly you touch down counts.', steps: [['land', { home: true }]] }),
+    (r, p) => ({ name: 'Wanted', plane: p(['f16', 'f15', 'typhoon', 'f22']), armed: true, par: [110, 220], text: 'An ace is in the air today. Bring him down.', steps: [['ace', { who: ['volkov', 'kade', 'moreau', 'tanaka', 'brandt'][Math.floor(r(9) * 5)] }]] }),
+    (r, p) => ({ name: 'Show time', plane: p(['extra', 'sport', 'f16', 'su27']), par: [45, 80], text: 'Two loops and three rolls, without a break.', steps: [['loop'], ['roll', { n: 3 }], ['loop']] }),
+  ];
+  let daily = null; const today = () => new Date().toISOString().slice(0, 10);
+  function dailyOf(date) {
+    if (daily && daily.date === date) return daily; const h = FS.C.hashStr('daily ' + date), r = k => FS.C.hash2f(h & 0xffff, k, 77), p = l => l[Math.floor(r(2) * l.length)], days = Math.floor(Date.parse(date) / 864e5);
+    return daily = Object.assign({ id: 'daily-' + date, date, daily: true, cat: 'Today', at: 'air', hour: [8, 10.5, 13, 16, 18][Math.floor(r(3) * 5)] }, DAILY[days % DAILY.length](r, p));
+  }
 
   let o = null, M = null, now = null, step = 0, time = 0, state = 'off', start = { x: 0, z: 0, y: 0, h: 0 }, home = null, lastLanding = 0, sink = 0, used = [], damaged = 1;
   const ringPool = [];
   const near = [];
-  const rand = k => FS.C.hash2f(FS.C.hashStr(M.id) & 0xffff, k, o.world.seed);
+  const rand = k => FS.C.hash2f(FS.C.hashStr(M.id) & 0xffff, k, M.daily ? 77 : o.world.seed);
 
   // Airports by distance from the start: long = enough for an airliner; far = the how-many-th, never one already used
   function port(q) {
@@ -95493,6 +95662,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       },
     },
     kill: { text: s => s.n === 1 ? 'Shoot down the enemy' : `Shoot down ${s.n} enemies: ${Math.min(s.n, FS.combat.kills - (s.k || 0))} of ${s.n}`, begin(s) { s.k = FS.combat.kills; s.w = 0.8; }, check(S, s, dt) { if (s.w > 0 && (s.w -= dt) <= 0) FS.combat.send(s.n, 'hunt'); const left = s.n - (FS.combat.kills - s.k); if (s.w <= 0 && left > 0 && !FS.combat.foes) { if ((s.gap = (s.gap || 0) + dt) > 6) { s.gap = 0; FS.combat.send(left, 'hunt'); } } else s.gap = 0; return left <= 0; } },
+    ace: {
+      text: s => { const A = FS.combat.ACES.concat(FS.combat.BOSSES).find(a => a.id === s.who), e = s.e, n = e && e.alive && e.ace === A ? e.lives + 1 : 0; return `Bring down ${A ? A.name : 'the ace'}${n ? `, ${n} hit${n > 1 ? 's' : ''} to go` : ''}`; }, begin(s) { s.w = 1; },
+      check(S, s, dt) { if (!s.e) { if ((s.w -= dt) <= 0) { s.w = 3; s.e = FS.combat.sendAce(s.who); s.a = s.e && s.e.ace; } return false; } if (s.e.alive && s.e.ace === s.a) { if (s.a.trick !== 'ghost' && s.e.p.distanceTo(FS.combat.me.p) > 6000) s.mark = { x: s.e.p.x, y: s.e.p.y, z: s.e.p.z }; else s.mark = null; return false; } return true; },
+    },
     survive: { text: s => `Stay alive: ${Math.max(0, Math.ceil(s.s - (s.t || 0)))} s`, begin(s) { s.t = 0; FS.combat.send(s.n, 'hunt'); }, check(S, s, dt) { s.t += dt; if (!FS.combat.foes && s.t < s.s - 5) FS.combat.send(s.n, 'hunt'); return s.t >= s.s; } },
     // a site of ground.js that this mission asks for. need: only this kind of unit counts; n: how many
     strike: {
@@ -95545,7 +95718,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   function finish() {
     state = 'done'; let medal = 'Bronze', why = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
     if (M.sink) { medal = sink <= M.sink[0] ? 'Gold' : sink <= M.sink[1] ? 'Silver' : 'Bronze'; why = `touchdown at ${sink.toFixed(1)} m/s`; } else if (M.par) medal = time <= M.par[0] ? 'Gold' : time <= M.par[1] ? 'Silver' : 'Bronze'; else medal = damaged > 0.985 ? 'Gold' : damaged > 0.9 ? 'Silver' : 'Bronze';
-    o.done(M, medal, why, time);
+    const score = !M.daily ? 0 : Math.round(clamp(M.sink ? 10000 - sink * 2600 : (10000 - time * 2500 / M.par[0]) * (0.75 + 0.25 * damaged), 100, 10000) / 10) * 10; o.done(M, medal, why, time, score);
   }
   // Cargo under parachutes: four crates, one after the other
   const crates = []; let crateT = 0;
@@ -95575,7 +95748,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   }
 
   FS.missions = {
-    LIST, cats: [...new Set(LIST.map(m => m.cat))], extra: null, byId(id) { return this.extra && this.extra.id === id ? this.extra : LIST.find(m => m.id === id); },      // extra: an order of the career
+    LIST, cats: ['Today', ...new Set(LIST.map(m => m.cat))], extra: null, get daily() { return dailyOf(today()); }, byId(id) { if (daily && daily.id === id) return daily; return this.extra && this.extra.id === id ? this.extra : LIST.find(m => m.id === id); },      // extra: an order of the career
     // opts: {world, scene, rig(), setTarget(airport), say(title, text, seconds), ding(last), done(mission, medal, why, time)}
     create(opts) { o = opts; },
     get on() { return state === 'on'; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },
@@ -95864,6 +96037,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     },
     raze(n) { add(25 * n, n > 1 ? `${n} targets destroyed` : 'Target destroyed'); },
     landed(l) { const [n, t] = l.sink < 0.8 ? [80, 'Butter landing'] : l.sink < 1.6 ? [50, 'Smooth landing'] : l.sink < 3 ? [25, 'Landed'] : [10, 'Down, somehow']; add(n, t); },
+    // today's task: true when it is a new best
+    today(date, score) { const best = D.daily[date] || 0; if (score > best) D.daily[date] = score; const l = Object.keys(D.daily).sort(); while (l.length > 60) delete D.daily[l.shift()]; add(Math.round(score / 40), 'Daily challenge'); save(); return score > best; },
     medal(m) { add({ Gold: 300, Silver: 200, Bronze: 100 }[m] || 0, `${m} medal`); },
     reset() { row = 0; rowT = 0; lowT = 0; chased = 0; },
     // Every frame of a flight: low flying, close passes, missiles that missed
@@ -96444,7 +96619,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (!plane.rig) plane.rig = FS.damage.rig(plane.group, plane.rigInfo());
     plane.rig.repair(); FS.combat.use(plane.rig, plane.arms, plane.group); if (!respawn) FS.damage.clear();
     for (const k in crafts) crafts[k].group.visible = crafts[k] === plane;
-    if (respawn) FS.combat.heal();
+    if (respawn) FS.combat.heal(o.mode === 'runway');
     else FS.combat.reset({ empty: o.mode === 'runway' && !o.mission && !o.dogfight, kind: cur.spec.KIND, arcade: o.arcade, dogfight: o.dogfight, fight: cfg.fight, plan: FS.arms.of(o.type, o.arcade || o.dogfight), armed: (!o.mission || !!FS.missions.byId(o.mission).armed) && !!FS.arms.of(o.type, o.arcade || o.dogfight), quiet: !!o.mission && !FS.missions.byId(o.mission).war, missiles: o.mission ? FS.missions.byId(o.mission).missiles : undefined, flak: o.mission && !!FS.missions.byId(o.mission).flak, airliner: !!cur.spec.liner && !cur.spec.bomber });
     aimAtNose(); trimE = 0;
     acc = 0; landingSeen = cur.landing ? cur.landing.id : 0;
@@ -96672,7 +96847,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   canvas.addEventListener('pointermove', e => {
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
     if (FS.antiair.on && mode === 'fly' && !watching()) { const k = 0.0017 * cfg.sens / Math.max(1, zoom); FS.antiair.aim(e.movementX * k, e.movementY * k * (cfg.invert ? -1 : 1)); return; }
-    if (watching() && steered() && !freeLook && !keys.has('KeyB')) { FS.combat.steer(shotCam.m, e.movementX * 0.0016 * cfg.sens, e.movementY * 0.0016 * cfg.sens * (cfg.invert ? -1 : 1)); return; }
+    if (watching() && steered() && !freeLook && !keys.has('KeyB')) { const k = 0.0016 * cfg.sens / Math.max(1, shotCam.zoom); shotCam.sx = (shotCam.sx || 0) + e.movementX * k; shotCam.sy = (shotCam.sy || 0) + e.movementY * k * (cfg.invert ? -1 : 1); return; }
     if (watching()) { turnLook(e.movementX, e.movementY, 0.004); return; }
     if (mode === 'crashed') { turnLook(e.movementX, e.movementY, 0.0035); return; }
     if (spy.on && mode === 'fly') { const k = spy.wide / innerHeight, h = S.hdg / DEG, a = e.movementX * k, b = -e.movementY * k; spy.x += a * Math.cos(h) + b * Math.sin(h); spy.z += a * Math.sin(h) - b * Math.cos(h); return; }
@@ -97038,9 +97213,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     ovX.strokeStyle = ovX.fillStyle = '#F2EFE6'; ovX.lineWidth = 2; ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left';
     world.ground(m.p.x, m.p.z, gnd); ovX.fillText(`${m.name || 'Missile'}${L.length > 1 ? `, ${L.indexOf(m) + 1} of ${L.length}` : ''}   ${Math.round(m.v.length() * 3.6)} km/h   ${Math.max(0, Math.round(m.p.y - gnd.h))} m above the ground`, b.x, b.y + b.h + 38); ovX.textAlign = 'center';
     // The marks lie on the first hill in the way, never behind it
-    if (!steered()) return; const ahead = (v, k) => { for (let s = 40; s < k; s += 40) if (world.H(m.p.x + v.x * s, m.p.z + v.z * s) > m.p.y + v.y * s) { k = s; break; } return project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark); };
-    if (ahead(t2.copy(m.v).normalize(), 1500).front) { ovX.beginPath(); ovX.moveTo(mark.x - 16, mark.y); ovX.lineTo(mark.x - 5, mark.y); ovX.moveTo(mark.x + 5, mark.y); ovX.lineTo(mark.x + 16, mark.y); ovX.moveTo(mark.x, mark.y - 16); ovX.lineTo(mark.x, mark.y - 5); ovX.moveTo(mark.x, mark.y + 5); ovX.lineTo(mark.x, mark.y + 16); ovX.stroke(); }       // where it flies
-    if (ahead(m.aim, 1500).front) { ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(mark.x, mark.y, 22, 0, 7); ovX.stroke(); }                  // where you steer it
+    if (!steered()) return; const under = (v, s) => world.H(m.p.x + v.x * s, m.p.z + v.z * s) > m.p.y + v.y * s, ahead = (v, k, id) => {
+      for (let s = 40; s < k; s += 40) if (under(v, s)) { let a = s - 40, b = s; for (let i = 0; i < 9; i++) { const c = (a + b) / 2; if (under(v, c)) b = c; else a = c; } k = b; break; }          // found to the metre, and it glides: steps of 40 m made the circle jump
+      const was = shotCam[id]; k = shotCam[id] = was > 0 && shotCam.kOf === m.no ? was + (k - was) * 0.12 : k; return project(m.p.x + v.x * k, m.p.y + v.y * k, m.p.z + v.z * k, mark); };
+    if (ahead(t2.copy(m.v).normalize(), 1500, 'k1').front) { ovX.beginPath(); ovX.moveTo(mark.x - 16, mark.y); ovX.lineTo(mark.x - 5, mark.y); ovX.moveTo(mark.x + 5, mark.y); ovX.lineTo(mark.x + 16, mark.y); ovX.moveTo(mark.x, mark.y - 16); ovX.lineTo(mark.x, mark.y - 5); ovX.moveTo(mark.x, mark.y + 5); ovX.lineTo(mark.x, mark.y + 16); ovX.stroke(); }       // where it flies
+    { const f = ahead(m.aim, 1500, 'k2').front; shotCam.kOf = m.no; if (f) { ovX.strokeStyle = '#FFC163'; ovX.beginPath(); ovX.arc(mark.x, mark.y, 22, 0, 7); ovX.stroke(); } }                  // where you steer it
   }
   // Small picture at the top left while you watch the missile: your plane in the view you fly it in, from behind or from the seat
   const eye2 = new THREE.PerspectiveCamera(62, 16 / 9, 1, 30000), box2 = { x: 32, y: 24, w: 0, h: 0 }; let turn2 = 0, far2 = 0; const q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
@@ -97062,7 +97239,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const C = shotCam, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no > C.no && !C.m && C.hold <= dt) watch(n, C.hold > 0);               // a new shot gets the camera only when the one before is done: firing again must not tear the view away
     if (n && C.m && n.no > C.no) { C.no = n.no; C.next = true; note(`${n.name || 'Missile'} away`, `${keyName('BracketLeft')} shows it`, 2); }
     if (C.m && !freeLook && !keys.has('KeyB') && steered()) { const b = Math.exp(-dt * 7); look.x *= b; look.y *= b; }
-    if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 5 : 0.7; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else { C.hold -= dt; if (C.hold <= 0 && C.next && n) { C.next = false; watch(n, true); C.p.copy(n.p); } else if (C.hold <= 0) { C.next = false; if (C.auto) C.on = C.auto = false; camSnap = true; backView(); return false; } }
+    if (C.m && (!C.m.on || C.m.no !== C.id)) { C.m = null; C.hold = C.big ? 5 : 0.7; } if (C.m) { C.t = C.m.t; C.big = C.m.k === 'nuke'; C.p.copy(C.m.p); t2.copy(C.m.v).normalize(); C.d.lerp(t2, 1 - Math.exp(-dt * 6 / (1 + 0.25 * Math.max(0, C.zoom - 1)))).normalize(); } else { C.hold -= dt; if (C.hold <= 0 && C.next && n) { C.next = false; watch(n, true); C.p.copy(n.p); } else if (C.hold <= 0) { C.next = false; if (C.auto) C.on = C.auto = false; camSnap = true; backView(); return false; } }
+    if (C.sx || C.sy) { const k = 1 - Math.exp(-dt * 16), x = (C.sx || 0) * k, y = (C.sy || 0) * k; C.sx -= x; C.sy -= y; if (Math.abs(C.sx) + Math.abs(C.sy) < 1e-6) C.sx = C.sy = 0; if (steered()) FS.combat.steer(C.m, x, y); else C.sx = C.sy = 0; }          // the hand moves in steps, the aim glides
     const zk = axis('Equal', 'Minus'); if (zk) zoomBy(Math.exp(zk * 1.6 * dt)); C.zoom += (C.zoomTo - C.zoom) * (1 - Math.exp(-dt * 10));
     // Circles all the way round the missile; after a hit it draws back, from a nuclear bomb by kilometres, to see the whole cloud
     const s = C.m ? 0 : (C.big ? 5 : 0.7) - C.hold, far = 1 - Math.exp(-s / 2), near = 1 / Math.min(C.zoom, 2.4), fov = 2 * Math.atan(Math.tan(29 / DEG) / Math.max(1, C.zoom / 2.4)) * DEG, back = near * (C.big ? 11 + 4300 * far : 11 + s * 45), up = near * (C.big ? 2.4 + 500 * far : 1.7 + s * 14), lift = C.big ? 900 * far : 0;
@@ -97101,7 +97279,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (!R.on || R.type !== k) {                              // moving in, or another plane: it stands there as on a runway
       const o = { arcade: false, type: k, mode: 'runway', airport: fieldFor(F.SPECS[k][0].liner ? 'b747' : 'prop') }, s = F.create(world, o), g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }; world.ground(s.p.x, s.p.z, g);
       if (!R.on) { R.outside(hourSeen()); FS.sky.indoor = true; FS.sky.setHour(12); for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = 'hidden'; R.spin = true; R.z = 1; }
-      world.ground(S.p.x, S.p.z, gnd); R.floor = Math.max(0, gnd.h) + 760; s.p.y = R.floor + s.p.y - g.h; s.p.x = S.p.x; s.p.z = S.p.z; R.S = s; R.P = craft(k); if (FS.craft.livery) FS.craft.livery(R.P, cfg.paint[k]); R.type = k; R.on = true;
+      world.ground(S.p.x, S.p.z, gnd); R.floor = Math.max(0, gnd.h) + 760; s.p.y = R.floor + s.p.y - g.h; s.p.x = S.p.x; s.p.z = S.p.z; R.S = s; if (R.back) { R.back(); R.back = null; } R.P = craft(k); if (R.P.rig && R.P.rig.broken) R.back = R.P.rig.freshen();          // the plane of the flight may be in pieces: here it stands whole
+      if (FS.craft.livery) FS.craft.livery(R.P, cfg.paint[k]); R.type = k; R.on = true;
       R.size = Math.max(F.SPECS[k][0].B, R.P.rig ? R.P.rig.dim.z : F.SPECS[k][0].B * 1.15, 9); R.group.scale.setScalar(R.size * 3.6); R.group.rotation.y = -s.hdg / DEG;
     }
     if (R.spin && !R.drag) R.a += dt * 0.12;
@@ -97115,7 +97294,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (Math.abs(camera.fov - 42) > 0.01 || camera.near !== 0.2) { camera.fov = 42; camera.near = 0.2; camera.updateProjectionMatrix(); } camSnap = true; return false;
   }
   function leaveHangar() {
-    const R = showroom; FS.sky.indoor = false; R.on = false; R.type = ''; R.group.visible = false; if (R.out) R.out.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
+    const R = showroom; if (R.back) { R.back(); R.back = null; } FS.sky.indoor = false; R.on = false; R.type = ''; R.group.visible = false; if (R.out) R.out.visible = false; for (const k in crafts) crafts[k].group.visible = crafts[k] === plane && mode !== 'ejected'; for (const id of ['hud', 'ov', 'mini']) $(id).style.visibility = ''; FS.sky.setHour(mode === 'menu' ? cfg.hour : hourNow);
   }
   const roomFree = e => showroom.on && !(e.target.closest && e.target.closest('.panel, .bar, .foot'));
   $('menu').addEventListener('pointerdown', e => { if (!roomFree(e)) return; showroom.drag = true; showroom.spin = false; try { $('menu').setPointerCapture(e.pointerId); } catch (x) { /* gone */ } });
@@ -97651,13 +97830,21 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // Missions
   function drawMissions() {
     const c = $('cats'), l = $('mList'); c.textContent = l.textContent = '';
-    for (const k of FS.missions.cats) { const b = make('button', k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === cat)); b.onclick = () => { cat = k; mission = FS.missions.LIST.find(m => m.cat === k); drawMissions(); }; c.append(b); }
+    for (const k of FS.missions.cats) { const b = make('button', k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === cat)); b.onclick = () => { cat = k; mission = k === 'Today' ? FS.missions.daily : FS.missions.LIST.find(m => m.cat === k); drawMissions(); }; c.append(b); }
+    if (cat === 'Today') { drawToday(l); return; }
     for (const m of FS.missions.LIST) if (m.cat === cat) { const b = make('button'); b.append(make('span', m.name), make('i', book.medals[m.id] ? book.medals[m.id].medal : '')); if (m === mission) b.setAttribute('aria-current', 'true'); b.onclick = () => { mission = m; drawMissions(); }; l.append(b); }
     const B = $('mBrief'), m = mission; B.textContent = '';
     B.append(make('h2', m.name), make('p', `${nameOf(m.plane)}, ${m.hour < 9 ? 'early morning' : m.hour < 15 ? 'daytime' : m.hour < 18 ? 'afternoon' : m.hour < 20 ? 'sunset' : 'night'}. ${words(m.text)}`));
     const medal = m.sink ? `Gold: touch down at under ${m.sink[0].toFixed(1)} m/s. Silver: under ${m.sink[1].toFixed(1)}.` : m.par ? `Gold: under ${clockText(m.par[0])}. Silver: under ${clockText(m.par[1])}.` : 'Gold: bring the plane back without a scratch.';
     B.append(make('p', medal)); const got = book.medals[m.id]; if (got) B.append(make('p', `Your best: ${got.medal}, ${got.why}.`));
     const b = make('button', 'Fly this mission', 'go'); b.disabled = !canFly(); b.onclick = () => flyMission(m); B.append(b);
+  }
+  // Today's challenge: one task, the same for everyone, and a line to send to friends
+  let copied = false; function drawToday(l) {
+    const m = FS.missions.daily, D = FS.fun.D.daily, best = D[m.date] || 0, B = $('mBrief'); mission = m; B.textContent = ''; for (const d of Object.keys(D).sort().reverse().slice(0, 14)) { const p = make('p', `${d}: ${D[d].toLocaleString('en')}`); l.append(p); } if (!Object.keys(D).length) l.append(make('p', 'Your scores of each day stand here.'));
+    B.append(make('h2', `${m.name}, ${m.date}`), make('p', `${nameOf(m.plane)}. ${m.text}`), make('p', 'One new task every day, the same for everyone. Up to 10,000 points. Try as often as you like, the best counts.')); if (best) B.append(make('p', `Your best today: ${best.toLocaleString('en')}`));
+    const go = make('button', 'Fly today\'s challenge', 'go'); go.disabled = !canFly(); go.onclick = () => flyMission(m); B.append(go);
+    if (best) { const text = `Skybound, ${m.date}, ${m.name} in the ${nameOf(m.plane)}: ${best.toLocaleString('en')} points. Beat that: https://adra19.github.io/skybound/`, c = make('button', copied ? 'Copied' : 'Copy my score for friends', 'alt'); c.onclick = async () => { try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { B.append(make('p', text)); } drawMissions(); setTimeout(() => { copied = false; }, 1500); }; B.append(' ', c); }
   }
   const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -97778,6 +97965,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
   // Hangar: choosing a plane shows it behind the menu at once
   function setPlane(k) {
+    if (k !== cfg.plane && locked2('no other plane now')) return;
     if (!crafts[k] && LOAD.open && !curtain) { behind(`Getting the ${nameOf(k)} ready`, () => setPlane(k)); return; }
     cfg.plane = k; save();
     if (!started) resetFlight(withPlane(runwayStart()));
@@ -97812,6 +98000,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const s = $('logS'), l = $('logM'); s.textContent = l.textContent = '';
     for (const [v, n] of [[`${(book.seconds / 3600).toFixed(1)} h`, 'in the air'], [book.flights, 'flights'], [`${Math.round(book.km).toLocaleString('en')} km`, 'flown'], [book.landings, 'landings'], [book.best ? `${book.best.toFixed(1)} m/s` : 'none yet', 'softest landing'], [book.kills, 'enemies shot down'], [book.razed, 'ground targets destroyed'], [book.broken, 'buildings wrecked'], [`${book.topG.toFixed(1)} g`, 'highest load']]) { const d = make('div'); d.append(make('b', String(v)), make('span', n)); s.append(d); }
     const won = FS.missions.LIST.filter(m => book.medals[m.id]);
+    { const A = FS.fun.D.aces, all = FS.combat.ACES.concat(FS.combat.BOSSES), got = all.filter(a => A[a.id]); if (got.length) l.append(make('p', `Aces and bosses beaten: ${got.map(a => `${a.name}${A[a.id] > 1 ? ` (${A[a.id]} times)` : ''}`).join(', ')}.`)); l.append(make('p', `Points: ${FS.fun.D.pts.toLocaleString('en')}. Longest streak: ${FS.fun.D.streak}.${FS.fun.next() ? ` Next plane: ${nameOf(FS.fun.next()[0])} at ${FS.fun.next()[1].toLocaleString('en')} points.` : ''}`)); }
     if (!won.length) l.append(make('p', 'No medals yet. Finish a mission to earn your first one.'));
     for (const m of won) { const b = make('button'); b.append(make('span', m.name), make('i', `${book.medals[m.id].medal}, ${book.medals[m.id].why}`)); b.onclick = () => { mission = m; cat = m.cat; show('missions'); }; l.append(b); }
   }
@@ -97937,14 +98126,15 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   let doneAt = 0, result = null;
   FS.worldNow = world;
   FS.missions.create({ world, scene, rig: () => plane.rig, setTarget: a => { target = a; targetPinned = true; }, say: note, ding: last => { FS.sound.beep(last ? 1320 : 990, 0.12); },
-    done(m, medal, why) {
+    done(m, medal, why, time, score) {
+      if (m.daily) { const best = FS.fun.today(m.date, score); FS.sound.beep(1568, 0.35); why = `${score.toLocaleString('en')} points${best ? ', your best today' : ''}`; note(m.name, why, 6); result = { m, medal, why }; doneAt = clock + 5; return; }
       if (m.war) { if (sortie) { sortie.ok = true; sortie.medal = medal; } FS.sound.beep(1568, 0.35); note('Order carried out', why, 5); result = { m, medal, why }; doneAt = clock + 5; return; }
       const rank = { Gold: 3, Silver: 2, Bronze: 1 }, had = book.medals[m.id]; const better = !had || rank[medal] > rank[had.medal] || rank[medal] === rank[had.medal];
       if (better) book.medals[m.id] = { medal, why }; saveBook(); FS.fun.medal(medal); FS.sound.beep(1568, 0.35); note(`${medal}: ${m.name}`, why, 6); result = { m, medal, why }; doneAt = clock + 5;
     } });
   function missionOver() {                                    // a few seconds after the last step
-    doneAt = 0; if (mode !== 'fly') return; if (result.m.war) { warEnd('home'); return; } mode = 'paused'; freeze(); const L = FS.missions.LIST, n = L[(L.indexOf(result.m) + 1) % L.length]; mission = n; cat = n.cat;
-    openMenu('Mission complete', `${result.medal} medal`, `${result.m.name}: ${result.why}. Next in the library: ${n.name}.`, 'Keep flying', 'missions');
+    doneAt = 0; if (mode !== 'fly') return; if (result.m.war) { warEnd('home'); return; } mode = 'paused'; freeze(); const L = FS.missions.LIST, n = L[(L.indexOf(result.m) + 1) % L.length]; mission = n; cat = n.cat; if (result.m.daily) { mission = result.m; cat = 'Today'; }
+    openMenu('Mission complete', result.m.daily ? 'Daily challenge' : `${result.medal} medal`, `${result.m.name}: ${result.why}.${result.m.daily ? ' Copy your score on the Missions page.' : ` Next in the library: ${n.name}.`}`, 'Keep flying', 'missions');
   }
   $('bGo').onclick = () => { if (mode === 'paused') resume(); else fly(withPlane(runwayStart())); };
   $('bAgain').onclick = () => again(); $('bPlane').onclick = () => show('hangar');
@@ -97956,7 +98146,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (mode === 'crashed') { if (ask) openAsk(); else startAt(somewhere()); return; } blown = true; F.crash(cur, 'You blew up your plane'); F.copy(cur, S); crashedNow(); blown = false; if (ask) askT = 2.6;
   }
   function again() { if (started && homeless() && !startOpts.aa && !sortie) { blowUp(); return; } if (startOpts.aa) { flyAntiAir(); return; } const m = startOpts.mission; if (sortie) { if (mode === 'crashed' || mode === 'ejected') warEnd(sortie.end || 'crashed'); else if (mode === 'paused') $('state').textContent = 'No second try in a war'; else note('No second try in a war', 'Fly on, or go to the main menu to break off', 4); return; } if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
-  $('bQuit').onclick = () => { if (sortie) { warEnd('aborted', true); toMenu('war'); } else toMenu('home'); };
+  // No way out of a fight: neither the main menu nor another plane, as long as somebody is after you. Missions can always be left
+  const locked2 = what => { const C = FS.combat; if (!started || mode !== 'paused' || cur.crashed || startOpts.mission && !sortie) return false; let why = danger(); if (!why && (startOpts.dogfight || sortie) && C.enemies.some(e => e.alive && e.how !== 'pass' && e.p.distanceTo(C.me.p) < 15000)) why = 'Enemies are near'; if (!why) return false; $('state').textContent = `${why}: ${what}`; FS.sound.beep(300, 0.15); return true; };
+  $('bQuit').onclick = () => { if (locked2('you cannot leave the fight')) return; if (sortie) { warEnd('aborted', true); toMenu('war'); } else toMenu('home'); };
   function toMenu(p) {
     FS.antiair.end();
     FS.missions.end(); started = false; mode = 'menu'; $('hud').hidden = $('mini').hidden = $('ov').hidden = true; FS.sky.setHour(cfg.hour); FS.sky.storm(0); resetFlight(withPlane(runwayStart()));

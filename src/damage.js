@@ -174,6 +174,12 @@
         for (const p of parts) { p.mesh.geometry = p.whole; if (p.dark) { p.dark.removeFromParent(); p.dark = null; } if (p.g) { p.g.dispose(); p.g = p.live = null; } p.burnt = false; }
         for (const h of hangers) if (!h.vis) { h.c.visible = true; h.vis = true; h.c.scale.setScalar(1); }
       },
+      // Is anything left of the plane at this place? (a burner without a tail must go out)
+      holds(x, y, z) { const r = vs * 1.7; for (const c of list) if (hp[c] > 0 && Math.abs(cx(c) - x) < r && Math.abs(cy(c) - y) < r && Math.abs(cz(c) - z) < r) return true; return false; },
+      // Is there still something of the plane over or under this place? What hangs under a lost wing is lost
+      carries(x, z) { const r = vs * 1.7; for (const c of list) if (hp[c] > 0 && Math.abs(cx(c) - x) < r && Math.abs(cz(c) - z) < r) return true; return false; },
+      // Shown whole for a while (hangar); the function it returns brings the damage back
+      freshen() { const h = list.map(c => hp[c]), inside = R.inside, tank = R.tank, limp = R.limp; R.repair(); return () => { const dead = []; list.forEach((c, i) => { hp[c] = h[i]; if (h[i] <= 0) dead.push(c); }); R.inside = inside; R.tank = tank; R.limp = limp; if (dead.length) { R.broken = true; hide(dead); } count(); }; },
       // The plane from above, for the damage picture: draw(x, z, size, share left)
       plan(draw) { const m = new Map(); for (const c of list) { const k = col(c); let e = m.get(k); if (!e) m.set(k, e = [0, 0, cx(c), cz(c)]); e[0] += Math.max(0, Math.min(1, hp[c])); e[1]++; } for (const e of m.values()) draw(e[2], e[3], vs, e[0] / e[1]); },
     };

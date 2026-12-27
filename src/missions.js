@@ -65,12 +65,35 @@
     { id: 'g-night', cat: 'Ground attack', name: 'Nighthawk', plane: 'f117', at: 'air', hour: 23, armed: true, flak: true, par: [170, 280], text: 'A radar site guards this valley and it cannot see you: the F-117 was built for this night. Two guided bombs, no gun. Climb, lock the radar, wait for RELEASE, go home.', steps: [['strike', { site: 'long', km: 20, need: 'radar', what: 'radar' }], ['reach', { km: 10, turn: 90, up: 2400 }]] },
     { id: 'g-photo', cat: 'Ground attack', name: 'Photo run', plane: 'sr71', at: 'air', hour: 12, armed: true, flak: true, par: [260, 380], text: 'No weapons, only cameras. Fly high and fast past two missile sites to the waypoint. When a missile comes, press {KeyX} to jam it and do not slow down.', steps: [['climb', { up: 8000 }], ['gauntlet', { km: 60, high: true, sites: [['long', 28], ['long', 44]] }]] },
     { id: 'c-waves', cat: 'Challenges', name: 'Last one standing', plane: 'f22', at: 'air', hour: 16, armed: true, text: 'Wave after wave. Shoot down six and you have earned a rest.', steps: [['kill', { n: 1 }], ['kill', { n: 2 }], ['kill', { n: 3 }]] },
+    // ---- enemies with a name (ACES and BOSSES in combat.js)
+    { id: 'a-volkov', cat: 'Aces and bosses', name: 'Frost', plane: 'f16', at: 'air', hour: 11, armed: true, par: [100, 200], text: 'Viktor Volkov flies a white Su-27 and brakes so hard that you shoot past. Keep your distance. He takes three hits.', steps: [['ace', { who: 'volkov' }]] },
+    { id: 'a-kade', cat: 'Aces and bosses', name: 'Shade', plane: 'typhoon', at: 'air', hour: 19.2, armed: true, par: [110, 220], text: 'Iris Kade hunts at dusk in a black F-22. Your radar only sees her from close by. Use your eyes.', steps: [['ace', { who: 'kade' }]] },
+    { id: 'a-moreau', cat: 'Aces and bosses', name: 'Longbow', plane: 'f15', at: 'air', hour: 14, armed: true, par: [100, 200], text: 'Remy Moreau fires from far away. Dodge the first missiles, then close in fast.', steps: [['ace', { who: 'moreau' }]] },
+    { id: 'a-tanaka', cat: 'Aces and bosses', name: 'Hornet and her wing', plane: 'su27', at: 'air', hour: 9, armed: true, par: [130, 260], text: 'Aya Tanaka never comes alone. Two wingmen cover her golden MiG-29. Only she counts.', steps: [['ace', { who: 'tanaka' }]] },
+    { id: 'a-brandt', cat: 'Aces and bosses', name: 'Iron', plane: 'f22', at: 'air', hour: 16, armed: true, par: [130, 260], text: 'Otto Brandt never runs out of flares, and his red F-15 takes four hits. Missiles alone will not do: use your gun.', steps: [['ace', { who: 'brandt' }]] },
+    { id: 'a-meteor', cat: 'Aces and bosses', name: 'Catch the Meteor', plane: 'f15', at: 'air', hour: 12, armed: true, par: [110, 210], text: 'A B-1 bomber races away at almost the speed of sound. Full burner, four hits.', steps: [['ace', { who: 'meteor' }]] },
+    { id: 'a-manta', cat: 'Aces and bosses', name: 'The Manta', plane: 'rafale', at: 'air', hour: 18.6, armed: true, par: [130, 260], text: 'A stealth bomber with two escorts. It is there, somewhere ahead of you. Your radar will not help until you are close.', steps: [['ace', { who: 'manta' }]] },
+    { id: 'a-leviathan', cat: 'Aces and bosses', name: 'Leviathan', plane: 'f14', at: 'air', hour: 15, armed: true, par: [150, 300], text: 'A black B-52, two escorts and gunners who do not sleep. Six hits bring it down. Do not sit behind it.', steps: [['ace', { who: 'leviathan' }]] },
   ];
+  // One task a day, the same for everyone: made from the date alone. Its score goes from 0 to 10,000
+  const DAILY = [
+    (r, p) => ({ name: 'Ring race', plane: p(['f16', 'typhoon', 'sport', 'extra', 'gripen']), par: [70, 100], text: 'Twelve rings, as fast as you can.', steps: [['rings', { n: 12, gap: 1150, r: 60, wild: 30 + r(5) * 20, up: 160 }]] }),
+    (r, p) => ({ name: 'Two in the sun', plane: p(['f16', 'f15', 'mig29', 'su27', 'rafale']), armed: true, par: [90, 170], text: 'Two enemies. The faster, the better.', steps: [['kill', { n: 2 }]] }),
+    (r, p) => ({ name: 'Below the radar', plane: p(['f16', 'mirage', 'a10', 'fa18']), par: [90, 130], text: 'Ten kilometres below 120 metres, at full speed.', steps: [['low', { up: 120, km: 10 }]] }),
+    (r, p) => ({ name: 'Feather landing', plane: p(['prop', 'a320', 'b737', 'spitfire', 'c130']), at: 'final', sink: [0.7, 1.5], text: 'One landing. Only how softly you touch down counts.', steps: [['land', { home: true }]] }),
+    (r, p) => ({ name: 'Wanted', plane: p(['f16', 'f15', 'typhoon', 'f22']), armed: true, par: [110, 220], text: 'An ace is in the air today. Bring him down.', steps: [['ace', { who: ['volkov', 'kade', 'moreau', 'tanaka', 'brandt'][Math.floor(r(9) * 5)] }]] }),
+    (r, p) => ({ name: 'Show time', plane: p(['extra', 'sport', 'f16', 'su27']), par: [45, 80], text: 'Two loops and three rolls, without a break.', steps: [['loop'], ['roll', { n: 3 }], ['loop']] }),
+  ];
+  let daily = null; const today = () => new Date().toISOString().slice(0, 10);
+  function dailyOf(date) {
+    if (daily && daily.date === date) return daily; const h = FS.C.hashStr('daily ' + date), r = k => FS.C.hash2f(h & 0xffff, k, 77), p = l => l[Math.floor(r(2) * l.length)], days = Math.floor(Date.parse(date) / 864e5);
+    return daily = Object.assign({ id: 'daily-' + date, date, daily: true, cat: 'Today', at: 'air', hour: [8, 10.5, 13, 16, 18][Math.floor(r(3) * 5)] }, DAILY[days % DAILY.length](r, p));
+  }
 
   let o = null, M = null, now = null, step = 0, time = 0, state = 'off', start = { x: 0, z: 0, y: 0, h: 0 }, home = null, lastLanding = 0, sink = 0, used = [], damaged = 1;
   const ringPool = [];
   const near = [];
-  const rand = k => FS.C.hash2f(FS.C.hashStr(M.id) & 0xffff, k, o.world.seed);
+  const rand = k => FS.C.hash2f(FS.C.hashStr(M.id) & 0xffff, k, M.daily ? 77 : o.world.seed);
 
   // Airports by distance from the start: long = enough for an airliner; far = the how-many-th, never one already used
   function port(q) {
@@ -109,6 +132,10 @@
       },
     },
     kill: { text: s => s.n === 1 ? 'Shoot down the enemy' : `Shoot down ${s.n} enemies: ${Math.min(s.n, FS.combat.kills - (s.k || 0))} of ${s.n}`, begin(s) { s.k = FS.combat.kills; s.w = 0.8; }, check(S, s, dt) { if (s.w > 0 && (s.w -= dt) <= 0) FS.combat.send(s.n, 'hunt'); const left = s.n - (FS.combat.kills - s.k); if (s.w <= 0 && left > 0 && !FS.combat.foes) { if ((s.gap = (s.gap || 0) + dt) > 6) { s.gap = 0; FS.combat.send(left, 'hunt'); } } else s.gap = 0; return left <= 0; } },
+    ace: {
+      text: s => { const A = FS.combat.ACES.concat(FS.combat.BOSSES).find(a => a.id === s.who), e = s.e, n = e && e.alive && e.ace === A ? e.lives + 1 : 0; return `Bring down ${A ? A.name : 'the ace'}${n ? `, ${n} hit${n > 1 ? 's' : ''} to go` : ''}`; }, begin(s) { s.w = 1; },
+      check(S, s, dt) { if (!s.e) { if ((s.w -= dt) <= 0) { s.w = 3; s.e = FS.combat.sendAce(s.who); s.a = s.e && s.e.ace; } return false; } if (s.e.alive && s.e.ace === s.a) { if (s.a.trick !== 'ghost' && s.e.p.distanceTo(FS.combat.me.p) > 6000) s.mark = { x: s.e.p.x, y: s.e.p.y, z: s.e.p.z }; else s.mark = null; return false; } return true; },
+    },
     survive: { text: s => `Stay alive: ${Math.max(0, Math.ceil(s.s - (s.t || 0)))} s`, begin(s) { s.t = 0; FS.combat.send(s.n, 'hunt'); }, check(S, s, dt) { s.t += dt; if (!FS.combat.foes && s.t < s.s - 5) FS.combat.send(s.n, 'hunt'); return s.t >= s.s; } },
     // a site of ground.js that this mission asks for. need: only this kind of unit counts; n: how many
     strike: {
@@ -161,7 +188,7 @@
   function finish() {
     state = 'done'; let medal = 'Bronze', why = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
     if (M.sink) { medal = sink <= M.sink[0] ? 'Gold' : sink <= M.sink[1] ? 'Silver' : 'Bronze'; why = `touchdown at ${sink.toFixed(1)} m/s`; } else if (M.par) medal = time <= M.par[0] ? 'Gold' : time <= M.par[1] ? 'Silver' : 'Bronze'; else medal = damaged > 0.985 ? 'Gold' : damaged > 0.9 ? 'Silver' : 'Bronze';
-    o.done(M, medal, why, time);
+    const score = !M.daily ? 0 : Math.round(clamp(M.sink ? 10000 - sink * 2600 : (10000 - time * 2500 / M.par[0]) * (0.75 + 0.25 * damaged), 100, 10000) / 10) * 10; o.done(M, medal, why, time, score);
   }
   // Cargo under parachutes: four crates, one after the other
   const crates = []; let crateT = 0;
@@ -191,7 +218,7 @@
   }
 
   FS.missions = {
-    LIST, cats: [...new Set(LIST.map(m => m.cat))], extra: null, byId(id) { return this.extra && this.extra.id === id ? this.extra : LIST.find(m => m.id === id); },      // extra: an order of the career
+    LIST, cats: ['Today', ...new Set(LIST.map(m => m.cat))], extra: null, get daily() { return dailyOf(today()); }, byId(id) { if (daily && daily.id === id) return daily; return this.extra && this.extra.id === id ? this.extra : LIST.find(m => m.id === id); },      // extra: an order of the career
     // opts: {world, scene, rig(), setTarget(airport), say(title, text, seconds), ding(last), done(mission, medal, why, time)}
     create(opts) { o = opts; },
     get on() { return state === 'on'; }, get current() { return state === 'off' ? null : M; }, get time() { return time; }, get state() { return state; },

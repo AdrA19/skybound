@@ -1052,7 +1052,7 @@ void main() {
     }
     uFlame.uT.value = t % 1000; uFlame.uDay.value = 0.5 + 0.7 * (FS.sky.night || 0);          // pale in sunlight, bright at night
     for (const m of p.flames) {
-      const r = m.userData.r; m.visible = burn > 0.02;
+      const r = m.userData.r, k = p.rig; if (k && k.broken) { if (m.userData.whole !== k.whole) { m.userData.whole = k.whole; const j = p.d.jets && p.d.jets[p.flames.indexOf(m)]; m.userData.gone = !!j && !k.holds(j[0], j[1], j[2] - 0.35); } } else m.userData.gone = false; m.visible = burn > 0.02 && !m.userData.gone; if (m.userData.gone) continue;
       m.scale.set(r, r * m.userData.flat, r * (4 + 9.5 * burn) * (1 + 0.025 * Math.sin(t * 7.3) + 0.02 * Math.sin(t * 11.9)));
       if (FS.sky.heat && p.group.visible && !(p.cold > 0)) FS.sky.heat.push({ m, r, k: 0.45 + 0.55 * burn, len: r * (9 + 9 * burn) });       // the hot air behind it shimmers
     }
@@ -1198,7 +1198,7 @@ void main() {
     if (A && A.gun && A.gun.pod) { const [x, y, z] = A.gun.at[0]; add(G, build(g => { g.color('#8A9196').rod([0, 0, 0.35], [0, 0, 3.6], 0.27, 0.27, 16).rod([0, 0, 0], [0, 0, 0.35], 0.14, 0.27, 16).rod([0, 0, 3.6], [0, 0, 4.4], 0.27, 0.06, 16); g.color('#2B2E30').rod([0, 0, -0.25], [0, 0, 0.05], 0.09, 0.09, 12); g.color('#7D868B').box(-0.05, 0.2, 1.2, 0.05, 0.75, 2.6); }), M.parts, { at: [x, y, z] }); }
     P.racks = spots;
     // where things hang, for combat.js: number i, counted through the whole load
-    P.arms = P.racks.length ? { at: i => P.racks[clamp(i, 0, P.racks.length - 1)].position } : P.store ? { at: i => v3.set(i % 2 ? 0.32 : -0.32, under(d, 0.3, P.storeAt) - 0.25, P.storeAt - 0.6 + (i >> 1) % 3 * 0.6) } : undefined;
+    P.arms = P.racks.length ? { out: true, at: i => P.racks[clamp(i, 0, P.racks.length - 1)].position } : P.store ? { at: i => v3.set(i % 2 ? 0.32 : -0.32, under(d, 0.3, P.storeAt) - 0.25, P.storeAt - 0.6 + (i >> 1) % 3 * 0.6) } : undefined;
     // cockpit, placed from the pilot's eye
     P.brakes = brakePanels(P, d, (d.look ? d.look[0] : '#6B757B').slice(1));
     P.now = { e: 0, a: 0, r: 0, f: 0, b: 0, open: 1, hy: 0, hp: 0 };                  // what the moving parts show; they chase the controls
