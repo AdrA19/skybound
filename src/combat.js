@@ -544,7 +544,7 @@ void main() {
     if (!e.alive) return;
     e.alive = false; e.fall = rnd(1.5, 5); boom(e.p, 1.1); orphans(e);
     if (target === e) { target = null; lock = 0; }
-    if (!other) { kills++; events.push(['Enemy down', `${kills} shot down`]); }
+    if (!other) { if (combat.onKill) combat.onKill(e); kills++; events.push(['Enemy down', `${kills} shot down`]); }
   }
   // Can this plane still fly with what is left of it?
   function judge(e) {
@@ -898,27 +898,41 @@ void main() {
   }
   // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
   const pals = [], palSay = { t: 25, away: false };          // away: the player sent them home
+  // The pilots of your wing: kept in the browser. Kills make them better shots, and who falls is replaced by a beginner
+  const WING = 'flight-sim-wing', CALLS = ['Falcon', 'Rook', 'Viper', 'Jester', 'Nomad', 'Echo', 'Sable', 'Comet', 'Ranger', 'Drifter', 'Bishop', 'Lynx']; let crewList = null;
+  const rookie = l => ({ call: CALLS.filter(c => !l.some(q => q.call === c))[0] || 'Rookie', kills: 0, trips: 0 });
+  function wingList() { if (!crewList) { crewList = []; try { const a = JSON.parse(localStorage.getItem(WING) || '[]'); if (Array.isArray(a)) for (const q of a.slice(0, 4)) if (q && CALLS.includes(q.call)) crewList.push({ call: q.call, kills: Math.max(0, +q.kills || 0), trips: Math.max(0, +q.trips || 0) }); } catch (e) { /* none */ } while (crewList.length < 4) crewList.push(rookie(crewList)); } return crewList; }
+  const keepWing = () => { try { localStorage.setItem(WING, JSON.stringify(crewList)); } catch (e) { /* private mode */ } }, skillOf = p => p ? Math.min(1, p.kills / 12 + p.trips / 40) : 0;
+  const radio = (e, t) => { if (FS.radio && e.pilot) FS.radio.say(e.pilot.call, t, 0.2); };
+  function palLost(e, why) { const p = e.pilot; if (p) { radio(e, 'I am hit! Bailing out!'); const l = wingList(); l[l.indexOf(p)] = rookie(l); keepWing(); e.pilot = null; events.push([`${p.call} is down`, why]); } }
   const waiting = [];                                        // friendly fighters that start as soon as the runway is free
   function palUp(s, place) {
     let e = pals.find(q => !q.alive && !q.show); if (!e) { if (pals.length >= 2) return; pals.push(e = blankFoe()); }
     const pool = (palPool || ['f16', 'fa18', 'gripen', 'typhoon', 'f15']).filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port; if (e.body) e.body.group.visible = false;
     e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.q = e.q || new THREE.Quaternion(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
-    lineUp(e, a); e.called = !!place; e.told = false; e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.home = s;
+    lineUp(e, a); e.called = !!place; e.told = false; e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.home = s; e.order = ''; e.mark = null; e.boomT = 0; { const l = wingList(); e.pilot = l.find(p => !pals.some(q => q !== e && q.show && q.pilot === p)) || l[0]; e.pilot.trips++; keepWing(); }
+    radio(e, `${e.pilot.call} here, taking off in the ${e.name}.`);
     if (informed()) events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
   }
+  let byPal = false; const pick2 = l => l[Math.floor(Math.random() * l.length)];
   function flyPals(dt) {
     let hunted = null, hd = 14000; for (const e of enemies) if (e.alive && e.how !== 'pass') { const d = e.p.distanceTo(me.p); if (d < hd) { hd = d; hunted = e; } }
     const ready = !custom && !peace && !on && armed && me.alive && FS.ground; palSay.t -= dt * (hunted ? 3 : 1);
     if (ready && !palSay.away && palSay.t <= 0) { palSay.t = 50; for (const s of FS.ground.mates) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 14000 && pals.filter(q => q.alive).length + waiting.length < 2) { waiting.push([s, false]); break; } }
     if (peace || custom || on || palSay.away) waiting.length = 0; else if (waiting.length && me.alive && clearWay(waiting[0][0].port)) palUp(...waiting.shift());
     pals.forEach((e, i) => {
+      if (e.boomT > 0 && (e.boomT -= dt) <= 0 && e.mark && e.mark.alive) { byPal = true; const m = e.mark.p; boom(m, 1.5); FS.ground.blast(m.x, m.y, m.z, 16, 60); byPal = false; if (!e.mark.alive) radio(e, 'Target destroyed.'); }
       if (!e.show) return; if (!e.alive || peace || custom || on || e.p.distanceTo(me.p) > (palSay.away ? 6000 : e.called ? 50000 : 22000)) { e.show = e.alive = false; e.body.group.visible = false; return; }
       if (e.roll > 0) { roll(e, dt); return; }
-      e.age += dt; if (e.prey && (!e.prey.alive || palSay.away)) e.prey = null; if (!e.prey && hunted && !palSay.away) e.prey = hunted; let want = 230;
+      e.age += dt; if (e.prey && (!e.prey.alive || palSay.away)) e.prey = null; if (!e.prey && hunted && !palSay.away && e.order !== 'land' && !e.mark && (e.order !== 'cover' || hd < 6000)) { e.prey = hunted; if (e.age > 8 && clock > (palSay.said || 0)) { palSay.said = clock + 14; radio(e, `Enemy ${hunted.told ? hunted.name : 'plane'}, engaging.`); } } let want = 230;
+      if (e.mark && !e.mark.alive) { e.mark = null; e.order = ''; }
+      if (e.prey && e.age > 12 && e.p.distanceTo(e.prey.p) < 900 && Math.random() < dt * 0.012 * (1.15 - skillOf(e.pilot))) { boom(e.p, 1); debris(e.p.x, e.p.y, e.p.z, 9, 1.2, 30); palLost(e, `shot down by a ${e.prey.name}`); e.alive = e.show = false; e.body.group.visible = false; return; }
       if (e.age < 7) e.want.copy(e.f).setY(0.22);
       else if (palSay.away) { e.want.subVectors(e.p, me.p).setY(0).normalize(); if (e.want.lengthSq() < 0.5) e.want.copy(e.f); e.want.y = 0.12; want = 300; }           // breaks off and leaves
+      else if (e.order === 'land' && e.home && e.home.port) { const h = e.home.port, d = Math.hypot(h.x - e.p.x, h.z - e.p.z); e.want.set(h.x - e.p.x, (h.y + Math.min(700, 40 + d * 0.09)) - e.p.y, h.z - e.p.z); want = d > 6000 ? 240 : 130; if (d < 1300) { radio(e, 'On the ground. Good flight.'); e.alive = e.show = false; e.body.group.visible = false; return; } }
+      else if (e.mark) { const d = e.p.distanceTo(e.mark.p); e.want.subVectors(e.mark.p, e.p); if (e.pass > 0) { e.pass -= dt; e.want.copy(e.f).setY(0.3); } want = 210; const aim = e.want.clone().normalize().dot(e.f); if (d < 1500 && aim > 0.97 && !(e.pass > 0)) { e.pass = 7; if (Math.random() < 0.55 + 0.4 * skillOf(e.pilot)) { e.boomT = 1.6; radio(e, pick2(['Bombs away.', 'Rifle!'])); } else radio(e, 'Missed. Going round again.'); } }
       else if (e.prey) { const d = e.p.distanceTo(e.prey.p); e.want.copy(e.prey.p).addScaledVector(e.prey.v, d / 900).sub(e.p); want = d > 900 ? 285 : clamp(e.prey.sp * 1.03, 130, 280);
-        const aim = e.want.clone().normalize().dot(e.f); e.gun -= dt; if (d < 950 && aim > 0.985 && e.gun <= 0) { e.gun = 0.07; e.burst = (e.burst || 0) + 1; { const g = FS.arms.parts((FS.arms.PLANES[e.key] || {}).gun)[0], at = g ? g.at[e.burst % g.at.length] : [0, 0, -6]; boreP.fromArray(at).applyQuaternion(e.q).add(e.p); muzzle(e.body.group, at, g ? g.mm / 20 : 1); } boreV.copy(e.want).normalize(); bullet(boreP, boreV, e.v, 3, 0.01, 0.9, null); if (e.burst % 3 === 0) FS.sound.shots(e.p.distanceTo(me.p), 20); if (Math.random() < 0.02) { const q = e.prey; events.push([`${q.name} shot down`, `by your wingman, ${e.name}`]); e.prey = null; down(q, true); } } }
+        const aim = e.want.clone().normalize().dot(e.f); e.gun -= dt; if (d < 950 && aim > 0.985 && e.gun <= 0) { e.gun = 0.07; e.burst = (e.burst || 0) + 1; { const g = FS.arms.parts((FS.arms.PLANES[e.key] || {}).gun)[0], at = g ? g.at[e.burst % g.at.length] : [0, 0, -6]; boreP.fromArray(at).applyQuaternion(e.q).add(e.p); muzzle(e.body.group, at, g ? g.mm / 20 : 1); } boreV.copy(e.want).normalize(); bullet(boreP, boreV, e.v, 3, 0.01, 0.9, null); if (e.burst % 3 === 0) FS.sound.shots(e.p.distanceTo(me.p), 20); if (Math.random() < 0.014 + 0.022 * skillOf(e.pilot)) { const q = e.prey; if (e.pilot) { e.pilot.kills++; keepWing(); radio(e, pick2(['Splash one!', 'Got him!', 'He is going down.'])); } events.push([`${q.name} shot down`, `by your wingman, ${e.name}`]); e.prey = null; down(q, true); } } }
       else { a1.set(i ? -75 : 75, 12, 90).applyQuaternion(me.q); if (me.v.lengthSq() < 2500) a1.set(Math.cos(clock * 0.09 + i * 3) * 2600, 900, Math.sin(clock * 0.09 + i * 3) * 2600); e.want.copy(me.p).add(a1).addScaledVector(me.v, 2.2).sub(e.p); want = clamp(me.v.length() + (e.want.dot(e.f) - me.v.length() * 2.2) * 0.12, 110, 290); }
       e.want.normalize(); world.ground(e.p.x + e.f.x * e.sp * 3, e.p.z + e.f.z * e.sp * 3, gnd); if (e.age > 5 && e.p.y + e.f.y * e.sp * 3 < gnd.h + 220) { e.want.y = Math.max(e.want.y, 0.45); e.want.normalize(); }
       const most = 6.5 * G / e.sp * dt, ang = Math.acos(clamp(e.want.dot(e.f), -1, 1)), k = ang > 1e-4 ? Math.min(1, most / ang) : 1; a2.copy(e.f); e.f.lerp(e.want, k).normalize(); a3.subVectors(e.f, a2).divideScalar(Math.max(dt, 1e-3)).multiplyScalar(e.sp / G); a3.y += 1;
@@ -964,7 +978,7 @@ void main() {
   }
 
   const combat = {
-    enemies, events, skims, skimAll,
+    enemies, events, skims, skimAll, fell: down,
     sides(foes, own) { foePool = foes; palPool = own; if (foes) { const e = enemies[0] || (enemies[0] = blankFoe()); for (const k of foes) if (!e.bodies[k + '!']) e.bodies[k + '!'] = makeBody(k, true); } }, set gaze(v) { gaze = v; }, get armed() { return armed; }, get on() { return on; }, get foes() { return foes; }, set roam(v) { roam = v; }, get missiles() { return leftAll(); }, get store() { return store(); }, equip(i) { if (stores[i] && i !== sel) { sel = i; lock = 0; } }, get chosen() { return sel; }, get barrels() { return barrels; }, get mine() { let b = null; for (const m of ms) if (m.on && m.mine && (!b || m.t < b.t)) b = m; for (const m of bombs) if (m.on && (!b || m.t < b.t)) b = m; return b; }, get stores() { return stores; },
     destroy(m) { if (m.on) m.now = true; },
     // only a missile without a target listens to the pilot; bombs never do
@@ -1041,10 +1055,18 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     scramble() { const b = enemyBase(1e9); if (!b) return 0; airbase.call = 40; if (b.air) { b.air.wait = Math.min(b.air.wait, 2); if (b.air.stock < 1) return -1; } return Math.hypot(b.x - me.p.x, b.z - me.p.z); },
     baseDown(s) { events.push(['Base destroyed', `${s.name} is out of the war: no more fighters, and you can land there`]); FS.sound.beep(980, 0.5); },
     // Calls friendly fighters from the nearest friendly air base or carrier. Returns [how many start, the place, metres away]
-    summon() {
-      if (custom || peace || on || !armed) return [-1]; const up = pals.filter(e => e.alive).length + waiting.length; palSay.away = false; if (up >= 2) return [0];
+    // The wing as the radio sees it, and orders for it. order() returns what they attack
+    wing() { return pals.filter(e => e.alive && e.show).map(e => ({ call: e.pilot ? e.pilot.call : 'Wingman', name: e.name, d: e.p.distanceTo(me.p), kills: e.pilot ? e.pilot.kills : 0, doing: e.roll > 0 ? 'taking off' : palSay.away || e.order === 'land' ? 'going home' : e.mark || e.prey ? 'attacking' : 'with you' })); },
+    order(what) {
+      if (what === 'away') { palSay.away = true; palSay.t = 3; waiting.length = 0; return true; } palSay.away = false; let name = '';
+      for (const e of pals) if (e.alive) { e.order = what; if (what !== 'attack') { e.mark = null; e.prey = null; } else if (target && target.alive) { name = target.ground || target.told ? target.name : 'contact'; if (target.ground) { e.mark = target; e.prey = null; e.pass = 0; } else { e.prey = target; e.mark = null; } } }
+      return what === 'attack' ? name.toLowerCase() : true;
+    },
+    summon(most, from) {
+      most = most || 2;
+      if (custom || peace || on || !armed) return [-1]; const up = pals.filter(e => e.alive).length + waiting.length; palSay.away = false; if (up >= most) return [0];
       let best = null, bd = 45000; for (const a of world.airportsNear(me.p.x, me.p.z, 45000, [])) if (a.ship || world.baseOf(a) === 'friend' && !FS.ground.isDown(a.id)) { const d = Math.hypot(a.x - me.p.x, a.z - me.p.z); if (d < bd) { bd = d; best = a; } }
-      if (!best) return [-2]; for (let i = up; i < 2; i++) waiting.push([{ port: best, name: best.name || 'the carrier', x: best.x, z: best.z }, true]); palSay.t = 50; return [2 - up, best.name || 'the carrier', bd, clearWay(best)];
+      if (from) { best = from; bd = Math.hypot(from.x - me.p.x, from.z - me.p.z); } if (!best) return [-2]; for (let i = up; i < most; i++) waiting.push([{ port: best, name: best.name || 'the carrier', x: best.x, z: best.z }, true]); palSay.t = 50; return [most - up, best.name || 'the carrier', bd, clearWay(best)];
     },
     // Sends the friendly fighters home, or lets them come again. Returns [away now, how many were there]
     dismiss() { palSay.away = !palSay.away; palSay.t = 3; return [palSay.away, pals.filter(e => e.alive).length]; }, get alone() { return palSay.away; },
@@ -1070,7 +1092,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           // two planes in the same place
           for (const L of [enemies, pals]) for (const e of L) if (e.alive && e.show && e.p.distanceTo(me.p) < (e.reach + me.reach) * 0.42) {
             b1.addVectors(e.p, me.p).multiplyScalar(0.5); b2.copy(b1).sub(me.p).applyQuaternion(qi.copy(me.q).invert()); if (me.rig.nearest(b2, b3)) me.rig.hit(b3.clone(), 1.8, 3, me.v, me.w, true);
-            b2.copy(b1).sub(e.p).applyQuaternion(qi.copy(e.q).invert()); if (e.body.rig.nearest(b2, b3)) e.body.rig.hit(b3.clone(), 2.6, 3, e.v, null, true); boom(b1, 0.8); if (L === pals) { e.alive = e.show = false; e.body.group.visible = false; debris(e.p.x, e.p.y, e.p.z, 9, 1.2, 30); events.push(['Collision', 'You hit a friendly jet']); } else { down(e); events.push(['Collision', 'You hit another plane']); }
+            b2.copy(b1).sub(e.p).applyQuaternion(qi.copy(e.q).invert()); if (e.body.rig.nearest(b2, b3)) e.body.rig.hit(b3.clone(), 2.6, 3, e.v, null, true); boom(b1, 0.8); if (L === pals) { palLost(e, 'hit by your plane'); e.alive = e.show = false; e.body.group.visible = false; debris(e.p.x, e.p.y, e.p.z, 9, 1.2, 30); events.push(['Collision', 'You hit a friendly jet']); } else { down(e); events.push(['Collision', 'You hit another plane']); }
           }
         }
         // armed: enemy fighters come from their bases. Unarmed: now and then a fighter comes to look
@@ -1124,7 +1146,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     jolt(dt, add) { if (add) shake = Math.max(shake, add); shake *= Math.exp(-dt * 3.2); return shake; },
     // ground.js: one of the targets on the ground is destroyed
     lost(u) {
-      razed++; if (target === u) { target = null; lock = 0; }
+      if (!byPal) razed++; if (target === u) { target = null; lock = 0; }
       const s = u.site; s.known = true; if (s.key) FS.ground.meet(String(s.key));
       if (!s.boat) events.push([`${u.name} destroyed`, !s.left ? `${s.name} wiped out` : u.k === 'radar' ? 'Its launchers are blind now' : `${s.name}: ${s.left} left`]);
     },

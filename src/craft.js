@@ -798,6 +798,10 @@ void main() {
     }
     return clamp(Math.max(...spots.map(([, , h], i) => top[i] === 9 ? 0 : h + 0.025 - top[i])), 0, 0.42);
   }
+  // The hindmost place of the hull in the middle of the plane (the model's own end is often the tip of a tailplane): brake parachute, white lamp
+  function sternOf(m) {
+    if (m.stern) return m.stern; let b = null; for (const q of m.parts) if (q.k === 'body') { const P = q.geo.attributes.position, [ax, ay, az] = q.at || [0, 0, 0]; for (let i = 0; i < P.count; i++) { const x = P.getX(i) + ax, z = P.getZ(i) + az; if (Math.abs(x) < 0.3 && (!b || z > b[2] + 0.001)) b = [0, P.getY(i) + ay, z]; } } return m.stern = b || m.end;
+  }
   function crewOf(group, d, rear, name, shells) {
     const spec = FS.flight.SPECS[name], now = !!(d.jets || spec && spec[0].jet), w = now ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
     for (const e0 of at) { const low = shells ? sink(shells, e0) : 0, e = [e0[0], e0[1] - low, e0[2]]; (group.userData.sunk = group.userData.sunk || []).push(+low.toFixed(3)); out.push(add(group, once('crew' + w, g => crewShape(g, now)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, now)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
@@ -856,7 +860,7 @@ void main() {
       }
     }
     const k = d.skin === 'liner' ? (m.tip[0] > 25 ? 0.13 : 0.09) : 0.035, [x, y, z] = m.tip, high = d.high(0, d.eye[2] + 5.5);
-    p.lamps = { nav: [lamp(group, 0xff2a1e, [-x, y, z], k), lamp(group, 0x22ff62, [x, y, z], k), lamp(group, 0xffffff, [m.end[0], m.end[1], m.end[2] + 0.02], k)],
+    p.lamps = { nav: [lamp(group, 0xff2a1e, [-x, y, z], k), lamp(group, 0x22ff62, [x, y, z], k), lamp(group, 0xffffff, (e => [e[0], e[1], e[2] + 0.02])(sternOf(m)), k)],
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
@@ -1253,7 +1257,7 @@ void main() {
       P.bayK = clamp((P.bayK || 0) + (P.bayT > 0.35 ? dt * 7 : -dt * 2.4), 0, 1); swing(P.store, P.bayK);
     }
     if (K.CHUTE) {                                                              // brake parachute, trailing from the tail
-      const c = S.chute || 0; if (c > 0 && !P.chute) { P.chute = add(G, once('chute', g => { const n = 16, R = [[0.3, 7.4], [1.2, 7.2], [1.9, 6.6], [2.1, 5.8]], cols = ['#E8E4D8', '#D9682A'].map(FS.surfaces.lin), p = (i, k) => { const t = i / n * Math.PI * 2; return [Math.cos(t) * R[k][0], Math.sin(t) * R[k][0], R[k][1]]; }; for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { g.k = cols[(i >> 1) % 2]; const q = [p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1)]; g.poly(q); g.poly(q.slice().reverse()); } g.color('#CFCBBE'); for (let i = 0; i < n; i += 2) g.rod([0, 0, 0], p(i, 3), 0.015, 0.015, 3); }), M.parts, { at: P.real ? d.model.end : [0, 0.3, d.body[d.body.length - 1][0]] }); P.chute.userData.loose = true; }
+      const c = S.chute || 0; if (c > 0 && !P.chute) { P.chute = add(G, once('chute', g => { const n = 16, R = [[0.3, 7.4], [1.2, 7.2], [1.9, 6.6], [2.1, 5.8]], cols = ['#E8E4D8', '#D9682A'].map(FS.surfaces.lin), p = (i, k) => { const t = i / n * Math.PI * 2; return [Math.cos(t) * R[k][0], Math.sin(t) * R[k][0], R[k][1]]; }; for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { g.k = cols[(i >> 1) % 2]; const q = [p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1)]; g.poly(q); g.poly(q.slice().reverse()); } g.color('#CFCBBE'); for (let i = 0; i < n; i += 2) g.rod([0, 0, 0], p(i, 3), 0.015, 0.015, 3); }), M.parts, { at: P.real ? sternOf(d.model) : [0, 0.3, d.body[d.body.length - 1][0]] }); P.chute.userData.loose = true; }
       if (P.chute) { P.chute.visible = c > 0.02; const w = (0.15 + 0.85 * c) * (K.CHUTE > 60 ? 1.7 : 1) * (1 + 0.03 * Math.sin(t * 13)); P.chute.scale.set(w, w, (0.5 + 0.5 * c) * (K.CHUTE > 60 ? 1.6 : 1.2)); P.chute.rotation.set(0.05 * Math.sin(t * 3.1), 0.05 * Math.sin(t * 2.3), 0); }
     }
     if (P.props) for (const q of P.props) q.update(S.crashed ? 0 : S.rpm, dt, cockpit);

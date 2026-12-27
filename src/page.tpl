@@ -208,6 +208,10 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #load .land{position:absolute;left:0;bottom:0;width:100%;height:36%}
 #load .fly{position:absolute;left:0;top:39%;width:100%;transition:transform .9s cubic-bezier(.3,.7,.3,1)}
 #hMore{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;box-sizing:border-box;margin:0 0 12px}#hMore::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#hMore[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}#hTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}#hTabs button{width:100%;box-sizing:border-box;margin:0;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap}#hTabs[hidden]{display:none}
+#repN{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);padding:10px 20px;background:rgba(14,22,23,.8);color:#F2EFE6;font-weight:600;z-index:6}#repN[hidden]{display:none}#pops{position:absolute;left:50%;top:57%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none}#pops div{text-shadow:0 1px 4px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.8);font-size:17px;font-weight:600;white-space:nowrap;animation:pop 2.6s ease-out forwards}#pops b{color:var(--amber);font-size:21px}@keyframes pop{0%{opacity:0;transform:translateY(10px) scale(.9)}8%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+#hud.aa>#radio{display:none}#radio{position:absolute;left:32px;bottom:410px;width:350px;font-size:14px;line-height:1.4}#radioL p{margin:0 0 4px;padding:5px 10px;background:rgba(20,32,31,.72);border-left:3px solid #7CC4F2;transition:opacity 1.2s}#radioL p.me{border-color:var(--amber)}#radioL p.old{opacity:0}#radio:has(#radioF:not([hidden])) #radioL p.old{opacity:.7}
+#radioF{background:rgba(20,32,31,.92);padding:10px;pointer-events:auto}#radioF p{margin:0 0 6px;opacity:.85}#radioT{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;color:var(--paper);background:#0f1716;border:1px solid #56625f}#radioQ{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#radioQ button{font:inherit;font-size:13px;padding:4px 8px;color:var(--paper);background:#26302f;border:1px solid #3d4846;cursor:pointer}#radio.on::after{content:'Listening';display:inline-block;padding:4px 10px;background:#A8261C;font-weight:600}
+.locked{opacity:.6}.lockbar{height:6px;background:#2c3634;margin:8px 0 14px}.lockbar i{display:block;height:100%;background:var(--amber)}
 #load .fire{transform-box:fill-box;transform-origin:100% 50%;animation:fire .16s ease-in-out infinite alternate}@keyframes fire{to{transform:scale(1.16,.9)}}#load .fly svg{display:block;width:32vmin;margin-left:4%;animation:bob 4.5s ease-in-out infinite;overflow:visible}
 #load .say{position:absolute;left:7%;right:7%;bottom:7%}
 #load h1,#load .sub,#load .say{text-shadow:0 1px 10px rgba(8,16,20,.55),0 0 2px rgba(8,16,20,.5)}#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
@@ -331,9 +335,12 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <div id="brk" hidden><b id="brkT">on</b>brakes</div>
   </div>
   <dl id="help" hidden></dl>
+  <div id="pops" aria-live="polite"></div>
+  <div id="radio" hidden><div id="radioL" role="log"></div><div id="radioF" hidden><p id="radioW"></p><input type="text" id="radioT" maxlength="160" placeholder="Write a message, Enter sends" aria-label="Radio message" autocomplete="off"><div id="radioQ"></div></div></div>
   <div id="alt" class="read"><b>0</b><span>metres</span><i></i></div>
 </div>
 <canvas id="mini" width="330" height="330" hidden></canvas>
+<div id="repN" hidden>Replay. Any key ends it</div>
 <section id="atlas" aria-label="Map" hidden>
   <canvas id="atlasC"></canvas>
   <header><h2 id="atlasT">Map</h2><p id="atlasI"></p><p>Drag to move, wheel to zoom, click an airport to fly there.</p><p>Route: click anywhere to add a point, drag a point to move it, right click to delete it.</p><p>Marker: right click any other place. You see it from everywhere, through hills too. Right click it again to remove it.</p><p id="atlasR"></p><p class="w">Click a place, or press its number. Drag to move, wheel to zoom.</p></header>
@@ -383,7 +390,9 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Reverse up and down <input type="checkbox" id="invert"></label>
     <label class="set">Landing help <input type="checkbox" id="ease"></label><p>Squares show the way to the runway, and the touchdown is softer.</p>
     <h2>Fighting</h2>
-    <label class="set">Fighting <input type="checkbox" id="fight"></label><p>Off: nobody shoots at you, and your weapons are off too.</p>
+    <label class="set">Fighting <input type="checkbox" id="fight"></label><p>Off: nobody shoots at you. Your own weapons still work.</p>
+    <label class="set">All planes open <input type="checkbox" id="allOpen"></label><p>Off: planes open one after the other as you earn points.</p>
+    <label class="set">Radio reads answers aloud <input type="checkbox" id="talk"></label>
     <label class="set">Enemy fighters <input type="checkbox" id="roam"></label>
     <label class="set">Anti-air sites <input type="checkbox" id="aa"></label>
     <h2>On the screen</h2>
