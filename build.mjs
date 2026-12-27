@@ -1,4 +1,5 @@
 // Joins vendor/ and src/ into one index.html. Usage: node build.mjs
+import { createHash } from 'node:crypto';
 import { readdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -46,6 +47,8 @@ for (const f of existsSync(join(root, 'vendor/models')) ? readdirSync(join(root,
 const total = pics.reduce((n, p) => n + p[1].length, 0); let sent = 0, step = 0;
 const textures = pics.map(([id, d]) => { sent += d.length; const at = sent / total, tell = at - step > 0.04; if (tell) step = at; return hold(id, d) + (tell ? `<script>LOAD(${(0.02 + 0.38 * at).toFixed(3)})</script>` : ''); }).join('\n');
 const music = songs.map((s, i) => hold('song-' + i, b64(s.file))).join('\n') + '\n<i hidden></i>';
-const html = read('src/page.tpl').replace('<!--AUDIO-->', () => audio + '\n' + textures).replace('<!--SONGS-->', () => music).replace('/*__FONTS__*/', () => fonts).replace('/*__SCRIPT__*/', () => safe);
+const VERSION = '__VERSION_AND_SIZE____'; let html = read('src/page.tpl').replace('<!--AUDIO-->', () => audio + '\n' + textures).replace('<!--SONGS-->', () => music).replace('/*__FONTS__*/', () => fonts).replace('/*__SCRIPT__*/', () => safe);
+// The version is a fingerprint of the content: the same game always has the same one. Behind it the size in bytes, both as long as the placeholder
+html = must(html, new RegExp(VERSION), createHash('sha256').update(html).digest('hex').slice(0, 10) + ' ' + String(Buffer.byteLength(html)).padStart(11, '0'));
 writeFileSync(join(root, 'index.html'), html);
 console.log(`index.html ${(html.length / 1048576).toFixed(2)} MB, syntax ok`);

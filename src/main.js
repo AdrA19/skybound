@@ -1171,12 +1171,38 @@
       [...r.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === e.selectedIndex)));
     }
   }
+  // ---------- the game as a file ----------
+  // On the website the button shows until this version was downloaded, and again when a newer one is out. A downloaded copy looks once at its start
+  // whether the website has a newer version (it reads only the first lines) and offers that; without internet nothing happens
+  const SITE = 'https://adra19.github.io/skybound/', atHome = /^https?:$/.test(location.protocol || ''), LOADED = 'skybound-downloaded', stamp = t => { const m = /<meta name="version" content="([0-9a-f]{10}) (\d{11})"/.exec(t); return m ? { id: m[1], size: +m[2] } : null; };
+  const load = { offer: null, busy: false, text: '' }, loadedId = () => { try { return localStorage.getItem(LOADED) || ''; } catch (e) { return ''; } };
+  const OWN = (() => { const m = document.querySelector ? document.querySelector('meta[name=version]') : null; return stamp(`<meta name="version" content="${m ? m.content : ''}"`); })();
+  function showLoad() { const b = $('bLoad'), o = load.offer; b.hidden = !(o || load.text) || mode === 'paused' || page !== 'home'; b.disabled = load.busy; if (!b.hidden) b.textContent = load.text || `${!atHome || loadedId() ? 'Download the new version' : 'Download the game'} (${Math.round(o.size / 1048576)} MB)`; }
+  async function lookForNew() {
+    if (atHome) { if (OWN && loadedId() !== OWN.id) load.offer = OWN; showLoad(); return; }
+    if (!OWN || typeof fetch !== 'function') return;
+    try {
+      const r = await fetch(SITE, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' }), read = r.body.getReader(), dec = new TextDecoder(); let t = ''; if (!r.ok) return;
+      while (t.length < 20000 && !stamp(t)) { const { done, value } = await read.read(); if (done) break; t += dec.decode(value.subarray(0, 20000), { stream: true }); } read.cancel().catch(() => {});
+      const v = stamp(t); if (v && v.id !== OWN.id && v.id !== loadedId()) { load.offer = v; showLoad(); }
+    } catch (e) { /* no internet: the copy just goes on */ }
+  }
+  $('bLoad').onclick = async () => {
+    if (load.busy || !load.offer) return; load.busy = true; let size = load.offer.size; const tell = t => { load.text = t; showLoad(); }; tell('Downloading 0 %');
+    try {
+      const r = await fetch(atHome ? location.href.split('#')[0] : SITE, { cache: 'no-cache', credentials: 'omit' }); if (!r.ok) throw new Error(String(r.status)); const read = r.body.getReader(), parts = []; let got = 0, v = null, shownPc = 0;
+      for (;;) { const { done, value } = await read.read(); if (done) break; if (!v && got < 20000) { v = stamp(new TextDecoder().decode(value.subarray(0, 20000))); if (v) size = v.size; } parts.push(value); got += value.length; const pc = Math.min(99, Math.floor(got / size * 100)); if (pc !== shownPc) { shownPc = pc; tell(`Downloading ${pc} %`); } }
+      if (!v || got !== v.size) throw new Error('incomplete');
+      const a = make('a'), url = URL.createObjectURL(new Blob(parts, { type: 'text/html' })); a.href = url; a.download = 'Skybound.html'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      try { localStorage.setItem(LOADED, v.id); } catch (e) { /* private mode: it will be offered again */ } load.offer = null; tell('Downloaded: Skybound.html'); setTimeout(() => { load.busy = false; tell(''); }, 6000);
+    } catch (e) { tell('Download failed. Check your internet'); setTimeout(() => { load.busy = false; tell(''); }, 4000); }
+  };
   function show(p) {
     if (p === 'home' && mode === 'paused') p = 'options';                       // over a flight the settings stand right under the pause buttons
     const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     if (p === 'home') { drawHome(); drawQuick(); } if (p === 'missions') drawMissions(); if (p === 'war') drawWar(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
-    menu.dataset.page = p; menu.dataset.mode = mode === 'paused' ? 'paused' : ''; $('nHome').hidden = mode === 'paused'; $('head').hidden = mode === 'paused' ? !['options', 'keys', 'missions'].includes(p) || p === 'missions' && !over : p !== 'home'; $('bPlane').textContent = mode === 'paused' ? 'Change plane' : 'Choose a plane'; showTab(); segs();
+    menu.dataset.page = p; menu.dataset.mode = mode === 'paused' ? 'paused' : ''; $('nHome').hidden = mode === 'paused'; $('head').hidden = mode === 'paused' ? !['options', 'keys', 'missions'].includes(p) || p === 'missions' && !over : p !== 'home'; $('bPlane').textContent = mode === 'paused' ? 'Change plane' : 'Choose a plane'; showTab(); segs(); showLoad();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
   function drawKeys() {
@@ -1505,7 +1531,7 @@
     FS.missions.end(); started = false; mode = 'menu'; $('hud').hidden = $('mini').hidden = $('ov').hidden = true; FS.sky.setHour(cfg.hour); FS.sky.storm(0); resetFlight(withPlane(runwayStart()));
     $('state').textContent = 'Ready'; $('bGo').textContent = 'Take off'; $('bAgain').hidden = $('bQuit').hidden = $('reloadNote').hidden = true; drawQuick(); show(p);
   }
-  drawQuick();
+  drawQuick(); lookForNew();
 
   // ---------- size ----------
   function resize() {
