@@ -309,5 +309,5 @@
     }
   }
   // prepare: does the slow part ahead of time, while a loading screen is up
-  FS.damage = { rig, forget: R => shared.delete(R.key), update, pieces, create(s, w) { scene = s; world = w; }, clear() { while (pieces.length) drop(0); } };
+  FS.damage = { rig, forget: R => shared.delete(R.key), update, pieces, create(s, w) { scene = s; world = w; }, sweep(on) { for (let i = pieces.length - 1; i >= 0; i--) if (on(pieces[i].p.x, pieces[i].p.z)) drop(i); }, clear() { while (pieces.length) drop(0); } };
 })();

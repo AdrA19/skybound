@@ -1115,6 +1115,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     spark(x, y, z) { spark(b1.set(x, y, z)); }, puff,
     // builds one kind of enemy ahead of time; true while there is more to do
     warm() { const n = FS.hangar.FOES[warmed]; if (!n) return false; const b = makeBody(n, true); const e = enemies[0] || (enemies[0] = blankFoe()); e.bodies[n + '!'] = b; warmed++; return true; },
+    sweep(on) { for (const e of pals) if (e.show && on(e.p.x, e.p.z)) { world.ground(e.p.x, e.p.z, gnd); if (e.p.y < gnd.h + 40) { e.alive = e.show = false; e.roll = 0; if (e.body) e.body.group.visible = false; } } },
     heal() { if (me.rig) me.rig.repair(); fill(); for (const m of ms) if (m.target === me) m.on = false; },
     // White vapour off the wing tips in hard turns, smoke from the tyres at touchdown
     // tops: places on the upper side of the right wing, [x, y, z, chord] (craft.js)

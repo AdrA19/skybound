@@ -277,6 +277,7 @@
       }
       st.ox = FS.origin.x; st.oz = FS.origin.z;
     },
+    sweep(on) { if (!st) return; st.pits = st.pits.filter(p => !on(p.x, p.z)); st.moved = true; },
     clear() { if (!st) return; for (const g of st.groups.slice()) drop(g); for (const e of st.bitten.slice()) shut(e); st.pits.length = st.wait.length = 0; st.moved = true; },
   };
 })();

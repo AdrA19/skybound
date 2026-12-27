@@ -161,7 +161,7 @@
   }
   function resetFlight(opts, respawn) {                 // respawn: back into the air, the fight goes on
     if (opts && !respawn) startOpts = opts;
-    const o = respawn ? opts : startOpts;
+    const o = respawn ? opts : startOpts; if (respawn && o.mode === 'runway' && o.airport) FS.ground.sweep(o.airport);          // before the plane is put down: a crater there would swallow it
     cur = F.create(world, o); prev = F.create(world, o); S = F.create(world, o);
     plane = craft(o.type); if (FS.craft.livery) FS.craft.livery(plane, cfg.paint[o.type]);
     if (!plane.rig) plane.rig = FS.damage.rig(plane.group, plane.rigInfo());

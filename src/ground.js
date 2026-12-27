@@ -1184,6 +1184,11 @@ void main() {
 
     reset() { if (st) { heal(); st.wrecks.clear(); st.smashed.clear(); for (const [k, q] of st.sites) if (q.boat) st.sites.delete(k); for (const c of st.cells.values()) for (const s of c.ships || []) s.hp = undefined; st.razed = st.trees = st.sitesDown = 0; for (const s of st.sites.values()) ruin(s); } },
     crater(x, z, r) { FS.rubble.crater(x, z, r); },
+    // A runway made ready for a new start: holes, burnt ground, fires, wreckage and planes in the way are gone
+    sweep(a) {
+      const on = (x, z) => { const dx = x - a.x, dz = z - a.z; return Math.abs(dx * a.fx + dz * a.fz) < a.L / 2 + 160 && Math.abs(dx * a.rx + dz * a.rz) < 110; };
+      FS.rubble.sweep(on); FS.damage.sweep(on); FS.combat.sweep(on); if (!st) return; st.burns = st.burns.filter(b => !on(b.x, b.z)); for (const f of st.fires) if (on(f.x, f.z)) f.left = 0; for (const j of st.junk) if (j.p ? on(j.p.x, j.p.z) : on(j.x, j.z)) j.left = 0; st.near = 0;
+    },
     flatten, probe, blast, hurt: (o, d, dx, dz) => hurt(o, d, dx, dz), hitUnit, scorch, dust,
     // a wing went through this point: whatever stands there breaks
     strike(x, y, z) { const o = st && probe(x, y, z, 1.2, true); if (o) { const was = bang; bang = { x, y, z, r: 9, dmg: 14 }; hurt(o, o.type === 3 ? 99 : 6, 0, 0); bang = was; } },
