@@ -1254,7 +1254,7 @@
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook); addEventListener('pagehide', () => FS.fun.save());
   FS.fun.create({ book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
-  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
+  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
 
   // ---------- menu ----------
   const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -1318,7 +1318,10 @@
     menu.dataset.page = p; menu.dataset.mode = mode === 'paused' ? 'paused' : ''; $('nHome').hidden = mode === 'paused'; $('head').hidden = mode === 'paused' ? !['options', 'keys', 'missions'].includes(p) || p === 'missions' && !over : p !== 'home'; $('bPlane').textContent = mode === 'paused' ? 'Change plane' : 'Choose a plane'; showTab(); segs(); showLoad();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
+  // Everything the radio understands, under the keys
+  function drawLibrary() { const L = $('radioAll'); if (!L) return; L.textContent = ''; let head = ''; for (const q of FS.radio.LIB) { if (!q.does) continue; if (q.head !== head) { head = q.head; L.append(make('h3', head)); } const p = make('p'); p.append(make('b', q.does + ': '), q.say.slice(0, 6).join(', ')); L.append(p); } }
   function drawKeys() {
+    drawLibrary();
     const B = $('binds'); B.textContent = ''; const doing = a => { for (const [, l] of ACTIONS) for (const [k, t] of l) if (k === a) return t.replace(/ \(.*/, '').replace(/\. .*/, ''); return a; };
     if (Object.values(cfg.binds).some(k => /^Control/.test(k))) B.append(make('p', 'You use Ctrl. In a normal window Ctrl + W closes the page, so the browser asks first during a flight. In full screen (button on the start page) it does nothing.', 'swap'));
     if (swapped) { const p = make('p', `${keyName(swapped.a)} was already used for "${doing(swapped.other)}". Now ${keyName(swapped.a)} is "${doing(swapped.a)}", and "${doing(swapped.other)}" moved to ${keyName(swapped.other)}.`); p.className = 'swap'; p.setAttribute('role', 'status'); B.append(p); }
