@@ -785,9 +785,22 @@ void main() {
     else { g.color('#D9C48F').ball([0, -0.17, 0.03], 0.1, 0.045, 0.09, 14, 8); both(s => S.soft(g.color('#D9C23A'), s * 0.09 - 0.045, -0.45, -0.1, s * 0.09 + 0.045, -0.2, -0.02, 0.03)); }       // fur collar and life vest
     g.color('#A8ADAE').box(-0.028, -0.555, -0.115, 0.028, -0.51, -0.095);
   }
-  function crewOf(group, d, rear, name) {
+  // How much lower the pilot must sit so that the helmet stays under the glass: height of glass and skin over nine places of the head. shells: [geometry, place]
+  const spots = []; for (const x of [-0.095, 0, 0.095]) for (const z of [-0.115, -0.02, 0.09]) spots.push([x, z, 0.04 + 0.135 * Math.sqrt(Math.max(0, 1 - (x / 0.13) ** 2 - (z / 0.155) ** 2))]);
+  function sink(shells, e) {
+    const top = spots.map(() => 9); for (const [g, at] of shells) {
+      const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, [ax, ay, az] = at || [0, 0, 0], v = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (let t = 0; t < n; t += 3) {
+        for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k; v[k * 3] = P.getX(i) + ax - e[0]; v[k * 3 + 1] = P.getY(i) + ay - e[1]; v[k * 3 + 2] = P.getZ(i) + az - e[2]; }
+        if (Math.min(v[0], v[3], v[6]) > 0.1 || Math.max(v[0], v[3], v[6]) < -0.1 || Math.min(v[2], v[5], v[8]) > 0.1 || Math.max(v[2], v[5], v[8]) < -0.12) continue; const q = (v[5] - v[8]) * (v[0] - v[6]) + (v[6] - v[3]) * (v[2] - v[8]); if (Math.abs(q) < 1e-9) continue;
+        spots.forEach(([x, z], i) => { const a = ((v[5] - v[8]) * (x - v[6]) + (v[6] - v[3]) * (z - v[8])) / q, b = ((v[8] - v[2]) * (x - v[6]) + (v[0] - v[6]) * (z - v[8])) / q; if (a < -0.001 || b < -0.001 || a + b > 1.001) return; const y = a * v[1] + b * v[4] + (1 - a - b) * v[7]; if (y > -0.3 && y < 1.2) top[i] = top[i] === 9 ? y : Math.max(top[i], y); });
+      }
+    }
+    return clamp(Math.max(...spots.map(([, , h], i) => top[i] === 9 ? 0 : h + 0.025 - top[i])), 0, 0.42);
+  }
+  function crewOf(group, d, rear, name, shells) {
     const spec = FS.flight.SPECS[name], now = !!(d.jets || spec && spec[0].jet), w = now ? 'jet' : 'old', out = [], at = [d.eye, ...(rear ? [[d.eye[0], d.eye[1] + rear[1], d.eye[2] + rear[0]]] : [])];
-    for (const e of at) { out.push(add(group, once('crew' + w, g => crewShape(g, now)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, now)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
+    for (const e0 of at) { const low = shells ? sink(shells, e0) : 0, e = [e0[0], e0[1] - low, e0[2]]; (group.userData.sunk = group.userData.sunk || []).push(+low.toFixed(3)); out.push(add(group, once('crew' + w, g => crewShape(g, now)), M.cabin, { cast: false, at: e })); const h = add(group, once('head' + w, g => headShape(g, now)), M.cabin, { cast: false, at: e }); h.userData.head = true; out.push(h); }
     for (const m of out) { m.userData.loose = true; if (name === 'sr71') m.scale.setScalar(0.8); } return out;                 // a narrow cabin: the boots would stick out of the skin
   }
   function realShape(name) {                                   // the table of this plane with the places taken from the model
@@ -847,7 +860,7 @@ void main() {
       strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
-    if (d.skin !== 'liner' && SEAT[name] !== null && (PAINTED[name] ? !enemy : m.parts.some(q => q.k === 'glass'))) p.crew = crewOf(group, SEAT[name] ? { eye: SEAT[name], jets: d.jets } : d, REAR[name], name);
+    if (d.skin !== 'liner' && SEAT[name] !== null && (PAINTED[name] ? !enemy : m.parts.some(q => q.k === 'glass'))) p.crew = crewOf(group, SEAT[name] ? { eye: SEAT[name], jets: d.jets } : d, REAR[name], name, m.parts.filter(q => q.k === 'glass' || q.k === 'body').map(q => [q.geo, q.at]));
     engines(p, d, group); if (name === 'f35') nozzle(p);
     return p;
   }

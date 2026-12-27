@@ -297,7 +297,7 @@
     g.color('#C4C7C6').box(0.17, -0.045, F, 0.178, 0.02, F + 0.006).color('#E3E2DA').box(0.16, -0.012, F + 0.002, 0.188, 0.0, F + 0.034);
     for (const x of [-0.31, -0.11, 0.13, 0.33]) soft(g.color('#55595B'), x - 0.04, -0.46, F - 0.12, x + 0.04, -0.34, F - 0.08, 0.01);                                              // pedals
     const m = new THREE.Matrix4().makeTranslation(EYE[0], EYE[1], EYE[2]);
-    g.at(m); thighs(g, 0, -0.66, '#4A5568', '#5A3F29', 0.24); g.at(null);
+    g.at(m); thighs(g, 0, -0.66, '#4A5568', '#5A3F29', 0.24); FS.cockpit.torso(g, { cloth: '#3F4E5E', kind: 'shirt', tie: '#2E3A47', dy: 0.06, back: 0.42 }); g.at(null);
   }
   function yoke(g) {
     g.color('#17191A').rod([0, 0, -0.32], [0, 0, 0], 0.014, 0.014, 8).box(-0.045, -0.03, -0.012, 0.045, 0.03, 0.014);
@@ -502,12 +502,13 @@
     parts.trim = add(build(furnish), M.cabin, { cast: false });
     parts.pilot = add(build(pilot), M.cabin, { cast: false });
     parts.yokes = [EYE[0], 0.24].map(x => add(build(yoke), M.cabin, { at: [x, -0.035, -0.5], cast: false }));
+    parts.arms = FS.cockpit.arms(parts.trim, M.cabin, ['#B98A6B', '#3F4E5E'], [1, -1].map(s => ({ side: s, on: parts.yokes[0], how: 'grip', at: [s * 0.137, 0.03, 0.008] })), { x: EYE[0], y: EYE[1], z: EYE[2], dy: 0.06, W: 0.4 });
     parts.throttle = add(build(g => g.color('#141617').rod([0, 0, -0.08], ZERO, 0.006, 0.006, 6).rod(ZERO, [0, 0, 0.028], 0.018, 0.016, 12)), M.cabin, { at: [0.045, -0.02, PANEL_Z + 0.03], cast: false });
     panel();
     lamps();
     scene.add(group);
     parts.disc.userData.loose = true;
-    return { group, eye, update, rigInfo: () => ({ eye, engines: [[0, 0, PROP_Z + 0.5]], legs: parts.gear }) };
+    let edge = null; return { group, eye, update, inside: { hides(x, y, z) { return (edge || (edge = FS.cockpit.rim([parts.trim.geometry], EYE[0], EYE[1], EYE[2])))(x, y, z); } }, rigInfo: () => ({ eye, engines: [[0, 0, PROP_Z + 0.5]], legs: parts.gear }) };
   }
 
   function panel() {
@@ -619,7 +620,7 @@
     M.disc.opacity = blur * (cockpit ? 0.16 : 0.42);
     parts.pilot.visible = !cockpit; parts.trim.visible = !!cockpit;
 
-    for (const y of parts.yokes) { y.position.z = -0.5 + 0.075 * E; y.rotation.z = -A * 1.1; }
+    for (const y of parts.yokes) { y.position.z = -0.5 + 0.075 * E; y.rotation.z = -A * 1.1; } if (cockpit) parts.arms();
     parts.throttle.position.z = PANEL_Z + 0.03 + 0.06 * (1 - (S.thr || 0));
 
     M.dial.emissiveIntensity = M.horizon.emissiveIntensity = M.white.emissiveIntensity = M.orange.emissiveIntensity = 0.16 + 0.3 * (FS.sky.night || 0);

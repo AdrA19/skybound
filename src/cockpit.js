@@ -64,6 +64,63 @@
       for (const s of [-1, 1]) g.color('#4A4F43').rod([x + s * 0.17, y + 0.02, 0.03], [x + s * 0.03, y + 0.105, 0.0], 0.017, 0.015, 8); soft(g.color('#A9AEB0'), x - 0.032, y + 0.09, -0.022, x + 0.032, y + 0.122, 0.018, 0.006); g.color('#A8261C').rod([x, y + 0.122, -0.002], [x, y + 0.126, -0.002], 0.012, 0.011, 12);
     }
   }
+  // The pilot's own body, seen when looking down: hips to collar, no head (the eye is there). o: cloth, kind = jet (vest, harness, oxygen hose), old (yellow life
+  // vest, harness) or shirt (tie, belts), dy = how much higher than usual the hips sit, back = where the seat begins
+  const TORSO = [[-0.77, 0.16, 0.118, 0.135], [-0.69, 0.17, 0.126, 0.128], [-0.6, 0.156, 0.12, 0.122], [-0.52, 0.158, 0.122, 0.122], [-0.44, 0.174, 0.13, 0.126], [-0.37, 0.182, 0.125, 0.134], [-0.325, 0.176, 0.104, 0.146], [-0.295, 0.142, 0.084, 0.156], [-0.275, 0.095, 0.07, 0.164], [-0.26, 0.062, 0.06, 0.168]];
+  function torso(g, o) {
+    const dy = o.dy || 0, c = o.cloth, dark = mixed(c, -0.3), light = mixed(c, 0.13), ringAt = ([y, w, d, z], k) => { const r = []; for (let i = 0; i < 32; i++) { const t = i / 32 * TAU, a = Math.sin(t), b = Math.cos(t); r.push([Math.sign(a) * Math.pow(Math.abs(a), 0.86) * (w + (k || 0)), y + dy, z + Math.sign(b) * Math.pow(Math.abs(b), 0.86) * (d + (k || 0))]); } return r; };
+    const at = y => { let i = 0; while (i < TORSO.length - 2 && y > TORSO[i + 1][0]) i++; const a = TORSO[i], b = TORSO[i + 1], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1); return a.map((v, k) => v + (b[k] - v) * t); };
+    const P = (x, y, h) => { const [, w, d, z] = at(y), q = clamp(Math.abs(x) / w, 0, 0.99); return [x, y + dy, z - d * Math.sqrt(1 - Math.pow(q, 2.2)) - (h || 0)]; };       // a place on the front, h above the cloth
+    const web = (pts, r, h) => { const l = []; for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < 5; k++) l.push(P(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / 5, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / 5, h)); l.push(P(...pts[pts.length - 1], h)); if (r > 0.024) limb(g, l.map(p => [...p, r]), 18); else pipe(g, l, r); };       // a belt: a tube sunk into the cloth
+    const patch = (x, y, w, h, d, r) => { const p = P(x, y, 0); soft(g, x - w, p[1] - h, p[2] - d, x + w, p[1] + h, p[2] + 0.03, r || 0.006); };
+    g.color(c).loft(TORSO.map(r => ringAt(r)), { capA: true, capB: true }); for (const y of [-0.655, -0.565, -0.485]) g.color(dark).loft([ringAt(at(y), 0.0005), ringAt(at(y + 0.004), 0.0035), ringAt(at(y + 0.009), 0.0005)], {});       // folds
+    soft(g.color('#1C1F20'), -0.17, -0.72 + dy, 0.22, 0.17, -0.3 + dy, o.back || 0.47, 0.03);                                       // pack between the back and the seat
+    if (o.kind === 'shirt') {
+      g.color(light); for (const s of [-1, 1]) { web([[s * 0.062, -0.268], [s * 0.03, -0.315], [s * 0.012, -0.29]], 0.013, -0.004); }
+      for (let i = 0; i < 16; i++) { const y = -0.3 - i * 0.0165, w = i < 1 ? 0.013 : 0.011 + i * 0.0009, a = P(0, y, 0.006), b = P(0, y - 0.0165, 0.006); g.color(o.tie || '#16181C').poly([[w, b[1], b[2]], [-w, b[1], b[2]], [-w, a[1], a[2]], [w, a[1], a[2]]]); } g.color(o.tie || '#16181C').ball(P(0, -0.293, -0.002), 0.014, 0.012, 0.011, 10, 7);
+      g.color(light); patch(-0.095, -0.4, 0.034, 0.032, 0.004); patch(0.095, -0.4, 0.034, 0.032, 0.004); g.color('#C9A84C').rod(P(0.085, -0.385, 0.008), P(0.085, -0.36, 0.007), 0.0032, 0.0032, 7); g.color('#C9A84C'); patch(-0.095, -0.35, 0.03, 0.005, 0.006, 0.002);
+      for (const s of [-1, 1]) { g.color('#15171A'); soft(g, s * 0.135 - 0.032, -0.297 + dy, 0.125, s * 0.135 + 0.032, -0.281 + dy, 0.175, 0.005); g.color('#C9A84C'); for (let i = 0; i < 3; i++) g.box(s * (0.12 + i * 0.013) - 0.003, -0.281 + dy, 0.128, s * (0.12 + i * 0.013) + 0.003, -0.2797 + dy, 0.172); g.color('#25282B'); web([[s * 0.1, -0.29], [s * 0.085, -0.4], [s * 0.05, -0.53], [s * 0.012, -0.61]], 0.017, -0.009); }
+      soft(g.color('#A9AEB0'), -0.026, -0.635 + dy, P(0, -0.62)[2] - 0.016, 0.026, -0.595 + dy, 0.1, 0.006); return;
+    }
+    const old = o.kind === 'old', vest = old ? '#C79A32' : mixed(c, -0.16, '#20261C'), belt = old ? '#A8987A' : '#3E4436';
+    g.color('#8B9092'); for (let i = 0; i < 26; i++) { const p = P((i % 2) * 0.003 - 0.0015, -0.3 - i * 0.012, 0.001); g.box(p[0] - 0.003, p[1] - 0.004, p[2] - 0.002, p[0] + 0.003, p[1] + 0.003, p[2] + 0.004); }        // zip
+    if (old) { g.color('#8A6B45'); const l = []; for (let i = 0; i <= 18; i++) { const t = 0.35 + i / 18 * (TAU - 0.7); l.push([Math.sin(t + Math.PI) * 0.082, -0.262 + dy + 0.01 * Math.cos(t), 0.16 + Math.cos(t + Math.PI) * 0.074, 0.021]); } limb(g, l, 14); }       // fur collar
+    g.color(vest); for (const s of [-1, 1]) { web([[s * 0.075, -0.275], [s * 0.088, -0.33], [s * 0.08, -0.42], [s * 0.062, old ? -0.54 : -0.47]], old ? 0.036 : 0.027, -0.012); }          // the two lobes of the life vest
+    if (!old) { for (const s of [-1, 1]) for (const [x, y, w, h, d] of [[0.115, -0.445, 0.034, 0.042, 0.022], [0.108, -0.545, 0.036, 0.036, 0.02]]) { g.color(vest); patch(s * x, y, w, h, d, 0.008); g.color(mixed(vest, -0.25)); patch(s * x, y + h * 0.62, w + 0.002, h * 0.32, d + 0.004, 0.004); g.color('#191B1C').ball(P(s * x, y + h * 0.5, d + 0.003), 0.004, 0.004, 0.003, 8, 5); }
+      g.color('#202426'); patch(-0.135, -0.385, 0.017, 0.03, 0.026, 0.004); g.rod(P(-0.143, -0.36, 0.014), P(-0.143, -0.3, 0.02), 0.003, 0.0022, 7); g.color('#D6702A').ball(P(-0.13, -0.357, 0.016), 0.006, 0.005, 0.006, 8, 5);          // radio
+      g.color('#1A1C1D'); patch(-0.072, -0.392, 0.03, 0.013, 0.02, 0.003); g.color('#C9A84C'); patch(-0.072, -0.39, 0.02, 0.0022, 0.0212, 0.001); patch(-0.072, -0.397, 0.012, 0.0014, 0.0212, 0.001); }     // name and wings
+    g.color(belt); for (const s of [-1, 1]) web([[s * 0.112, -0.292], [s * 0.1, -0.36], [s * 0.066, -0.47], [s * 0.02, -0.575]], 0.0165, old ? 0.004 : 0.0); web([[-0.15, -0.485], [0, -0.492], [0.15, -0.485]], 0.0135, old ? 0.008 : 0.004);
+    g.color('#AEB3B5'); for (const s of [-1, 1]) { patch(s * 0.09, -0.405, 0.02, 0.012, 0.024, 0.003); } patch(0, -0.492, 0.02, 0.014, 0.022, 0.004); { const p = P(0, -0.59, 0.012); g.color('#8F9598').rod([p[0], p[1], p[2] + 0.02], [p[0], p[1], p[2] - 0.006], 0.032, 0.03, 20).color('#B0372B').rod([p[0], p[1], p[2] - 0.006], [p[0], p[1], p[2] - 0.01], 0.017, 0.016, 16); }        // buckle
+    const hose = []; for (let i = 0; i <= 22; i++) { const t = i / 22; hose.push(P(0.012 + 0.055 * t, -0.29 - 0.155 * t, 0.03 * Math.min(1, t * 5) - 0.012)); } g.color(old ? '#5A3F28' : '#4C5548'); pipe(g, hose, 0.0125); for (let i = 0; i < 22; i++) { const a = hose[i], b = hose[i + 1]; g.color(old ? '#3E2B1B' : '#30372D').rod(a, a.map((v, k) => v + (b[k] - v) * 0.4), 0.0148, 0.0148, 10); } g.color('#8F9598').ball(hose[22], 0.019, 0.016, 0.017, 12, 8);          // from the mask to its clip
+  }
+  // Arms with elbows. Each hand sits on its control (or on the thigh) and goes along with it; the two halves of the arm are laid from the shoulder to the wrist every frame.
+  // list: { side: 1 right / -1 left, on: the moving part or null, how: 'grip' round something upright / 'palm' on top of something, at: its middle on that part }
+  const UPPER = 0.3, FORE = 0.275;
+  function arms(parent, mat, hand, list, o) {
+    const make = f => { const g = new FS.surfaces.Mesher(); f(g); return g.build(); }, put = geo => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; parent.add(m); return m; }, skin = bare(hand[0]), dy = o.dy || 0, ox = o.x || 0, oy = o.y || 0, oz = o.z || 0, X = o.W ? o.W - 0.062 : 0.46;
+    const dir = new THREE.Vector3(), pole = new THREE.Vector3(), elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), AXIS = new THREE.Vector3(0, 0, -1), all = list.map(a => {
+      const own = a.how === 'grip' ? 1 : -1, turn = a.side !== own, x = turn ? -a.at[0] : a.at[0]; HAND = new FS.surfaces.Mesher(); (own > 0 ? handOn : pilotHand)(NUL, hand, x, a.at[1], a.at[2]); const geo = HAND.build(); HAND = null; const w = new THREE.Vector3(...WRIST);
+      if (turn) { w.x *= -1; for (const k of ['position', 'normal']) { const v = geo.attributes[k].array; for (let i = 0; i < v.length; i += 3) v[i] *= -1; } const I = geo.index.array; for (let i = 0; i < I.length; i += 3) { const q = I[i]; I[i] = I[i + 1]; I[i + 1] = q; } }          // the other hand is its mirror image
+      const d = mixed(hand[1], -0.28), up = make(g => { limb(g.color(hand[1]), [[0, 0, 0, 0.063], [0, 0, -0.07, 0.059], [0, 0, -0.17, 0.0545], [0, 0, -UPPER, 0.0515]], 18); for (const [z, r] of [[-0.075, 0.06], [-0.13, 0.0578], [-0.2, 0.055], [-0.25, 0.054]]) g.color(d).rod([0, 0, z], [0.002, 0.002, z - 0.007], r, r - 0.0006, 18); });
+      return { a, w, h: put(geo), up: put(up), fore: put(make(g => sleeve(g, [0, 0, -FORE], [0, 0, 0], hand, skin))), s: new THREE.Vector3(ox + a.side * 0.192, oy - 0.345 + dy, oz + 0.15), still: false };
+    });
+    return () => { for (const q of all) {
+      if (q.still) continue; const { a, s } = q; wrist.copy(q.w); if (a.on) { q.h.position.copy(a.on.position); q.h.rotation.copy(a.on.rotation); wrist.applyEuler(a.on.rotation).add(a.on.position); } else { q.h.position.set(ox, oy, oz); wrist.add(q.h.position); q.still = true; }
+      dir.subVectors(wrist, s); const l = Math.max(0.05, dir.length()), k = Math.max(1, l / (UPPER + FORE) * 1.004), A = UPPER * k, B = FORE * k, x = clamp((A * A - B * B + l * l) / (2 * l), -A, A); dir.divideScalar(l); pole.set(a.side * 0.6, -1, 0.2); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+      elbow.copy(s).addScaledVector(dir, x).addScaledVector(pole, Math.sqrt(Math.max(0, A * A - x * x))); if ((elbow.x - ox) * a.side > X) elbow.x = ox + a.side * X;
+      q.up.position.copy(s); dir.subVectors(elbow, s); q.up.scale.z = dir.length() / UPPER; q.up.quaternion.setFromUnitVectors(AXIS, dir.normalize()); q.fore.position.copy(elbow); dir.subVectors(wrist, elbow); q.fore.scale.z = dir.length() / FORE; q.fore.quaternion.setFromUnitVectors(AXIS, dir.normalize());
+    } };
+  }
+  // How high the cabin reaches in every direction from the eye (3 degree steps, 0 = ahead, to the right): what lies lower is hidden by it. Thin posts do not count
+  function rim(geos, ex, ey, ez) {
+    const A = 120, E = 50, hit = new Uint8Array(A * E), p = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (const g of geos) { const P = g.attributes.position.array, I = g.index.array; for (let t = 0; t < I.length; t += 3) {
+      for (let k = 0; k < 3; k++) { const i = I[t + k] * 3; p[k * 3] = P[i] - ex; p[k * 3 + 1] = P[i + 1] - ey; p[k * 3 + 2] = P[i + 2] - ez; } const d = Math.max(0.12, Math.min(Math.hypot(p[0], p[1], p[2]), Math.hypot(p[3], p[4], p[5]), Math.hypot(p[6], p[7], p[8]))), e = Math.max(Math.hypot(p[3] - p[0], p[4] - p[1], p[5] - p[2]), Math.hypot(p[6] - p[0], p[7] - p[1], p[8] - p[2]), Math.hypot(p[6] - p[3], p[7] - p[4], p[8] - p[5])), n = Math.min(48, Math.max(1, Math.ceil(e / d / 0.035)));
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v, x = p[0] * w + p[3] * u + p[6] * v, y = p[1] * w + p[4] * u + p[7] * v, z = p[2] * w + p[5] * u + p[8] * v, a = Math.floor((Math.atan2(x, -z) / TAU + 1) * A) % A, b = Math.floor((Math.atan2(y, Math.hypot(x, z)) / RAD + 90) / 3); if (b >= 0 && b < E) hit[a * E + b] = 1; }
+    } }
+    const top = []; for (let a = 0; a < A; a++) { let b = 14; while (b < E && (hit[a * E + b] || hit[a * E + b + 1])) b++; top.push(b * 3 - 90); }
+    const low = top.map((_, a) => [-2, -1, 0, 1, 2].map(i => top[(a + i + A) % A]).sort((x, y) => x - y)[2]); return (x, y, z) => Math.atan2(y, Math.hypot(x, z)) / RAD < low[Math.floor((Math.atan2(x, -z) / TAU + 1) * A) % A];
+  }
   function person(g, x, y, z, shirt) {                        // the other pilot
     g.color(shirt).ball([x, y - 0.36, z + 0.05], 0.21, 0.29, 0.13, 14, 9);
     g.color('#B98A6B').ball([x, y + 0.02, z], 0.082, 0.112, 0.098, 14, 10).rod([x, y - 0.14, z + 0.02], [x, y - 0.05, z + 0.01], 0.05, 0.048, 10);
@@ -83,13 +140,13 @@
   }
   // Hands with fingers. Gloves: leather palm and finger tips, seams, knitted cuff; bare hands: nails and a watch. HAND: only the hands are wanted, everything else
   // of the control is drawn into nothing (NUL), so that they become a mesh of their own
-  let HAND = null; const NUL = new Proxy({}, { get: () => () => NUL });
+  let HAND = null, WRIST = [0, 0, 0]; const NUL = new Proxy({}, { get: () => () => NUL });
   const bare = c => { const k = new THREE.Color(c); return k.r > k.b * 1.6 && k.r > 0.2; };
   function sleeve(g, w, e, hand, skin) {                    // from the wrist w to the elbow e: cuff, cloth with folds
     const at = (t, dy) => [w[0] + (e[0] - w[0]) * t, w[1] + (e[1] - w[1]) * t + (dy || 0), w[2] + (e[2] - w[2]) * t], c = hand[1], d = mixed(c, -0.28);
     if (skin) { limb(g.color(hand[0]), [[...at(-0.02), 0.0255], [...at(0.14), 0.027], [...at(0.3), 0.033]], 14); g.color('#1B1D1F').rod(at(0.075), at(0.13), 0.0285, 0.0287, 16); g.color('#C9CCCC').rod(at(0.1, 0.027), at(0.1, 0.033), 0.0145, 0.014, 14); g.color('#101213').rod(at(0.1, 0.033), at(0.1, 0.0338), 0.012, 0.012, 14); }
     else { g.color(mixed(hand[0], -0.2)).rod(at(0.0), at(0.13), 0.0285, 0.0325, 16); for (let i = 0; i < 4; i++) g.color(mixed(hand[0], -0.38)).rod(at(0.02 + i * 0.03), at(0.03 + i * 0.03), 0.0296 + i * 0.0009, 0.0298 + i * 0.0009, 16); g.color('#2A2E2C').rod(at(0.0), at(0.022), 0.0305, 0.0305, 16); }
-    const s0 = skin ? 0.24 : 0.12; limb(g.color(c), [[...at(s0), 0.0385], [...at(s0 + 0.16), 0.0415], [...at(0.52, 0.002), 0.0455], [...at(0.74, 0.003), 0.051], [...at(1.0), 0.056]], 16); for (const [t, r] of [[s0 + 0.01, 0.0405], [s0 + 0.13, 0.0425], [0.45, 0.0452], [0.62, 0.0487], [0.8, 0.0535]]) g.color(d).rod(at(t), at(t + 0.018), r, r + 0.0004, 16);
+    const s0 = skin ? 0.24 : 0.12; limb(g.color(c), [[...at(s0), 0.0385], [...at(s0 + 0.16), 0.0415], [...at(0.52, 0.002), 0.0455], [...at(0.74, 0.003), 0.049], [...at(1.0), 0.0515]], 16); for (const [t, r] of [[s0 + 0.01, 0.0405], [s0 + 0.13, 0.0425], [0.45, 0.0452], [0.62, 0.0487], [0.8, 0.0508]]) g.color(d).rod(at(t), at(t + 0.018), r, r + 0.0004, 16);
   }
   const finger = (g, p, r, c, tip, skin) => { limb(g.color(c), p.map((q, i) => [...q, r * (1 - i * 0.075)]), 10); const a = p[p.length - 2], b = p[p.length - 1], q = [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * 0.55); g.color(tip).rod(q, b, r * (1 - (p.length - 1.6) * 0.075) + 0.0006, r * (1 - (p.length - 1) * 0.075) + 0.0006, 10).ball(b, r * (1 - (p.length - 1) * 0.075) + 0.0006, r * (1 - (p.length - 1) * 0.075) + 0.0006, r * (1 - (p.length - 1) * 0.075) + 0.0006, 10, 6); if (!skin) for (const e of p.slice(0, 2)) g.color(mixed(c, -0.25)).ball([e[0], e[1], e[2]], r * 1.04, r * 0.5, r * 1.04, 10, 5); };
   // Right hand round an upright grip whose middle is at x, y, z. dx: how far out the elbow is
@@ -98,8 +155,11 @@
     g.color(c).ball([x + 0.036, y + 0.0, z + 0.012], 0.0175, 0.046, 0.036, 16, 10).ball([x + 0.026, y + 0.006, z + 0.036], 0.021, 0.036, 0.02, 14, 9).ball([x + 0.038, y - 0.02, z + 0.04], 0.02, 0.027, 0.026, 14, 9); if (!skin) g.color(tip).ball([x + 0.0535, y + 0.004, z + 0.01], 0.0022, 0.03, 0.022, 12, 7);
     [0.036, 0.012, -0.011, -0.033].forEach((h, i) => { const Y = y + h, k = i === 3 ? 0.9 : 1, X = x + 0.001, lift = i === 0 ? 0.006 : 0; finger(g, [[X + 0.043, Y, z - 0.013], [X + 0.031, Y - 0.002 + lift, z - 0.04], [X + 0.002, Y - 0.004 + lift, z - 0.0445 * k], [X - 0.024, Y - 0.006 + lift, z - 0.026]], R * k, c, tip, skin); });
     finger(g, [[x + 0.022, y + 0.012, z + 0.043], [x - 0.004, y + 0.036, z + 0.04], [x - 0.013, y + 0.062, z + 0.02]], 0.0138, c, tip, skin); if (skin) g.color(mixed(c, 0.35)).ball([x - 0.015, y + 0.067, z + 0.029], 0.006, 0.007, 0.003, 8, 5);
-    sleeve(g, [x + 0.044, y - 0.03, z + 0.066], [x + dx + 0.03, y - 0.1, z + 0.36], hand, skin);
+    WRIST = [x + 0.044, y - 0.03, z + 0.066];
   }
+  // Where the hands go on each kind of control
+  const GRIP = { grip: [0.004, 0.045, 0.012], side: [0.004, 0.045, 0.012], tall: [0.004, 0.055, 0.012], spade: [0.05, 0.045, 0.012], pistol: [0.004, 0.05, 0.012] }, PALM = { block: [0.005, 0.06, 0.01], twin: [0.005, 0.066, 0.01], knob: [0, 0.07, 0.004], twinknob: [0, 0.078, 0.002] };
+  const HOLD = { u: k => [0.152 * k, 0.045 * k + 0.004, 0.014], ram: () => [0.172, 0.03, 0.014], half: () => [0.152, 0.028, 0.013], arm: () => [0.125, 0, 0.006], cirrus: () => [0, 0.008, 0.004] };
   // Controls that move, each made round its own pivot. hand = [glove or skin, sleeve], left out when nobody holds it
   const STICK = {
     grip: hand => g => {                                      // stick between the knees, buttons on top
@@ -135,7 +195,7 @@
     if (!hand) return; const g = HAND || g0, c = hand[0], skin = bare(c), tip = skin ? mixed(c, 0.06, '#d98a78') : mixed(c, -0.3);
     g.color(c).ball([x, y + 0.012, z + 0.002], 0.043, 0.0165, 0.041, 16, 9).ball([x - 0.006, y + 0.012, z + 0.036], 0.035, 0.0185, 0.03, 14, 8); if (!skin) g.color(tip).ball([x, y + 0.0275, z - 0.002], 0.03, 0.0025, 0.027, 12, 6);
     [-0.031, -0.0105, 0.0105, 0.0315].forEach((h, i) => { const k = i === 0 ? 0.9 : 1, X = x + h; finger(g, [[X, y + 0.017, z - 0.034], [X * 1.0, y + 0.011, z - 0.063 * k], [X, y - 0.012, z - 0.077 * k], [X, y - 0.034, z - 0.066 * k]], 0.0114 * k, c, tip, skin); });
-    finger(g, [[x + 0.036, y + 0.006, z + 0.026], [x + 0.051, y - 0.004, z - 0.002], [x + 0.047, y - 0.018, z - 0.03]], 0.0132, c, tip, skin); sleeve(g, [x - 0.014, y + 0.002, z + 0.062], [x - 0.062, y - 0.045, z + 0.36], hand, skin);
+    finger(g, [[x + 0.036, y + 0.006, z + 0.026], [x + 0.051, y - 0.004, z - 0.002], [x + 0.047, y - 0.018, z - 0.03]], 0.0132, c, tip, skin); WRIST = [x - 0.014, y + 0.002, z + 0.062];
   };
   const THROTTLE = {
     block: hand => g => { soft(g.color('#15171A'), -0.03, 0, -0.045, 0.03, 0.055, 0.05, 0.016); g.color('#3B3F42').rod([0, -0.06, 0], [0, 0.01, 0], 0.012, 0.012, 8); pilotHand(g, hand, 0.005, 0.06, 0.01); },
@@ -533,7 +593,7 @@
     if (E === 'loop') { pipe(g.color('#C9A227'), [[-0.045, y, -0.26], [-0.05, y + 0.1, -0.3], [0.05, y + 0.1, -0.3], [0.045, y, -0.26]], 0.011); g.color('#17191A'); for (const x of [-0.03, 0, 0.03]) g.box(x - 0.006, y + 0.087, -0.313, x + 0.006, y + 0.113, -0.287); }
     if (E === 'twin') for (const s of [-1, 1]) pipe(g.color('#A3352A'), [[s * 0.008, y, -0.26], [s * 0.01, y + 0.1, -0.3], [s * 0.06, y + 0.1, -0.3], [s * 0.058, y, -0.26]], 0.01);
     if (E === 'side') for (const s of [-1, 1]) { pipe(g.color('#C9A227'), [[s * 0.215, y + 0.04, 0.02], [s * 0.225, y + 0.12, -0.05], [s * 0.225, y + 0.12, -0.16], [s * 0.215, y + 0.04, -0.2]], 0.011); }
-    const Q = P.suit || ['#5F6652', '#1A1B1C']; thighs(g, 0, -0.72, Q[0], Q[1]); if (BODY) trims(BODY, P);
+    const Q = P.suit || ['#5F6652', '#1A1B1C']; thighs(g, 0, -0.72, Q[0], Q[1]); if (BODY) { trims(BODY, P); torso(BODY, { cloth: Q[0], kind: P.ribs ? 'old' : 'jet' }); }
   }
   // lower and upper: window line from the left rear corner round the front to the middle; the right side is its mirror image about x = o.cx
   function greenhouse(g, o) {
@@ -592,7 +652,7 @@
     // people, seats, side consoles, sun visors
     const sw = big ? 0.23 : 0.2, sy = big ? -0.62 : -0.64; seat(g, 2 * cx, sy, big ? 0.22 : 0.24, sw, c.seat, c.trim || '#22262A'); seat(g, 0, sy - 0.06, big ? 0.34 : 0.32, sw, c.seat, c.trim || '#22262A');
     if (P.mate) { person(g, 2 * cx, 0, 0.12, P.mate); for (const s of [-1, 1]) g.color(P.legs || '#22262B').rod([2 * cx + s * 0.1, -0.62, 0], [2 * cx + s * 0.13, -0.58, -0.46], 0.085, 0.066, 10); }
-    thighs(g, 0, -0.7, P.legs || '#22262B', P.boots || '#131415'); const side = -low[1][0] + cx;
+    thighs(g, 0, -0.7, P.legs || '#22262B', P.boots || '#131415'); if (BODY) torso(BODY, { cloth: P.mate || '#E4E5E2', kind: 'shirt', dy: 0.02, back: big ? 0.51 : 0.49 }); const side = -low[1][0] + cx;
     for (const s of [-1, 1]) {
       const x = big ? s < 0 ? cx - side + 0.01 : cx + side - 0.4 : s < 0 ? cx - side : cx + side - 0.08; if (big) soft(g.color(c.con || c.panel), x, -1.2, -0.75, x + 0.39, -0.6, 0.6, 0.03); else soft(g.color(c.con || c.panel), x, -0.6, -0.5, x + 0.08, -0.5, 0.35, 0.03);
       const yv = up[1][1] - 0.02, v = s < 0 ? 0.02 : 2 * cx - 0.02, w = big ? 0.15 : 0.11, zv = up[up.length - 2][2]; if (P.visor !== false) { g.color(P.visor || '#3B4A3C'); quad(g, [v - w, yv - 0.005, zv + 0.22], [v + w, yv - 0.005, zv + 0.22], [v + w, yv + 0.015, zv + 0.34], [v - w, yv + 0.015, zv + 0.34]); }
@@ -634,9 +694,9 @@
     for (const i of all) for (const t of i.o.both ? [0, 1] : [0]) { const q = t ? Object.assign({}, i, { m: spot(2 * P.cx + (i.o.both === 2 ? i.x : -i.x), i.y, i.o.z ?? P.F + (i.o.dz || 0), i.o.tilt, -(i.o.yaw || 0)) }) : i; if (i.live) mount(a, d, b, P, q); else { a.at(q.m); FIX[i.k](a, i.w, i.h, i.o); a.at(null); } }
     const h = P.hud || P.sight; if (h) sightBody(a, h, P);
     const mv = (kind, shape, at, far, hand) => moving.push({ kind, shape, at, far, hand });
-    const st = P.stick; if (st) { mv('stick', STICK[st[0]](null), st.slice(1), 0, STICK[st[0]](P.hand)); if (P.cab) mv('stick', STICK[st[0]](null), [2 * P.cx - st[1], st[2], st[3]]); }
-    const y = P.yoke; if (y) { mv('yoke', YOKE[y[0]](y[4] || '#1B1D1F', y[5] || (P.big ? 1.25 : 1)), y.slice(1, 4)); if (!y[6]) mv('yoke', YOKE[y[0]](y[4] || '#1B1D1F', y[5] || (P.big ? 1.25 : 1)), [2 * P.cx - y[1], y[2], y[3]]); }
-    if (!P.cab && P.throttle) mv('throttle', THROTTLE[P.throttle[0]](null), P.throttle.slice(1, 4), P.throttle[4], THROTTLE[P.throttle[0]](P.hand));
+    const st = P.stick; if (st) { mv('stick', STICK[st[0]](null), st.slice(1), 0, 'stick'); if (P.cab) mv('stick', STICK[st[0]](null), [2 * P.cx - st[1], st[2], st[3]]); }
+    const y = P.yoke; if (y) { mv('yoke', YOKE[y[0]](y[4] || '#1B1D1F', y[5] || (P.big ? 1.25 : 1)), y.slice(1, 4), 0, 'yoke'); if (!y[6]) mv('yoke', YOKE[y[0]](y[4] || '#1B1D1F', y[5] || (P.big ? 1.25 : 1)), [2 * P.cx - y[1], y[2], y[3]]); }
+    if (!P.cab && P.throttle) mv('throttle', THROTTLE[P.throttle[0]](null), P.throttle.slice(1, 4), P.throttle[4], 'throttle');
     // levers: [kind, x, y, z, gap, colour of the knob, how many (else one for each engine)], kind = power, prop, flap or fuel
     for (const l of P.levers || []) { const n = l[6] || xs.length; for (let i = 0; i < n; i++) mv(l[0], (P.big ? leverShape : slimLever)(null, l[5]), [l[1] + (i - (n - 1) / 2) * l[4], l[2], l[3]]); }
     return { cabin: shade(a.build(), -1.1, P.cab ? -0.28 : Math.min(-0.28, P.sill)), screen: b.build(), deco: c.build(), dial: d.build(), body: body.build(), moving, live, H, P, xs };
@@ -673,10 +733,15 @@
   const make = f => { const g = new FS.surfaces.Mesher(); f(g); return g.build(); };
   function create(name, parent) {
     materials(); tint();
-    const s = shapes(name), P = s.P, me = {}, moving = [], hud = P.hud || P.sight;
+    const s = shapes(name), P = s.P, me = {}, moving = [], held = {}, hud = P.hud || P.sight;
     const add = (geo, mat, at, order) => { const m = new THREE.Mesh(geo, mat); if (at) m.position.set(at[0], at[1], at[2]); m.receiveShadow = true; m.frustumCulled = false; if (order) m.renderOrder = order; parent.add(m); return m; };
     add(s.cabin, M.cabin); if (s.body.attributes.position.count) add(s.body, M.body); for (const k of ['screen', 'deco', 'dial']) if (s[k].attributes.position.count) add(s[k], M[k]);
-    for (const m of s.moving) { moving.push([m.kind, add(make(m.shape), M.cabin, m.at), m.at, m.far]); if (m.hand) { HAND = new FS.surfaces.Mesher(); m.hand(NUL); const h = HAND.build(); HAND = null; if (h.attributes.position.count) moving.push([m.kind, add(h, M.body, m.at), m.at, m.far]); } }
+    for (const m of s.moving) { moving.push([m.kind, add(make(m.shape), M.cabin, m.at), m.at, m.far]); if (m.hand) held[m.hand] = moving[moving.length - 1][1]; }
+    // Right hand on the stick, left one on the throttle; both on a yoke; what holds nothing lies on the thigh
+    const L = [], free = side => !L.some(a => a.side === side), y = P.yoke; if (held.stick) L.push({ side: P.cab && P.stick[1] < 0 ? -1 : 1, on: held.stick, how: 'grip', at: GRIP[P.stick[0]] }); if (held.throttle) L.push({ side: -1, on: held.throttle, how: 'palm', at: PALM[P.throttle[0]] });
+    if (held.yoke) { const h = HOLD[y[0]](y[5] || (P.big ? 1.25 : 1)); for (const s of y[0] === 'cirrus' ? [-1] : [1, -1]) if (free(s)) L.push({ side: s, on: held.yoke, how: 'grip', at: [h[0] * s, h[1], h[2]] }); }
+    for (const s of [1, -1]) if (free(s)) L.push({ side: s, on: null, how: 'palm', at: [s * 0.125, P.cab ? -0.585 : -0.605, -0.2] });
+    const pose = arms(parent, M.body, P.hand || ['#B98A6B', P.mate || '#E4E5E2'], L, { W: P.cab ? 0 : P.W, dy: P.cab ? 0.02 : 0 }); let edge = null;
     if (hud) {
       const G = glass(hud), x = hud.x || 0, w = hud.w / 2, h = hud.h / 2, pane = (dz, c) => make(g => face(g, [[x - w, hud.y - h, hud.z + dz], [x + w, hud.y - h, hud.z + dz], [x + w, hud.y + h, hud.z + dz], [x - w, hud.y + h, hud.z + dz]], c)), c = [0, 1 - G.H / 512, G.W / 512, 1];
       if (hud.t !== 'screen') add(pane(-0.002, [0, 0, 1, 1]), M.pane, null, 8); add(pane(0, c), M.hud, null, 9);
@@ -689,7 +754,7 @@
       M.dial.emissive.set(P.lamp || '#ffffff');
     }
     let wait = 0, turn = 0;
-    return { update(S, dt) {
+    return { hides(x, y, z) { return (edge || (edge = rim([s.cabin, s.deco].filter(g => g.index), 0, 0, 0)))(x, y, z); }, update(S, dt) {
       for (const [kind, m, at, far] of moving) {
         if (kind === 'stick') m.rotation.set(S.e * 0.2, 0, -S.a * 0.22);
         else if (kind === 'throttle') m.position.z = at[2] + far * (0.5 - S.thr);
@@ -698,7 +763,7 @@
         else if (kind === 'flap') m.rotation.x = -0.4 + 0.45 * S.flapPos;
         else m.rotation.x = -0.4;                              // propeller, mixture and fuel levers stay forward
       }
-      const night = FS.sky.night || 0;
+      pose(); const night = FS.sky.night || 0;
       M.screen.emissiveIntensity = 0.85 - 0.35 * night; M.deco.emissiveIntensity = 0.03 + 0.03 * night; M.pane.opacity = 0.05 - 0.046 * night; M.cabin.emissiveIntensity = (0.012 + 0.02 * night) * (M.black ? 0.25 : 1); M.dial.emissiveIntensity = 0.3 + 0.2 * night;
       const mine = M.owner === me; if (!mine) take(); else if ((wait -= dt) > 0) return;
       wait = 0.05; turn ^= 1; XS = s.xs;                      // displays and head-up display take turns, each 10 times a second
@@ -709,5 +774,5 @@
     } };
   }
 
-  FS.cockpit = { create, tint, ghost, shapes, soft, pipe, thighs, shade };
+  FS.cockpit = { create, tint, ghost, shapes, soft, pipe, thighs, torso, arms, rim, shade };
 })();

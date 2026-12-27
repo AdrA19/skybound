@@ -9,7 +9,7 @@
   let failed = false;
   function fail(text) {
     if (failed) return;
-    failed = true;
+    failed = true; if (window.LOAD) window.LOAD(1);
     $('fail').hidden = false;
     $('fail').querySelector('pre').textContent = String(text).slice(0, 4000);
   }
@@ -125,13 +125,14 @@
   const speedWas = { x: 0, y: 0, z: 0 };
   let wasDown = true, upFor = 0, maxG = 1;
   // Whatever takes long happens behind the loading screen: a plane that is built for the first time, and the land around a new place
-  let curtain = false, held = 0; const hourSeen = () => mode === 'menu' ? cfg.hour : hourNow;
+  let curtain = false, held = 0, guard = 0; const hourSeen = () => mode === 'menu' ? cfg.hour : hourNow;
   function behind(text, work) {
     if (!LOAD.open) { work(); return; } if (curtain) return; curtain = true; LOAD.open(text, hourSeen()); LOAD(0.08);
+    clearTimeout(guard); guard = setTimeout(curtainUp, 20000);          // whatever happens, the loading screen never stays for good
     requestAnimationFrame(() => setTimeout(() => { try { work(); } finally { held = 0; LOAD(0.3); } }, 30));      // first the screen gets painted, then the work
   }
-  function curtainUp() { if (curtain) { curtain = false; held = 0; LOAD(1); } }
-  let settle = 0, waited = 0;                  // seconds left to wait for ground after a jump
+  function curtainUp() { clearTimeout(guard); if (curtain) { curtain = false; held = 0; LOAD(1); } }
+  let settle = 0, waited = 0, landFrom = 0;                  // seconds left to wait for ground after a jump
   let acc = 0, last = 0, landingSeen = 0;
   const input = { e: 0, a: 0, r: 0, thr: 0, brake: 1, flap: 0, trim: 0 };
   FS.unlit = false; let holdBrake = true, light = false, target = home, targetPinned = false;
@@ -179,7 +180,7 @@
     auto = null; shotCam.m = null; shotCam.hand = false; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
     if (!respawn) { target = startOpts.airport; targetPinned = false; }
-    camSnap = true; noteUntil = 0; settle = 6;
+    camSnap = true; noteUntil = 0; settle = 6; waited = 0;
     FS.sound.reset(cur);
     if (!respawn) { FS.map.newFlight(); FS.unlit = light = false; }
     wasDown = cur.onGround; upFor = 0; maxG = 1;
@@ -478,7 +479,7 @@
     if ((portsAt -= 1) <= 0) { portsAt = 20; portsSeen.length = 0; for (const a of world.airportsNear(S.p.x, S.p.z, 14000, [])) { const p = { x: a.x, y: a.y + 25, z: a.z }; const side = sideOf(a); if (side[0] && FS.combat.clear(p)) portsSeen.push({ a, p, side }); } }
     ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.textBaseline = 'alphabetic';
     for (const { a, p, side } of portsSeen) {
-      if (a === target && !ui.mark.hidden) continue; const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700 || d > 4500) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > uw || o.y < 60 || o.y > uh) continue;
+      if (a === target && !ui.mark.hidden) continue; const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700 || d > 4500 || FS.combat.veil(p)) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > uw || o.y < 60 || o.y > uh) continue;
       const y = o.y - 14, t = `${side[0]}${a.ship ? ' carrier' : ''}`; ovX.shadowColor = 'rgba(0,0,0,.6)'; ovX.shadowBlur = 3; ovX.shadowOffsetY = 1; ovX.fillStyle = side[1]; ovX.fillRect(o.x - 5, y, 10, 10);
       ovX.fillText(t, o.x, y - 7); if (d < 6000) { ovX.fillText(a.name, o.x, y - 23); }
       ovX.shadowColor = 'transparent'; ovX.shadowBlur = ovX.shadowOffsetY = 0;
@@ -502,6 +503,8 @@
     else if (pad.used) { kb.a = 0; input.e = pad.y; input.a = pad.x; if (mouse()) aimAtNose(); }
     else if (mouse()) {                                        // the mouse keeps the plane; keys only push while they are held
       if (pull) pushAim(pull, dt);
+      // Rolled onto the back with the keys and let go: it stays there, and steers upside down, until the keys roll it again or the point lies far away
+      if (bank || cur.onGround) { flip.on = false; flip.key = !!bank; } else if (flip.key) { flip.key = false; flip.on = Math.abs(cur.bank) > 95 && (!cur.spec.liner || cur.spec.arcade); }
       rud = steer(dt, rud); kb.a = ramp(kb.a, bank, dt * 1.4); const w = Math.abs(kb.a); if (w > 0.01) input.a = input.a * (1 - w) + kb.a * w * 0.8;
     }
     else {
@@ -626,6 +629,7 @@
     const lim = c.spec.liner ? 72 : c.spec.fbw ? 86 : 80, damp = c.w.z * 0.3, right = clamp((lim - c.bank) * 0.05 + damp, -1, 1), left = clamp((-lim - c.bank) * 0.05 + damp, -1, 1);
     return a + (clamp(a, Math.min(left, right), Math.max(left, right)) - a) * (1 - free);
   }
+  const flip = { on: false, key: false };
   function steer(dt, rud) {
     const c = cur, fast = c.spec.fbw;
     aimQ.set(c.q.x, c.q.y, c.q.z, c.q.w);
@@ -643,6 +647,7 @@
     if (down.lift && !c.onGround) { const p = led.p; led.p += down.lift; aimDir(led, aimV); led.p = p; } else aimDir(led, aimV);       // on the way in the plane flies to where you point, not only its nose
     aimL.copy(aimV).applyQuaternion(aimQ.invert());
     const x = aimL.x, y = aimL.y, off = Math.acos(clamp(-aimL.z, -1, 1));
+    if (flip.on && off > 0.55) flip.on = false;
     if (c.onGround) {
       trimE = 0; input.a = 0;
       input.e = c.ias > 0.7 * c.spec.Vs0 ? clamp(y * 5, 0, 1) : 0;
@@ -657,8 +662,8 @@
     }
     const near = 1 - Math.min(1, off / 0.27);
     input.e = clamp(e, -1, 1);
-    const roll = clamp(clamp(x * (3.4 + 2.2 * (1 - calm.busy)), -1, 1) * (1 - near) + tilt * 1.2 * near + c.w.z * 0.35, -1, 1);
-    input.a += (roll - input.a) * (1 - Math.exp(-dt * 9)); input.a = upright(c, input.a, off);
+    const roll = clamp(clamp(x * (3.4 + 2.2 * (1 - calm.busy)), -1, 1) * (flip.on ? -0.3 : 1) * (1 - near) + tilt * (flip.on ? -1.2 : 1.2 * near) + c.w.z * 0.35, -1, 1);
+    input.a += (roll - input.a) * (1 - Math.exp(-dt * 9)); if (!flip.on) input.a = upright(c, input.a, off);
     return clamp(x * 4, -0.45, 0.45) * near + clamp((c.beta || 0) * 2, -0.4, 0.4) * (1 - near);   // feet: point the nose when close, else keep the ball centred
   }
   // Planes with a flight computer: work out which way and how hard the path must bend, roll the lift there, ask for that load.
@@ -713,6 +718,10 @@
       sAcc.x *= k; sAcc.z *= k; sAcc.y += (G - sAcc.y) * (1 - steep);
     }
     const u = sAcc.dot(sU), r = sAcc.dot(sR);
+    if (flip.on) {                                             // on its back: the lift points out of the belly, the wings roll so that this side looks where the lift must go
+      const turn = Math.atan2(-r, Math.max(-u, 0.9 * G)) * clamp(K.PMAX * (0.85 + 0.45 * still), 1.2, 3.2 + 1.7 * still); input.a += (clamp(turn / K.PMAX, -0.8, 0.8) - input.a) * (1 - Math.exp(-dt * (10 + 8 * still)));
+      input.nz = Math.max(u / G, -(K.GPUSH || K.GMIN || 1)); input.e = clamp((input.nz - 1) / (K.GMAX - 1), -1, 1); return;
+    }
     // Bank: near the aim point only the sideways part decides, against at least 1 g of lift. Otherwise a point slightly below the
     // nose leaves almost no lift to steer with and the wings swing wildly. Far away the whole lift is rolled to the target.
     const wide = clamp((off - 0.25) / 0.4, 0, 1), up = Math.max(u, 0.9 * G) * (1 - wide) + u * wide;
@@ -804,7 +813,8 @@
     });
     // The open door: its leaves stand folded at both sides; behind it lies the airfield of apron.js at this hour of the day
     const leaf = paint(128, 430, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#2c3334'); v.addColorStop(1, '#414b4b'); g.fillStyle = v; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 4, 0, 3, h); } g.fillStyle = '#e39a35'; g.fillRect(0, h - 40, w, 6); }), rim = new THREE.MeshBasicMaterial({ color: 0xe39a35 }), beam = new THREE.MeshBasicMaterial({ color: 0x262d2e });
-    showroom.outside = hour => { const R = showroom; if (R.out && Math.abs(R.outHour - hour) < 0.15) return; if (R.out) FS.apron.drop(R.out); R.out = FS.apron.build(hour); R.outHour = hour; scene.add(R.out); };
+    showroom.outside = hour => { const R = showroom; if (R.out && Math.abs(R.outHour - hour) < 0.15) return; if (R.out) FS.apron.drop(R.out); R.out = null; try { R.out = FS.apron.build(hour); } catch (x) { console.error(x); return; }          // without a view rather than without a hangar
+      R.outHour = hour; scene.add(R.out); };
     const roof = paint(1024, 1024, (g, w, h) => { g.fillStyle = '#1b2021'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b3233'; for (let i = 0; i < 9; i++) g.fillRect(0, 56 + i * 113, w, 12); for (let x = 0; x < 4; x++) for (let y = 0; y < 8; y++) { g.fillStyle = '#fff8e6'; g.fillRect(120 + x * 245, 96 + y * 113, 74, 18); } });
     const G = new THREE.Group(), flat = new THREE.PlaneGeometry(1, 1), tall = new THREE.PlaneGeometry(1, 0.42), add = (g, m, x, y, z, rx, ry) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.rotation.set(rx, ry, 0); q.castShadow = q.receiveShadow = false; q.frustumCulled = false; G.add(q); };
     add(flat, floor, 0, 0, 0, -Math.PI / 2, 0); add(flat, roof, 0, 0.42, 0, Math.PI / 2, 0); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.034, 0.37, 0.007), leaf, s * (0.482 - i * 0.031), 0.185, -0.497 + i * 0.0085, 0, 0); add(new THREE.BoxGeometry(0.004, 0.37, 0.009), rim, s * 0.371, 0.185, -0.47, 0, 0); }
@@ -872,9 +882,9 @@
         aimDir(camAim, t2).applyQuaternion(qLook.copy(q).invert());
         head.x = clamp(-Math.atan2(t2.x, Math.max(0.2, -t2.z)) * 0.5, -0.9, 0.9); head.y = clamp(Math.asin(clamp(t2.y, -1, 1)) * (t2.y < 0 ? 0.7 : 0.5), -0.6, 0.9);
       } else head.x = head.y = 0;
-      t1.copy(plane.eye).applyQuaternion(q);
+      { const n = clamp((-(head.y + look.y) - 0.45) / 0.8, 0, 1); t1.copy(plane.eye); t1.y += 0.03 * n; t1.z += 0.055 * n; t1.applyQuaternion(q); }          // looking down at yourself the head goes back a little
       cam.x = S.p.x + t1.x; cam.y = S.p.y + t1.y; cam.z = S.p.z + t1.z;
-      camera.quaternion.copy(q).multiply(qLook.setFromEuler(eul.set(clamp(head.y + look.y, -1.4, 1.65) - 0.11, head.x + look.x, 0)));   // eyes a little down, so the instruments are in view
+      camera.quaternion.copy(q).multiply(qLook.setFromEuler(eul.set(clamp(head.y + look.y, -1.12, 1.65) - 0.11, head.x + look.x, 0)));   // eyes a little down, so the instruments are in view
       camSnap = false;
       return cockpit;
     }
@@ -960,6 +970,12 @@
     o.x = (t1.x + 1) * uw / 2; o.y = (1 - t1.y) * uh / 2;
     return o;
   }
+  // In the seat: is this place in the picture, but behind the panel, the walls or the floor? Then nothing is written over it. The F-35's helmet looks through
+  const vO = { x: 0, y: 0, front: false }, vV = new THREE.Vector3(), vQ = new THREE.Quaternion();
+  FS.combat.veil = p => {
+    if (view !== 1 || mode !== 'fly' && mode !== 'paused' || !plane.inside || !plane.inside.hides || watching() || spy.on || visor() || FS.antiair.on) return false; project(p.x, p.y, p.z, vO); if (!vO.front || vO.x < 0 || vO.x > uw || vO.y < 0 || vO.y > uh) return false;
+    vV.set(p.x - cam.x, p.y - cam.y, p.z - cam.z).applyQuaternion(vQ.set(S.q.x, S.q.y, S.q.z, S.q.w).invert()); return plane.inside.hides(vV.x, vV.y, vV.z);
+  };
   // Your own aim is drawn as if the camera never shook, and glides over the uneven steps in which the mouse reports: a circle that trembles cannot be aimed with
   const qStill = new THREE.Quaternion(), qBack = new THREE.Quaternion(), ring = { h: 0, p: 0 };
   function projectStill(v, o) {
@@ -987,7 +1003,7 @@
     ovX.fillStyle = 'rgba(14,22,23,.92)'; ovX.strokeStyle = '#FFC163'; ovX.lineWidth = 1.5; ovX.beginPath(); ovX.moveTo(x0 - 27, y - 4); ovX.lineTo(x0 + 27, y - 4); ovX.lineTo(x0 + 27, y + 20); ovX.lineTo(x0 + 6, y + 20); ovX.lineTo(x0, y + 28); ovX.lineTo(x0 - 6, y + 20); ovX.lineTo(x0 - 27, y + 20); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.font = `700 18px ${f}`; ovX.fillStyle = '#F2EFE6'; ovX.fillText(String(Math.round(h) % 360).padStart(3, '0'), x0, y + 9);
   }
   function pin() {
-    const p = FS.map.marker; if (!p) return; const from = watching() && shotCam.m ? shotCam.m.p : S.p, d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z), o = project(p.x, p.y, p.z, mark), w = uw, h = uh; let x = o.x, y = o.y, out = false;
+    const p = FS.map.marker; if (!p || FS.combat.veil(p)) return; const from = watching() && shotCam.m ? shotCam.m.p : S.p, d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z), o = project(p.x, p.y, p.z, mark), w = uw, h = uh; let x = o.x, y = o.y, out = false;
     if (!o.front || x < 40 || x > w - 40 || y < 70 || y > h - 60) { let ax = x - w / 2, ay = y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.max(Math.abs(ax) / (w / 2 - 70), Math.abs(ay) / (h / 2 - 120)) || 1; x = w / 2 + ax / l; y = h / 2 + ay / l; out = true; }
     ovX.lineWidth = 2; ovX.strokeStyle = 'rgba(19,28,27,.8)'; ovX.fillStyle = '#FF5FA8'; ovX.beginPath(); ovX.moveTo(x, y); ovX.lineTo(x - 8, y - 14); ovX.arc(x, y - 18, 9, Math.PI - 0.4, 0.4); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.fillStyle = '#131C1B'; ovX.beginPath(); ovX.arc(x, y - 18, 3, 0, 7); ovX.fill();
     if (!out) { ovX.strokeStyle = 'rgba(255,95,168,.45)'; ovX.beginPath(); ovX.moveTo(x, y - 28); ovX.lineTo(x, Math.max(0, y - 150)); ovX.stroke(); }
@@ -1124,8 +1140,8 @@
     // The airport marker moves every frame; the rest updates 12 times a second.
     t1.set(target.x - FS.origin.x, target.y + 15, target.z - FS.origin.z);
     const dx = target.x - S.p.x, dz = target.z - S.p.z, dist = Math.hypot(dx, dz);
-    t1.applyMatrix4(camera.matrixWorldInverse);
-    const inFront = t1.z < -1;
+    const veiled = FS.combat.veil({ x: target.x, y: target.y + 15, z: target.z }); t1.set(target.x - FS.origin.x, target.y + 15, target.z - FS.origin.z).applyMatrix4(camera.matrixWorldInverse);
+    const inFront = t1.z < -1 && !veiled;
     t1.applyMatrix4(camera.projectionMatrix);
     const on = inFront && Math.abs(t1.x) < 0.98 && Math.abs(t1.y) < 0.98 && dist > 1500;
     if (ui.mark.hidden === on) ui.mark.hidden = !on;
@@ -1761,7 +1777,8 @@
     if (started) readPad(dt);
     if (mode === 'fly' && settle > 0) { // hold the plane still until the ground under it is there
       settle -= dt; waited++; held += dt; const land = Math.min(1, FS.terrain.ready); if (!curtain && held > 0.25 && land < 0.9 && LOAD.open && compiled) { curtain = true; settle = Math.max(settle, 12); LOAD.open('Building the land', hourSeen()); } if (curtain) LOAD(0.3 + 0.68 * land, 'Building the land');
-      if (waited > 2 && FS.terrain.ready >= 1) settle = 0;
+      // Counted by the clock, not by pictures: on a busy computer twelve of these seconds took a minute. The last far tiles may come later
+      if (waited === 1) landFrom = now; const gone = now - landFrom; if (waited > 2 && (FS.terrain.ready >= 1 || gone > 2500 && FS.terrain.ready > 0.9 || gone > 9000)) settle = 0;
     } else if (mode === 'fly' && FS.antiair.on) { waited = 0; antiAir(dt);
     } else if (mode === 'fly') {
       waited = 0;

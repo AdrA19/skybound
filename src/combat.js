@@ -63,7 +63,7 @@
   const views = new WeakMap();
   function clear(p) {
     const e = FS.eye; if (!e) return true; let v = views.get(p); if (!v) views.set(p, v = { at: -1e9, ok: true });
-    const now = performance.now(); if (now - v.at > 250) { v.at = now - Math.random() * 60; v.ok = openLine(e, p); } return v.ok;
+    const now = performance.now(); if (now - v.at > 250) { v.at = now - Math.random() * 60; v.ok = openLine(e, p); } return v.ok && !(combat.veil && combat.veil(p));          // veil: behind the pilot's own cockpit
   }
   // Keeps o.open up to date, looking about three times a second; one missed look does not lose a target yet
   function lookAt(o, p, dt) { if ((o.eyeT = (o.eyeT || 0) - dt) > 0) return; o.eyeT = 0.3 + Math.random() * 0.1; const see = openLine(me.p, p); o.open = see || o.open !== false && !o.missed; o.missed = !see; }
