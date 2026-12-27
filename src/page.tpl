@@ -212,6 +212,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #hud.aa>#radio{display:none}#radio{position:absolute;left:32px;bottom:410px;width:350px;font-size:14px;line-height:1.4}#radioL p{margin:0 0 4px;padding:5px 10px;background:rgba(20,32,31,.72);border-left:3px solid #7CC4F2;transition:opacity 1.2s}#radioL p.me{border-color:var(--amber)}#radioL p.old{opacity:0}#radio:has(#radioF:not([hidden])) #radioL p.old{opacity:.7}
 #radioF{background:rgba(20,32,31,.92);padding:10px;pointer-events:auto}#radioF p{margin:0 0 6px;opacity:.85}#radioT{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;color:var(--paper);background:#0f1716;border:1px solid #56625f}#radioQ{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#radioQ button{font:inherit;font-size:13px;padding:4px 8px;color:var(--paper);background:#26302f;border:1px solid #3d4846;cursor:pointer}#radio.on::after{content:'Listening';display:inline-block;padding:4px 10px;background:#A8261C;font-weight:600}
 .locked{opacity:.6}.lockbar{height:6px;background:#2c3634;margin:8px 0 14px}.lockbar i{display:block;height:100%;background:var(--amber)}
+#netB textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;font:12px/1.4 "JetBrains Mono",Consolas,monospace;color:var(--paper);background:#0f1716;border:1px solid #56625f;resize:vertical;word-break:break-all}#netB button{margin:4px 8px 8px 0}#netB h2{margin-top:20px}#netName{font:inherit;padding:8px 10px;color:var(--paper);background:#0f1716;border:1px solid #56625f;width:200px}
 #load .fire{transform-box:fill-box;transform-origin:100% 50%;animation:fire .16s ease-in-out infinite alternate}@keyframes fire{to{transform:scale(1.16,.9)}}#load .fly svg{display:block;width:32vmin;margin-left:4%;animation:bob 4.5s ease-in-out infinite;overflow:visible}
 #load .say{position:absolute;left:7%;right:7%;bottom:7%}
 #load h1,#load .sub,#load .say{text-shadow:0 1px 10px rgba(8,16,20,.55),0 0 2px rgba(8,16,20,.5)}#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
@@ -356,6 +357,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <button data-page="missions">Missions</button>
     <button data-page="hangar">Hangar</button>
     <button data-page="build">Builder</button>
+    <button data-page="net">Friends</button>
     <button data-page="log">Logbook</button>
     <button data-page="options">Settings</button>
     <button data-page="keys">Controls</button>
@@ -382,6 +384,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   </div>
   <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><button class="alt" id="hMore" aria-expanded="false" aria-controls="hTabs">Planes</button><div class="tabs" id="hTabs" role="tablist" hidden></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page panel" id="p-build" hidden></div>
+  <div class="page panel" id="p-net" hidden><h1>Friends</h1><p>Up to eight players in the same sky, straight from browser to browser, without an account. One hosts and sends each friend an invite code, by any chat. The friend pastes it here and sends an answer code back.</p><label class="set">Your name <input type="text" id="netName" maxlength="16" autocomplete="off"></label><div id="netB"></div><p>To find each other, the two browsers ask a public address service of Google or Cloudflare, and your friends' browsers learn your internet address. Only play with people you know.</p></div>
   <div class="page panel wide" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>
     <div id="t-game"><h2>Steering</h2>

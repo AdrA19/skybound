@@ -17,13 +17,13 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, talk: true, mic: false, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
+  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
     if (Number.isFinite(o.hour)) cfg.hour = clamp(o.hour, 0, 24);
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
-    cfg.invert = o.invert === true; cfg.talk = o.talk !== false; cfg.mic = o.mic === true; cfg.fx = o.fx !== false;
+    cfg.invert = o.invert === true; cfg.talk = o.talk !== false; cfg.mic = o.mic === true; if (typeof o.call === 'string') cfg.call = o.call.slice(0, 16); cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
     cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.shuffle = o.shuffle === true; cfg.full = o.full === true; cfg.camOff = o.camOff === true; if (o.ui >= 0.6 && o.ui <= 1.4) cfg.ui = o.ui; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if ([0, 2, 3.5].includes(o.shake)) cfg.shake = o.shake; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
@@ -179,7 +179,7 @@
     holdBrake = o.mode === 'runway'; input.brake = holdBrake ? 1 : 0;
     auto = null; shotCam.m = null; shotCam.hand = false; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
-    if (!respawn) { target = startOpts.airport; targetPinned = false; }
+    if (!respawn) { target = startOpts.airport || home; targetPinned = false; }
     camSnap = true; noteUntil = 0; settle = 6; waited = 0; rep.tape.length = 0; rep.clip = null; if (!respawn) { FS.radio.clear(); FS.fun.reset(); }
     FS.sound.reset(cur);
     if (!respawn) { FS.map.newFlight(); FS.unlit = light = false; }
@@ -198,7 +198,7 @@
   const keys = new Set();
   const look = { x: 0, y: 0 }, head = { x: 0, y: 0 };      // look: turned by hand; head: turned by itself toward the aim point, cockpit only
   let dragging = false, view = 0;  // 0 chase, 1 cockpit
-  const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && (t.type === 'text' || t.type === 'search') || t.tagName === 'SELECT'); };
+  const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && (t.type === 'text' || t.type === 'search') || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'); };
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
@@ -1313,7 +1313,7 @@
     if (p === 'home' && mode === 'paused') p = 'options';                       // over a flight the settings stand right under the pause buttons
     const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    if (p === 'home') { drawHome(); drawQuick(); } if (p === 'missions') drawMissions(); if (p === 'war') drawWar(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    if (p === 'home') { drawHome(); drawQuick(); } if (p === 'missions') drawMissions(); if (p === 'war') drawWar(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'net') FS.net.draw(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
     menu.dataset.page = p; menu.dataset.mode = mode === 'paused' ? 'paused' : ''; $('nHome').hidden = mode === 'paused'; $('head').hidden = mode === 'paused' ? !['options', 'keys', 'missions'].includes(p) || p === 'missions' && !over : p !== 'home'; $('bPlane').textContent = mode === 'paused' ? 'Change plane' : 'Choose a plane'; showTab(); segs(); showLoad();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
@@ -1666,7 +1666,7 @@
     if (sortie && opts.mission !== sortie.id) warEnd('aborted', true);
     FS.missions.end(); if (opts.mission) { const m = FS.missions.byId(opts.mission); hourNow = m.hour; } else hourNow = hourFrom === null ? cfg.hour : hourFrom; FS.sky.setHour(hourNow); FS.sky.storm(0);
     FS.antiair.end(); resetFlight(opts); if (opts.aa) { zoom = zoomTo = 1; FS.antiair.begin(opts.airport, [cur, prev, S], cfg.mode === 'arcade'); killsWas = 0; plane.group.visible = false; $('hud').className = 'aa'; note('Anti-air', `Defend ${opts.airport.name}. Lead your shots: the small circle shows where to aim. ${words('{Tab}')} changes to missiles`, 6); }
-    started = true; book.flights++; saveBook(); doneAt = 0;
+    started = true; FS.net.plane(); book.flights++; saveBook(); doneAt = 0;
     if (opts.mission) { const m = FS.missions.byId(opts.mission); if (!target) target = m.field || home; if (m.storm) FS.sky.storm(1); FS.missions.begin(m, cur, opts.airport || m.field); prev.dmg = S.dmg = cur.dmg; note(m.name, words(m.text), 7); }
     resume();
   }
@@ -1697,6 +1697,15 @@
     if (mode === 'crashed') { if (ask) openAsk(); else startAt(somewhere()); return; } blown = true; F.crash(cur, 'You blew up your plane'); F.copy(cur, S); crashedNow(); blown = false; if (ask) askT = 2.6;
   }
   function again() { if (started && homeless() && !startOpts.aa && !sortie) { blowUp(); return; } if (startOpts.aa) { flyAntiAir(); return; } const m = startOpts.mission; if (sortie) { if (mode === 'crashed' || mode === 'ejected') warEnd(sortie.end || 'crashed'); else if (mode === 'paused') $('state').textContent = 'No second try in a war'; else note('No second try in a war', 'Fly on, or go to the main menu to break off', 4); return; } if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
+  // Playing with others (net.js): the host's rules and hour for all, no computer enemies, everybody starts apart
+  let hush = false, netKills = 0; $('netName').value = cfg.call; $('netName').onchange = e => { cfg.call = e.target.value.trim().slice(0, 16); save(); };
+  FS.net.create({
+    seed: FS.worldName, hour: () => cfg.hour, arcade: () => cfg.mode === 'arcade', name: () => cfg.call || 'Pilot', plane: () => /^own/.test(cfg.plane) ? 'f16' : started ? startOpts.type : cfg.plane, paint: () => cfg.paint[started ? startOpts.type : cfg.plane] || 'own', nameOf: k => F.SPECS[k][0].name, kills: () => netKills,
+    world(seed) { loadSeed(seed); }, open() { const t = setInterval(() => { if (canFly()) { clearInterval(t); show('net'); } }, 300); }, rules(arcade, hour) { cfg.mode = arcade ? 'arcade' : 'normal'; hourFrom = hour; hourNow = hour; FS.sky.setHour(hour); },
+    say(who, text) { FS.radio.say(who, text, 0); }, killed(p) { netKills++; book.kills++; saveBook(); FS.fun.kill({ name: p.name }); note('You got them', `${p.name} is down`, 4); },
+    quiet(v) { if (v === hush) return; hush = v; FS.combat.roam = v ? false : cfg.roam; FS.combat.flak = v ? false : cfg.aa; },
+    fly(id, fight) { const a = home, h = id * 2.4, r = 3500; if (fight) fly(withPlane({ airport: null, mode: 'air', x: a.x + Math.sin(h) * r, z: a.z - Math.cos(h) * r, hdg: ((h * DEG + 180) % 360 + 360) % 360 })); else { fly(withPlane({ airport: fieldFor(cfg.plane), mode: 'runway' })); const f = startOpts.airport; if (f && cur.onGround) for (const q of [cur, prev, S]) { q.p.x += f.fx * 40 * (id - 1) * (Math.abs(((q.hdg - f.hdg) % 360 + 540) % 360 - 180) < 90 ? 1 : -1); q.p.z += f.fz * 40 * (id - 1) * (Math.abs(((q.hdg - f.hdg) % 360 + 540) % 360 - 180) < 90 ? 1 : -1); } } },
+  });
   // No way out of a fight: neither the main menu nor another plane, as long as somebody is after you. Missions can always be left
   const locked2 = what => { const C = FS.combat; if (!started || mode !== 'paused' || cur.crashed || startOpts.mission && !sortie) return false; let why = danger(); if (!why && (startOpts.dogfight || sortie) && C.enemies.some(e => e.alive && e.how !== 'pass' && e.p.distanceTo(C.me.p) < 15000)) why = 'Enemies are near'; if (!why) return false; $('state').textContent = `${why}: ${what}`; FS.sound.beep(300, 0.15); return true; };
   $('bQuit').onclick = () => { if (locked2('you cannot leave the fight')) return; if (sortie) { warEnd('aborted', true); toMenu('war'); } else toMenu('home'); };
@@ -1758,7 +1767,7 @@
     ask = l.map(([d, a]) => ({ a, side: a.ship ? '' : world.baseOf(a), text: `${a.ship ? 'carrier, ' : world.baseOf(a) ? 'friendly base, ' : ''}${km(d)} km away` })); askT = 7; return true;
   }
   function crashedNow() {
-    mode = 'crashed'; keys.clear(); fireGun = fireMissile = false;
+    mode = 'crashed'; keys.clear(); fireGun = fireMissile = false; FS.net.died();
     const arcade = S.spec.arcade;
     // At speed the plane goes to pieces; a gentle mishap leaves it standing
     if (blown || FS.combat.armed || Math.hypot(speedWas.x, speedWas.y, speedWas.z) > 18) {
@@ -1848,7 +1857,7 @@
       if (sortie && !sortie.ok && !cur.crashed && FS.missions.state === 'failed') { if (!sortie.late) { sortie.late = clock + 4; note('Order failed', 'Time is up', 4); } else if (clock > sortie.late) warEnd('home'); }
       if (!cur.onGround) { book.seconds += dt; book.km += Math.hypot(cur.v.x, cur.v.z) * dt / 1000; } if (cur.g > book.topG && cur.g < 20) book.topG = cur.g; if (FS.combat.kills > killsWas) book.kills += FS.combat.kills - killsWas; killsWas = FS.combat.kills;
       if (FS.combat.razed > razedWas) FS.fun.raze(FS.combat.razed - razedWas); if (FS.combat.razed > razedWas) book.razed += FS.combat.razed - razedWas; razedWas = FS.combat.razed; if (FS.ground.broken > brokenWas) book.broken += FS.ground.broken - brokenWas; brokenWas = FS.ground.broken;
-      FS.fun.tick(dt, cur, FS.combat); FS.radio.tick(dt); record(dt); FS.combat.skimAll(dt, cur); FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15, plane.d && FS.craft.wingTops(plane.d));
+      FS.fun.tick(dt, cur, FS.combat); record(dt); FS.combat.skimAll(dt, cur); FS.combat.effects(dt, cur, cur.onGround && !wasDown && upFor > 0.6 && cur.tas > 15, plane.d && FS.craft.wingTops(plane.d));
       upFor = cur.onGround ? 0 : upFor + dt; wasDown = cur.onGround;
       plane.rig.throttle = input.thr; plane.rig.trail(dt, FS.combat.puff, cur.v); for (const e of FS.combat.enemies) if (e.alive && e.body) e.body.rig.trail(dt, FS.combat.puff, e.v);
       while (plane.rig.news.length) { const n = plane.rig.news.shift(); note(n[0], n[1], n[2] ? 5 : 3.5); FS.sound.beep(n[2] ? 700 : 520, n[2] ? 0.5 : 0.2); }
@@ -1870,6 +1879,7 @@
     } else if (rep.on) { const d = replay(dt); if (rep.on) FS.combat.update(d, S, input, false);
     } else { if (ask) endAsk(); if (mode !== 'fly' && mode !== 'ejected' || settle > 0) FS.combat.update(0, cur, input, false); }
     while (FS.combat.events.length) { const e = FS.combat.events.shift(); note(e[0], e[1], 3); }
+    FS.net.tick(dt, cur, started && (mode === 'fly' || mode === 'paused' || mode === 'map'), mode === 'fly' && FS.combat.me.fires); if (mode === 'fly' || mode === 'crashed') FS.radio.tick(dt);
     const shownDt = mode === 'paused' || mode === 'map' ? 0 : dt;
     const cockpit = updateCamera(dt);
     qStill.copy(camera.quaternion); if (shownDt > 0) { const j = FS.combat.jolt(dt, buffet()) * cfg.shake, r = () => (Math.random() - 0.5) * j; if (j > 0.0004 && !spy.on) camera.quaternion.multiply(qLook.setFromEuler(eul.set(r(), r(), r() * 1.6))); }      // explosions shake the picture

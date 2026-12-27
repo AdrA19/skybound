@@ -242,6 +242,8 @@
       for (const t of slices.values()) { if (t.share < 0.02 || t.full <= 0) continue; const left = t.cells.reduce((n, c) => n + (hp[c] > 0 ? t.weight(c) * (0.4 + 0.6 * hp[c]) : 0), 0) / t.full; if (left > 0.01 && left < R.weak) { R.weak = left; R.tear = t; } }
     }
     function settle(dead, v, w, spread, p, r) {
+      // A wing or a body does not hang on by a thread: a cut through it with too little left gives way
+      dead = dead.slice(); for (const t of slices.values()) { if (t.share < 0.02 || t.full <= 0) continue; let left = 0; for (const c of t.cells) if (hp[c] > 0) left += t.weight(c); if (left > 0 && left / t.full < (t.at === cx ? 0.26 : 0.14)) for (const c of t.cells) if (hp[c] > 0) { hp[c] = 0; dead.push(c); } }
       R.broken = true; seen.fill(0); flood(core);
       const loose = list.filter(c => hp[c] > 0 && !seen[c]), lumps = [];
       while (loose.some(c => !seen[c])) { const c = loose.find(x => !seen[x]), before = seen.slice(); flood([c]); lumps.push(loose.filter(x => seen[x] && !before[x])); }
