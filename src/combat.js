@@ -564,8 +564,8 @@ void main() {
   const glares = [];
   function muzzle(group, at, big) {
     if (!group || !FS.craft.flare) return; const all = group.userData.muzzles || (group.userData.muzzles = new Map()), k = at.join(); let g = all.get(k);
-    if (!g) { g = { s: FS.craft.flare(group), t: 0 }; g.s.position.set(at[0], at[1], at[2] - 0.2 * big); all.set(k, g); glares.push(g); }
-    g.t = 0.05; g.s.visible = true; g.s.material.rotation = rnd(0, 6.28); g.s.scale.setScalar((0.8 + 0.8 * big) * rnd(0.75, 1.25));
+    if (!g) { g = { s: FS.craft.flare(group), t: 0 }; g.s.at(at[0], at[1], at[2] - 0.03); all.set(k, g); glares.push(g); }
+    g.t = 0.05; g.s.fire(big);
   }
   // An enemy fires from the muzzles of its own guns, too. Its harm stays the same for every type: that part is balance, not physics
   function foeShot(e) {
@@ -757,6 +757,8 @@ void main() {
       if (b.due > 1) b.due = 1;
       if (shots) {
         const big = q.mm / 20; muzzle(me.body, q.at[b.turn], big);                 // flash and a little smoke at the muzzle
+        flash(boreP.x, boreP.y, boreP.z, 700 * big * (0.35 + 0.65 * (FS.sky.night || 0)) * (0.6 + 0.4 * Math.random()), 26);       // it lights up the plane and the ground beside it
+        if (shotN % 3 === 0) puff(boreP.x + me.f.x * 0.6, boreP.y + me.f.y * 0.6, boreP.z + me.f.z * 0.6, me.v.x + me.f.x * 70 + rnd(-16, 16), me.v.y + me.f.y * 70 + rnd(-16, 16), me.v.z + me.f.z * 70 + rnd(-16, 16), rnd(0.06, 0.16), 0.05 * big, -0.05, 9, 5, 1.6, 1);        // sparks
         if (++shotN % 2 === 0) puff(boreP.x, boreP.y, boreP.z, me.v.x * 0.8, me.v.y * 0.8, me.v.z * 0.8, 0.5, 0.35 * big, 1.8 * big, 0.72, 0.71, 0.69, 0.3);
       }
       FS.sound.gun(q.mm, q.rate, b.spin);
@@ -873,7 +875,7 @@ void main() {
   function takeOff(b, i) {
     spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port; lineUp(e, a);
     reveal(b); e.mind = 'extend'; e.mindT = 7; e.home = b; b.air.stock--; b.air.wait = rnd(22, 40);
-    events.push([`${e.name} taking off`, `${b.known ? b.name : 'Unknown enemy base'}, ${Math.round(e.p.distanceTo(me.p) / 1000)} km away`]); FS.sound.beep(620, 0.3);
+    if (informed()) events.push([`${e.name} taking off`, `${b.known ? b.name : 'Unknown enemy base'}, ${Math.round(e.p.distanceTo(me.p) / 1000)} km away`]), FS.sound.beep(620, 0.3);
   }
   // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
   const pals = [], palSay = { t: 25, away: false };          // away: the player sent them home
@@ -883,7 +885,7 @@ void main() {
     const pool = (palPool || ['f16', 'fa18', 'gripen', 'typhoon', 'f15']).filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port; if (e.body) e.body.group.visible = false;
     e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.q = e.q || new THREE.Quaternion(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
     lineUp(e, a); e.called = !!place; e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.home = s;
-    events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
+    if (informed()) events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
   }
   function flyPals(dt) {
     let hunted = null, hd = 14000; for (const e of enemies) if (e.alive && e.how !== 'pass') { const d = e.p.distanceTo(me.p); if (d < hd) { hd = d; hunted = e; } }
@@ -904,6 +906,8 @@ void main() {
       e.u.lerp(a3.normalize(), 1 - Math.exp(-dt * 3)); e.r.crossVectors(e.f, e.u).normalize(); e.u.crossVectors(e.r, e.f).normalize(); e.sp += clamp(want - e.sp, -22 * dt, 16 * dt); e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); e.pull = clamp(ang * 2, 0, 1);
     });
   }
+  // News of fighters taking off or coming reaches you only near a friendly base or carrier: its radar sees them
+  function informed() { for (const a of world.airportsNear(me.p.x, me.p.z, 16000, airbase.list)) if (a.ship || world.baseOf(a) === 'friend' && !FS.ground.isDown(a.id)) return true; return false; }
   const enemyBase = r => { let best = null, bd = r; for (const s of FS.ground ? FS.ground.sites : []) if (s.base === 'enemy' && !s.fallen) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < bd) { bd = d; best = s; } } return best; };
   function airWar(dt, S) {
     for (const s of FS.ground.sites) if (s.base === 'enemy' && !s.fallen) {
@@ -918,7 +922,7 @@ void main() {
     if (foes) patrolT = Math.max(patrolT, 45); else if (S.agl > 120 && (patrolT -= dt) <= 0) {
       patrolT = 40; const home = world.airportsNear(me.p.x, me.p.z, 60000, []).find(a => !a.ship && world.baseOf(a) === 'enemy' && !FS.ground.isDown(a.id));
       if (home) { const n = Math.random() < 0.55 ? 2 : 1; let up = 0; for (let i = 0; i < slots && up < n; i++) { const e = enemies[i]; if (e && (e.alive || e.show)) continue; spawn(i, n, 'hunt'); e2 = enemies[i]; e2.p.x += (e2.p.x - me.p.x) * 0.5; e2.p.z += (e2.p.z - me.p.z) * 0.5; world.ground(e2.p.x, e2.p.z, gnd); e2.p.y = Math.max(e2.p.y, gnd.h + 500); e2.home = null; up++; }
-        if (up) { events.push([up > 1 ? 'Enemy fighters' : 'Enemy fighter', `${Math.round(e2.p.distanceTo(me.p) / 1000)} km away, coming for you`]); FS.sound.beep(620, 0.3); patrolT = rnd(70, 120) / Math.max(0.35, seen()); } }
+        if (up) { if (informed()) { events.push([up > 1 ? 'Enemy fighters' : 'Enemy fighter', `${Math.round(e2.p.distanceTo(me.p) / 1000)} km away, coming for you`]); FS.sound.beep(620, 0.3); } patrolT = rnd(70, 120) / Math.max(0.35, seen()); } }
     }
     airbase.call = Math.max(0, airbase.call - dt);
     for (const e of enemies) if (e.alive && e.how === 'hunt' && e.p.distanceTo(me.p) > 17000) { e.how = 'pass'; e.mind = 'leave'; e.mindT = 9; }        // too far: turns home
@@ -1025,7 +1029,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
     // S = the plane's real state (not the shown one); input = {gun, missile, flare}
     update(dt, S, input, running) {
-      clock += dt; tick++; for (const g of glares) if (g.t > 0 && (g.t -= dt) <= 0) g.s.visible = false;
+      clock += dt; tick++; for (const g of glares) if (g.t > 0) { g.t -= dt; g.s.left(Math.max(0, g.t / 0.05)); }
       me.p.set(S.p.x, S.p.y, S.p.z); me.v.set(S.v.x, S.v.y, S.v.z); me.alive = !S.crashed; me.landed = !!S.onGround;
       me.f.set(0, 0, -1).applyQuaternion(qt.set(S.q.x, S.q.y, S.q.z, S.q.w)); me.q.copy(qt); me.w.set(S.w.x, S.w.y, S.w.z); let end = null;
       hitT -= dt;

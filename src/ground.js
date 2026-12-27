@@ -959,6 +959,21 @@ void main() {
   // When the work is done they walk back to the truck, climb in at the back one after the other, and it drives off in a bend ----------
   // K.car: how far the truck has come (0..1), K.men: how far the people are out, K.leave: how far the truck has driven away
   const VEST = [[1, 0.8, 0.25], [1, 0.55, 0.3], [0.95, 0.95, 0.9], [1, 0.9, 0.45], [0.95, 0.65, 0.45]];
+  // The way back of the truck: ahead past the wing, off the runway, along its edge, into the nearest hangar. Where nothing is built it drives off the field
+  function sendOff(K) {
+    const W = st.world, c = Math.cos(K.a), s = Math.sin(K.a), u = -K.L * 0.2, v = K.B + 6, x = K.x + u * c - v * s, z = K.z + u * s + v * c, a = W.airportInCell(Math.floor(K.x / FS.C.CELL), Math.floor(K.z / FS.C.CELL)), way = K.way = { x, z, a: K.a, v: 0, to: [], t: 0 };
+    const ahead = K.L + 16, add = (X, Z) => way.to.push([X, Z]); add(x + c * ahead, z + s * ahead); if (!a) { add(x + c * 400 - s * 200, z + s * 400 + c * 200); return; }
+    const U = (X, Z) => (X - a.x) * a.fx + (Z - a.z) * a.fz, V = (X, Z) => (X - a.x) * a.rx + (Z - a.z) * a.rz, P = (p, q) => [a.x + a.fx * p + a.rx * q, a.z + a.fz * p + a.rz * q], homes = [], o = { x: 0, z: 0 };
+    if (W.baseOf(a)) for (const q of W.baseSite(a).units) if (q.k === 'shelter' || q.k === 'hq') homes.push([q.x, q.z]); if (!homes.length) for (const b of W.layout(a).boxes) if (b.kind !== 'tower') { W.toWorld(a, b.u, b.v, o); homes.push([o.x, o.z]); }
+    const at = way.to[0], pu = U(at[0], at[1]), pv = V(at[0], at[1]), best = homes.filter(h => Math.abs(V(h[0], h[1])) > a.W / 2 + 12).sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0], side = best ? Math.sign(V(best[0], best[1])) : Math.sign(pv) || 1, edge = side * (a.W / 2 + 11);
+    const dir = Math.sign(best ? U(best[0], best[1]) - pu : c * a.fx + s * a.fz) || 1; way.to.push(P(pu + dir * 18, edge)); if (best) { const bu = U(best[0], best[1]); if (Math.abs(bu - pu) > 45) way.to.push(P(bu - dir * 14, edge)); add(best[0], best[1]); } else way.to.push(P(pu + dir * 60, side * (a.W / 2 + 260)));
+  }
+  // One step; true when it has arrived. It steers like a truck: slower in bends, never sideways
+  function driveHome(K, dt) {
+    const w = K.way; if (!w || !w.to.length) return true; w.t += dt; const [X, Z] = w.to[0], dx = X - w.x, dz = Z - w.z, d = Math.hypot(dx, dz), last = w.to.length === 1; let turn = Math.atan2(dz, dx) - w.a; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const want = Math.min(16, Math.abs(turn) > 0.35 ? 6 : 16, last ? 4 + d * 0.25 : 5 + d * 0.35); w.v += Math.max(-7 * dt, Math.min(2.6 * dt, want - w.v)); const most = Math.min(1.1, w.v / 7) * dt; w.a += Math.max(-most, Math.min(most, turn)); w.x += Math.cos(w.a) * w.v * dt; w.z += Math.sin(w.a) * w.v * dt;
+    if (d < (last ? 3.5 : 9)) w.to.shift(); return !w.to.length || w.t > 240;
+  }
   function groundCrew(cam, dt, m) {
     const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return;
     if (K.on) {
@@ -966,15 +981,13 @@ void main() {
       K.car = Math.min(1, (K.car || 0) + dt / 2.2); if (K.car >= 1) K.men = Math.min(1, (K.men || 0) + dt / 1.6);
       K.x = me.p.x; K.z = me.p.z; K.a = Math.atan2(me.f.z, me.f.x); K.B = (me.rig ? me.rig.dim.x : 12) / 2; K.L = (me.rig ? me.rig.dim.z : 15) / 2; K.at = K.t; { const a = st.world.airportInCell(Math.floor(K.x / FS.C.CELL), Math.floor(K.z / FS.C.CELL)); K.deck = !!a && !!a.ship; } if (K.deck) K.car = 1;
     } else {
-      if (!K.car) return; if (K.men > 0) K.men = Math.max(0, K.men - dt / 5); else K.leave = (K.leave || 0) + dt / 10;
-      if (K.leave >= 1 || Math.hypot(cam.x - K.x, cam.z - K.z) > 1500) { K.car = K.men = K.leave = 0; return; }
+      if (!K.car) return; if (K.men > 0) K.men = Math.max(0, K.men - dt / 5); else if (K.deck) K.leave = 1; else { if (!K.leave) sendOff(K); K.leave = Math.max(0.001, K.leave || 0); if (driveHome(K, dt)) K.leave = 1; }
+      if (K.leave >= 1 || Math.hypot(cam.x - K.x, cam.z - K.z) > 3000) { K.car = K.men = K.leave = 0; return; }
     }
     K.out = K.men;
     const c = Math.cos(K.a), s = Math.sin(K.a), at = (u, v) => [K.x + u * c - v * s, K.z + u * s + v * c], foot = (x, z) => { st.world.ground(x, z, gnd); return Math.max(0, gnd.h); }, soft = q => q * q * (3 - 2 * q), tu = -K.L * 0.2, tv = K.B + 6;
-    if (!K.deck) {                                            // in from behind, away forward and outward, faster and faster
-      const come = soft(K.car), q = K.leave || 0, way = 170 * q * q, bend = Math.max(0, way - 25), u = tu - (1 - come) * 70 + way - bend * 0.3, v = tv + bend * 0.75, turn = Math.min(1, bend / 30) * 0.8, [x, z] = at(u, v);
-      put(m.truck, x, foot(x, z), z, K.a + turn, 1, 1, 1, 1, 1, 1);
-    }
+    if (!K.deck && K.leave > 0) put(m.truck, K.way.x, foot(K.way.x, K.way.z), K.way.z, K.way.a, 1, 1, 1, 1, 1, 1);
+    else if (!K.deck) { const come = soft(K.car), [x, z] = at(tu - (1 - come) * 70, tv); put(m.truck, x, foot(x, z), z, K.a, 1, 1, 1, 1, 1, 1); }       // in from behind
     if (!(K.men > 0)) return;
     const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]], bu = K.deck ? tu : tu - 4.6, bv = K.deck ? K.B + 9 : tv;       // the back of the truck; on a carrier a hatch in the deck
     for (let i = 0; i < 5; i++) {

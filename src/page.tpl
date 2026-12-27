@@ -209,7 +209,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #load .fly{position:absolute;left:0;top:39%;width:100%;transition:transform .9s cubic-bezier(.3,.7,.3,1)}
 #load .fly svg{display:block;width:21vmin;margin-left:4%;animation:bob 4.5s ease-in-out infinite;overflow:visible}
 #load .say{position:absolute;left:7%;right:7%;bottom:7%}
-#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
+#load h1,#load .sub,#load .say{text-shadow:0 1px 10px rgba(8,16,20,.55),0 0 2px rgba(8,16,20,.5)}#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
 #load .sub{position:absolute;left:7.3%;top:calc(9% + clamp(54px,10vw,132px));font-size:19px;opacity:.85}
 #load .row2{display:flex;justify-content:space-between;align-items:baseline;gap:24px;font-size:20px;font-weight:600}
 #load .tip{margin-top:12px;font-size:16px;opacity:.8;min-height:1.4em}
@@ -243,8 +243,23 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 // Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
 (function () {
   var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Boom} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 3,000 metres, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
-  var own = {}, big = 0; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; big = [2, 3, 4, 5, 6, 8].indexOf(o.pixel) < 0 ? 0 : o.pixel; } catch (e) { /* no storage */ }
+  var own = {}, big = 0, hour0 = 16.5; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; if (isFinite(o.hour)) hour0 = +o.hour; big = [2, 3, 4, 5, 6, 8].indexOf(o.pixel) < 0 ? 0 : o.pixel; } catch (e) { /* no storage */ }
   // Pixel mode: the same picture painted small and enlarged without smoothing. u = one big pixel in page pixels, as large as in the game but at least 3
+  // Colours of the sky by the hour: five from the top down to the horizon, the disc, its glow, how high it stands (% from the top), three rows of hills
+  var DAYS = [[0, '#050a12', '#0a1524', '#122338', '#1d3247', '#27405a', '#e8eef5', '#5d7899', 20, '#22343d', '#162730', '#0a1419'], [4.6, '#050a12', '#0a1524', '#152840', '#2a3d55', '#3d5068', '#e8eef5', '#5d7899', 40, '#22343d', '#162730', '#0a1419'], [5.8, '#0d1c2e', '#2a3d58', '#6b5a70', '#c98468', '#f0b080', '#ffd9a8', '#ff9d5c', 72, '#4a5660', '#2a3d45', '#121e23'],
+    [7, '#2d5475', '#6a97ae', '#b7c9c4', '#f0cf9c', '#f7dfb5', '#fff0c8', '#ffd896', 58, '#7d9488', '#45686a', '#1d3538'], [9.5, '#3376ad', '#64a2cd', '#9fcbe0', '#cfe5ec', '#e6f0ee', '#fffbe6', '#fff3c4', 30, '#7fa08c', '#4b7a62', '#1f3a2f'], [13, '#2f70aa', '#5c9dcb', '#98c7de', '#cbe3eb', '#e2eeec', '#fffbe6', '#fff3c4', 13, '#7fa08c', '#4b7a62', '#1f3a2f'],
+    [16, '#3a78a8', '#76a9c6', '#b4cfd1', '#ecdcb2', '#f3e2b8', '#fff2cc', '#ffe3a4', 42, '#87a084', '#4e755f', '#213a32'], [18.2, '#0d1c26', '#1d4652', '#5d8580', '#e0a765', '#f0c78c', '#ffe6b8', '#ffd696', 66, '#6f8478', '#33565a', '#14282c'], [19.6, '#0b1420', '#1c2c44', '#4a4a66', '#a8616a', '#d98a68', '#ffc08a', '#ff8a5c', 77, '#46525e', '#26363f', '#0f1a20'], [21, '#050a12', '#0a1524', '#122338', '#1d3247', '#27405a', '#e8eef5', '#5d7899', 24, '#22343d', '#162730', '#0a1419'], [24, '#050a12', '#0a1524', '#122338', '#1d3247', '#27405a', '#e8eef5', '#5d7899', 20, '#22343d', '#162730', '#0a1419']];
+  var rgb = function (c) { return [1, 3, 5].map(function (i) { return parseInt(c.substr(i, 2), 16); }); }, css = function (c) { return 'rgb(' + c.map(Math.round).join(',') + ')'; };
+  window.DAY = function (h) {
+    h = ((+h || 0) % 24 + 24) % 24; var i = 1; while (DAYS[i][0] < h) i++; var a = DAYS[i - 1], b = DAYS[i], t = (h - a[0]) / (b[0] - a[0] || 1), mix = function (k) { var p = rgb(a[k]), q = rgb(b[k]); return p.map(function (v, j) { return v + (q[j] - v) * t; }); };
+    return { sky: [1, 2, 3, 4, 5].map(mix), disc: mix(6), glow: mix(7), y: a[8] + (b[8] - a[8]) * t, land: [9, 10, 11].map(mix), night: h < 5.2 || h > 20.3 };
+  };
+  var AT = [0, 0.38, 0.58, 0.74, 0.79], now = window.DAY(hour0);
+  function dress(h) {                                        // the picture for this hour
+    now = window.DAY(h); var L = el('load'), sun = L.querySelector('.sun'), size = now.night ? 9 : 15; L.style.background = 'linear-gradient(180deg,' + now.sky.map(function (c, i) { return css(c) + ' ' + AT[i] * 100 + '%'; }).join(',') + ')';
+    sun.style.top = now.y + '%'; sun.style.width = sun.style.height = size + 'vmin'; sun.style.background = css(now.disc); sun.style.boxShadow = '0 0 ' + (now.night ? '5vmin 1vmin' : '9vmin 5vmin') + ' rgba(' + now.glow.map(Math.round).join(',') + ',.5)'; [].forEach.call(L.querySelectorAll('.land path'), function (p, i) { p.setAttribute('fill', css(now.land[Math.min(2, i)])); });
+    if (big) { [].forEach.call(L.querySelectorAll('canvas'), function (c) { c.remove(); }); try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { L.classList.remove('px'); } }
+  }
   function pixels(u) {
     var L = el('load'), W = Math.ceil(innerWidth / u), H = Math.ceil(innerHeight / u), vm = Math.min(innerWidth, innerHeight) / 100 / u, all = function (q) { return [].slice.call(L.querySelectorAll(q)); };
     document.body.classList.add('pixel'); L.classList.add('px'); L.style.setProperty('--u', u + 'px'); L.style.setProperty('--u2', 2 * u + 'px');
@@ -252,12 +267,12 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
       var c = document.createElement('canvas'), g, d, i; c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); c.style.width = c.width * u + 'px'; c.style.height = c.height * u + 'px'; g = c.getContext('2d'); draw(g, c.width, c.height);
       d = g.getImageData(0, 0, c.width, c.height); for (i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 127 ? 255 : 0; g.putImageData(d, 0, 0); return c;          // hard edges
     }
-    var stops = [[0, 13, 28, 38], [0.38, 29, 70, 82], [0.58, 93, 133, 128], [0.74, 224, 167, 101], [0.79, 240, 199, 140], [1.01, 240, 199, 140]], grid = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    var stops = now.sky.map(function (c, i) { return [AT[i]].concat(c); }).concat([[1.01].concat(now.sky[4])]), R = now.night ? 4.5 : 7.5, grid = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     L.insertBefore(pic(W, H, function (g) {
-      var d = g.createImageData(W, H), sx = W * 0.68 + 7.5 * vm, sy = H * 0.66 + 7.5 * vm;
+      var d = g.createImageData(W, H), sx = W * 0.68 + R * vm, sy = H * now.y / 100 + R * vm;
       for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-        var n = (grid[(y & 3) * 4 + (x & 3)] + 0.5) / 16, t = Math.min(1, Math.floor(y / H * 26 + n) / 26), k = 1, i = (y * W + x) * 4, r = Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy)) / vm, sun = r < 7.5;
-        while (t > stops[k][0]) k++; var a = stops[k - 1], b = stops[k], m = (t - a[0]) / (b[0] - a[0]), glow = 0.6 * Math.floor(Math.max(0, 1 - (r - 7.5) / 15) * 5 + n) / 5, to = [255, 214, 150], sc = [255, 230, 184];
+        var n = (grid[(y & 3) * 4 + (x & 3)] + 0.5) / 16, t = Math.min(1, Math.floor(y / H * 26 + n) / 26), k = 1, i = (y * W + x) * 4, r = Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy)) / vm, sun = r < R;
+        while (t > stops[k][0]) k++; var a = stops[k - 1], b = stops[k], m = (t - a[0]) / (b[0] - a[0]), glow = (now.night ? 0.35 : 0.6) * Math.floor(Math.max(0, 1 - (r - R) / 15) * 5 + n) / 5, to = now.glow, sc = now.disc;
         for (var j = 0; j < 3; j++) { var v = a[j + 1] + (b[j + 1] - a[j + 1]) * m; d.data[i + j] = sun ? sc[j] : v + (to[j] - v) * glow; } d.data[i + 3] = 255;
       }
       g.putImageData(d, 0, 0);
@@ -272,7 +287,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     // All words stay real text in JetBrains Mono, never big pixels (user's wish)
     L.style.fontFamily = '"JetBrains Mono",Consolas,monospace';
   }
-  if (big) try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { el('load').classList.remove('px'); }
+  dress(hour0);
   function key(m, a) { var used = false; for (var q in own) if (own[q] === 'Space') used = true; var c = String(own[a] || (a === 'Boom' ? used ? 'Delete' : 'Space' : a)); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys
   function tip() { var h = el('loadH'); if (h) h.textContent = tips[n++ % tips.length].replace(/\{(\w+)\}/g, key); else clearInterval(clock); } var clock = setInterval(tip, 5000); tip();
   window.LOAD = function (p, text) {
@@ -281,8 +296,8 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     if (p >= 1) { box.classList.add('gone'); clearInterval(clock); off = setTimeout(function () { box.style.display = 'none'; }, 800); }
   };
   // The same screen again while something else takes long: open(text), then LOAD(share), LOAD(1) closes it
-  var off = 0; window.LOAD.open = function (text) {
-    var box = el('load'); clearTimeout(off); clearInterval(clock); top = 0; box.style.display = ''; box.style.transition = 'none'; box.classList.remove('gone'); el('loadT').textContent = text; el('loadP').textContent = '0%'; el('loadB').style.transform = 'scaleX(0)'; el('loadF').style.transform = 'none'; void box.offsetWidth; box.style.transition = ''; tip(); clock = setInterval(tip, 5000);
+  var off = 0; window.LOAD.open = function (text, hour) {
+    var box = el('load'); if (hour !== undefined) dress(hour); clearTimeout(off); clearInterval(clock); top = 0; box.style.display = ''; box.style.transition = 'none'; box.classList.remove('gone'); el('loadT').textContent = text; el('loadP').textContent = '0%'; el('loadB').style.transform = 'scaleX(0)'; el('loadF').style.transform = 'none'; void box.offsetWidth; box.style.transition = ''; tip(); clock = setInterval(tip, 5000);
   };
 })();
 </script>

@@ -143,6 +143,18 @@
       tick(dt) {
         if (R.broken && dt > 0 && dt < 0.5) run(dt);
         wait.t -= dt; if (wait.t > 0 || !wait.dead.length) { const done = wait.done; wait.done = false; return !!done; } wait.t = 0.12; const d = wait.dead; wait.dead = []; settle(d, wait.v, wait.w, 22, wait.p, wait.r); return true; },
+      // The ground against every cell. S: place and attitude, g: the ground below (height and slope), speed: how fast the plane goes. What is buried breaks
+      // off, at speed at once, slowly only when it is deep. Returns the lowest points that are left (body axes), front and back, left and right: the plane lies on them
+      // feet: height of the wheels' lowest point when they are down: covers and tyres there are not the body
+      grind(S, g, speed, sink, feet) {
+        const q = S.q, xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z, xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z, wx = q.w * q.x, wy = q.w * q.y, wz = q.w * q.z, ny = Math.max(0.3, g.ny), low = [null, null, null, null], deep = [-0.25, -0.25, -0.25, -0.25], dead = [], limit = speed > 14 || sink > 5 ? 0.75 : 1.7;
+        for (const c of list) {
+          if (hp[c] <= 0) continue; const x = cx(c), y = cy(c), z = cz(c); if (feet !== undefined && y - vs * 0.5 < feet + vs * 0.9) continue; const X = x * (1 - 2 * (yy + zz)) + y * 2 * (xy - wz) + z * 2 * (xz + wy), Y = x * 2 * (xy + wz) + y * (1 - 2 * (xx + zz)) + z * 2 * (yz - wx), Z = x * 2 * (xz - wy) + y * 2 * (yz + wx) + z * (1 - 2 * (xx + yy)), d = g.h - (g.nx * X + g.nz * Z) / ny - (S.p.y + Y) + vs * 0.35;
+          if (d < -0.25) continue; if (d > vs * limit) { dead.push(c); continue; } const k = (z > 0 ? 2 : 0) + (x > 0 ? 1 : 0); if (d > deep[k]) { deep[k] = d; low[k] = c; }
+        }
+        if (dead.length) { const p = new V3(); for (const c of dead) { p.x += cx(c); p.y += cy(c); p.z += cz(c); hp[c] = 0; } p.divideScalar(dead.length); for (const e of R.inside) if (e.h > 0 && dead.some(c => Math.hypot(cx(c) - e.p.x, cy(c) - e.p.y, cz(c) - e.p.z) < vs * 1.2)) e.h = Math.max(0, e.h - 0.5); if (R.side === undefined) R.side = 1; settle(dead, { x: S.v.x * 0.6, y: 2.5, z: S.v.z * 0.6 }, null, 5, p, vs * 1.3); }
+        R.ground = dead.length; const at = (c, k) => { const o = { x: cx(c), y: cy(c), z: cz(c) }, ux = 2 * (xy + wz), uy = 1 - 2 * (xx + zz), uz = 2 * (yz - wx); o.x -= ux * vs * 0.35; o.y -= uy * vs * 0.35; o.z -= uz * vs * 0.35; return o; }; return low.map((c, k) => c === null ? null : at(c, k)).filter(Boolean);
+      },
       // Too much pull for what is left: the weakest slice tears
       strain(g, limit, v, w) {
         if (!R.broken || g < limit * R.weak || !R.tear) return false;

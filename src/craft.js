@@ -666,7 +666,45 @@ void main() {
     return glowTex;
   }
   // The flash of a gun: part of the plane, so it cannot lag behind or run ahead of it
-  function flare(to) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowOf(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.material.color.setRGB(7, 4.8, 2); s.renderOrder = 7; s.visible = false; to.add(s);
+  // Muzzle flash: tongues of burning gas along the barrel (three sheets that cross in it), a star of gas around the muzzle, and a soft glow. fire(size) gives it a new shape
+  let blastGeo = null;
+  function blastShape() {
+    if (blastGeo) return blastGeo; const pos = [], uv = [], nor = [], ix = [], put = (p, n) => { const o = pos.length / 3; p.forEach(([x, y, z, u, v, k]) => { pos.push(x, y, z); uv.push(u, v, k); nor.push(...n); }); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI, c = Math.cos(a) * 0.3, s = Math.sin(a) * 0.3; put([[-c, -s, 0.04, 0, -1, 0], [c, s, 0.04, 0, 1, 0], [c, s, -1, 1, 1, 0], [-c, -s, -1, 1, -1, 0]], [-Math.sin(a), Math.cos(a), 0]); }
+    put([[-0.42, -0.42, -0.06, -1, -1, 1], [0.42, -0.42, -0.06, 1, -1, 1], [0.42, 0.42, -0.06, 1, 1, 1], [-0.42, 0.42, -0.06, -1, 1, 1]], [0, 0, 1]);
+    const g = blastGeo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(uv, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -0.5), 1); return g;
+  }
+  const BLAST = [`
+attribute vec3 aB;
+varying vec3 vB;
+varying float vF;
+void main() { vB = aB; vec4 p = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; }`, FNOISE + `
+varying vec3 vB;
+varying float vF;
+uniform float uSeed, uLeft, uDim;
+void main() {
+  float heat, a;
+  if (vB.z < 0.5) {                              // tongue: narrow at the barrel, swells, runs out in ragged tips
+    float x = clamp(vB.x, 0.0, 1.0), n = fsN(vec3(x * 6.0 - uSeed * 3.0, vB.y * 2.2, uSeed * 7.0)), m = fsN(vec3(x * 15.0 + uSeed, vB.y * 6.0, uSeed * 3.0));
+    float w = 0.1 + 1.55 * pow(x, 0.62) * pow(1.0 - x, 0.85) * (0.6 + 0.8 * fsN(vec3(x * 4.0, uSeed * 9.0, 1.0))), d = abs(vB.y) / max(w, 0.02) + (n - 0.5) * 0.75 + (m - 0.5) * 0.35;
+    a = (1.0 - smoothstep(0.45, 1.0, d)) * (1.0 - smoothstep(0.55, 1.0, x + (n - 0.5) * 0.5)); heat = (1.0 - smoothstep(0.0, 0.62, d)) * (1.0 - smoothstep(0.1, 0.75, x)); a *= smoothstep(0.02, 0.35, vF);
+  } else {                                       // star: jets through the slots of the flash hider
+    float r = length(vB.xy), t = atan(vB.y, vB.x) + uSeed * 6.28, j = pow(abs(cos(t * 2.5)), 5.0) * (0.55 + 0.6 * fsN(vec3(cos(t) * 2.0, sin(t) * 2.0, uSeed * 5.0))), e = 0.24 + 0.72 * j;
+    a = 1.0 - smoothstep(e * 0.25, e, r); heat = 1.0 - smoothstep(0.0, 0.42, r); a *= smoothstep(0.05, 0.6, vF);
+  }
+  vec3 c = mix(vec3(2.6, 0.62, 0.1), vec3(5.5, 2.9, 0.8), smoothstep(0.1, 0.55, heat)); c = mix(c, vec3(9.0, 7.6, 5.4), smoothstep(0.5, 1.0, heat));
+  gl_FragColor = vec4(c * a * uLeft * uDim, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`];
+  function flare(to) {
+    const halo = haloOf(to), m = new THREE.Mesh(blastShape(), new THREE.ShaderMaterial({ uniforms: { uSeed: { value: 0 }, uLeft: { value: 1 }, uDim: { value: 1 } }, vertexShader: BLAST[0], fragmentShader: BLAST[1], transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, side: THREE.DoubleSide }));
+    m.renderOrder = 7; m.visible = false; m.frustumCulled = false; m.userData.loose = halo.userData.loose = true; to.add(m); const U = m.material.uniforms;
+    return { at(x, y, z) { m.position.set(x, y, z); halo.position.set(x, y, z - 0.15); },
+      fire(big) { const k = 0.75 + Math.random() * 0.55; U.uSeed.value = Math.random() * 19; U.uDim.value = 0.55 + 0.45 * (FS.sky.night || 0); m.rotation.z = Math.random() * 6.28; m.scale.set((0.55 + 0.5 * big) * k, (0.55 + 0.5 * big) * k, (0.75 + 0.95 * big) * (0.7 + Math.random() * 0.6)); halo.material.rotation = Math.random() * 6.28; halo.scale.setScalar((0.5 + 0.65 * big) * k); m.visible = halo.visible = true; },
+      left(t) { U.uLeft.value = 0.35 + 0.65 * t; halo.visible = m.visible = t > 0; } };
+  }
+  function haloOf(to) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowOf(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.material.color.setRGB(2.6, 1.5, 0.55); s.renderOrder = 7; s.visible = false; to.add(s);
     // Many guns sit inside the wing root or the nose: the glow is drawn a little nearer to the eye, so that the skin does not swallow it
     const v = new THREE.Vector3(), e = new THREE.Vector3(); s.onBeforeRender = (r, scene, cam) => { v.copy(s.position).applyMatrix4(to.matrixWorld); e.setFromMatrixPosition(cam.matrixWorld).sub(v); const d = e.length() || 1; v.addScaledVector(e, Math.min(1.5, d * 0.4) / d); s.matrixWorld.setPosition(v); };
     return s; }
@@ -768,6 +806,8 @@ void main() {
   const PAINTED = { f35: ['#866b42', -6.9, -4.5, 0.3], f4: ['#b5cad3', -7, -2.9, -0.1], mirage: ['#b8cad8', -5.75, -3.4, 0.6] };
   const paneOf = (name, keep, dim) => { const q = PAINTED[name], k = dim || 1; return { keep, uniforms: { uPaneC: { value: new THREE.Color(q[0]).multiplyScalar(k) }, uPaneT: { value: new THREE.Color(0x3a4245) }, uPaneZ: { value: new THREE.Vector4(q[1], q[2], q[3], 0.055 * k) } } }; };
   // Where the usual box around the pilot cuts something in half
+  // Models with a closed deck under the glass: it is left out there, or the pilot sits in it up to the chest. [half width, from, to below the eye, ahead, behind]
+  const DECK = { f15: [0.4, -1.3, -0.17, -1.55, 1.45], fa18: [0.36, -1.2, -0.2, -0.9, 1.5] };
   const CUTS = { mig29: b => { b[0][2] += 0.43; return b; }, mirage: b => { b[0][2] -= 3.4; b[1][0] = 1.3; b[1][1] += 1.2; return b; } };
   // The same picture without a livery: wheels, legs and the inside of the cabin keep their own colours
   function plainOf(id, m, enemy) { const k = 'plain' + id; if (!M[k]) { M[k] = lit(Object.assign({ vertexColors: true, map: m.map }, enemy ? { color: 0x8a7f74 } : {}), 0.6); M[k].userData.livery = null; } return M[k]; }
@@ -923,7 +963,10 @@ void main() {
     p.fans = []; for (const [px, y, z, , k] of d.pods || []) for (const s of [-1, 1]) p.fans.push(add(group, once(name + 'fan', fanShape(k)), M.parts, { at: [s * px, y, z + 0.42], cast: false }));
     if (d.canopy) {
       const e = d.eye;
-      p.deck = add(group, once(id + 'deck', g => skinOf(g, d, C, true)), mat);
+      // the deck under the canopy with a hole in it, and a dark cabin below, or the pilot sits in a filled plane
+      const K = d.canopy, z0 = K[0][0], z1 = K[K.length - 1][0], mid = K.reduce((m, q) => q[1] > m[1] ? q : m), wide = Math.min(0.62, mid[1] * 0.74), a0 = Math.max(z0 + (z1 - z0) * 0.14, e[2] - 1.35), a1 = Math.min(z1 - (z1 - z0) * 0.16, e[2] + 1.0), B = d.body.reduce((m, q) => Math.abs(q[0] - e[2]) < Math.abs(m[0] - e[2]) ? q : m), floor = Math.max(B[2] + 0.07, e[1] - 1.25), roof = mid[2] + (mid[3] - mid[2]) * 0.35, rim = mid[2] + 0.04;
+      const cutM = M[id + 'cut'] || (M[id + 'cut'] = lit({ vertexColors: true, map: mat.map }, 0.5, { lo: new THREE.Vector3(-wide, floor - 1, a0), hi: new THREE.Vector3(wide, roof + 1, a1) })), room = M.room || (M.room = lit({ color: 0x23282a, side: THREE.BackSide }, 0.95)); room.userData.livery = null;
+      p.deck = add(group, once(id + 'deck', g => skinOf(g, d, C, true)), cutM); const tub = add(group, shared[id + 'tub'] || (shared[id + 'tub'] = new THREE.BoxGeometry(wide * 2, rim - floor, a1 - a0)), room, { at: [0, (floor + rim) / 2, (a0 + a1) / 2], cast: false, smooth: true }); tub.receiveShadow = false; tub.userData.loose = true; p.tub = tub;
       p.canopy = add(group, once(name + 'can', g => g.loft(d.canopy.map(s => ring(s, 24)))), M.glass, { cast: false, order: 7 });
       p.frame = add(group, once(name + 'frame', g => canopyFrame(g, d)), M.parts, { cast: false });
       [p.pilot, p.head] = crewOf(group, d, null, name);
@@ -1205,13 +1248,13 @@ void main() {
     if (P.hook) { P.hookK = (P.hookK || 0) + ((FS.hook ? 1 : 0) - (P.hookK || 0)) * (1 - Math.exp(-dt * 2.5)); P.hook.visible = P.hookK > 0.03; P.hook.rotation.x = 0.72 * P.hookK; }
     P.unlit = !!FS.unlit;
     P.cold = S.eng > 0.12 && !S.crashed ? 0 : 1;
-    if (P.cut) { const b = cockpit ? P.cut.box : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
+    if (P.cut) { const D = DECK[P.name], e = P.d.eye, b = cockpit ? P.cut.box : D ? [[-D[0], e[1] + D[1], e[2] + D[3]], [D[0], e[1] + D[2], e[2] + D[4]]] : NOBOX; P.cut.lo.fromArray(b[0]); P.cut.hi.fromArray(b[1]); }
     // After a hit the hull has a dark inside, to be seen through the holes. From the seat it would close round the pilot; there only wings and flaps keep it
     for (const m of P.group.children) for (const q of m.children) if (q.userData.hollow) q.visible = !cockpit || P.moving.some(o => o.m === m);
     if (P.back) P.back.visible = !!cockpit;
     if (P.real) for (const m of P.hide) m.visible = !cockpit && !(P.empty && m === P.lid);
     if (P.crew) { const k = 1 - Math.exp(-dt * 5), hy = clamp(-S.a * 0.5 - S.r * 0.4, -0.8, 0.8), hp = clamp(S.e * 0.35 + (S.g - 1) * -0.02, -0.4, 0.4); for (const m of P.crew) { m.visible = !cockpit && !P.empty; if (m.userData.head) { m.rotation.y += (hy - m.rotation.y) * k; m.rotation.x += (hp - m.rotation.x) * k; } } }
-    if (P.pilot) P.pilot.visible = P.head.visible = P.frame.visible = P.canopy.visible = P.deck.visible = !cockpit;  // a clean view out, and room for the cockpit
+    if (P.pilot) P.pilot.visible = P.head.visible = P.frame.visible = P.canopy.visible = P.deck.visible = !cockpit; if (P.tub) P.tub.visible = !cockpit;  // a clean view out, and room for the cockpit
     if (P.pilot && P.empty) P.pilot.visible = P.head.visible = P.canopy.visible = P.frame.visible = false;     // ejected
     if (cockpit) P.inside.update(S, dt);
   }
