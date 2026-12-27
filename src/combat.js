@@ -68,6 +68,8 @@
   // Keeps o.open up to date, looking about three times a second; one missed look does not lose a target yet
   function lookAt(o, p, dt) { if ((o.eyeT = (o.eyeT || 0) - dt) > 0) return; o.eyeT = 0.3 + Math.random() * 0.1; const see = openLine(me.p, p); o.open = see || o.open !== false && !o.missed; o.missed = !see; }
   const onRadar = e => e.alive && e.open !== false && e.p.distanceTo(me.p) <= RADAR();
+  // Whose plane is it? Unknown until it is close, shoots at you, was hit by you or flies with you because you called it. Missions and dogfights say it before
+  const CLOSE = 4500, told = e => e.told || (e.told = custom || on || !!e.called || !!e.byMe || e.p.distanceTo(me.p) < CLOSE);
   let custom = false, trailT = 0, machWas = 0, machT = 0, machNew = true;
 
   // ---------- smoke and fire ----------
@@ -549,7 +551,7 @@ void main() {
     if (e.body) e.body.group.visible = false;
     e.body = e.bodies[id] || (e.bodies[id] = makeBody(name, how !== 'pass')); e.body.rig.repair(); e.reach = e.body.rig.dim.length() * 0.52; e.q = e.q || new THREE.Quaternion();
     e.guns = FS.arms.parts((FS.arms.PLANES[name] || {}).gun); e.shell = e.guns[0] || PLAIN; e.key = name;
-    e.byMe = false; e.roll = 0; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
+    e.byMe = e.told = false; e.roll = 0; e.T = T; e.how = how; e.name = FS.flight.SPECS[name] ? FS.flight.SPECS[name][0].name : 'plane';
     const ang = Math.atan2(me.f.x, me.f.z) + (i - (n - 1) / 2) * 0.35 + rnd(-0.2, 0.2), d = T.spawn * rnd(0.9, 1.15);
     e.p.set(me.p.x + Math.sin(ang) * d, 0, me.p.z + Math.cos(ang) * d);
     world.ground(e.p.x, e.p.z, gnd);
@@ -569,6 +571,7 @@ void main() {
   }
   // An enemy fires from the muzzles of its own guns, too. Its harm stays the same for every type: that part is balance, not physics
   function foeShot(e) {
+    e.told = true;
     const g = e.guns, q = g.length ? g[e.burst % g.length] : null, at = q ? q.at[e.burst % q.at.length] : null;
     if (at) { boreP.fromArray(at).applyQuaternion(e.q).add(e.p); boreV.copy(e.p).addScaledVector(e.f, 420).sub(boreP).normalize(); } else { boreP.copy(e.p); boreV.copy(e.f); }
     bullet(boreP, boreV, e.v, 0, 0.016 - 0.009 * e.skill, 0, q); if (e.body) muzzle(e.body.group, at || [0, 0, -5], q ? q.mm / 20 : 1);
@@ -674,7 +677,7 @@ void main() {
       if (!warm(e, firing, dt, HOT())) e.gun = Math.max(e.gun, 0.75);
       if (firing && !e.hot) { if (e.gun <= 0) { e.gun = 0.09; e.burst = (e.burst || 0) + 1; foeShot(e); if (e.burst > 9) { e.burst = 0; e.gun = rnd(0.71, 1.6); } } }
       else if (e.gun < 0) e.gun = 0;
-      if (e.msl <= 0 && T.jet && e.open !== false && (wave > 1 || e.how && e.skill > 0.5) && s.off > 0.95 && s.dist > T.near && s.dist < T.far * 0.75 * seen()) { e.msl = rnd(14, 24) - 5 * e.skill; if (launch(a4.copy(e.p).addScaledVector(e.u, -1.6), e.f, e.v, false, me, a5.copy(e.u).negate())) lastShot.by = e; }
+      if (e.msl <= 0 && T.jet && e.open !== false && (wave > 1 || e.how && e.skill > 0.5) && s.off > 0.95 && s.dist > T.near && s.dist < T.far * 0.75 * seen()) { e.msl = rnd(14, 24) - 5 * e.skill; if (launch(a4.copy(e.p).addScaledVector(e.u, -1.6), e.f, e.v, false, me, a5.copy(e.u).negate())) { lastShot.by = e; e.told = true; } }
     } else { warm(e, false, dt, 1); if (e.gun > 0) e.gun -= dt; }
     world.ground(e.p.x, e.p.z, gnd);
     if (e.p.y < gnd.h + 2) { down(e, !e.byMe && pals.some(q => q.alive && q.prey === e)); e.fall = 0.01; }
@@ -814,7 +817,6 @@ void main() {
         const sees = can && e.sight && d < A.range * hide && up < A.top && (S.agl > A.low * (0.35 + 0.65 * d / A.range));
         e[k] = clamp(e[k] + (sees ? dt / (A.lock * slow * (arcade ? 1.7 : 1)) : -dt / 3.5), 0, 1);
         if (e[k] <= 0) continue;
-        if (e[k] > 0.3) reveal(s);                               // whoever aims at you gives itself away
         if (k === 'gun') guns(s, e, dt, sees && e.gun >= 1);
         else {
           if (sees && e[k] > 0.12 && !threat) threat = `${s.known ? s.name : 'Unknown radar'} tracks you: ${k === 'long' ? 'get low' : 'stay low, turn away'}`;
@@ -831,7 +833,8 @@ void main() {
     a4.copy(me.p).addScaledVector(me.v, clamp(d / 700, 1, 9)).sub(best.p).normalize(); a4.y = Math.max(a4.y + 0.12, 0.3); a4.normalize();
     a3.copy(best.p); a3.y += 3; b1.set(0, 0, 0);
     if (!launch(a3, a4, b1, false, me, null, A, s)) return false;
-    best.shots++; for (let i = 0; i < 9; i++) puff(a3.x + rnd(-3, 3), a3.y - 2, a3.z + rnd(-3, 3), rnd(-9, 9), rnd(0, 4), rnd(-9, 9), rnd(1.5, 3.5), 3, 12, 0.62, 0.58, 0.52, 0.6);
+    reveal(s); best.shots++;          // whoever shoots at you gives itself away
+    for (let i = 0; i < 9; i++) puff(a3.x + rnd(-3, 3), a3.y - 2, a3.z + rnd(-3, 3), rnd(-9, 9), rnd(0, 4), rnd(-9, 9), rnd(1.5, 3.5), 3, 12, 0.62, 0.58, 0.52, 0.6);
     const rel = ((Math.atan2(best.p.x - me.p.x, -(best.p.z - me.p.z)) - Math.atan2(me.f.x, -me.f.z)) * 6 / Math.PI + 24) % 12, h = Math.round(rel) || 12;
     events.push(['Missile launch', `${s.name}, ${h} o'clock, ${(d / 1000).toFixed(1)} km`]); FS.sound.alarm(); return true;
   }
@@ -845,7 +848,7 @@ void main() {
       const firing = ready && u.burst > 0; if (!warm(u, firing, dt, HOT() * 0.6) && u.burst > 0) u.burst = 0;
       if (!ready || u.wait > 0) continue;
       if (u.burst <= 0) { if (u.hot) continue; u.burst = 10; u.ex = gauss() * (arcade ? 0.034 : 0.024); u.ey = gauss() * (arcade ? 0.034 : 0.024); }        // each burst has its own error of aim
-      u.wait = 0.1; if (--u.burst <= 0) u.wait = rnd(1.8, 4) * (arcade ? 1.7 : 1);
+      reveal(s); u.wait = 0.1; if (--u.burst <= 0) u.wait = rnd(1.8, 4) * (arcade ? 1.7 : 1);
       a1.normalize(); a2.crossVectors(a1, UP).normalize(); a1.addScaledVector(a2, u.ex); a1.y += u.ey; a1.normalize(); a3.copy(u.p).addScaledVector(a1, 4); a3.y += 1; b1.set(0, 0, 0);
       bullet(a3, a1, b1, u.burst & 1 ? 3 : 2, 0.004, u.burst & 1 ? t * rnd(0.97, 1.03) : Math.min(4.5, t + 1)); puff(a3.x, a3.y, a3.z, 0, 0, 0, 0.06, 2.4, 1, 8, 5, 2, 1);
       if (d < 3000 && (u.burst & 1)) FS.sound.flak(0.7, d);
@@ -884,7 +887,7 @@ void main() {
     let e = pals.find(q => !q.alive && !q.show); if (!e) { if (pals.length >= 2) return; pals.push(e = blankFoe()); }
     const pool = (palPool || ['f16', 'fa18', 'gripen', 'typhoon', 'f15']).filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port; if (e.body) e.body.group.visible = false;
     e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.q = e.q || new THREE.Quaternion(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
-    lineUp(e, a); e.called = !!place; e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.home = s;
+    lineUp(e, a); e.called = !!place; e.told = false; e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.home = s;
     if (informed()) events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
   }
   function flyPals(dt) {
@@ -1018,7 +1021,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     get free() { return !custom; }, get drop() { return fallAt; },          // where a bomb let go now would land
     arm(p) { armed = true; plan = p; fill(); },              // a small plane in Normal, when the player asks for a fight
     // calls fighters from the nearest enemy base; returns its distance in metres, 0 when none is left within reach
-    pals, crew, me, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
+    pals, crew, me, told, onRadar, get sitesDown() { return FS.ground ? FS.ground.sitesDown : 0; },
     scramble() { const b = enemyBase(1e9); if (!b) return 0; airbase.call = 40; if (b.air) { b.air.wait = Math.min(b.air.wait, 2); if (b.air.stock < 1) return -1; } return Math.hypot(b.x - me.p.x, b.z - me.p.z); },
     baseDown(s) { events.push(['Base destroyed', `${s.name} is out of the war: no more fighters, and you can land there`]); FS.sound.beep(980, 0.5); },
     // Calls friendly fighters from the nearest friendly air base or carrier. Returns [how many start, the place, metres away]
@@ -1174,7 +1177,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         if (inside) {
           const r = clamp(9000 / d, 12, 60);
           g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r);
-          text(d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`, o.x, o.y + r + 14, col);
+          text(`${told(e) ? e.name : 'Unknown'} ${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`}`, o.x, o.y + r + 14, col);
           if (sel && lock > 0) { g.beginPath(); g.arc(o.x, o.y, r + 10, -Math.PI / 2, -Math.PI / 2 + lock * Math.PI * 2); g.stroke(); if (lock >= 1) text('LOCKED', o.x, o.y - r - 20, hot); }
         } else {
           let ax = o.x - w / 2, ay = o.y - h / 2; if (!o.front) { ax = -ax; ay = -ay; }
@@ -1187,8 +1190,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
           if (o.front) { g.strokeStyle = amber; g.beginPath(); g.arc(o.x, o.y, 11, 0, 7); g.stroke(); g.fillStyle = amber; g.fillRect(o.x - 2, o.y - 2, 4, 4); }
         }
       }
-      for (const s of FS.ground.escorts) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d > 7000) continue; b3.set(s.x, s.y + 14, s.z); if (!clear(b3)) continue; project(b3.x, b3.y, b3.z, o); if (o.front && o.x > 0 && o.x < w && o.y > 0 && o.y < h) text(`${s.name}, friendly`, o.x, o.y - 10, '#7CC4F2'); }
-      for (const e of pals) if (e.alive && clear(e.p)) { project(e.p.x, e.p.y, e.p.z, o); if (!o.front || o.x < 0 || o.x > w || o.y < 0 || o.y > h) continue; const d = e.p.distanceTo(me.p), r = clamp(6500 / d, 7, 26); g.strokeStyle = '#7CC4F2'; g.beginPath(); g.arc(o.x, o.y, r, 0, 7); g.stroke(); if (d < 6000) text(e.name, o.x, o.y + r + 12, '#7CC4F2'); }
+      for (const s of FS.ground.escorts) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (!s.known || d > CLOSE) continue; b3.set(s.x, s.y + 14, s.z); if (!clear(b3)) continue; project(b3.x, b3.y, b3.z, o); if (o.front && o.x > 0 && o.x < w && o.y > 0 && o.y < h) text(`${s.name}, friendly`, o.x, o.y - 10, '#7CC4F2'); }
+      for (const e of pals) if (e.alive && clear(e.p)) { project(e.p.x, e.p.y, e.p.z, o); if (!o.front || o.x < 0 || o.x > w || o.y < 0 || o.y > h) continue; const d = e.p.distanceTo(me.p); if (!told(e)) { if (!onRadar(e)) continue; const r = clamp(9000 / d, 12, 60); g.strokeStyle = ink; g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r); text(`Unknown ${(d / 1000).toFixed(1)} km`, o.x, o.y + r + 14, ink); continue; } const r = clamp(6500 / d, 7, 26); g.strokeStyle = '#7CC4F2'; g.beginPath(); g.arc(o.x, o.y, r, 0, 7); g.stroke(); if (d < 6000) text(e.name, o.x, o.y + r + 12, '#7CC4F2'); }
       if (FS.ground) for (const q of FS.ground.sites) {        // targets on the ground: a small roof over each, the chosen one with a frame
         if (!q.left || !q.known || Math.abs(q.x - me.p.x) > 9000 || Math.abs(q.z - me.p.z) > 9000) continue;
         const far = Math.hypot(q.x - me.p.x, q.z - me.p.z) > 4500; let named = false;
@@ -1235,7 +1238,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       const mark = (e, up, flies) => {
         const d = e.p.distanceTo(m.p), sel = e === main, c = sel ? own ? hot : amber : 'rgba(242,239,230,.8)'; if (!sel && (flies ? !onRadar(e) && (d > RADAR() || !(e.near = tick % 20 ? e.near : openLine(m.p, e.p))) : d > 9000)) return;
         project(e.p.x, e.p.y + up, e.p.z, o); const inside = o.front && o.x > 24 && o.x < w - 24 && o.y > 24 && o.y < h - 24;
-        if (inside) { const r = sel ? clamp((e.reach || 8) * 1300 / Math.max(d, 1), 14, 90) : 8; g.strokeStyle = c; g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r); text(sel || flies ? `${e.name || 'Target'} ${far(d)}` : far(d), o.x, o.y + r + 14, c); if (sel && own) text('LOCKED', o.x, o.y - r - 14, hot); }
+        if (inside) { const r = sel ? clamp((e.reach || 8) * 1300 / Math.max(d, 1), 14, 90) : 8; g.strokeStyle = c; g.strokeRect(o.x - r, o.y - r, 2 * r, 2 * r); text(sel || flies ? `${flies && !told(e) ? 'Unknown' : e.name || 'Target'} ${far(d)}` : far(d), o.x, o.y + r + 14, c); if (sel && own) text('LOCKED', o.x, o.y - r - 14, hot); }
         else if (sel || flies) { let ax = o.x - w / 2, ay = o.y - h / 2; if (!o.front) { ax = -ax; ay = -ay; } const l = Math.hypot(ax, ay) || 1, R = Math.min(w, h) * 0.38, x = w / 2 + ax / l * R, y = h / 2 + ay / l * R; g.save(); g.translate(x, y); g.rotate(Math.atan2(ay, ax)); g.fillStyle = c; g.beginPath(); g.moveTo(16, 0); g.lineTo(-6, -9); g.lineTo(-6, 9); g.closePath(); g.fill(); g.restore(); text(`${own ? 'LOCKED ' : ''}${far(d)}`, x - ax / l * 40, y - ay / l * 24, c); }
       };
       for (const e of enemies) if (e.alive && clear(e.p)) mark(e, 0, true);

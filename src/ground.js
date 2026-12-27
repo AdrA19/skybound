@@ -1051,7 +1051,7 @@ void main() {
       put(m[K.model], x, Math.sin(clock * 0.7 + s.at) * 0.15, z, rot, 1, 1, 1, ...T); put(m.wake, x, 0.12, z, rot, 1, 1, 1, K.wake, K.b / 2, s.way / s.r);
       const f = { key, s, K, x: x + Math.cos(rot) * K.x, z: z + Math.sin(rot) * K.x, x0: x, z0: z, rot }; st.fleet.push(f);
       if (s.navy === 2) { crewShip(f, s, key, Math.sin(clock * 0.7 + s.at) * 0.15); if (!f.site.left) sink(f); }
-      else if (s.navy === 1) { st.escorts.push({ x: f.x, y: 8, z: f.z, name: K.name, range: K.site === 'aaa' ? 3200 : 5500 }); for (const [, ax, h, look] of K.arms) put(m[look], x + Math.cos(rot) * ax, h, z + Math.sin(rot) * ax, rot + (ax < 0 ? Math.PI : 0), 1, 1, 1, ...T); } return;
+      else if (s.navy === 1) { const M = FS.combat.me.p; if (Math.hypot(f.x - M.x, f.z - M.z) < NEARBY) s.told = true; st.escorts.push({ known: !!s.told, x: f.x, y: 8, z: f.z, name: K.name, range: K.site === 'aaa' ? 3200 : 5500 }); for (const [, ax, h, look] of K.arms) put(m[look], x + Math.cos(rot) * ax, h, z + Math.sin(rot) * ax, rot + (ax < 0 ? Math.PI : 0), 1, 1, 1, ...T); } return;
     }
     const t = (clock - w.t) / K.time; if (t < 0 || t >= 1) return;              // goes down by one end, leaning over
     qt.setFromAxisAngle(UP, -w.rot); q2.setFromAxisAngle(axis.set(0, 0, 1), w.end * 0.75 * t * t); qt.multiply(q2); q2.setFromAxisAngle(axis.set(1, 0, 0), w.lean * Math.min(1, t * 2)); qt.multiply(q2);

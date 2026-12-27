@@ -476,7 +476,7 @@
     if ((portsAt -= 1) <= 0) { portsAt = 20; portsSeen.length = 0; for (const a of world.airportsNear(S.p.x, S.p.z, 14000, [])) { const p = { x: a.x, y: a.y + 25, z: a.z }; const side = sideOf(a); if (side[0] && FS.combat.clear(p)) portsSeen.push({ a, p, side }); } }
     ovX.font = `600 13px ${family()}`; ovX.textAlign = 'center'; ovX.textBaseline = 'alphabetic';
     for (const { a, p, side } of portsSeen) {
-      if (a === target && !ui.mark.hidden) continue; const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > uw || o.y < 60 || o.y > uh) continue;
+      if (a === target && !ui.mark.hidden) continue; const d = Math.hypot(p.x - S.p.x, p.y - S.p.y, p.z - S.p.z); if (d < 700 || d > 4500) continue; const o = project(p.x, p.y, p.z, mark); if (!o.front || o.x < 0 || o.x > uw || o.y < 60 || o.y > uh) continue;
       const y = o.y - 14, t = `${side[0]}${a.ship ? ' carrier' : ''}`; ovX.shadowColor = 'rgba(0,0,0,.6)'; ovX.shadowBlur = 3; ovX.shadowOffsetY = 1; ovX.fillStyle = side[1]; ovX.fillRect(o.x - 5, y, 10, 10);
       ovX.fillText(t, o.x, y - 7); if (d < 6000) { ovX.fillText(a.name, o.x, y - 23); }
       ovX.shadowColor = 'transparent'; ovX.shadowBlur = ovX.shadowOffsetY = 0;
@@ -989,7 +989,7 @@
     }
     ovX.globalAlpha = 1; const at = (b, col, draw, stay) => { let a = side(b); if (Math.abs(a) > 72) { if (!stay) return; a = Math.sign(a) * 72; } ovX.fillStyle = col; ovX.beginPath(); draw(x0 + a * k, y + H + 8); ovX.closePath(); ovX.fill(); };
     if (!FS.antiair.on) at(way(target), sideOf(target)[1] || '#F2EFE6', (x, y) => { ovX.moveTo(x, y - 5); ovX.lineTo(x + 5, y + 4); ovX.lineTo(x - 5, y + 4); }, true); const m = FS.missions.mark, p = FS.map.marker; if (m) at(way(m), '#FFC163', (x, y) => { ovX.moveTo(x, y - 6); ovX.lineTo(x + 5, y); ovX.lineTo(x, y + 6); ovX.lineTo(x - 5, y); }, true);
-    if (p) at(way(p), '#FF5FA8', (x, y) => ovX.arc(x, y, 4.5, 0, 7), true); for (const e of FS.combat.enemies) if (e.alive && e.how !== 'pass' && e.p.distanceTo(FS.combat.me.p) < 20000) at(way(e.p), '#FF6A4D', (x, y) => ovX.rect(x - 3, y - 3, 6, 6), false);
+    if (p) at(way(p), '#FF5FA8', (x, y) => ovX.arc(x, y, 4.5, 0, 7), true); for (const e of FS.combat.enemies) if (e.alive && e.how !== 'pass' && e.p.distanceTo(FS.combat.me.p) < 20000) at(way(e.p), FS.combat.told(e) ? '#FF6A4D' : '#F2EFE6', (x, y) => ovX.rect(x - 3, y - 3, 6, 6), false);
     ovX.fillStyle = 'rgba(14,22,23,.92)'; ovX.strokeStyle = '#FFC163'; ovX.lineWidth = 1.5; ovX.beginPath(); ovX.moveTo(x0 - 27, y - 4); ovX.lineTo(x0 + 27, y - 4); ovX.lineTo(x0 + 27, y + 20); ovX.lineTo(x0 + 6, y + 20); ovX.lineTo(x0, y + 28); ovX.lineTo(x0 - 6, y + 20); ovX.lineTo(x0 - 27, y + 20); ovX.closePath(); ovX.fill(); ovX.stroke(); ovX.font = `700 18px ${f}`; ovX.fillStyle = '#F2EFE6'; ovX.fillText(String(Math.round(h) % 360).padStart(3, '0'), x0, y + 9);
   }
   function pin() {

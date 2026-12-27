@@ -650,10 +650,10 @@ function step(S, input, world) {
   // shown values
   S.t += dt; S.mach = mach;
   // Blood leaves the head: a hard turn at 8 to 11 g, held for about 3 seconds, ends in a blackout (a plane loses speed in such a turn, so it must not take longer); then the pilot is out until it comes back.
-  // The same in Arcade, only later: the plane may pull more there
-  const pull = S.g - (K.arcade ? (K.fighter && K.jet ? 8 : 4.6) : K.fighter && K.jet ? 5.7 : 3);
+  // Only in Normal: Arcade has no blackout
+  const pull = S.g - (K.fighter && K.jet ? 5.7 : 3);
   const flick = S.cob > 0 || S.cobT > 1.2 && (pull > 0 || S.cobV >= 300), most = S.cobV >= 300 ? 1 : 0.56 + 0.34 * clamp((S.cobV - 220) / 80, 0, 1);      // a cobra darkens the view to about half; the faster it begins the darker, and from 300 m/s (1,080 km/h) on the pilot passes out
-  S.dim = clamp(S.dim + (flick ? S.dim < most ? Math.min(0.75, (most - S.dim) / dt) : 0 : pull > 0 ? pull * 0.066 : -0.24) * dt, 0, 1);
+  S.dim = K.arcade ? 0 : clamp(S.dim + (flick ? S.dim < most ? Math.min(0.75, (most - S.dim) / dt) : 0 : pull > 0 ? pull * 0.066 : -0.24) * dt, 0, 1);
   if (S.dim >= 0.975 && !(S.out > 0)) S.out = S.dim = 1; else if (S.dim < 0.5) S.out = 0;
   S.ias = ias; S.tas = V; S.alpha = alpha; S.beta = Math.asin(sb);
   S.stall = V > 10 && !K.arcade ? (K.fbw ? ss(K.AMAX + 0.01, K.AMAX + 0.1, alpha) : ss(0.19, 0.28, alpha)) * (1 - (S.hov || 0)) : 0;            // rises a little before the wing lets go: horn from 0.05

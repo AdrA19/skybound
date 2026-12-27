@@ -158,9 +158,10 @@
       g.beginPath(); g.moveTo(x * s, z * s - k); g.lineTo(x * s + k, z * s + k * 0.8); g.lineTo(x * s - k, z * s + k * 0.8); g.closePath(); if (q.left) g.fill(); else g.stroke();
       if (big && !view.pick) { g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(19,28,27,.85)'; g.strokeText(q.name, x * s + 12, z * s); g.fillText(q.name, x * s + 12, z * s); }
     }
-    for (const q of FS.ground.escorts || []) { const x = (q.x - cx) * s, z = (q.z - cz) * s; if (Math.abs(q.x - cx) > R || Math.abs(q.z - cz) > R) continue; g.fillStyle = '#4FA3E3'; g.beginPath(); g.moveTo(x - 6, z - 2); g.lineTo(x + 6, z - 2); g.lineTo(x + 3, z + 4); g.lineTo(x - 3, z + 4); g.closePath(); g.fill(); }
-    for (const e of FS.combat.enemies) if (e.alive) { const x = (e.p.x - cx) * s, z = (e.p.z - cz) * s; g.fillStyle = e.how === 'pass' ? INK : HOT; g.beginPath(); g.arc(x, z, big ? 5 : 4, 0, 7); g.fill(); }
-    for (const e of FS.combat.pals || []) if (e.alive) { g.fillStyle = '#4FA3E3'; g.beginPath(); g.arc((e.p.x - cx) * s, (e.p.z - cz) * s, big ? 5 : 4, 0, 7); g.fill(); }
+    for (const q of FS.ground.escorts || []) { const x = (q.x - cx) * s, z = (q.z - cz) * s; if (!q.known || Math.abs(q.x - cx) > R || Math.abs(q.z - cz) > R) continue; g.fillStyle = '#4FA3E3'; g.beginPath(); g.moveTo(x - 6, z - 2); g.lineTo(x + 6, z - 2); g.lineTo(x + 3, z + 4); g.lineTo(x - 3, z + 4); g.closePath(); g.fill(); }
+    const shown = e => e.alive && (FS.combat.told(e) || FS.combat.onRadar(e));          // unknown planes: a light dot, and only on the radar
+    for (const e of FS.combat.enemies) if (shown(e)) { const x = (e.p.x - cx) * s, z = (e.p.z - cz) * s; g.fillStyle = e.how === 'pass' || !FS.combat.told(e) ? INK : HOT; g.beginPath(); g.arc(x, z, big ? 5 : 4, 0, 7); g.fill(); }
+    for (const e of FS.combat.pals || []) if (shown(e)) { g.fillStyle = FS.combat.told(e) ? '#4FA3E3' : INK; g.beginPath(); g.arc((e.p.x - cx) * s, (e.p.z - cz) * s, big ? 5 : 4, 0, 7); g.fill(); }
     g.save(); g.translate((S.p.x - cx) * s, (S.p.z - cz) * s); g.rotate(S.hdg * Math.PI / 180);
     const k = big ? 1.25 : 1; g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11 * k); g.lineTo(8 * k, 9 * k); g.lineTo(0, 5 * k); g.lineTo(-8 * k, 9 * k); g.closePath(); g.stroke(); g.fill(); g.restore();
   }
