@@ -17,7 +17,7 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { ui: 1, camOff: false, loop: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
+  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -25,7 +25,7 @@
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.shuffle = o.shuffle === true; cfg.camOff = o.camOff === true; if (o.ui >= 0.6 && o.ui <= 1.4) cfg.ui = o.ui; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if ([0, 2, 3.5].includes(o.shake)) cfg.shake = o.shake; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.shuffle = o.shuffle === true; cfg.full = o.full === true; cfg.camOff = o.camOff === true; if (o.ui >= 0.6 && o.ui <= 1.4) cfg.ui = o.ui; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if ([0, 2, 3.5].includes(o.shake)) cfg.shake = o.shake; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -47,7 +47,8 @@
   const setHash = s => history.replaceState(null, '', '#' + encodeURIComponent(s));
   try { setHash(seedText); } catch (e) { /* some hosts block it */ }
   // A new world reloads the page, so nothing from the old one can leak into it.
-  function loadSeed(s) { location.hash = encodeURIComponent(s); location.reload(); }
+  let leaving = false; const reload = () => { leaving = true; location.reload(); };          // a reload the game wants itself: no question
+  function loadSeed(s) { location.hash = encodeURIComponent(s); reload(); }
 
   // ---------- renderer ----------
   FS.block = cfg.block; FS.quality = cfg.block ? 'potato' : cfg.quality; FS.fx = cfg.fx; FS.sight = cfg.sight; FS.rays = cfg.rays; FS.mirror = cfg.mirror;
@@ -1249,6 +1250,19 @@
       try { localStorage.setItem(LOADED, v.id); } catch (e) { /* private mode: it will be offered again */ } load.offer = null; tell('Downloaded: Skybound.html'); setTimeout(() => { load.busy = false; tell(''); }, 6000);
     } catch (e) { tell('Download failed. Check your internet'); setTimeout(() => { load.busy = false; tell(''); }, 4000); }
   };
+  // ---------- Ctrl + W ----------
+  // A page cannot forbid it. In a flight the browser asks first (and the game waits); in full screen the page may take the keys itself, then nothing happens at all
+  addEventListener('beforeunload', e => { if (leaving || !started || !['fly', 'ejected', 'crashed', 'paused', 'map'].includes(mode)) return; e.preventDefault(); e.returnValue = ''; if (mode === 'fly') pause(); });
+  const whole = () => !!document.fullscreenElement, canFull = !!document.fullscreenEnabled;
+  function drawFull() { const b = $('bFull'); b.hidden = !canFull; b.textContent = whole() ? 'Leave full screen' : 'Full screen'; }
+  async function goFull(on) {
+    try { if (on) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(['KeyW', 'KeyT', 'KeyN', 'Tab', 'Escape']); } else if (whole()) await document.exitFullscreen(); } catch (x) { /* not allowed here */ }
+  }
+  if (canFull) {
+    $('bFull').onclick = () => { cfg.full = !whole(); save(); goFull(cfg.full); }; document.addEventListener('fullscreenchange', () => { if (!whole() && !leaving && cfg.full) { cfg.full = false; save(); } drawFull(); });
+    if (cfg.full) addEventListener('pointerdown', e => { if (!whole() && !(e.target.closest && e.target.closest('#bFull'))) goFull(true); }, { once: true });          // as last time; the browser wants a click for it
+  }
+  drawFull();
   function show(p) {
     if (p === 'home' && mode === 'paused') p = 'options';                       // over a flight the settings stand right under the pause buttons
     const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
@@ -1259,6 +1273,7 @@
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
   function drawKeys() {
     const B = $('binds'); B.textContent = ''; const doing = a => { for (const [, l] of ACTIONS) for (const [k, t] of l) if (k === a) return t.replace(/ \(.*/, '').replace(/\. .*/, ''); return a; };
+    if (Object.values(cfg.binds).some(k => /^Control/.test(k))) B.append(make('p', 'You use Ctrl. In a normal window Ctrl + W closes the page, so the browser asks first during a flight. In full screen (button on the start page) it does nothing.', 'swap'));
     if (swapped) { const p = make('p', `${keyName(swapped.a)} was already used for "${doing(swapped.other)}". Now ${keyName(swapped.a)} is "${doing(swapped.a)}", and "${doing(swapped.other)}" moved to ${keyName(swapped.other)}.`); p.className = 'swap'; p.setAttribute('role', 'status'); B.append(p); }
     // The search: by what a key does, by the key itself or by the heading
     const find = $('keyFind').value.trim().toLowerCase(), hit = (...t) => !find || t.some(x => x.toLowerCase() === find) || find.length > 1 && t.some(x => x.toLowerCase().includes(find)) || find.length === 1 && !ALL.some(a => keyName(a).toLowerCase() === find) && t.some(x => x.toLowerCase().includes(find)); let found = 0;
@@ -1457,7 +1472,7 @@
   // Options
   $('seed').value = seedText; $('hour').value = String(cfg.hour); if ($('hour').selectedIndex < 0) $('hour').value = '16.5'; $('where').textContent = `You are in ${seedText}.`;
   const far = k => { const [land, trees] = FS.terrain.reach(k); $('sightKm').textContent = `${Math.round(land / 1000)} km, trees ${(trees / 1000).toFixed(1)} km`; };
-  $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); location.reload(); };
+  $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); reload(); };
   $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
   $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };
@@ -1526,12 +1541,12 @@
   $('vol').oninput = e => { cfg.vol = +e.target.value; FS.sound.volume(cfg.vol); save(); };
   $('invert').onchange = e => { cfg.invert = e.target.checked; save(); };
   $('ease').checked = cfg.ease; $('ease').onchange = e => { cfg.ease = e.target.checked; save(); };
-  $('block').checked = cfg.block; $('block').onchange = e => { cfg.block = e.target.checked; save(); location.reload(); };
-  $('quality').onchange = e => { cfg.quality = e.target.value; save(); location.reload(); };
+  $('block').checked = cfg.block; $('block').onchange = e => { cfg.block = e.target.checked; save(); reload(); };
+  $('quality').onchange = e => { cfg.quality = e.target.value; save(); reload(); };
   $('mirror').checked = cfg.mirror; $('mirror').onchange = e => { cfg.mirror = FS.mirror = e.target.checked; save(); };
   $('shake').value = String(cfg.shake); $('shake').onchange = e => { cfg.shake = +e.target.value; save(); };
   $('rays').value = String(cfg.rays); $('rays').onchange = e => { cfg.rays = FS.rays = +e.target.value; save(); };
-  $('fx').onchange = e => { cfg.fx = e.target.checked; save(); location.reload(); };
+  $('fx').onchange = e => { cfg.fx = e.target.checked; save(); reload(); };
 
   // ---------- flights, missions, pause ----------
   function openMenu(state, title, text, go, to) {                 // over a flight: pause, or the result of a mission
