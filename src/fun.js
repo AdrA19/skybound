@@ -7,6 +7,10 @@
   const NEED = { sr22: 200, caravan: 300, b737: 400, mig21: 500, mustang: 600, crj: 600, atr72: 700, bf109: 900, pc12: 900, a10: 1100, kingair: 1200, f4: 1400, lightning: 1600, b787: 1800, fa18: 2000, g650: 2200, mirage: 2500, b777: 2800, gripen: 3200, mig29: 3700, b747: 4000, f15: 4600, f14: 5200, a380: 5600, f117: 6200, typhoon: 7000, su27: 7800, rafale: 8600, b1: 9500, concorde: 10500, f35: 11500, b52: 12500, b2: 14000, f22: 16000, sr71: 18000 };
   const D = { pts: 0, all: false, streak: 0, daily: {}, aces: {}, from: false };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (Number.isFinite(o.pts)) D.pts = Math.max(0, Math.floor(o.pts)); D.all = o.all === true; D.from = o.from === true; if (Number.isFinite(o.streak)) D.streak = o.streak; for (const k of ['daily', 'aces']) if (o[k] && typeof o[k] === 'object') for (const q in o[k]) if (Number.isFinite(o[k][q])) D[k][String(q).slice(0, 20)] = o[k][q]; } catch (e) { /* nothing kept */ }
+  // Experience: the same points, as levels. Level n begins at 75 n (n - 1)
+  const NATO = ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliett', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Tango', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee', 'Zulu'];
+  const TITLES = [[1, 'Cadet'], [3, 'Airman'], [5, 'Sergeant'], [7, 'Lieutenant'], [10, 'Captain'], [13, 'Major'], [16, 'Lieutenant Colonel'], [19, 'Colonel'], [23, 'General']], from = n => 75 * n * (n - 1);
+  const level = p => { const n = Math.max(1, Math.floor((1 + Math.sqrt(1 + 4 * (p === undefined ? D.pts : p) / 75)) / 2 + 1e-9)); return { n, title: TITLES.filter(t => n >= t[0]).pop()[1], at: from(n), next: from(n + 1), share: ((p === undefined ? D.pts : p) - from(n)) / (from(n + 1) - from(n)) }; };
   let o = null, row = 0, rowT = 0, lowT = 0, near = 0, chased = 0, chaseHp = 100, box = null, soon = 0;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* private mode */ } };
   const has = k => D.all || !NEED[k] || D.pts >= NEED[k];
@@ -16,11 +20,11 @@
     if (!box) box = document.getElementById('pops'); if (!box || !document.createElement) return; const e = document.createElement('div'), b = document.createElement('b'); b.textContent = n ? '+' + n : ''; e.append(b, ' ' + text); box.append(e); while (box.children.length > 4) box.firstElementChild.remove(); setTimeout(() => e.remove && e.remove(), 2600);
   }
   function add(n, why) {
-    if (!(n > 0)) return; n = Math.round(n); const was = D.pts; D.pts += n; soon = 3; pop(why, n);
+    if (!(n > 0)) return; n = Math.round(n); const was = D.pts; D.pts += n; soon = 3; pop(why, n); { const a = level(was), b = level(); if (b.n > a.n) { o.news(b.title !== a.title ? `Promoted to ${b.title}` : `Level ${b.n}`, b.title !== a.title ? `Level ${b.n}` : b.title); o.beep(); } }
     if (!D.all) for (const k in NEED) if (was < NEED[k] && D.pts >= NEED[k]) { o.news(`${o.nameOf(k)} unlocked`, 'It stands in the hangar'); o.beep(); }
   }
   FS.fun = {
-    D, FREE, NEED, has, next, add, pop, save,
+    NATO, level, D, FREE, NEED, has, next, add, pop, save,
     create(opts) {
       o = opts; if (D.from) return; D.from = true; const b = o.book;                     // who played before gets the points for it
       D.pts += b.kills * 100 + b.razed * 25 + b.landings * 20 + Math.round(b.seconds / 60) * 3 + Object.values(b.medals).reduce((n, m) => n + ({ Gold: 300, Silver: 200, Bronze: 100 }[m.medal] || 0), 0); save();

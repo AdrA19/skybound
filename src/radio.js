@@ -12,7 +12,7 @@
   }
   const heard = t => { const n = $('radioN'); n.hidden = false; n.textContent = t; };
   // An answer comes a moment later, with a click, and is read out if the browser has a voice of its own
-  function say(who, text, after) { wait.push([after === undefined ? 0.7 + Math.random() * 0.6 : after, who, text]); }
+  function say(who, text, after) { if (o && who !== 'Cockpit' && who !== 'Radio' && after === undefined) text = `${o.call()}, ${/^(I|[A-Z][a-z]+ here|Alfa|Bravo)\b/.test(text) || /^[A-Z][\w-]* (Air|Reg|Carrier)/.test(text) ? text : text[0].toLowerCase() + text.slice(1)}`; wait.push([after === undefined ? 0.7 + Math.random() * 0.6 : after, who, text]); }
   function speak(text) {
     try { const y = window.speechSynthesis; if (!talk || !y || !window.SpeechSynthesisUtterance) return; const v = y.getVoices().filter(v => v.localService && /^en/i.test(v.lang)); if (!v.length) return; const u = new SpeechSynthesisUtterance(text); u.voice = v[0]; u.rate = 1.12; u.pitch = 0.85; u.volume = Math.min(1, o.vol() * 1.2); if (y.pending) y.cancel(); y.speak(u); } catch (e) { /* no voice */ }
   }

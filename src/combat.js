@@ -956,9 +956,9 @@ void main() {
   // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
   const pals = [], palSay = { t: 25, away: false };          // away: the player sent them home
   // The pilots of your wing: kept in the browser. Kills make them better shots, and who falls is replaced by a beginner
-  const WING = 'flight-sim-wing', CALLS = ['Falcon', 'Rook', 'Viper', 'Jester', 'Nomad', 'Echo', 'Sable', 'Comet', 'Ranger', 'Drifter', 'Bishop', 'Lynx']; let crewList = null;
-  const rookie = l => ({ call: CALLS.filter(c => !l.some(q => q.call === c))[0] || 'Rookie', kills: 0, trips: 0 });
-  function wingList() { if (!crewList) { crewList = []; try { const a = JSON.parse(localStorage.getItem(WING) || '[]'); if (Array.isArray(a)) for (const q of a.slice(0, 4)) if (q && CALLS.includes(q.call)) crewList.push({ call: q.call, kills: Math.max(0, +q.kills || 0), trips: Math.max(0, +q.trips || 0) }); } catch (e) { /* none */ } while (crewList.length < 4) crewList.push(rookie(crewList)); } return crewList; }
+  const WING = 'flight-sim-wing', CALLS = ['Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliett', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Tango', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee', 'Zulu', 'Alfa']; let crewList = null, myCall = 'Alfa';
+  const rookie = l => ({ call: CALLS.filter(c => c !== myCall && !l.some(q => q.call === c))[0] || 'Bravo', kills: 0, trips: 0 });
+  function wingList() { if (!crewList) { crewList = []; try { const a = JSON.parse(localStorage.getItem(WING) || '[]'); if (Array.isArray(a)) for (const q of a.slice(0, 4)) if (q && typeof q.call === 'string') crewList.push({ call: CALLS.includes(q.call) && q.call !== myCall && !crewList.some(c => c.call === q.call) ? q.call : rookie(crewList).call, kills: Math.max(0, +q.kills || 0), trips: Math.max(0, +q.trips || 0) }); } catch (e) { /* none */ } while (crewList.length < 4) crewList.push(rookie(crewList)); } return crewList; }
   const keepWing = () => { try { localStorage.setItem(WING, JSON.stringify(crewList)); } catch (e) { /* private mode */ } }, skillOf = p => p ? Math.min(1, p.kills / 12 + p.trips / 40) : 0;
   const radio = (e, t) => { if (FS.radio && e.pilot) FS.radio.say(e.pilot.call, t, 0.2); };
   function palLost(e, why) { const p = e.pilot; if (p) { radio(e, 'I am hit! Bailing out!'); const l = wingList(); l[l.indexOf(p)] = rookie(l); keepWing(); e.pilot = null; events.push([`${p.call} is down`, why]); } }
@@ -1124,6 +1124,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     peerMissile(id, atMe, p, d, v) { const e = peerOf(id); if (launch(a3.fromArray(p), a4.fromArray(d).normalize(), b1.fromArray(v), false, atMe ? me : null, null)) { let m = null; for (const q of ms) if (q.on && (!m || q.no > m.no)) m = q; if (m) { m.ghost = true; m.by = e; } if (atMe) { events.push(['Missile launch', e ? e.name : '']); FS.sound.alarm(); } } },
     peerFlare(id) { const e = peerOf(id); if (e && e.show) dropFlares(e.p, e.v, 4); },
     hurtMe(at, r, dmg) { if (!me.rig || !me.alive) return; FS.sound.thud(); if (!at) for (const m of ms) if (m.on && m.ghost && m.target === me) { m.on = false; break; } if (at) { if (me.rig.nearest(b1.fromArray(at), b3)) me.rig.hit(b3.clone(), Math.max(r, me.rig.vs * 0.7), dmg * 0.8, me.v, me.w); return; } boom(me.p, 0.8); if (me.rig.nearest(b1.set(rnd(-1.5, 1.5), 0, rnd(-2, 3)), b3)) me.rig.hit(b3.clone(), arcade ? 1.5 : 2.4, 2.6, me.v, me.w, true); },
+    set call(v) { myCall = v; if (crewList) { for (const p of crewList) if (p.call === v) p.call = rookie(crewList).call; keepWing(); } },
     // The wing as the radio sees it, and orders for it. order() returns what they attack
     wing() { return pals.filter(e => e.alive && e.show).map(e => ({ call: e.pilot ? e.pilot.call : 'Wingman', name: e.name, d: e.p.distanceTo(me.p), kills: e.pilot ? e.pilot.kills : 0, doing: e.roll > 0 ? 'taking off' : palSay.away || e.order === 'land' ? 'going home' : e.mark || e.prey ? 'attacking' : 'with you' })); },
     order(what) {

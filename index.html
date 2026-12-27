@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="69ce304012 00059195934">
+<meta name="version" content="c56b869cb7 00059213525">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -216,6 +216,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #netB textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;font:12px/1.4 "JetBrains Mono",Consolas,monospace;color:var(--paper);background:#0f1716;border:1px solid #56625f;resize:vertical;word-break:break-all}#netB button{margin:4px 8px 8px 0}#netB h2{margin-top:20px}#netName{font:inherit;padding:8px 10px;color:var(--paper);background:#0f1716;border:1px solid #56625f;width:200px}
 #atlasBack{display:none}#atlas.first #atlasBack{display:inline-block}
 #apply{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 14px;margin:0 0 14px;background:#3b2c10;border-left:4px solid var(--amber)}#apply[hidden]{display:none}
+#me{display:grid;gap:16px}#me .top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}#me .badge{width:84px;height:84px;flex:none;display:grid;place-items:center;background:var(--amber);color:#17201f;font-size:42px;font-weight:700;border-radius:10px}#me .who b{display:block;font-size:30px;line-height:1.1}#me .who span{opacity:.85}
+.xp{height:14px;background:#2c3634;border-radius:7px;overflow:hidden}.xp i{display:block;height:100%;background:var(--amber)}#me .xpl{display:flex;justify-content:space-between;font-size:14px;margin-top:5px;opacity:.85}
+#me .calls{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#me .calls button{margin:0;padding:8px 4px;text-align:center}#me .calls button[aria-pressed=true]{background:var(--amber);color:#17201f}
+#me .medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}#me .medals div{display:grid;justify-items:center;text-align:center;gap:3px;padding:10px 6px;background:rgba(255,255,255,.04);border-radius:8px}#me .medals canvas{width:54px;height:72px}#me .medals .no{opacity:.35}#me .medals span{font-size:13px;opacity:.8}
+.shell .page .set+p{margin-top:9px!important;margin-bottom:18px!important}#binds>.swap{margin:22px 0 24px!important;line-height:1.55}#p-keys dl.keys{margin-bottom:22px}#p-keys h2,#p-keys h3{margin-top:28px}#radioAll p{margin:0 0 9px;line-height:1.5}
 #load .fire{transform-box:fill-box;transform-origin:100% 50%;animation:fire .16s ease-in-out infinite alternate}@keyframes fire{to{transform:scale(1.16,.9)}}#load .fly svg{display:block;width:32vmin;margin-left:4%;animation:bob 4.5s ease-in-out infinite;overflow:visible}
 #load .say{position:absolute;left:7%;right:7%;bottom:7%}
 #load h1,#load .sub,#load .say{text-shadow:0 1px 10px rgba(8,16,20,.55),0 0 2px rgba(8,16,20,.5)}#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
@@ -361,7 +366,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <button data-page="hangar">Hangar</button>
     <button data-page="build">Builder</button>
     <button data-page="net">Friends</button>
-    <button data-page="log">Logbook</button>
+    <button data-page="log">Profile</button>
     <button data-page="options">Settings</button>
     <button data-page="keys">Controls</button>
   </nav></header>
@@ -387,11 +392,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   </div>
   <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><button class="alt" id="hMore" aria-expanded="false" aria-controls="hTabs">Planes</button><div class="tabs" id="hTabs" role="tablist" hidden></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page panel" id="p-build" hidden></div>
-  <div class="page panel" id="p-net" hidden><h1>Friends</h1><p>Up to eight players in the same sky, straight from browser to browser, without an account. One hosts and sends each friend an invite code, by any chat. The friend pastes it here and sends an answer code back.</p><label class="set">Your name <input type="text" id="netName" maxlength="16" autocomplete="off"></label><div id="netB"></div><p>To find each other, the two browsers ask a public address service of Google or Cloudflare, and your friends' browsers learn your internet address. Only play with people you know.</p></div>
-  <div class="page panel wide" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
+  <div class="page panel" id="p-net" hidden><h1>Friends</h1><p>Up to eight players in the same sky, straight from browser to browser, without an account. One hosts and sends each friend an invite code, by any chat. The friend pastes it here and sends an answer code back.</p><p>You fly as <b id="netName"></b>. Your call sign is on your profile.</p><div id="netB"></div><p>To find each other, the two browsers ask a public address service of Google or Cloudflare, and your friends' browsers learn your internet address. Only play with people you know.</p></div>
+  <div class="page panel wide" id="p-log" hidden><h1>Profile</h1><div id="me"></div><h2>Logbook</h2><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>
     <div id="t-game"><h2>Steering</h2>
-    <label class="set">Steer with <select id="control" data-seg><option value="mouse">Mouse point</option><option value="stick">Mouse stick</option><option value="keys">Keyboard</option></select></label><p>Mouse point: the plane flies to where you point.</p>
+    <label class="set">Steer with <select id="control" data-seg><option value="mouse">Mouse point</option><option value="stick">Mouse stick</option><option value="keys">Keyboard</option></select></label><p id="controlP"></p>
     <label class="set">Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
     <label class="set">Reverse up and down <input type="checkbox" id="invert"></label>
     <label class="set">Landing help <input type="checkbox" id="ease"></label><p>Squares show the way to the runway, and the touchdown is softer.</p>
@@ -84802,38 +84807,99 @@ void main() {
     if (cam.y > CLOUD_Y - 400 && cam.y < CLOUD_Y + 1700) {
       const P = puffP.array, x = cam.x - FS.origin.x - cloudMesh.position.x, z = cam.z - FS.origin.z - cloudMesh.position.z;
       for (let i = 0; i < puffCount; i++) {
-        const a = P[i * 4] - x, b = P[i * 4 + 1] - cam.y, c = P[i * 4 + 2] - z, r = P[i * 4 + 3];
+        const a = P[i * 4] - x, b = (P[i * 4 + 1] - cam.y) * (puffQ.array[i * 4 + 3] < 0.45 ? 3.4 : 1), c = P[i * 4 + 2] - z, r = P[i * 4 + 3];
         const q = (1 - Math.sqrt(a * a + b * b + c * c) / (r * 0.8)) * puffQ.array[i * 4 + 2];
         if (q > want) want = q;
       }
     }
     inCloud += (Math.min(1, want * 2.5) - inCloud) * Math.min(1, dt * 4);
-    U.uInCloud.value = inCloud < 0.002 ? 0 : inCloud * 0.92;
-    U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * 0.012;
+    U.uInCloud.value = inCloud < 0.002 ? 0 : inCloud * (0.92 - 0.34 * front);          // in the wide lid of a storm not all is white: shapes stay
+    U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * (0.012 - 0.0095 * front);
   }
 
   // ---------- storm: lightning, thunder and rain below the closed sky ----------
-  let bolt = null, rain = null, wet = 0; const rainOff = new THREE.Vector3();
+  let bolt = null, rain = null, wet = 0; const rainOff = new THREE.Vector3(), rainFar = new THREE.Vector3();
   function makeStorm(scene) {
     bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 8, 12), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     bolt.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 18), 3).setUsage(THREE.DynamicDrawUsage)); bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 6; scene.add(bolt);
-    const n = 2600, P = new Float32Array(n * 6), E = new Float32Array(n * 2); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 6 + k] = P[i * 6 + 3 + k] = Math.random(); for (let i = 0; i < n; i++) E[i * 2 + 1] = 1;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(E, 1));
-    rain = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uOff: { value: rainOff }, uWay: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: new THREE.Color() } },
+    // Every drop is a thin strip that faces the camera, bright in its middle and fading at both ends. Two shells: near ones, and more and finer ones further out
+    const n = 6400, P = new Float32Array(n * 12), E = new Float32Array(n * 12), I = new Uint32Array(n * 6); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()], far = i > n * 0.4 ? 1 : 0, big = 0.6 + Math.random() * 0.8; for (let k = 0; k < 4; k++) { P.set(a, i * 12 + k * 3); E[i * 12 + k * 3] = k >> 1; E[i * 12 + k * 3 + 1] = k & 1 ? 1 : -1; E[i * 12 + k * 3 + 2] = far * 2 + big; } I.set([0, 1, 2, 2, 1, 3].map(q => q + i * 4), i * 6); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aE', new THREE.BufferAttribute(E, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    rain = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uOff: { value: rainOff }, uOff2: { value: rainFar }, uWay: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: new THREE.Color() } },
       vertexShader: `
-attribute float aEnd;
-uniform vec3 uOff, uWay;
+attribute vec3 aE;
+uniform vec3 uOff, uOff2, uWay;
+varying vec2 vE;
 varying float vK;
 void main() {
-  vec3 p = (fract(position + uOff) - 0.5) * 46.0;
-  vK = smoothstep(3.0, 6.0, length(p)) * (1.0 - smoothstep(16.0, 23.0, length(p)));      // none inside the cabin
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p + uWay * aEnd), 1.0);
+  float far = step(2.0, aE.z), big = aE.z - far * 2.0, box = mix(46.0, 120.0, far); vec3 p = (fract(position + mix(uOff, uOff2, far)) - 0.5) * box, w = uWay * big * mix(1.0, 1.7, far), q = p + w * aE.x; float d = length(p);
+  vec3 s = normalize(cross(w + vec3(0.0001), p)); q += s * aE.y * max(0.006 * big, d * mix(0.0013, 0.0009, far));
+  vE = vec2(aE.x * 2.0 - 1.0, aE.y); vK = smoothstep(3.0, 7.0, d) * (1.0 - smoothstep(box * 0.34, box * 0.5, d)) * mix(1.0, 0.6, far);      // none inside the cabin
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * q, 1.0);
 }`, fragmentShader: `
 uniform float uA;
 uniform vec3 uCol;
+varying vec2 vE;
 varying float vK;
-void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
-    rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8; scene.add(rain);
+void main() { float a = (1.0 - vE.x * vE.x) * (1.0 - vE.y * vE.y * 0.8); gl_FragColor = vec4(uCol * (0.8 + 0.5 * a), uA * vK * a); }` }));
+    rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8; scene.add(rain); makeGlass(scene);
+  }
+  // ---------- water on the canopy: drops land on the glass, sit there, grow and run ----------
+  // A shell round the pilot's head, further away than frames and panel, so those cover it. Each drop shows the world upside down, as real ones do. On the ground
+  // water runs down; in flight the wind drives it back over the glass from the middle of the windscreen
+  let glass = null, glassWet = 0;
+  function makeGlass(scene) {
+    const uniforms = { uWet: { value: 0 }, uRun: { value: 0 }, uFast: { value: 0 }, uClock: { value: 0 }, uAxis: { value: new THREE.Matrix3() } }; for (const n of HAZE_UNIFORMS) uniforms[n] = U[n];
+    glass = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms, side: THREE.BackSide, transparent: true, depthWrite: false,
+      vertexShader: `
+varying vec3 vP;
+varying vec3 vView;
+void main() { vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vView = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: GLSL_HAZE + `
+uniform float uWet, uRun, uFast, uClock;
+varying vec3 vP;
+varying vec3 vView;
+vec4 h4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(0.1031, 0.1030, 0.0973, 0.1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
+// best: offset from the middle of the drop, 1 at its edge; strength
+void take(vec2 o, float r, float a, inout vec3 best) { float d = length(o) / r; if (d < 1.0 && a > best.z) best = vec3(o / r, a); }
+// Drops that sit where they landed: every place gets a new one now and then
+void beads(vec2 p, float size, float share, float seed, inout vec3 best) {
+  vec2 c = p / size, i = floor(c); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 k = i + vec2(float(x), float(y)); vec4 h = h4(k + seed); float t = uClock * (0.05 + 0.1 * h.w) + h.z * 7.0, n = floor(t), f = fract(t); vec4 g = h4(k + seed + n * 17.31); if (g.x > share) continue;
+    float grow = smoothstep(0.0, 0.03, f), life = grow * (1.0 - smoothstep(0.8, 1.0, f)), r = size * (0.13 + 0.27 * g.w * g.w) * life; vec2 o = (c - k - 0.22 - 0.56 * g.yz) * size; o.x *= 1.0 + 0.14 * sin(g.w * 40.0); o += r * 0.1 * vec2(sin(o.y / max(r, 0.0001) * 1.9 + g.y * 9.0), cos(o.x / max(r, 0.0001) * 1.7 + g.z * 9.0)); take(o, max(r, 0.0001), 0.95, best);
+  }
+}
+// Running drops: a = across, b = along the way they run. A head with a thin wet track behind it that breaks into beads
+float runs(vec2 p, float wide, float len, float share, float speed, float seed, inout vec3 best) {
+  float col = floor(p.x / wide), track = 0.0; vec4 q = h4(vec2(col, seed)); float b = p.y / len - uClock * speed * (0.55 + 0.9 * q.x) + q.y * 9.0, row = floor(b), f = fract(b); vec4 h = h4(vec2(col, row) + seed); if (h.x > share) return 0.0;
+  float mid = (col + 0.5 + 0.28 * (h.y - 0.5)) * wide + wide * 0.13 * sin(p.y / len * 9.0 + h.z * 6.0) * (1.0 - uFast), head = 0.72 + 0.2 * h.z, x = p.x - mid, r = wide * (0.12 + 0.14 * h.w); take(vec2(x, (f - head) * len * mix(0.8, 0.42, uFast)), r, 1.0, best);
+  float behind = clamp((head - f) / 0.6, 0.0, 1.0); if (f < head) { track = (1.0 - smoothstep(r * 0.35, r * 0.75, abs(x))) * (1.0 - behind) * (1.0 - behind); float k = f * 26.0; vec2 o = vec2(x + r * 0.3 * sin(floor(k) * 7.0), (fract(k) - 0.5) * len / 26.0); if (h4(vec2(floor(k), col + row)).x > 0.45) take(o, r * 0.42 * (1.0 - behind), 0.9, best); }
+  return track;
+}
+void main() {
+  vec3 n = normalize(vP), v = normalize(vView); if (n.y < -0.62) discard;
+  vec3 best = vec3(0.0); float film = 0.0; vec2 flat_ = vec2(atan(n.x, -n.z), asin(clamp(n.y, -1.0, 1.0)));
+  vec3 A = normalize(vec3(0.0, -0.22, -1.0)), R = vec3(1.0, 0.0, 0.0), T = cross(R, A); float th = acos(clamp(dot(n, A), -1.0, 1.0)), ph = atan(dot(n, R), dot(n, T)); vec2 wind = vec2(ph * max(0.35, sin(th)) , th), fall = vec2(flat_.x, -flat_.y);
+  float calm = 1.0 - 0.75 * uFast; beads(flat_ * vec2(max(0.4, cos(flat_.y)), 1.0), 0.058, 0.5 * uWet * calm, 3.0, best); beads(flat_ * vec2(max(0.4, cos(flat_.y)), 1.0) + 7.7, 0.024, 0.42 * uWet * calm, 11.0, best);
+  vec2 lane = uRun > 0.5 ? vec2(ph * 0.55, th) : fall; film += runs(lane, 0.075, 0.95, 0.75 * uWet, mix(0.1, 0.9, uFast), 5.0, best); film += runs(lane + 3.1, 0.041, 0.6, 0.6 * uWet, mix(0.06, 1.3, uFast), 9.0, best);
+  // the moment a drop hits: a small ring that opens and is gone
+  float spl = 0.0; { vec2 c = flat_ / 0.11, i = floor(c); float t = uClock * 2.6 + h4(i).x, f = fract(t); vec4 g = h4(i + floor(t) * 3.7); if (g.x < 0.4 * uWet) { float d = length(c - i - 0.25 - 0.5 * g.yz) * 0.11, r = 0.004 + 0.022 * f; spl = (1.0 - smoothstep(0.0, 0.0035, abs(d - r))) * (1.0 - f) * (1.0 - f); } }
+  vec3 side = normalize(cross(v, vec3(0.0, 1.0, 0.0001))), up = cross(side, v); float a = 0.0; vec3 col = vec3(0.0);
+  if (best.z > 0.0) {
+    float d = length(best.xy); vec2 o = best.xy; vec3 look = normalize(v - side * o.x * 1.3 + up * (0.12 - (uRun > 0.5 ? dot(o, vec2(sin(ph), cos(ph))) : -o.y) * 1.7)); vec3 sky = fsSky(vec3(look.x, abs(look.y), look.z)), land = uAmb * vec3(0.12, 0.14, 0.10) + sky * 0.3; col = mix(land, sky * 1.05, smoothstep(-0.12, 0.16, look.y));
+    col *= 1.0 - 0.45 * smoothstep(0.6, 1.0, d); col += (uSunCol * 0.12 + sky * 0.9) * smoothstep(0.3, 0.05, length(o - vec2(-0.32, 0.4))); a = smoothstep(1.0, 0.8, d) * 0.92;
+  }
+  vec3 mist = fsSky(vec3(v.x, abs(v.y) + 0.1, v.z)); float thin = clamp(film * 0.22 + spl * 0.5, 0.0, 0.5) * uWet; col = mix(mist * 1.1, col, a / max(a + thin * (1.0 - a), 0.0001)); a = a + thin * (1.0 - a); if (a < 0.004) discard;
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}` }));
+    glass.frustumCulled = false; glass.visible = false; glass.renderOrder = 9; scene.add(glass);
+  }
+  // p: the eye (scene), q: how the plane lies, r: how far away the shell stands, speed in m/s; on: in the seat
+  function canopy(on, p, q, r, speed, dt) {
+    if (!glass) return; const to = on ? wet : 0; glassWet += (to - glassWet) * Math.min(1, dt * (to > glassWet ? 0.7 : 0.12)); glass.visible = on && glassWet > 0.02; if (!glass.visible) return;
+    glass.position.copy(p); glass.quaternion.copy(q); glass.scale.setScalar(r); const u = glass.material.uniforms, fast = Math.max(0, Math.min(1, (speed - 18) / 70)); u.uWet.value = glassWet; u.uRun.value = speed > 22 ? 1 : 0; u.uFast.value = fast; u.uClock.value = (u.uClock.value + dt) % 4000;
   }
   function strike(x, z, cam) {                             // a jagged ribbon that faces the camera, with a few branches
     const A = bolt.geometry.attributes.position, g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }, X = x, Z = z; if (FS.worldNow) FS.worldNow.ground(X, Z, g);
@@ -84861,7 +84927,7 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
     if (bolt.userData.left > 0) { bolt.userData.left -= dt; bolt.visible = bolt.userData.left > 0 && Math.sin(bolt.userData.left * 60) > -0.6; } else bolt.visible = false;
     const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : ramp(0.72, 0.95, front); wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
     const v = S && S.v || { x: 0, y: 0, z: 0 }, w = S && S.wind || { x: 0, z: 0 }, wx = w.x - v.x, wy = -13 - v.y, wz = w.z - v.z, l = Math.hypot(wx, wy, wz), s = Math.min(0.03, 1.2 / l); rain.material.uniforms.uWay.value.set(wx * s, wy * s, wz * s);
-    rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.17 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(0.75).addScalar(0.02);
+    rainFar.set((rainFar.x + wx * dt / 120) % 1, (rainFar.y + wy * dt / 120) % 1, (rainFar.z + wz * dt / 120) % 1); rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.62 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(1.0).addScalar(0.05);
   }
 
   // ---------- sky, stars, plane reflections ----------
@@ -85593,7 +85659,7 @@ void main() {
   }
 
   const sky = {
-    swell, GLSL_SWELL, U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
+    canopy, get wet() { return wet; }, get cloud() { return inCloud; }, swell, GLSL_SWELL, U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
     // heat picture on or off; false when this quality has no last step that could do it
     thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeBlockMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },
@@ -93530,7 +93596,7 @@ void main() {
         const some = lumps.filter(l => l.length); for (const l of some) for (const c of l) hp[c] = 0; shed(some, v, w, 18, true); hide([].concat(...some)); R.broken = true; count();
       },
       repair() {
-        wait.dead = []; for (const c of list) hp[c] = 1; R.inside = parts2(); R.tank = 1; R.news.length = 0; R.limp = 0; if (!R.broken) return; R.broken = false; R.state = FS.flight.WHOLE; R.whole = 1; R.weak = 9;
+        wait.dead = []; for (const c of list) hp[c] = 1; R.inside = parts2(); R.tank = 1; R.leak = R.flames = 0; R.news.length = 0; R.limp = 0; if (!R.broken) return; R.broken = false; R.state = FS.flight.WHOLE; R.whole = 1; R.weak = 9;
         for (const p of parts) { p.mesh.geometry = p.whole; if (p.dark) { p.dark.removeFromParent(); p.dark = null; } if (p.g) { p.g.dispose(); p.g = p.live = null; } p.burnt = false; }
         for (const h of hangers) if (!h.vis) { h.c.visible = true; h.vis = true; h.c.scale.setScalar(1); }
       },
@@ -94729,9 +94795,9 @@ void main() {
   // ---------- friendly fighters: take off from friendly bases, hunt what hunts you, otherwise fly beside you ----------
   const pals = [], palSay = { t: 25, away: false };          // away: the player sent them home
   // The pilots of your wing: kept in the browser. Kills make them better shots, and who falls is replaced by a beginner
-  const WING = 'flight-sim-wing', CALLS = ['Falcon', 'Rook', 'Viper', 'Jester', 'Nomad', 'Echo', 'Sable', 'Comet', 'Ranger', 'Drifter', 'Bishop', 'Lynx']; let crewList = null;
-  const rookie = l => ({ call: CALLS.filter(c => !l.some(q => q.call === c))[0] || 'Rookie', kills: 0, trips: 0 });
-  function wingList() { if (!crewList) { crewList = []; try { const a = JSON.parse(localStorage.getItem(WING) || '[]'); if (Array.isArray(a)) for (const q of a.slice(0, 4)) if (q && CALLS.includes(q.call)) crewList.push({ call: q.call, kills: Math.max(0, +q.kills || 0), trips: Math.max(0, +q.trips || 0) }); } catch (e) { /* none */ } while (crewList.length < 4) crewList.push(rookie(crewList)); } return crewList; }
+  const WING = 'flight-sim-wing', CALLS = ['Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliett', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Tango', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee', 'Zulu', 'Alfa']; let crewList = null, myCall = 'Alfa';
+  const rookie = l => ({ call: CALLS.filter(c => c !== myCall && !l.some(q => q.call === c))[0] || 'Bravo', kills: 0, trips: 0 });
+  function wingList() { if (!crewList) { crewList = []; try { const a = JSON.parse(localStorage.getItem(WING) || '[]'); if (Array.isArray(a)) for (const q of a.slice(0, 4)) if (q && typeof q.call === 'string') crewList.push({ call: CALLS.includes(q.call) && q.call !== myCall && !crewList.some(c => c.call === q.call) ? q.call : rookie(crewList).call, kills: Math.max(0, +q.kills || 0), trips: Math.max(0, +q.trips || 0) }); } catch (e) { /* none */ } while (crewList.length < 4) crewList.push(rookie(crewList)); } return crewList; }
   const keepWing = () => { try { localStorage.setItem(WING, JSON.stringify(crewList)); } catch (e) { /* private mode */ } }, skillOf = p => p ? Math.min(1, p.kills / 12 + p.trips / 40) : 0;
   const radio = (e, t) => { if (FS.radio && e.pilot) FS.radio.say(e.pilot.call, t, 0.2); };
   function palLost(e, why) { const p = e.pilot; if (p) { radio(e, 'I am hit! Bailing out!'); const l = wingList(); l[l.indexOf(p)] = rookie(l); keepWing(); e.pilot = null; events.push([`${p.call} is down`, why]); } }
@@ -94897,6 +94963,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     peerMissile(id, atMe, p, d, v) { const e = peerOf(id); if (launch(a3.fromArray(p), a4.fromArray(d).normalize(), b1.fromArray(v), false, atMe ? me : null, null)) { let m = null; for (const q of ms) if (q.on && (!m || q.no > m.no)) m = q; if (m) { m.ghost = true; m.by = e; } if (atMe) { events.push(['Missile launch', e ? e.name : '']); FS.sound.alarm(); } } },
     peerFlare(id) { const e = peerOf(id); if (e && e.show) dropFlares(e.p, e.v, 4); },
     hurtMe(at, r, dmg) { if (!me.rig || !me.alive) return; FS.sound.thud(); if (!at) for (const m of ms) if (m.on && m.ghost && m.target === me) { m.on = false; break; } if (at) { if (me.rig.nearest(b1.fromArray(at), b3)) me.rig.hit(b3.clone(), Math.max(r, me.rig.vs * 0.7), dmg * 0.8, me.v, me.w); return; } boom(me.p, 0.8); if (me.rig.nearest(b1.set(rnd(-1.5, 1.5), 0, rnd(-2, 3)), b3)) me.rig.hit(b3.clone(), arcade ? 1.5 : 2.4, 2.6, me.v, me.w, true); },
+    set call(v) { myCall = v; if (crewList) { for (const p of crewList) if (p.call === v) p.call = rookie(crewList).call; keepWing(); } },
     // The wing as the radio sees it, and orders for it. order() returns what they attack
     wing() { return pals.filter(e => e.alive && e.show).map(e => ({ call: e.pilot ? e.pilot.call : 'Wingman', name: e.name, d: e.p.distanceTo(me.p), kills: e.pilot ? e.pilot.kills : 0, doing: e.roll > 0 ? 'taking off' : palSay.away || e.order === 'land' ? 'going home' : e.mark || e.prey ? 'attacking' : 'with you' })); },
     order(what) {
@@ -96042,6 +96109,10 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const NEED = { sr22: 200, caravan: 300, b737: 400, mig21: 500, mustang: 600, crj: 600, atr72: 700, bf109: 900, pc12: 900, a10: 1100, kingair: 1200, f4: 1400, lightning: 1600, b787: 1800, fa18: 2000, g650: 2200, mirage: 2500, b777: 2800, gripen: 3200, mig29: 3700, b747: 4000, f15: 4600, f14: 5200, a380: 5600, f117: 6200, typhoon: 7000, su27: 7800, rafale: 8600, b1: 9500, concorde: 10500, f35: 11500, b52: 12500, b2: 14000, f22: 16000, sr71: 18000 };
   const D = { pts: 0, all: false, streak: 0, daily: {}, aces: {}, from: false };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (Number.isFinite(o.pts)) D.pts = Math.max(0, Math.floor(o.pts)); D.all = o.all === true; D.from = o.from === true; if (Number.isFinite(o.streak)) D.streak = o.streak; for (const k of ['daily', 'aces']) if (o[k] && typeof o[k] === 'object') for (const q in o[k]) if (Number.isFinite(o[k][q])) D[k][String(q).slice(0, 20)] = o[k][q]; } catch (e) { /* nothing kept */ }
+  // Experience: the same points, as levels. Level n begins at 75 n (n - 1)
+  const NATO = ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliett', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Tango', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee', 'Zulu'];
+  const TITLES = [[1, 'Cadet'], [3, 'Airman'], [5, 'Sergeant'], [7, 'Lieutenant'], [10, 'Captain'], [13, 'Major'], [16, 'Lieutenant Colonel'], [19, 'Colonel'], [23, 'General']], from = n => 75 * n * (n - 1);
+  const level = p => { const n = Math.max(1, Math.floor((1 + Math.sqrt(1 + 4 * (p === undefined ? D.pts : p) / 75)) / 2 + 1e-9)); return { n, title: TITLES.filter(t => n >= t[0]).pop()[1], at: from(n), next: from(n + 1), share: ((p === undefined ? D.pts : p) - from(n)) / (from(n + 1) - from(n)) }; };
   let o = null, row = 0, rowT = 0, lowT = 0, near = 0, chased = 0, chaseHp = 100, box = null, soon = 0;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* private mode */ } };
   const has = k => D.all || !NEED[k] || D.pts >= NEED[k];
@@ -96051,11 +96122,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (!box) box = document.getElementById('pops'); if (!box || !document.createElement) return; const e = document.createElement('div'), b = document.createElement('b'); b.textContent = n ? '+' + n : ''; e.append(b, ' ' + text); box.append(e); while (box.children.length > 4) box.firstElementChild.remove(); setTimeout(() => e.remove && e.remove(), 2600);
   }
   function add(n, why) {
-    if (!(n > 0)) return; n = Math.round(n); const was = D.pts; D.pts += n; soon = 3; pop(why, n);
+    if (!(n > 0)) return; n = Math.round(n); const was = D.pts; D.pts += n; soon = 3; pop(why, n); { const a = level(was), b = level(); if (b.n > a.n) { o.news(b.title !== a.title ? `Promoted to ${b.title}` : `Level ${b.n}`, b.title !== a.title ? `Level ${b.n}` : b.title); o.beep(); } }
     if (!D.all) for (const k in NEED) if (was < NEED[k] && D.pts >= NEED[k]) { o.news(`${o.nameOf(k)} unlocked`, 'It stands in the hangar'); o.beep(); }
   }
   FS.fun = {
-    D, FREE, NEED, has, next, add, pop, save,
+    NATO, level, D, FREE, NEED, has, next, add, pop, save,
     create(opts) {
       o = opts; if (D.from) return; D.from = true; const b = o.book;                     // who played before gets the points for it
       D.pts += b.kills * 100 + b.razed * 25 + b.landings * 20 + Math.round(b.seconds / 60) * 3 + Object.values(b.medals).reduce((n, m) => n + ({ Gold: 300, Silver: 200, Bronze: 100 }[m.medal] || 0), 0); save();
@@ -96096,7 +96167,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   }
   const heard = t => { const n = $('radioN'); n.hidden = false; n.textContent = t; };
   // An answer comes a moment later, with a click, and is read out if the browser has a voice of its own
-  function say(who, text, after) { wait.push([after === undefined ? 0.7 + Math.random() * 0.6 : after, who, text]); }
+  function say(who, text, after) { if (o && who !== 'Cockpit' && who !== 'Radio' && after === undefined) text = `${o.call()}, ${/^(I|[A-Z][a-z]+ here|Alfa|Bravo)\b/.test(text) || /^[A-Z][\w-]* (Air|Reg|Carrier)/.test(text) ? text : text[0].toLowerCase() + text.slice(1)}`; wait.push([after === undefined ? 0.7 + Math.random() * 0.6 : after, who, text]); }
   function speak(text) {
     try { const y = window.speechSynthesis; if (!talk || !y || !window.SpeechSynthesisUtterance) return; const v = y.getVoices().filter(v => v.localService && /^en/i.test(v.lang)); if (!v.length) return; const u = new SpeechSynthesisUtterance(text); u.voice = v[0]; u.rate = 1.12; u.pitch = 0.85; u.volume = Math.min(1, o.vol() * 1.2); if (y.pending) y.cancel(); y.speak(u); } catch (e) { /* no voice */ }
   }
@@ -96283,7 +96354,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   }
   function leave() { for (const l of [...links.values()]) { links.delete(l.id); try { l.pc.close(); } catch (e) { /* closed */ } } if (wait) try { wait.pc.close(); } catch (e) { /* unused */ } wait = null; for (const k of [...players.keys()]) gone(k); const was = on; on = false; code = back = ''; state = ''; if (was) o.quiet(false); draw(); }
   // ---------- messages ----------
-  function meet(id, n, type, paint) { const p = players.get(id) || { id, kills: 0, deaths: 0 }; p.name = word(n, 16) || 'Pilot ' + id; p.type = FS.flight.SPECS[type] && FS.craft.D[type] ? type : 'f16'; p.paint = FS.craft.LIVERIES[paint] ? paint : 'own'; const is = players.has(id); players.set(id, p); FS.combat.peer(id, p, !fight); if (!is) o.say(p.name, 'joined'); draw(); }
+  function meet(id, n, type, paint) { const p = players.get(id) || { id, kills: 0, deaths: 0 }; p.name = word(n, 16) || 'Pilot ' + id; if (p.name === o.name() || [...players.values()].some(q => q.id !== id && q.name === p.name)) p.name += ' ' + id; p.type = FS.flight.SPECS[type] && FS.craft.D[type] ? type : 'f16'; p.paint = FS.craft.LIVERIES[paint] ? paint : 'own'; const is = players.has(id); players.set(id, p); FS.combat.peer(id, p, !fight); if (!is) o.say(p.name, 'joined'); draw(); }
   function gone(id) { const p = players.get(id); if (!p) return; players.delete(id); FS.combat.peerGone(id); o.say(p.name, 'left'); draw(); }
   function got(from, m) {
     if (!Array.isArray(m)) return; let [k, ...a] = m; if (k === 'by') { if (host) return; from = a[0]; m = a[1]; if (!num(from, 1e6) || !Array.isArray(m)) return; [k, ...a] = m; } else if (host && k !== 'hello') { if (k === 'hit' || k === 'mhit') { if (a[0] !== me) { const l = links.get(a[0]); if (l) send(l.ev, ['by', from, m]); return; } } else all(['by', from, m], k === 's', from); }
@@ -97518,7 +97589,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('menu').addEventListener('pointermove', e => { const R = showroom; if (!R.drag) return; R.a -= e.movementX * 0.006; R.p = clamp(R.p + e.movementY * 0.005, 0.02, 1.35); });
   for (const n of ['pointerup', 'pointercancel']) $('menu').addEventListener(n, () => { showroom.drag = false; });
   $('menu').addEventListener('wheel', e => { if (!roomFree(e)) return; e.preventDefault(); showroom.z = clamp(showroom.z * Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200) * 0.0012), 0.3, 1.25); }, { passive: false });
-  const eQ = new THREE.Quaternion();
+  const eQ = new THREE.Quaternion(), wetAt = new THREE.Vector3();
   function updateCamera(dt) {
     if (rep.on) return replayView();
     if (FS.antiair.on && !inHangar() && (mode === 'fly' || mode === 'paused')) {       // the camera of the missile, or the seat at the gun
@@ -97919,7 +97990,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook); addEventListener('pagehide', () => FS.fun.save());
   FS.fun.create({ book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
-  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
+  FS.radio.create({ call: () => cfg.call || 'Alfa', world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
 
   // ---------- menu ----------
   const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -98032,7 +98103,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   // Start page: the plane you fly next, what you have done so far, the next missions, and flights that start at once
   function drawHome() {
     const k = cfg.plane, B = $('homePlane'), N = $('homeNext'), K = F.SPECS[k][0], load = FS.arms.PLANES[k], won = FS.missions.LIST.filter(m => book.medals[m.id]).length; B.textContent = N.textContent = '';
-    const top = make('div', undefined, 'top'), l = make('div'), r = make('div'); l.append(make('h2', K.name), make('p', load ? load.role : K.liner ? 'Airliner' : 'No weapons', 'sub')); r.append(make('b', `${won} of ${FS.missions.LIST.length}`), make('p', 'medals', 'sub')); top.append(l, r); B.append(top);
+    const top = make('div', undefined, 'top'), l = make('div'), r = make('div'); l.append(make('h2', K.name), make('p', load ? load.role : K.liner ? 'Airliner' : 'No weapons', 'sub')); r.append(make('b', `${won} of ${FS.missions.LIST.length}`), make('p', 'medals', 'sub')); top.append(l, r); { const L = FS.fun.level(); B.append(make('p', `${callOf()}, ${L.title}, level ${L.n}`, 'sub'), xpBar(L)); } B.append(top);
     const facts = make('div', undefined, 'facts'); for (const [n, v] of [['In the air', `${(book.seconds / 3600).toFixed(1)} h`], ['Landings', book.landings], ['Shot down', book.kills], ['Destroyed', book.razed]]) { const d = make('div'); d.append(make('span', n), make('b', String(v))); facts.append(d); }
     B.append(facts, bars(K)); const row = make('div', undefined, 'row'); B.append(row); const add = (t, go) => { const b = make('button', t, 'alt'); b.onclick = go; row.append(b); };
     add('Build a plane', () => show('build')); add(dark(cfg.hour) ? 'Switch to day' : 'Switch to night', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; hourFrom = null; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(); });
@@ -98215,7 +98286,27 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   FS.builder.page($('p-build'), { look: k => { onBoard(k); foot(); }, waiting: () => started, ready: canFly, changed(k) { cfg.plane = k; save(); group = FS.builder.GROUP; drawQuick(); }, fly: () => fly(withPlane(runwayStart())) });
 
   // Logbook
+  // ---------- profile: call sign from Alfa to Zulu, level, medals ----------
+  const callOf = () => FS.fun.NATO.includes(cfg.call) ? cfg.call : 'Alfa'; const setCall = v => { cfg.call = v; save(); FS.combat.call = v; $('netName').textContent = v; };
+  const HONOURS = [['First blood', 'Shoot down a plane', () => book.kills >= 1], ['Ace', 'Shoot down 5 planes', () => book.kills >= 5], ['Ace of aces', 'Shoot down 50 planes', () => book.kills >= 50], ['Hat trick', 'Three in a row', () => FS.fun.D.streak >= 3], ['Unstoppable', 'Six in a row', () => FS.fun.D.streak >= 6], ['Tank hunter', 'Destroy 25 ground targets', () => book.razed >= 25], ['First landing', 'Land once', () => book.landings >= 1], ['Regular', 'Land 50 times', () => book.landings >= 50], ['Feather', 'Touch down under 0.5 m/s', () => book.best > 0 && book.best < 0.5], ['Long haul', 'Fly 1,000 km', () => book.km >= 1000], ['Ten hours', 'Ten hours in the air', () => book.seconds >= 36000], ['Nine g', 'Pull 9 g', () => book.topG >= 9],
+    ['Rival', 'Beat a named ace', () => FS.combat.ACES.some(a => FS.fun.D.aces[a.id])], ['Legend', 'Beat all five aces', () => FS.combat.ACES.every(a => FS.fun.D.aces[a.id])], ['Giant slayer', 'Bring down a boss', () => FS.combat.BOSSES.some(a => FS.fun.D.aces[a.id])], ['Every day', 'Five daily challenges', () => Object.keys(FS.fun.D.daily).length >= 5]];
+  // A medal on its ribbon. metal: gold, silver, bronze or a colour of its own
+  function medalOf(metal, ribbon, sign) {
+    const c = document.createElement('canvas'); c.width = 108; c.height = 144; const g = c.getContext('2d'), M = { gold: ['#FFE9A8', '#D9A530', '#8A6416'], silver: ['#FFFFFF', '#B9C1C4', '#6C767A'], bronze: ['#F3C39A', '#B06F3C', '#6B3E1C'], steel: ['#E4EEF2', '#7E97A3', '#3E525C'] }[metal];
+    for (const s of [-1, 1]) { g.fillStyle = ribbon[0]; g.beginPath(); g.moveTo(54 + s * 34, 4); g.lineTo(54 + s * 10, 4); g.lineTo(54 - s * 6, 62); g.lineTo(54 + s * 14, 70); g.closePath(); g.fill(); g.fillStyle = ribbon[1]; g.beginPath(); g.moveTo(54 + s * 26, 4); g.lineTo(54 + s * 18, 4); g.lineTo(54 + s * 1, 64); g.lineTo(54 + s * 8, 67); g.closePath(); g.fill(); }
+    const f = g.createRadialGradient(42, 82, 4, 54, 96, 42); f.addColorStop(0, M[0]); f.addColorStop(0.55, M[1]); f.addColorStop(1, M[2]); g.fillStyle = M[2]; g.beginPath(); g.arc(54, 98, 39, 0, 7); g.fill(); g.fillStyle = f; g.beginPath(); g.arc(54, 97, 36, 0, 7); g.fill(); g.strokeStyle = M[2]; g.lineWidth = 2; g.beginPath(); g.arc(54, 97, 29, 0, 7); g.stroke();
+    g.fillStyle = M[2]; g.textAlign = 'center'; g.textBaseline = 'middle'; if (sign) { g.font = '700 26px "JetBrains Mono",Consolas,monospace'; g.fillText(sign, 54, 99); } else { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832 - Math.PI / 2, r = i % 2 ? 8 : 20; g.lineTo(54 + Math.cos(a) * r, 97 + Math.sin(a) * r); } g.closePath(); g.fill(); } return c;
+  }
+  function xpBar(L) { const b = make('div'), x = make('div', undefined, 'xp'), i = make('i'), t = make('div', undefined, 'xpl'); i.style.width = `${(L.share * 100).toFixed(1)}%`; x.append(i); x.setAttribute('role', 'progressbar'); x.setAttribute('aria-valuenow', String(Math.round(L.share * 100))); x.setAttribute('aria-label', 'Experience'); t.append(make('span', `${FS.fun.D.pts.toLocaleString('en')} XP`), make('span', `level ${L.n + 1} at ${L.next.toLocaleString('en')} XP`)); b.append(x, t); return b; }
+  function drawMe() {
+    const B = $('me'), L = FS.fun.level(), me = callOf(); B.textContent = ''; const top = make('div', undefined, 'top'), who = make('div', undefined, 'who'); who.append(make('b', me), make('span', `${L.title}, level ${L.n}`)); top.append(make('div', me[0], 'badge'), who); B.append(top, xpBar(L));
+    B.append(make('h2', 'Call sign')); const c = make('div', undefined, 'calls tabs'); for (const n of FS.fun.NATO) { const b = make('button', n); b.setAttribute('aria-pressed', String(n === me)); b.onclick = () => { setCall(n); drawMe(); }; c.append(b); } B.append(c);
+    const all = Object.values(book.medals), row = make('div', undefined, 'medals'), one = (pic, name, text, has) => { const d = make('div', undefined, has ? '' : 'no'); d.append(pic, make('b', name), make('span', text)); row.append(d); }; B.append(make('h2', 'Medals'));
+    for (const [n, m, r] of [['Gold', 'gold', ['#8A1F2B', '#E9C46A']], ['Silver', 'silver', ['#1F3F6B', '#DDE4E8']], ['Bronze', 'bronze', ['#2E5E3E', '#D8B48A']]]) { const k = all.filter(q => q.medal === n).length; one(medalOf(m, r, String(k)), n, `${k} mission${k === 1 ? '' : 's'}`, k > 0); }
+    for (const [n, t, ok] of HONOURS) one(medalOf('steel', ['#5A2E6E', '#E6D7A8']), n, t, ok()); B.append(row);
+  }
   function drawLog() {
+    drawMe();
     { const box = $('photos'); box.textContent = ''; box.hidden = !spy.shots.length; if (spy.shots.length) { box.append(make('h2', 'Spy pictures')); const r = make('div', undefined, 'shots'); for (const q of spy.shots) { const f = make('figure'); f.append(q.c, make('figcaption', q.text)); r.append(f); } box.append(r); } }
     const s = $('logS'), l = $('logM'); s.textContent = l.textContent = '';
     for (const [v, n] of [[`${(book.seconds / 3600).toFixed(1)} h`, 'in the air'], [book.flights, 'flights'], [`${Math.round(book.km).toLocaleString('en')} km`, 'flown'], [book.landings, 'landings'], [book.best ? `${book.best.toFixed(1)} m/s` : 'none yet', 'softest landing'], [book.kills, 'enemies shot down'], [book.razed, 'ground targets destroyed'], [book.broken, 'buildings wrecked'], [`${book.topG.toFixed(1)} g`, 'highest load']]) { const d = make('div'); d.append(make('b', String(v)), make('span', n)); s.append(d); }
@@ -98233,7 +98324,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); waiting(); };
   $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
-  $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };
+  const steerText = () => { $('controlP').textContent = { mouse: 'The plane flies to where you point.', stick: 'The mouse is a stick: the further you move it, the harder the plane turns.', keys: `${keyName('KeyW')} ${keyName('KeyA')} ${keyName('KeyS')} ${keyName('KeyD')} steer. The mouse only looks around.` }[cfg.control]; }; steerText();
+  $('control').onchange = e => { cfg.control = e.target.value; save(); steerText(); if (cur) aimAtNose(); };
   // Music needs a click or key first, so the first one anywhere on the page starts it.
   $('music').value = cfg.music; FS.music.volume(cfg.music); 
   // The player's own songs
@@ -98367,9 +98459,9 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   }
   function again() { if (started && homeless() && !startOpts.aa && !sortie) { blowUp(); return; } if (startOpts.aa) { flyAntiAir(); return; } const m = startOpts.mission; if (sortie) { if (mode === 'crashed' || mode === 'ejected') warEnd(sortie.end || 'crashed'); else if (mode === 'paused') $('state').textContent = 'No second try in a war'; else note('No second try in a war', 'Fly on, or go to the main menu to break off', 4); return; } if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
   // Playing with others (net.js): the host's rules and hour for all, no computer enemies, everybody starts apart
-  let hush = false, netKills = 0; $('netName').value = cfg.call; $('netName').onchange = e => { cfg.call = e.target.value.trim().slice(0, 16); save(); };
+  let hush = false, netKills = 0; setCall(callOf());
   FS.net.create({
-    seed: FS.worldName, hour: () => cfg.hour, arcade: () => cfg.mode === 'arcade', name: () => cfg.call || 'Pilot', plane: () => /^own/.test(cfg.plane) ? 'f16' : started ? startOpts.type : cfg.plane, paint: () => cfg.paint[started ? startOpts.type : cfg.plane] || 'own', nameOf: k => F.SPECS[k][0].name, kills: () => netKills,
+    seed: FS.worldName, hour: () => cfg.hour, arcade: () => cfg.mode === 'arcade', name: callOf, plane: () => /^own/.test(cfg.plane) ? 'f16' : started ? startOpts.type : cfg.plane, paint: () => cfg.paint[started ? startOpts.type : cfg.plane] || 'own', nameOf: k => F.SPECS[k][0].name, kills: () => netKills,
     world(seed) { loadSeed(seed); }, open() { const t = setInterval(() => { if (canFly()) { clearInterval(t); show('net'); } }, 300); }, rules(arcade, hour) { cfg.mode = arcade ? 'arcade' : 'normal'; hourFrom = hour; hourNow = hour; FS.sky.setHour(hour); },
     say(who, text) { FS.radio.say(who, text, 0); }, killed(p) { netKills++; book.kills++; saveBook(); FS.fun.kill({ name: p.name }); note('You got them', `${p.name} is down`, 4); },
     quiet(v) { if (v === hush) return; hush = v; FS.combat.roam = v ? false : cfg.roam; FS.combat.flak = v ? false : cfg.aa; },
@@ -98566,7 +98658,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       FS.origin.x = Math.round(cam.x / 4096) * 4096; FS.origin.z = Math.round(cam.z / 4096) * 4096;
     }
     camera.position.set(cam.x - FS.origin.x, cam.y, cam.z - FS.origin.z);
-    camera.updateMatrixWorld();
+    camera.updateMatrixWorld(); if (FS.sky.canopy) FS.sky.canopy(cockpit && !showroom.on, camera.position, q.set(S.q.x, S.q.y, S.q.z, S.q.w), S.spec.liner || !S.spec.fighter && !S.spec.KIND ? 2.6 : S.spec.KIND === 'prop' && !S.spec.RETRACT ? 2.4 : 1.6, S.tas, shownDt);
+    if (FS.sky.wet > 0.3 && shownDt > 0 && !showroom.on && cam.y < 400) { world.ground(cam.x, cam.z, gnd); if (cam.y - gnd.h < 22) for (let i = 0; i < 7; i++) { const a = Math.random() * 6.283, r = 3 + Math.random() * 26, x = cam.x + Math.cos(a) * r, z = cam.z + Math.sin(a) * r; world.ground(x, z, gnd); for (let k = 0; k < 2; k++) FS.combat.puff(x, gnd.h + 0.04, z, (Math.random() - 0.5) * 1.6, 1 + Math.random() * 1.4, (Math.random() - 0.5) * 1.6, 0.16, 0.035, 0.3, 0.8, 0.85, 0.9, 0.5); } }          // splashes on the ground
+    if (FS.sky.cloud > 0.3 && shownDt > 0 && !showroom.on && S.tas > 20) {          // in a cloud: torn wisps come toward you, or nothing would show that you move
+      wispT += shownDt * (2 + S.tas / 22) * Math.min(1, FS.sky.cloud * 1.6); const day = (1 - 0.86 * (FS.sky.night || 0)) * (1 - 0.3 * FS.sky.wet); while (wispT > 1) { wispT--; const v = S.tas, r = () => Math.random() - 0.5, far = 130 + Math.random() * 260, dark = (0.42 + Math.random() * 0.42) * day, wide = 26 + Math.random() * 46; t1.set(r() * 230, r() * 130, 0); t2.set(S.v.x, S.v.y, S.v.z).divideScalar(v); FS.combat.puff(cam.x + t2.x * far + t1.x, cam.y + t2.y * far + t1.y, cam.z + t2.z * far + t1.x * 0.4 + r() * 200, 0, 0, 0, 0.9 + far / v, wide, 6, dark, dark * 1.02, dark * 1.06, 0.07 + 0.08 * Math.random()); }
+    }
     FS.terrain.update(cam, S, camera);
     FS.airports.update(cam, S, shownDt);
     FS.ground.update(cam, S, shownDt, camera);
@@ -98603,7 +98699,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
-  let seaT = 0; const seaTo = [0, 0];
+  let wispT = 0, seaT = 0; const seaTo = [0, 0];
   let landT = 3, landWas = 'green', wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
   let compiling = false, shaders = false, finishing = false, loadTick = 0;

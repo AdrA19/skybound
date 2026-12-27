@@ -868,7 +868,7 @@
   $('menu').addEventListener('pointermove', e => { const R = showroom; if (!R.drag) return; R.a -= e.movementX * 0.006; R.p = clamp(R.p + e.movementY * 0.005, 0.02, 1.35); });
   for (const n of ['pointerup', 'pointercancel']) $('menu').addEventListener(n, () => { showroom.drag = false; });
   $('menu').addEventListener('wheel', e => { if (!roomFree(e)) return; e.preventDefault(); showroom.z = clamp(showroom.z * Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200) * 0.0012), 0.3, 1.25); }, { passive: false });
-  const eQ = new THREE.Quaternion();
+  const eQ = new THREE.Quaternion(), wetAt = new THREE.Vector3();
   function updateCamera(dt) {
     if (rep.on) return replayView();
     if (FS.antiair.on && !inHangar() && (mode === 'fly' || mode === 'paused')) {       // the camera of the missile, or the seat at the gun
@@ -1269,7 +1269,7 @@
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook); addEventListener('pagehide', () => FS.fun.save());
   FS.fun.create({ book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
-  FS.radio.create({ world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
+  FS.radio.create({ call: () => cfg.call || 'Alfa', world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
 
   // ---------- menu ----------
   const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -1382,7 +1382,7 @@
   // Start page: the plane you fly next, what you have done so far, the next missions, and flights that start at once
   function drawHome() {
     const k = cfg.plane, B = $('homePlane'), N = $('homeNext'), K = F.SPECS[k][0], load = FS.arms.PLANES[k], won = FS.missions.LIST.filter(m => book.medals[m.id]).length; B.textContent = N.textContent = '';
-    const top = make('div', undefined, 'top'), l = make('div'), r = make('div'); l.append(make('h2', K.name), make('p', load ? load.role : K.liner ? 'Airliner' : 'No weapons', 'sub')); r.append(make('b', `${won} of ${FS.missions.LIST.length}`), make('p', 'medals', 'sub')); top.append(l, r); B.append(top);
+    const top = make('div', undefined, 'top'), l = make('div'), r = make('div'); l.append(make('h2', K.name), make('p', load ? load.role : K.liner ? 'Airliner' : 'No weapons', 'sub')); r.append(make('b', `${won} of ${FS.missions.LIST.length}`), make('p', 'medals', 'sub')); top.append(l, r); { const L = FS.fun.level(); B.append(make('p', `${callOf()}, ${L.title}, level ${L.n}`, 'sub'), xpBar(L)); } B.append(top);
     const facts = make('div', undefined, 'facts'); for (const [n, v] of [['In the air', `${(book.seconds / 3600).toFixed(1)} h`], ['Landings', book.landings], ['Shot down', book.kills], ['Destroyed', book.razed]]) { const d = make('div'); d.append(make('span', n), make('b', String(v))); facts.append(d); }
     B.append(facts, bars(K)); const row = make('div', undefined, 'row'); B.append(row); const add = (t, go) => { const b = make('button', t, 'alt'); b.onclick = go; row.append(b); };
     add('Build a plane', () => show('build')); add(dark(cfg.hour) ? 'Switch to day' : 'Switch to night', () => { cfg.hour = dark(cfg.hour) ? 12 : 22; hourFrom = null; save(); FS.sky.setHour(cfg.hour); $('hour').value = String(cfg.hour); drawHome(); });
@@ -1565,7 +1565,27 @@
   FS.builder.page($('p-build'), { look: k => { onBoard(k); foot(); }, waiting: () => started, ready: canFly, changed(k) { cfg.plane = k; save(); group = FS.builder.GROUP; drawQuick(); }, fly: () => fly(withPlane(runwayStart())) });
 
   // Logbook
+  // ---------- profile: call sign from Alfa to Zulu, level, medals ----------
+  const callOf = () => FS.fun.NATO.includes(cfg.call) ? cfg.call : 'Alfa'; const setCall = v => { cfg.call = v; save(); FS.combat.call = v; $('netName').textContent = v; };
+  const HONOURS = [['First blood', 'Shoot down a plane', () => book.kills >= 1], ['Ace', 'Shoot down 5 planes', () => book.kills >= 5], ['Ace of aces', 'Shoot down 50 planes', () => book.kills >= 50], ['Hat trick', 'Three in a row', () => FS.fun.D.streak >= 3], ['Unstoppable', 'Six in a row', () => FS.fun.D.streak >= 6], ['Tank hunter', 'Destroy 25 ground targets', () => book.razed >= 25], ['First landing', 'Land once', () => book.landings >= 1], ['Regular', 'Land 50 times', () => book.landings >= 50], ['Feather', 'Touch down under 0.5 m/s', () => book.best > 0 && book.best < 0.5], ['Long haul', 'Fly 1,000 km', () => book.km >= 1000], ['Ten hours', 'Ten hours in the air', () => book.seconds >= 36000], ['Nine g', 'Pull 9 g', () => book.topG >= 9],
+    ['Rival', 'Beat a named ace', () => FS.combat.ACES.some(a => FS.fun.D.aces[a.id])], ['Legend', 'Beat all five aces', () => FS.combat.ACES.every(a => FS.fun.D.aces[a.id])], ['Giant slayer', 'Bring down a boss', () => FS.combat.BOSSES.some(a => FS.fun.D.aces[a.id])], ['Every day', 'Five daily challenges', () => Object.keys(FS.fun.D.daily).length >= 5]];
+  // A medal on its ribbon. metal: gold, silver, bronze or a colour of its own
+  function medalOf(metal, ribbon, sign) {
+    const c = document.createElement('canvas'); c.width = 108; c.height = 144; const g = c.getContext('2d'), M = { gold: ['#FFE9A8', '#D9A530', '#8A6416'], silver: ['#FFFFFF', '#B9C1C4', '#6C767A'], bronze: ['#F3C39A', '#B06F3C', '#6B3E1C'], steel: ['#E4EEF2', '#7E97A3', '#3E525C'] }[metal];
+    for (const s of [-1, 1]) { g.fillStyle = ribbon[0]; g.beginPath(); g.moveTo(54 + s * 34, 4); g.lineTo(54 + s * 10, 4); g.lineTo(54 - s * 6, 62); g.lineTo(54 + s * 14, 70); g.closePath(); g.fill(); g.fillStyle = ribbon[1]; g.beginPath(); g.moveTo(54 + s * 26, 4); g.lineTo(54 + s * 18, 4); g.lineTo(54 + s * 1, 64); g.lineTo(54 + s * 8, 67); g.closePath(); g.fill(); }
+    const f = g.createRadialGradient(42, 82, 4, 54, 96, 42); f.addColorStop(0, M[0]); f.addColorStop(0.55, M[1]); f.addColorStop(1, M[2]); g.fillStyle = M[2]; g.beginPath(); g.arc(54, 98, 39, 0, 7); g.fill(); g.fillStyle = f; g.beginPath(); g.arc(54, 97, 36, 0, 7); g.fill(); g.strokeStyle = M[2]; g.lineWidth = 2; g.beginPath(); g.arc(54, 97, 29, 0, 7); g.stroke();
+    g.fillStyle = M[2]; g.textAlign = 'center'; g.textBaseline = 'middle'; if (sign) { g.font = '700 26px "JetBrains Mono",Consolas,monospace'; g.fillText(sign, 54, 99); } else { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832 - Math.PI / 2, r = i % 2 ? 8 : 20; g.lineTo(54 + Math.cos(a) * r, 97 + Math.sin(a) * r); } g.closePath(); g.fill(); } return c;
+  }
+  function xpBar(L) { const b = make('div'), x = make('div', undefined, 'xp'), i = make('i'), t = make('div', undefined, 'xpl'); i.style.width = `${(L.share * 100).toFixed(1)}%`; x.append(i); x.setAttribute('role', 'progressbar'); x.setAttribute('aria-valuenow', String(Math.round(L.share * 100))); x.setAttribute('aria-label', 'Experience'); t.append(make('span', `${FS.fun.D.pts.toLocaleString('en')} XP`), make('span', `level ${L.n + 1} at ${L.next.toLocaleString('en')} XP`)); b.append(x, t); return b; }
+  function drawMe() {
+    const B = $('me'), L = FS.fun.level(), me = callOf(); B.textContent = ''; const top = make('div', undefined, 'top'), who = make('div', undefined, 'who'); who.append(make('b', me), make('span', `${L.title}, level ${L.n}`)); top.append(make('div', me[0], 'badge'), who); B.append(top, xpBar(L));
+    B.append(make('h2', 'Call sign')); const c = make('div', undefined, 'calls tabs'); for (const n of FS.fun.NATO) { const b = make('button', n); b.setAttribute('aria-pressed', String(n === me)); b.onclick = () => { setCall(n); drawMe(); }; c.append(b); } B.append(c);
+    const all = Object.values(book.medals), row = make('div', undefined, 'medals'), one = (pic, name, text, has) => { const d = make('div', undefined, has ? '' : 'no'); d.append(pic, make('b', name), make('span', text)); row.append(d); }; B.append(make('h2', 'Medals'));
+    for (const [n, m, r] of [['Gold', 'gold', ['#8A1F2B', '#E9C46A']], ['Silver', 'silver', ['#1F3F6B', '#DDE4E8']], ['Bronze', 'bronze', ['#2E5E3E', '#D8B48A']]]) { const k = all.filter(q => q.medal === n).length; one(medalOf(m, r, String(k)), n, `${k} mission${k === 1 ? '' : 's'}`, k > 0); }
+    for (const [n, t, ok] of HONOURS) one(medalOf('steel', ['#5A2E6E', '#E6D7A8']), n, t, ok()); B.append(row);
+  }
   function drawLog() {
+    drawMe();
     { const box = $('photos'); box.textContent = ''; box.hidden = !spy.shots.length; if (spy.shots.length) { box.append(make('h2', 'Spy pictures')); const r = make('div', undefined, 'shots'); for (const q of spy.shots) { const f = make('figure'); f.append(q.c, make('figcaption', q.text)); r.append(f); } box.append(r); } }
     const s = $('logS'), l = $('logM'); s.textContent = l.textContent = '';
     for (const [v, n] of [[`${(book.seconds / 3600).toFixed(1)} h`, 'in the air'], [book.flights, 'flights'], [`${Math.round(book.km).toLocaleString('en')} km`, 'flown'], [book.landings, 'landings'], [book.best ? `${book.best.toFixed(1)} m/s` : 'none yet', 'softest landing'], [book.kills, 'enemies shot down'], [book.razed, 'ground targets destroyed'], [book.broken, 'buildings wrecked'], [`${book.topG.toFixed(1)} g`, 'highest load']]) { const d = make('div'); d.append(make('b', String(v)), make('span', n)); s.append(d); }
@@ -1583,7 +1603,8 @@
   $('sight').value = cfg.sight; far(cfg.sight); $('sight').oninput = e => far(+e.target.value); $('sight').onchange = e => { cfg.sight = +e.target.value; save(); waiting(); };
   $('quality').value = cfg.quality; $('fmode').value = cfg.mode; $('control').value = cfg.control; $('vol').value = cfg.vol; $('invert').checked = cfg.invert; $('fx').checked = cfg.fx; FS.sound.volume(cfg.vol);
   $('fmode').onchange = e => { cfg.mode = e.target.value; save(); drawQuick(); };
-  $('control').onchange = e => { cfg.control = e.target.value; save(); if (cur) aimAtNose(); };
+  const steerText = () => { $('controlP').textContent = { mouse: 'The plane flies to where you point.', stick: 'The mouse is a stick: the further you move it, the harder the plane turns.', keys: `${keyName('KeyW')} ${keyName('KeyA')} ${keyName('KeyS')} ${keyName('KeyD')} steer. The mouse only looks around.` }[cfg.control]; }; steerText();
+  $('control').onchange = e => { cfg.control = e.target.value; save(); steerText(); if (cur) aimAtNose(); };
   // Music needs a click or key first, so the first one anywhere on the page starts it.
   $('music').value = cfg.music; FS.music.volume(cfg.music); 
   // The player's own songs
@@ -1717,9 +1738,9 @@
   }
   function again() { if (started && homeless() && !startOpts.aa && !sortie) { blowUp(); return; } if (startOpts.aa) { flyAntiAir(); return; } const m = startOpts.mission; if (sortie) { if (mode === 'crashed' || mode === 'ejected') warEnd(sortie.end || 'crashed'); else if (mode === 'paused') $('state').textContent = 'No second try in a war'; else note('No second try in a war', 'Fly on, or go to the main menu to break off', 4); return; } if (m) flyMission(FS.missions.byId(m)); else fly(withPlane(Object.assign({}, startOpts, { type: undefined }))); }
   // Playing with others (net.js): the host's rules and hour for all, no computer enemies, everybody starts apart
-  let hush = false, netKills = 0; $('netName').value = cfg.call; $('netName').onchange = e => { cfg.call = e.target.value.trim().slice(0, 16); save(); };
+  let hush = false, netKills = 0; setCall(callOf());
   FS.net.create({
-    seed: FS.worldName, hour: () => cfg.hour, arcade: () => cfg.mode === 'arcade', name: () => cfg.call || 'Pilot', plane: () => /^own/.test(cfg.plane) ? 'f16' : started ? startOpts.type : cfg.plane, paint: () => cfg.paint[started ? startOpts.type : cfg.plane] || 'own', nameOf: k => F.SPECS[k][0].name, kills: () => netKills,
+    seed: FS.worldName, hour: () => cfg.hour, arcade: () => cfg.mode === 'arcade', name: callOf, plane: () => /^own/.test(cfg.plane) ? 'f16' : started ? startOpts.type : cfg.plane, paint: () => cfg.paint[started ? startOpts.type : cfg.plane] || 'own', nameOf: k => F.SPECS[k][0].name, kills: () => netKills,
     world(seed) { loadSeed(seed); }, open() { const t = setInterval(() => { if (canFly()) { clearInterval(t); show('net'); } }, 300); }, rules(arcade, hour) { cfg.mode = arcade ? 'arcade' : 'normal'; hourFrom = hour; hourNow = hour; FS.sky.setHour(hour); },
     say(who, text) { FS.radio.say(who, text, 0); }, killed(p) { netKills++; book.kills++; saveBook(); FS.fun.kill({ name: p.name }); note('You got them', `${p.name} is down`, 4); },
     quiet(v) { if (v === hush) return; hush = v; FS.combat.roam = v ? false : cfg.roam; FS.combat.flak = v ? false : cfg.aa; },
@@ -1916,7 +1937,11 @@
       FS.origin.x = Math.round(cam.x / 4096) * 4096; FS.origin.z = Math.round(cam.z / 4096) * 4096;
     }
     camera.position.set(cam.x - FS.origin.x, cam.y, cam.z - FS.origin.z);
-    camera.updateMatrixWorld();
+    camera.updateMatrixWorld(); if (FS.sky.canopy) FS.sky.canopy(cockpit && !showroom.on, camera.position, q.set(S.q.x, S.q.y, S.q.z, S.q.w), S.spec.liner || !S.spec.fighter && !S.spec.KIND ? 2.6 : S.spec.KIND === 'prop' && !S.spec.RETRACT ? 2.4 : 1.6, S.tas, shownDt);
+    if (FS.sky.wet > 0.3 && shownDt > 0 && !showroom.on && cam.y < 400) { world.ground(cam.x, cam.z, gnd); if (cam.y - gnd.h < 22) for (let i = 0; i < 7; i++) { const a = Math.random() * 6.283, r = 3 + Math.random() * 26, x = cam.x + Math.cos(a) * r, z = cam.z + Math.sin(a) * r; world.ground(x, z, gnd); for (let k = 0; k < 2; k++) FS.combat.puff(x, gnd.h + 0.04, z, (Math.random() - 0.5) * 1.6, 1 + Math.random() * 1.4, (Math.random() - 0.5) * 1.6, 0.16, 0.035, 0.3, 0.8, 0.85, 0.9, 0.5); } }          // splashes on the ground
+    if (FS.sky.cloud > 0.3 && shownDt > 0 && !showroom.on && S.tas > 20) {          // in a cloud: torn wisps come toward you, or nothing would show that you move
+      wispT += shownDt * (2 + S.tas / 22) * Math.min(1, FS.sky.cloud * 1.6); const day = (1 - 0.86 * (FS.sky.night || 0)) * (1 - 0.3 * FS.sky.wet); while (wispT > 1) { wispT--; const v = S.tas, r = () => Math.random() - 0.5, far = 130 + Math.random() * 260, dark = (0.42 + Math.random() * 0.42) * day, wide = 26 + Math.random() * 46; t1.set(r() * 230, r() * 130, 0); t2.set(S.v.x, S.v.y, S.v.z).divideScalar(v); FS.combat.puff(cam.x + t2.x * far + t1.x, cam.y + t2.y * far + t1.y, cam.z + t2.z * far + t1.x * 0.4 + r() * 200, 0, 0, 0, 0.9 + far / v, wide, 6, dark, dark * 1.02, dark * 1.06, 0.07 + 0.08 * Math.random()); }
+    }
     FS.terrain.update(cam, S, camera);
     FS.airports.update(cam, S, shownDt);
     FS.ground.update(cam, S, shownDt, camera);
@@ -1953,7 +1978,7 @@
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
   }
 
-  let seaT = 0; const seaTo = [0, 0];
+  let wispT = 0, seaT = 0; const seaTo = [0, 0];
   let landT = 3, landWas = 'green', wakeT = 0, wasCold = false, seenWas = '1.00';
   let dimWas = 0, warmDone = false, warmTick = 0;
   let compiling = false, shaders = false, finishing = false, loadTick = 0;

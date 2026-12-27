@@ -565,38 +565,99 @@ void main() {
     if (cam.y > CLOUD_Y - 400 && cam.y < CLOUD_Y + 1700) {
       const P = puffP.array, x = cam.x - FS.origin.x - cloudMesh.position.x, z = cam.z - FS.origin.z - cloudMesh.position.z;
       for (let i = 0; i < puffCount; i++) {
-        const a = P[i * 4] - x, b = P[i * 4 + 1] - cam.y, c = P[i * 4 + 2] - z, r = P[i * 4 + 3];
+        const a = P[i * 4] - x, b = (P[i * 4 + 1] - cam.y) * (puffQ.array[i * 4 + 3] < 0.45 ? 3.4 : 1), c = P[i * 4 + 2] - z, r = P[i * 4 + 3];
         const q = (1 - Math.sqrt(a * a + b * b + c * c) / (r * 0.8)) * puffQ.array[i * 4 + 2];
         if (q > want) want = q;
       }
     }
     inCloud += (Math.min(1, want * 2.5) - inCloud) * Math.min(1, dt * 4);
-    U.uInCloud.value = inCloud < 0.002 ? 0 : inCloud * 0.92;
-    U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * 0.012;
+    U.uInCloud.value = inCloud < 0.002 ? 0 : inCloud * (0.92 - 0.34 * front);          // in the wide lid of a storm not all is white: shapes stay
+    U.uBeta.value = 1.1e-4 / Math.max(1, ((FS.terrain && FS.terrain.viewRadius) || 24000) / 24000) + inCloud * inCloud * (0.012 - 0.0095 * front);
   }
 
   // ---------- storm: lightning, thunder and rain below the closed sky ----------
-  let bolt = null, rain = null, wet = 0; const rainOff = new THREE.Vector3();
+  let bolt = null, rain = null, wet = 0; const rainOff = new THREE.Vector3(), rainFar = new THREE.Vector3();
   function makeStorm(scene) {
     bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 8, 12), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     bolt.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 18), 3).setUsage(THREE.DynamicDrawUsage)); bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 6; scene.add(bolt);
-    const n = 2600, P = new Float32Array(n * 6), E = new Float32Array(n * 2); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 6 + k] = P[i * 6 + 3 + k] = Math.random(); for (let i = 0; i < n; i++) E[i * 2 + 1] = 1;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(E, 1));
-    rain = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uOff: { value: rainOff }, uWay: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: new THREE.Color() } },
+    // Every drop is a thin strip that faces the camera, bright in its middle and fading at both ends. Two shells: near ones, and more and finer ones further out
+    const n = 6400, P = new Float32Array(n * 12), E = new Float32Array(n * 12), I = new Uint32Array(n * 6); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()], far = i > n * 0.4 ? 1 : 0, big = 0.6 + Math.random() * 0.8; for (let k = 0; k < 4; k++) { P.set(a, i * 12 + k * 3); E[i * 12 + k * 3] = k >> 1; E[i * 12 + k * 3 + 1] = k & 1 ? 1 : -1; E[i * 12 + k * 3 + 2] = far * 2 + big; } I.set([0, 1, 2, 2, 1, 3].map(q => q + i * 4), i * 6); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aE', new THREE.BufferAttribute(E, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    rain = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uOff: { value: rainOff }, uOff2: { value: rainFar }, uWay: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: new THREE.Color() } },
       vertexShader: `
-attribute float aEnd;
-uniform vec3 uOff, uWay;
+attribute vec3 aE;
+uniform vec3 uOff, uOff2, uWay;
+varying vec2 vE;
 varying float vK;
 void main() {
-  vec3 p = (fract(position + uOff) - 0.5) * 46.0;
-  vK = smoothstep(3.0, 6.0, length(p)) * (1.0 - smoothstep(16.0, 23.0, length(p)));      // none inside the cabin
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p + uWay * aEnd), 1.0);
+  float far = step(2.0, aE.z), big = aE.z - far * 2.0, box = mix(46.0, 120.0, far); vec3 p = (fract(position + mix(uOff, uOff2, far)) - 0.5) * box, w = uWay * big * mix(1.0, 1.7, far), q = p + w * aE.x; float d = length(p);
+  vec3 s = normalize(cross(w + vec3(0.0001), p)); q += s * aE.y * max(0.006 * big, d * mix(0.0013, 0.0009, far));
+  vE = vec2(aE.x * 2.0 - 1.0, aE.y); vK = smoothstep(3.0, 7.0, d) * (1.0 - smoothstep(box * 0.34, box * 0.5, d)) * mix(1.0, 0.6, far);      // none inside the cabin
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * q, 1.0);
 }`, fragmentShader: `
 uniform float uA;
 uniform vec3 uCol;
+varying vec2 vE;
 varying float vK;
-void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
-    rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8; scene.add(rain);
+void main() { float a = (1.0 - vE.x * vE.x) * (1.0 - vE.y * vE.y * 0.8); gl_FragColor = vec4(uCol * (0.8 + 0.5 * a), uA * vK * a); }` }));
+    rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8; scene.add(rain); makeGlass(scene);
+  }
+  // ---------- water on the canopy: drops land on the glass, sit there, grow and run ----------
+  // A shell round the pilot's head, further away than frames and panel, so those cover it. Each drop shows the world upside down, as real ones do. On the ground
+  // water runs down; in flight the wind drives it back over the glass from the middle of the windscreen
+  let glass = null, glassWet = 0;
+  function makeGlass(scene) {
+    const uniforms = { uWet: { value: 0 }, uRun: { value: 0 }, uFast: { value: 0 }, uClock: { value: 0 }, uAxis: { value: new THREE.Matrix3() } }; for (const n of HAZE_UNIFORMS) uniforms[n] = U[n];
+    glass = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms, side: THREE.BackSide, transparent: true, depthWrite: false,
+      vertexShader: `
+varying vec3 vP;
+varying vec3 vView;
+void main() { vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vView = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: GLSL_HAZE + `
+uniform float uWet, uRun, uFast, uClock;
+varying vec3 vP;
+varying vec3 vView;
+vec4 h4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(0.1031, 0.1030, 0.0973, 0.1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
+// best: offset from the middle of the drop, 1 at its edge; strength
+void take(vec2 o, float r, float a, inout vec3 best) { float d = length(o) / r; if (d < 1.0 && a > best.z) best = vec3(o / r, a); }
+// Drops that sit where they landed: every place gets a new one now and then
+void beads(vec2 p, float size, float share, float seed, inout vec3 best) {
+  vec2 c = p / size, i = floor(c); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 k = i + vec2(float(x), float(y)); vec4 h = h4(k + seed); float t = uClock * (0.05 + 0.1 * h.w) + h.z * 7.0, n = floor(t), f = fract(t); vec4 g = h4(k + seed + n * 17.31); if (g.x > share) continue;
+    float grow = smoothstep(0.0, 0.03, f), life = grow * (1.0 - smoothstep(0.8, 1.0, f)), r = size * (0.13 + 0.27 * g.w * g.w) * life; vec2 o = (c - k - 0.22 - 0.56 * g.yz) * size; o.x *= 1.0 + 0.14 * sin(g.w * 40.0); o += r * 0.1 * vec2(sin(o.y / max(r, 0.0001) * 1.9 + g.y * 9.0), cos(o.x / max(r, 0.0001) * 1.7 + g.z * 9.0)); take(o, max(r, 0.0001), 0.95, best);
+  }
+}
+// Running drops: a = across, b = along the way they run. A head with a thin wet track behind it that breaks into beads
+float runs(vec2 p, float wide, float len, float share, float speed, float seed, inout vec3 best) {
+  float col = floor(p.x / wide), track = 0.0; vec4 q = h4(vec2(col, seed)); float b = p.y / len - uClock * speed * (0.55 + 0.9 * q.x) + q.y * 9.0, row = floor(b), f = fract(b); vec4 h = h4(vec2(col, row) + seed); if (h.x > share) return 0.0;
+  float mid = (col + 0.5 + 0.28 * (h.y - 0.5)) * wide + wide * 0.13 * sin(p.y / len * 9.0 + h.z * 6.0) * (1.0 - uFast), head = 0.72 + 0.2 * h.z, x = p.x - mid, r = wide * (0.12 + 0.14 * h.w); take(vec2(x, (f - head) * len * mix(0.8, 0.42, uFast)), r, 1.0, best);
+  float behind = clamp((head - f) / 0.6, 0.0, 1.0); if (f < head) { track = (1.0 - smoothstep(r * 0.35, r * 0.75, abs(x))) * (1.0 - behind) * (1.0 - behind); float k = f * 26.0; vec2 o = vec2(x + r * 0.3 * sin(floor(k) * 7.0), (fract(k) - 0.5) * len / 26.0); if (h4(vec2(floor(k), col + row)).x > 0.45) take(o, r * 0.42 * (1.0 - behind), 0.9, best); }
+  return track;
+}
+void main() {
+  vec3 n = normalize(vP), v = normalize(vView); if (n.y < -0.62) discard;
+  vec3 best = vec3(0.0); float film = 0.0; vec2 flat_ = vec2(atan(n.x, -n.z), asin(clamp(n.y, -1.0, 1.0)));
+  vec3 A = normalize(vec3(0.0, -0.22, -1.0)), R = vec3(1.0, 0.0, 0.0), T = cross(R, A); float th = acos(clamp(dot(n, A), -1.0, 1.0)), ph = atan(dot(n, R), dot(n, T)); vec2 wind = vec2(ph * max(0.35, sin(th)) , th), fall = vec2(flat_.x, -flat_.y);
+  float calm = 1.0 - 0.75 * uFast; beads(flat_ * vec2(max(0.4, cos(flat_.y)), 1.0), 0.058, 0.5 * uWet * calm, 3.0, best); beads(flat_ * vec2(max(0.4, cos(flat_.y)), 1.0) + 7.7, 0.024, 0.42 * uWet * calm, 11.0, best);
+  vec2 lane = uRun > 0.5 ? vec2(ph * 0.55, th) : fall; film += runs(lane, 0.075, 0.95, 0.75 * uWet, mix(0.1, 0.9, uFast), 5.0, best); film += runs(lane + 3.1, 0.041, 0.6, 0.6 * uWet, mix(0.06, 1.3, uFast), 9.0, best);
+  // the moment a drop hits: a small ring that opens and is gone
+  float spl = 0.0; { vec2 c = flat_ / 0.11, i = floor(c); float t = uClock * 2.6 + h4(i).x, f = fract(t); vec4 g = h4(i + floor(t) * 3.7); if (g.x < 0.4 * uWet) { float d = length(c - i - 0.25 - 0.5 * g.yz) * 0.11, r = 0.004 + 0.022 * f; spl = (1.0 - smoothstep(0.0, 0.0035, abs(d - r))) * (1.0 - f) * (1.0 - f); } }
+  vec3 side = normalize(cross(v, vec3(0.0, 1.0, 0.0001))), up = cross(side, v); float a = 0.0; vec3 col = vec3(0.0);
+  if (best.z > 0.0) {
+    float d = length(best.xy); vec2 o = best.xy; vec3 look = normalize(v - side * o.x * 1.3 + up * (0.12 - (uRun > 0.5 ? dot(o, vec2(sin(ph), cos(ph))) : -o.y) * 1.7)); vec3 sky = fsSky(vec3(look.x, abs(look.y), look.z)), land = uAmb * vec3(0.12, 0.14, 0.10) + sky * 0.3; col = mix(land, sky * 1.05, smoothstep(-0.12, 0.16, look.y));
+    col *= 1.0 - 0.45 * smoothstep(0.6, 1.0, d); col += (uSunCol * 0.12 + sky * 0.9) * smoothstep(0.3, 0.05, length(o - vec2(-0.32, 0.4))); a = smoothstep(1.0, 0.8, d) * 0.92;
+  }
+  vec3 mist = fsSky(vec3(v.x, abs(v.y) + 0.1, v.z)); float thin = clamp(film * 0.22 + spl * 0.5, 0.0, 0.5) * uWet; col = mix(mist * 1.1, col, a / max(a + thin * (1.0 - a), 0.0001)); a = a + thin * (1.0 - a); if (a < 0.004) discard;
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}` }));
+    glass.frustumCulled = false; glass.visible = false; glass.renderOrder = 9; scene.add(glass);
+  }
+  // p: the eye (scene), q: how the plane lies, r: how far away the shell stands, speed in m/s; on: in the seat
+  function canopy(on, p, q, r, speed, dt) {
+    if (!glass) return; const to = on ? wet : 0; glassWet += (to - glassWet) * Math.min(1, dt * (to > glassWet ? 0.7 : 0.12)); glass.visible = on && glassWet > 0.02; if (!glass.visible) return;
+    glass.position.copy(p); glass.quaternion.copy(q); glass.scale.setScalar(r); const u = glass.material.uniforms, fast = Math.max(0, Math.min(1, (speed - 18) / 70)); u.uWet.value = glassWet; u.uRun.value = speed > 22 ? 1 : 0; u.uFast.value = fast; u.uClock.value = (u.uClock.value + dt) % 4000;
   }
   function strike(x, z, cam) {                             // a jagged ribbon that faces the camera, with a few branches
     const A = bolt.geometry.attributes.position, g = { h: 0, nx: 0, ny: 1, nz: 0, water: false }, X = x, Z = z; if (FS.worldNow) FS.worldNow.ground(X, Z, g);
@@ -624,7 +685,7 @@ void main() { gl_FragColor = vec4(uCol, uA * vK); }` }));
     if (bolt.userData.left > 0) { bolt.userData.left -= dt; bolt.visible = bolt.userData.left > 0 && Math.sin(bolt.userData.left * 60) > -0.6; } else bolt.visible = false;
     const want = FS.sky.indoor || cam.y > CLOUD_Y + 80 ? 0 : ramp(0.72, 0.95, front); wet += (want - wet) * Math.min(1, dt * 1.5); rain.visible = wet > 0.02; U.uBeta.value += wet * 1.5e-4; if (!rain.visible) return;
     const v = S && S.v || { x: 0, y: 0, z: 0 }, w = S && S.wind || { x: 0, z: 0 }, wx = w.x - v.x, wy = -13 - v.y, wz = w.z - v.z, l = Math.hypot(wx, wy, wz), s = Math.min(0.03, 1.2 / l); rain.material.uniforms.uWay.value.set(wx * s, wy * s, wz * s);
-    rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.17 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(0.75).addScalar(0.02);
+    rainFar.set((rainFar.x + wx * dt / 120) % 1, (rainFar.y + wy * dt / 120) % 1, (rainFar.z + wz * dt / 120) % 1); rainOff.set((rainOff.x + wx * dt / 46) % 1, (rainOff.y + wy * dt / 46) % 1, (rainOff.z + wz * dt / 46) % 1); rain.material.uniforms.uA.value = 0.62 * wet; rain.material.uniforms.uCol.value.copy(hemi.color).multiplyScalar(1.0).addScalar(0.05);
   }
 
   // ---------- sky, stars, plane reflections ----------
@@ -1356,7 +1417,7 @@ void main() {
   }
 
   const sky = {
-    swell, GLSL_SWELL, U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
+    canopy, get wet() { return wet; }, get cloud() { return inCloud; }, swell, GLSL_SWELL, U, PIT, BURN, GLSL_HAZE, HAZE_UNIFORMS, patchLit, depthLit, create, update, render, heat, small,
     // heat picture on or off; false when this quality has no last step that could do it
     thermal(on) { if (post) post.last.uniforms.uTherm.value = on ? 1 : 0; return !!post; }, compile, setHour, makeTerrainMaterial, makeBlockMaterial, makeAirportLights,
     setLanding(on) { landing = !!on; },

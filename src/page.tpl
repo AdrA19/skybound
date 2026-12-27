@@ -215,6 +215,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #netB textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;font:12px/1.4 "JetBrains Mono",Consolas,monospace;color:var(--paper);background:#0f1716;border:1px solid #56625f;resize:vertical;word-break:break-all}#netB button{margin:4px 8px 8px 0}#netB h2{margin-top:20px}#netName{font:inherit;padding:8px 10px;color:var(--paper);background:#0f1716;border:1px solid #56625f;width:200px}
 #atlasBack{display:none}#atlas.first #atlasBack{display:inline-block}
 #apply{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 14px;margin:0 0 14px;background:#3b2c10;border-left:4px solid var(--amber)}#apply[hidden]{display:none}
+#me{display:grid;gap:16px}#me .top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}#me .badge{width:84px;height:84px;flex:none;display:grid;place-items:center;background:var(--amber);color:#17201f;font-size:42px;font-weight:700;border-radius:10px}#me .who b{display:block;font-size:30px;line-height:1.1}#me .who span{opacity:.85}
+.xp{height:14px;background:#2c3634;border-radius:7px;overflow:hidden}.xp i{display:block;height:100%;background:var(--amber)}#me .xpl{display:flex;justify-content:space-between;font-size:14px;margin-top:5px;opacity:.85}
+#me .calls{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#me .calls button{margin:0;padding:8px 4px;text-align:center}#me .calls button[aria-pressed=true]{background:var(--amber);color:#17201f}
+#me .medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}#me .medals div{display:grid;justify-items:center;text-align:center;gap:3px;padding:10px 6px;background:rgba(255,255,255,.04);border-radius:8px}#me .medals canvas{width:54px;height:72px}#me .medals .no{opacity:.35}#me .medals span{font-size:13px;opacity:.8}
+.shell .page .set+p{margin-top:9px!important;margin-bottom:18px!important}#binds>.swap{margin:22px 0 24px!important;line-height:1.55}#p-keys dl.keys{margin-bottom:22px}#p-keys h2,#p-keys h3{margin-top:28px}#radioAll p{margin:0 0 9px;line-height:1.5}
 #load .fire{transform-box:fill-box;transform-origin:100% 50%;animation:fire .16s ease-in-out infinite alternate}@keyframes fire{to{transform:scale(1.16,.9)}}#load .fly svg{display:block;width:32vmin;margin-left:4%;animation:bob 4.5s ease-in-out infinite;overflow:visible}
 #load .say{position:absolute;left:7%;right:7%;bottom:7%}
 #load h1,#load .sub,#load .say{text-shadow:0 1px 10px rgba(8,16,20,.55),0 0 2px rgba(8,16,20,.5)}#load h1{position:absolute;left:7%;top:9%;font-size:clamp(46px,9vw,118px);line-height:1;font-weight:600;letter-spacing:-.02em}
@@ -360,7 +365,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <button data-page="hangar">Hangar</button>
     <button data-page="build">Builder</button>
     <button data-page="net">Friends</button>
-    <button data-page="log">Logbook</button>
+    <button data-page="log">Profile</button>
     <button data-page="options">Settings</button>
     <button data-page="keys">Controls</button>
   </nav></header>
@@ -386,11 +391,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   </div>
   <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><button class="alt" id="hMore" aria-expanded="false" aria-controls="hTabs">Planes</button><div class="tabs" id="hTabs" role="tablist" hidden></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page panel" id="p-build" hidden></div>
-  <div class="page panel" id="p-net" hidden><h1>Friends</h1><p>Up to eight players in the same sky, straight from browser to browser, without an account. One hosts and sends each friend an invite code, by any chat. The friend pastes it here and sends an answer code back.</p><label class="set">Your name <input type="text" id="netName" maxlength="16" autocomplete="off"></label><div id="netB"></div><p>To find each other, the two browsers ask a public address service of Google or Cloudflare, and your friends' browsers learn your internet address. Only play with people you know.</p></div>
-  <div class="page panel wide" id="p-log" hidden><h1>Logbook</h1><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
+  <div class="page panel" id="p-net" hidden><h1>Friends</h1><p>Up to eight players in the same sky, straight from browser to browser, without an account. One hosts and sends each friend an invite code, by any chat. The friend pastes it here and sends an answer code back.</p><p>You fly as <b id="netName"></b>. Your call sign is on your profile.</p><div id="netB"></div><p>To find each other, the two browsers ask a public address service of Google or Cloudflare, and your friends' browsers learn your internet address. Only play with people you know.</p></div>
+  <div class="page panel wide" id="p-log" hidden><h1>Profile</h1><div id="me"></div><h2>Logbook</h2><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
   <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>
     <div id="t-game"><h2>Steering</h2>
-    <label class="set">Steer with <select id="control" data-seg><option value="mouse">Mouse point</option><option value="stick">Mouse stick</option><option value="keys">Keyboard</option></select></label><p>Mouse point: the plane flies to where you point.</p>
+    <label class="set">Steer with <select id="control" data-seg><option value="mouse">Mouse point</option><option value="stick">Mouse stick</option><option value="keys">Keyboard</option></select></label><p id="controlP"></p>
     <label class="set">Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
     <label class="set">Reverse up and down <input type="checkbox" id="invert"></label>
     <label class="set">Landing help <input type="checkbox" id="ease"></label><p>Squares show the way to the runway, and the touchdown is softer.</p>

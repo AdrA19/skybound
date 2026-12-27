@@ -170,7 +170,7 @@
         const some = lumps.filter(l => l.length); for (const l of some) for (const c of l) hp[c] = 0; shed(some, v, w, 18, true); hide([].concat(...some)); R.broken = true; count();
       },
       repair() {
-        wait.dead = []; for (const c of list) hp[c] = 1; R.inside = parts2(); R.tank = 1; R.news.length = 0; R.limp = 0; if (!R.broken) return; R.broken = false; R.state = FS.flight.WHOLE; R.whole = 1; R.weak = 9;
+        wait.dead = []; for (const c of list) hp[c] = 1; R.inside = parts2(); R.tank = 1; R.leak = R.flames = 0; R.news.length = 0; R.limp = 0; if (!R.broken) return; R.broken = false; R.state = FS.flight.WHOLE; R.whole = 1; R.weak = 9;
         for (const p of parts) { p.mesh.geometry = p.whole; if (p.dark) { p.dark.removeFromParent(); p.dark = null; } if (p.g) { p.g.dispose(); p.g = p.live = null; } p.burnt = false; }
         for (const h of hangers) if (!h.vis) { h.c.visible = true; h.vis = true; h.c.scale.setScalar(1); }
       },
