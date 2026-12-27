@@ -156,6 +156,8 @@
   function grindOn(dt) {
     const R = plane.rig; if (!R || cur.crashed || cur.agl > 4 + R.dim.length() * 0.6) { cur.scrape = null; return; } if ((grindT -= dt) > 0) return; grindT = 0.035;
     world.ground(cur.p.x, cur.p.z, gnd); if (gnd.water) { cur.scrape = null; return; } const speed = Math.hypot(cur.v.x, cur.v.y, cur.v.z); cur.scrape = R.grind(cur, gnd, speed, -cur.v.y, !cur.spec.RETRACT || cur.gearPos > 0.5 ? Math.min(...cur.spec.WHEELS.map(w => w.y)) : undefined);
+    // The cockpit on the ground is the end of the flight, however slow: the canopy, or what is left of the nose round the pilot
+    f.copy(plane.eye).applyQuaternion(q.set(cur.q.x, cur.q.y, cur.q.z, cur.q.w)); if (cur.p.y + f.y < world.H(cur.p.x + f.x, cur.p.z + f.z) + 0.6 && cur.p.y + f.y < gnd.h + 6 || R.ground && R.state && R.cabin < 0.5) { F.crash(cur, 'The cockpit hit the ground'); F.copy(cur, prev); return; }
     if (R.ground) { cur.dmg = R.state; FS.sound.crunch(); FS.combat.jolt(0, 0.02); cur.v.x *= 0.985; cur.v.z *= 0.985; if (clock > grindSaid) { grindSaid = clock + 6; note('Scraping over the ground', 'Close the throttle', 3); } }
     if (speed > 6) for (const b of cur.scrape) { f.set(b.x, b.y, b.z).applyQuaternion(q.set(cur.q.x, cur.q.y, cur.q.z, cur.q.w)); const h = world.H(cur.p.x + f.x, cur.p.z + f.z); if (cur.p.y + f.y < h + 0.12 && Math.random() < 0.6) FS.combat.spark(cur.p.x + f.x, h + 0.1, cur.p.z + f.z); }
   }
