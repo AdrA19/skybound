@@ -979,7 +979,7 @@
   const shown = new Map();
   function put(el, text) { if (shown.get(el) !== text) { shown.set(el, text); el.textContent = text; } }
   const ui = {
-    landF: $('land').firstElementChild, landT: $('landT'), spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
+    landF: $('land').firstElementChild, spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
     hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrBox: $('thr'), thrGo: $('thrGo'), thrN: $('thrN'), thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
     inv: $('inv'), vt: $('vt'), vtT: $('vtT'), rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
   };
@@ -1176,18 +1176,13 @@
     invBox.forEach((e, i) => {
       const r = shelf.rects[i]; if (!r || r.width < 4) return; const y = h - r.bottom, g = e.geo; if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, tall = e.long ? b.radius * 1.04 * r.height / r.width : b.radius * 0.82, wide = tall * r.width / r.height;
       Object.assign(shelf.cam, { left: -wide, right: wide, top: tall, bottom: -tall }); shelf.cam.updateProjectionMatrix();
-      shelf.back.material.color.set(e.sel ? 0x4a3516 : 0x0e1515); shelf.body.geometry = g; shelf.body.material = e.none ? shelf.none : shelf.full; shelf.body.position.copy(b.center).negate();
+      { const m = shelf.back.material; if (m.see === undefined) m.see = m.opacity; m.opacity = cfg.ascii ? 1 : m.see; m.color.set(cfg.ascii ? e.sel ? 0x2a1d0a : 0x050808 : e.sel ? 0x4a3516 : 0x0e1515); } shelf.body.geometry = g; shelf.body.material = e.none ? shelf.none : shelf.full; shelf.body.position.copy(b.center).negate();
       shelf.spin.rotation.z = 0; shelf.hold.rotation.set(0.5, -0.6 + (e.sel ? shelf.turn * 1.2 : 0), 0); if (e.long) { shelf.hold.rotation.set(0.3, -Math.PI / 2 + 0.3, 0); if (e.sel) shelf.hold.rotation.y = -Math.PI / 2 + 0.3 + 0.45 * Math.sin(shelf.turn * 0.9); e.roll = (e.roll || 0) + (e.sel ? dt * 1.4 : 0); shelf.spin.rotation.z = e.roll; }
       renderer.setViewport(r.left, y, r.width, r.height); renderer.setScissor(r.left, y, r.width, r.height); renderer.clearDepth();
-      if (!cfg.ascii) { renderer.render(shelf.scene, shelf.cam); return; }
-      // With ASCII mode the pictures look like in pixel mode: drawn small, then enlarged without smoothing
-      const N = 3, k = renderer.getPixelRatio(), w = Math.floor(r.width / N * k), hh = Math.floor(r.height / N * k); if (w < 2 || hh < 2) return;
-      if (!shelf.big) { const m = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).rgb, 1.0); }' }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; shelf.big = new THREE.Scene(); shelf.big.add(q); shelf.bigM = m; shelf.at0 = new THREE.Vector2(); }
-      if (!shelf.tex || shelf.tex.image.width !== w || shelf.tex.image.height !== hh) { if (shelf.tex) shelf.tex.dispose(); shelf.tex = new THREE.FramebufferTexture(w, hh); shelf.tex.minFilter = shelf.tex.magFilter = THREE.NearestFilter; shelf.tex.generateMipmaps = false; shelf.tex.colorSpace = THREE.NoColorSpace; }
-      renderer.setViewport(r.left, y, w / k, hh / k); renderer.render(shelf.scene, shelf.cam); renderer.copyFramebufferToTexture(shelf.tex, shelf.at0.set(Math.floor(r.left * k), Math.floor(y * k)));
-      shelf.bigM.uniforms.t.value = shelf.tex; renderer.setViewport(r.left, y, r.width, r.height); renderer.render(shelf.big, shelf.cam);
+      renderer.render(shelf.scene, shelf.cam);
     });
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, h); renderer.autoClear = auto;
+    if (cfg.ascii) FS.ascii.draw(renderer, shelf.rects.filter(r => r && r.width >= 4), Math.min(cfg.ascii, 6));          // small letters, or a missile would be three of them
   }
   let invFor = null, invBox = [];
   function inventory(C) {
@@ -1224,7 +1219,7 @@
       if (!targetPinned) { world.airportsNear(S.p.x, S.p.z, 22000, near); if (near.length) target = near[0]; }
     }
     put(ui.spd, String(Math.round(S.ias * KT)));
-    { const V = S.spec.VFINAL || S.spec.Vs1 * 1.3, most = V * 2.4; ui.landF.style.transform = `scaleX(${clamp(S.ias / most, 0, 1).toFixed(3)})`; put(ui.landT, `land at ${Math.round(V * KT)}`); }
+    { const V = S.spec.VFINAL || S.spec.Vs1 * 1.3, most = V * 2.4; ui.landF.style.transform = `scaleX(${clamp(S.ias / most, 0, 1).toFixed(3)})`; }
     put(ui.spdI, `${(Math.round(S.vs * 2) / 2).toFixed(1).replace('-0.0', '0.0')} m/s`);
     put(ui.alt, String(Math.round(S.alt / 5) * 5));
     put(ui.altI, S.agl < 760 ? `${Math.max(0, Math.round(S.agl - S.spec.GEAR_H))} m above ground` : '');

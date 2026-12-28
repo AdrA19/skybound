@@ -27,7 +27,7 @@ button,input,select{font:inherit;color:inherit}
 .read b{display:block;font-size:46px;line-height:1;font-weight:600}
 .read span{font-size:14px;opacity:.85}
 .read i{display:block;font-style:normal;font-size:16px;margin-top:8px}
-#spd{left:32px}#land{position:relative;width:120px;height:6px;background:rgba(0,0,0,.35);margin-top:9px}#land div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}#land u{position:absolute;left:41.7%;top:-4px;height:14px;width:3px;margin-left:-1px;background:#FF3B2F}#landT{display:block;font-style:normal;font-size:13px;margin-top:5px;color:#FF8A7D}#alt{right:32px;text-align:right}
+#spd{left:32px}#land{position:relative;width:120px;height:6px;background:rgba(0,0,0,.35);margin-top:9px}#land div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}#land u{position:absolute;left:41.7%;top:-4px;height:14px;width:3px;margin-left:-1px;background:#FF3B2F}#alt{right:32px;text-align:right}
 #eng{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:26px;align-items:flex-end;font-size:14px;text-align:center}
 #eng b{display:block;font-size:20px;font-weight:600}
 #thr.rev div{background:#F7C92B}#thrGo{position:absolute;top:-4px;height:14px;width:3px;margin-left:-3px;background:#FF3B2F}#thr{position:relative;width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
@@ -345,7 +345,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div id="warn" hidden></div>
   <div id="note" role="status" hidden></div>
   <div id="mark" hidden></div>
-  <div id="spd" class="read"><b>0</b><span>knots</span><i></i><div id="land"><div></div><u></u></div><em id="landT"></em></div>
+  <div id="spd" class="read"><b>0</b><span>knots</span><i></i><div id="land"><div></div><u></u></div></div>
   <div id="gee"></div>
   <div id="side"><div id="ills" hidden></div><div id="tally"></div></div>
   <div id="arms" hidden></div>

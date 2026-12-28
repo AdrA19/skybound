@@ -5,7 +5,8 @@
   const RAMP = ' .\'`,:;-~=+*!?icvxzsjtfLJCYUXZOQ0mwqpdbkhao#%&8WMB@$', EDGE = '|/-\\', N = 48, GW = 36, GH = 60;
   let size = 0, shot = null, atlas = null, mat = null, scene = null, cam = null, broken = false; const V2 = () => new THREE.Vector2(), buf = V2(), zero = V2();
   // All letters in one row, from empty to full, then the four edges. Drawn at the size they are shown in: shrunk ones turn into blocks
-  let row = null, made = ''; const fill = new Array(N + 4).fill(0);
+  const sets = new Map(), last = ['', ''];          // the letters of the big picture and of the small ones
+  let row = null; const fill = new Array(N + 4).fill(0);
   function letters(cw, ch) {
     const c = document.createElement('canvas'), draw = (g, sign, x, w, h) => { g.font = `700 ${h * 0.86}px "JetBrains Mono", Consolas, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.save(); g.beginPath(); g.rect(x, 0, w, h); g.clip(); g.fillText(sign, x + w / 2, h * 0.53); g.restore(); };
     if (!row) { c.width = GW; c.height = GH; const g = c.getContext('2d', { willReadFrequently: true }), ink = [...RAMP].map(sign => { g.clearRect(0, 0, GW, GH); draw(g, sign, 0, GW, GH); const d = g.getImageData(0, 0, GW, GH).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return [s, sign]; }).sort((a, b) => a[0] - b[0]);
@@ -48,15 +49,20 @@ void main() {
     get on() { return size > 0 && !broken; },
     set size(v) { size = v; broken = false; }, get size() { return size; },
     // After the whole picture of this frame has been drawn
-    draw(rn) {
+    // rects: only these places of the page, with letters of their own size
+    draw(rn, rects, own) {
       if (!size || broken) return;
       try {
         if (!mat) create(); rn.getDrawingBufferSize(buf); const w = buf.x, h = buf.y;
         if (!shot || shot.image.width !== w || shot.image.height !== h) { if (shot) shot.dispose(); shot = new THREE.FramebufferTexture(w, h); shot.minFilter = shot.magFilter = THREE.LinearFilter; shot.generateMipmaps = false; shot.colorSpace = THREE.NoColorSpace; }
-        rn.setRenderTarget(null); rn.copyFramebufferToTexture(shot, zero); const k = rn.getPixelRatio(), ch = Math.max(5, Math.round(size * k)), cw = Math.max(3, Math.round(ch * 0.6));          // whole pixels, or the letters make waves
-        if (made !== cw + ',' + ch) { made = cw + ',' + ch; if (atlas) atlas.dispose(); atlas = letters(cw, ch); mat.uniforms.tAbc.value = atlas; }
+        rn.setRenderTarget(null); rn.copyFramebufferToTexture(shot, zero); const k = rn.getPixelRatio(), ch = Math.max(5, Math.round((own || size) * k)), cw = Math.max(3, Math.round(ch * 0.6));          // whole pixels, or the letters make waves
+        const key = cw + ',' + ch; let A = sets.get(key);
+        if (!A) { for (const [q, o] of sets) if (q !== last[0] && q !== last[1]) { o.t.dispose(); sets.delete(q); } A = { t: letters(cw, ch), fill: fill.slice() }; sets.set(key, A); }
+        last[rects ? 1 : 0] = key; mat.uniforms.tAbc.value = A.t; mat.uniforms.uFill.value = A.fill;
         mat.uniforms.tShot.value = shot; mat.uniforms.uRes.value.set(w, h); mat.uniforms.uCell.value.set(cw, ch);
-        const auto = rn.autoClear, sh = rn.shadowMap.autoUpdate; rn.autoClear = false; rn.shadowMap.autoUpdate = false; rn.render(scene, cam); rn.autoClear = auto; rn.shadowMap.autoUpdate = sh;
+        const auto = rn.autoClear, sh = rn.shadowMap.autoUpdate; rn.autoClear = false; rn.shadowMap.autoUpdate = false;
+        if (rects) { rn.setScissorTest(true); for (const r of rects) { rn.setScissor(r.left, innerHeight - r.bottom, r.width, r.height); rn.render(scene, cam); } rn.setScissorTest(false); } else rn.render(scene, cam);
+        rn.autoClear = auto; rn.shadowMap.autoUpdate = sh;
       } catch (e) { broken = true; console.error('ASCII mode', e); }
     },
   };
