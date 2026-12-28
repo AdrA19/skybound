@@ -140,13 +140,12 @@
   const speedWas = { x: 0, y: 0, z: 0 };
   let wasDown = true, upFor = 0, maxG = 1;
   // Whatever takes long happens behind the loading screen: a plane that is built for the first time, and the land around a new place
-  let curtain = false, held = 0, guard = 0; const hourSeen = () => mode === 'menu' ? cfg.hour : hourNow;
+  let curtain = false, busy = false, lifted = false, held = 0, guard = 0; const hourSeen = () => mode === 'menu' ? cfg.hour : hourNow;
   function behind(text, work) {
-    if (!LOAD.open) { work(); return; } if (curtain) return; curtain = true; LOAD.open(text, hourSeen()); LOAD(0.08);
-    clearTimeout(guard); guard = setTimeout(curtainUp, 20000);          // whatever happens, the loading screen never stays for good
-    requestAnimationFrame(() => setTimeout(() => { try { work(); } finally { held = 0; LOAD(0.3); } }, 30));      // first the screen gets painted, then the work
+    if (!LOAD.open) { work(); return; } if (curtain) return; curtain = busy = true; clearTimeout(guard); LOAD.open(text, hourSeen()); LOAD(0.08);          // busy: the work has not been done yet. On a slow computer the screen once closed before that, and the work opened it again and again
+    requestAnimationFrame(() => setTimeout(() => { try { work(); } finally { busy = false; held = 0; LOAD(0.3); clearTimeout(guard); guard = setTimeout(() => { settle = 0; curtainUp(); }, 20000); } }, 30));      // first the screen gets painted, then the work
   }
-  function curtainUp() { clearTimeout(guard); if (curtain) { curtain = false; held = 0; LOAD(1); } }
+  function curtainUp() { clearTimeout(guard); if (curtain) { curtain = false; lifted = true; held = 0; LOAD(1); } }          // whatever happens, the loading screen never stays for good
   let settle = 0, waited = 0, landFrom = 0;                  // seconds left to wait for ground after a jump
   let acc = 0, last = 0, landingSeen = 0;
   const input = { e: 0, a: 0, r: 0, thr: 0, brake: 1, flap: 0, trim: 0 };
@@ -195,7 +194,7 @@
     auto = null; shotCam.m = null; shotCam.hand = false; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
     if (!respawn) { target = startOpts.airport || home; targetPinned = false; }
-    camSnap = true; noteUntil = 0; settle = 6; waited = 0; rep.tape.length = 0; rep.clip = null; if (!respawn) { FS.radio.clear(); FS.fun.reset(); }
+    camSnap = true; noteUntil = 0; settle = 6; waited = 0; lifted = false; rep.tape.length = 0; rep.clip = null; if (!respawn) { FS.radio.clear(); FS.fun.reset(); }
     FS.sound.reset(cur);
     if (!respawn) { FS.map.newFlight(); FS.unlit = light = false; }
     wasDown = cur.onGround; upFor = 0; maxG = 1;
@@ -1278,6 +1277,8 @@
   const { GROUPS, ABOUT } = FS.hangar, nameOf = k => F.SPECS[k][0].name;
   let group = '', page = 'home', mission = FS.missions.LIST[0], cat = mission.cat;
   // Settings have four parts; the keys are a page of their own with the same row of tabs
+  // The bar on top has few entries; pages that belong together share one, with a row of tabs above the page
+  const PARTS = { play: ['free', 'missions', 'war', 'net'], hangar: ['hangar', 'build'], options: ['options', 'keys'] }, lastIn = { play: 'free', hangar: 'hangar', options: 'options' };
   let tab = 'game', over = false;                            // over: the menu shows the result of a mission
   function showTab() { for (const t of ['game', 'picture', 'sound']) $('t-' + t).hidden = t !== tab; for (const b of menu.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === (page === 'keys' ? 'keys' : tab))); }
   for (const b of menu.querySelectorAll('[data-tab]')) b.onclick = () => { if (b.dataset.tab === 'keys') show('keys'); else { tab = b.dataset.tab; show('options'); } for (const q of menu.querySelectorAll('[data-tab]')) if (q.dataset.tab === b.dataset.tab && q.offsetParent) q.focus(); };
@@ -1332,9 +1333,13 @@
     const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     if (p === 'home') { drawHome(); drawQuick(); } if (p === 'missions') drawMissions(); if (p === 'war') drawWar(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'net') FS.net.draw(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    for (const g in PARTS) if (PARTS[g].includes(p)) lastIn[g] = p; const part = Object.keys(PARTS).find(g => PARTS[g].includes(p)); for (const b of menu.querySelectorAll('[data-go]')) if (b.dataset.go === part) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    for (const r of menu.querySelectorAll('[data-sub]')) r.hidden = r.dataset.sub !== part;
     menu.dataset.page = p; menu.dataset.mode = mode === 'paused' ? 'paused' : ''; $('nHome').hidden = mode === 'paused'; $('head').hidden = mode === 'paused' ? !['options', 'keys', 'missions'].includes(p) || p === 'missions' && !over : p !== 'home'; $('bPlane').textContent = mode === 'paused' ? 'Change plane' : 'Choose a plane'; showTab(); segs(); showLoad();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => $('state').classList.toggle('idle', $('state').textContent === 'Ready')).observe($('state'), { childList: true });          // only news is worth a place in the bar
+  for (const b of menu.querySelectorAll('[data-go]')) b.onclick = () => show(lastIn[b.dataset.go]);
   // Everything the radio understands, under the keys
   function drawLibrary() { const L = $('radioAll'); if (!L) return; L.textContent = ''; let head = ''; for (const q of FS.radio.LIB) { if (!q.does) continue; if (q.head !== head) { head = q.head; L.append(make('h3', head)); } const p = make('p'); p.append(make('b', q.does + ': '), q.say.slice(0, 6).join(', ')); L.append(p); } }
   function drawKeys() {
@@ -1544,12 +1549,11 @@
     drawHangar(); drawQuick(); foot();
   }
   function drawHangar() {
-    const l = $('hList'), B = $('hSpec'), K = F.SPECS[cfg.plane][0]; l.textContent = B.textContent = '';
+    const l = $('hList'), B = $('hSpec'), K = F.SPECS[cfg.plane][0], down = l.scrollTop; l.textContent = B.textContent = ''; let land = '';
     const T = $('hTabs'); T.textContent = ''; if (!GROUPS.some(x => x[0] === group)) group = GROUPS.find(x => x[1].includes(cfg.plane))[0];
-    for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; T.hidden = true; drawHangar(); }; T.append(b); }
-    const more = $('hMore'); more.textContent = group; more.setAttribute('aria-expanded', String(!T.hidden)); more.onclick = () => { T.hidden = !T.hidden; more.setAttribute('aria-expanded', String(!T.hidden)); };
-    for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (!FS.fun.has(k)) { b.className = 'locked'; b.append(make('i', `${FS.fun.NEED[k].toLocaleString('en')} points`)); } if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
-    if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
+    for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; l.scrollTop = 0; drawHangar(); }; T.append(b); }
+    for (const k of GROUPS.find(x => x[0] === group)[1]) { const from = FS.fleet && FS.fleet.FROM[k]; if (from && from !== land) { land = from; l.append(make('h3', from)); } const b = make('button'); b.append(make('span', nameOf(k))); if (!FS.fun.has(k)) { b.className = 'locked'; b.append(make('i', `${FS.fun.NEED[k].toLocaleString('en')} points`)); } if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
+    l.scrollTop = down; if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
     const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane])), make('p', `Take-off speed ${kts(K.VR)} knots, stalls at ${kts(K.Vs1)}`)); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));
     B.append(bars(K));
     if (F.SPECS[cfg.plane] && cfg.plane !== 'prop') {                       // paint: seen on the plane behind the menu at once
@@ -1894,7 +1898,7 @@
     FS.perf.begin(now);
     if (started) readPad(dt);
     if (mode === 'fly' && settle > 0) { // hold the plane still until the ground under it is there
-      settle -= dt; waited++; held += dt; const land = Math.min(1, FS.terrain.ready); if (!curtain && held > 0.25 && land < 0.9 && LOAD.open && compiled) { curtain = true; settle = Math.max(settle, 12); LOAD.open('Building the land', hourSeen()); } if (curtain) LOAD(0.3 + 0.68 * land, 'Building the land');
+      settle -= dt; waited++; held += dt; const land = Math.min(1, FS.terrain.ready); if (!curtain && !lifted && held > 0.25 && land < 0.9 && LOAD.open && compiled) { curtain = true; settle = Math.max(settle, 12); LOAD.open('Building the land', hourSeen()); } if (curtain) LOAD(0.3 + 0.68 * land, 'Building the land');
       // Counted by the clock, not by pictures: on a busy computer twelve of these seconds took a minute. The last far tiles may come later
       if (waited === 1) landFrom = now; const gone = now - landFrom; if (waited > 2 && (FS.terrain.ready >= 1 || gone > 2500 && FS.terrain.ready > 0.9 || gone > 9000)) settle = 0;
     } else if (mode === 'fly' && FS.antiair.on) { waited = 0; antiAir(dt);
@@ -1924,7 +1928,7 @@
       if (cur.crashed) crashedNow();
       else if (cur.landing && cur.landing.id !== landingSeen) { landingSeen = cur.landing.id; landed(cur.landing); }
     }
-    if (!(mode === 'fly' && settle > 0)) { held = curtain ? held + dt : 0; if (curtain && held > 0.12) curtainUp(); }
+    if (!(mode === 'fly' && settle > 0)) { held = curtain && !busy ? held + dt : 0; if (held > 0.12) curtainUp(); }
     if (mode === 'ejected') ejected(dt);
     if (mode === 'crashed') {
       FS.combat.update(dt, cur, input, true);

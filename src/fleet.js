@@ -117,10 +117,13 @@
   big('tu95', { name: 'Tupolev Tu-95', len: 48.8, span: 50, r: 1.45, S: 310, kg: 110000, v: 190, sweep: 35, cr: 9, ct: 3.2, th: 0.13, fh: 7.5, fc: 8, stab: 14.7, sc: 4, blades: 8, colors: ['#B9BFC2', '#B9BFC2', '#A9B0B3', '#A9B0B3'], fit: { n: 6.71, m: 21.8, gx: 6.3, rn: 0.54, rm: 0.6, c: 4.4, lo: 2.9, t: 3.72, H: 13.4, tip: [25, 3.7, 29], p: [[6.3, 3.88, 11.7, 2.8], [12.14, 3.98, 14.9, 2.8]] },
     role: 'Strategic bomber, nuclear', load: [NUKE(4, 'Nuclear bomb'), bombs(12, 'FAB-500 bomb', 500), ['tv', 4, 'TV-guided missile']], need: 7400, about: 'Eight propellers on four engines, as fast as a jet and louder than all of them.' });
   D.b52.zn = -22.8; D.b52.fit = {}; D.b52.eyeAt = [-0.45, 1.35, -19.8];
-  // ---------- the shelves of the hangar, by country ----------
-  const G = H.GROUPS, keep = n => G.find(g => g[0] === n), shelf = [keep('Small planes'), ['Warbirds', keep('Warbirds')[1].concat('b17', 'b24', 'b25', 'b29', 'lancaster')], keep('Airliners'),
-    ['United States', ['f15', 'f15e', 'f16', 'f22', 'f35', 'fa18', 'f14', 'f4', 'f5', 'f104', 'f117', 'a10', 'harrier']], ['China', ['j20', 'j10', 'jf17', 'j8', 'q5', 'h6']], ['Russia', ['su57', 'su30', 'su27', 'mig29', 'mig25', 'mig23', 'mig21', 'su25', 'su24', 'su17']],
-    ['Europe', ['typhoon', 'rafale', 'gripen', 'mirage', 'miragef1', 'mirage3', 'draken', 'tornado', 'jaguar', 'eel', 'm346']], ['India and South Korea', ['tejas', 't50']], ['Bombers', ['b1', 'b2', 'b21', 'b52', 'vulcan', 'canberra', 'tu160', 'tu95', 'tu22m']], keep('Spy and transport')];
+  // ---------- the shelves of the hangar: by kind, and inside by country ----------
+  const G = H.GROUPS, keep = n => G.find(g => g[0] === n), FROM = {}, by = (name, lands) => [name, Object.entries(lands).flatMap(([land, l]) => l.split(' ').map(k => { FROM[k] = land; return k; }))];
+  const shelf = [
+    by('Fighters', { 'United States': 'f16 f15 f15e f22 f35 fa18 f14 f4 f5 f104', Russia: 'su57 su30 su27 mig29 mig25 mig23 mig21', China: 'j20 j10 jf17 j8', Europe: 'typhoon rafale gripen mirage miragef1 mirage3 draken eel', India: 'tejas', 'South Korea': 't50' }),
+    by('Attack', { 'United States': 'a10 f117 harrier', Russia: 'su25 su24 su17', China: 'q5', Europe: 'tornado jaguar m346' }),
+    by('Bombers', { 'United States': 'b1 b2 b21 b52', Russia: 'tu160 tu95 tu22m', China: 'h6', Europe: 'vulcan canberra' }),
+    by('Warbirds', { 'United States': 'mustang lightning b17 b24 b25 b29', Europe: 'spitfire bf109 lancaster' }), keep('Airliners'), keep('Small planes'), keep('Spy and transport')];
   G.splice(0, G.length, ...shelf);
   Object.assign(FS.arms.AGILE, { 'PL-10': 55, 'PL-15': 32, 'PL-8': 30, 'PL-5': 30, 'R-77': 32, 'R-60': 30, 'R-40': 14, 'R-23': 18, 'Red Top': 18, 'R.530': 18, Astra: 32 });
   for (const k of ['draken', 'su17', 'mig23', 'miragef1', 'mirage3', 'f104', 'eel', 'su30', 'mig25', 'su24', 'jaguar']) SPECS[k][0].CHUTE = 38;
@@ -133,5 +136,5 @@
     finland: [['draken'], { fa18: 1, draken: 2 }, 'mig21', ['fa18', 'draken', 'mig21']], poland: [['su17', 't50', 'm346'], { f16: 2, su17: 1 }, 'mig29', ['f16', 'mig29', 'su17']], greece: [['miragef1'], null, 'f4', ['f16', 'mirage', 'rafale', 'miragef1']], turkey: [['f5', 'f104'], { f16: 3 }, 'f4', ['f16', 'f4', 'f5']],
     india: [['tejas', 'su30', 'jaguar', 'mig23'], { mirage: 1, su30: 1, jaguar: 1 }, 'mig21', ['su30', 'tejas', 'mig29', 'mirage']], japan: [['f104'], { f15: 2 }, 'f4', ['f15', 'f4']], korea: [['t50', 'f5', 'f15e'], { f16: 2, t50: 1 }, 'f5', ['f15', 'f16', 't50', 'f5']],
   };
-  FS.fleet = { NEED, SHOP, AIR, HIT, WAR, LIST: Object.keys(NEED) };
+  FS.fleet = { FROM, NEED, SHOP, AIR, HIT, WAR, LIST: Object.keys(NEED) };
 })();

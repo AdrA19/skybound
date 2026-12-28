@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="8249b737e0 00068500032">
+<meta name="version" content="6d0582214c 00068502187">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cpath d=%22M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -208,7 +208,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #load .cl{position:absolute;height:3.2vmin;border-radius:9vmin;background:rgba(255,238,214,.28);animation:drift 38s linear infinite}
 #load .land{position:absolute;left:0;bottom:0;width:100%;height:36%}
 #load .fly{position:absolute;left:0;top:39%;width:100%;transition:transform .9s cubic-bezier(.3,.7,.3,1)}
-#hMore{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;box-sizing:border-box;margin:0 0 12px}#hMore::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#hMore[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}#hTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}#hTabs button{width:100%;box-sizing:border-box;margin:0;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap}#hTabs[hidden]{display:none}
+.parts{flex:none;align-self:center;display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;margin:-8px 0 16px;background:var(--tile);border:1px solid var(--edge);border-radius:7px;box-shadow:0 6px 20px rgba(0,0,0,.25)}.parts[hidden]{display:none}.shell[data-page=hangar] .parts,.shell[data-page=build] .parts{align-self:flex-start}.bar>span.idle{visibility:hidden}
+.parts button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;min-height:40px;padding:0 18px;display:flex;align-items:center;font-size:13.5px;font-weight:600}.parts button+button{border-left:1px solid var(--edge)}.parts button:hover{background:#2f3637}.parts button[aria-current=page],.parts button[aria-selected=true]{background:var(--amber);color:var(--ink)}.parts button:focus-visible{outline:2px solid var(--paper);outline-offset:-3px}
+#hTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge);border-radius:7px;overflow:hidden}#hTabs button{box-sizing:border-box;border:0;border-radius:0;padding:11px 4px;text-align:center;font-size:13px;white-space:nowrap}#hTabs button:focus-visible{outline-offset:-3px;outline-color:var(--paper)}
+#hList{align-content:start;max-height:max(300px,calc(100vh/var(--u) - 340px));overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8d9391 transparent}#hList h3{position:sticky;top:0;margin:0;padding:10px 11px 6px;background:var(--card);color:var(--dim);font-size:12.5px;font-weight:600}
+@media (max-width:650px){#hTabs{grid-template-columns:repeat(2,minmax(0,1fr))}#hList{max-height:260px}}
 #repN{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);padding:10px 20px;background:rgba(14,22,23,.8);color:#F2EFE6;font-weight:600;z-index:6}#repN[hidden]{display:none}#pops{position:absolute;left:50%;top:57%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none}#pops div{text-shadow:0 1px 4px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.8);font-size:17px;font-weight:600;white-space:nowrap;animation:pop 2.6s ease-out forwards}#pops b{color:var(--amber);font-size:21px}@keyframes pop{0%{opacity:0;transform:translateY(10px) scale(.9)}8%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 #hud.aa>#radio{display:none}#radio{position:absolute;left:32px;bottom:410px;width:350px;font-size:14px;line-height:1.4}#radioL p{margin:0 0 4px;padding:5px 10px;background:rgba(20,32,31,.72);border-left:3px solid #7CC4F2;transition:opacity 1.2s}#radioL p.me{border-color:var(--amber)}#radioL p.foe{border-color:#FF5A3C;background:rgba(74,20,14,.8)}#radioL p.foe b{color:#FF8A73}#radioL p.old{opacity:0}#radio:has(#radioF:not([hidden])) #radioL p.old{opacity:.7}
 #radioF{background:rgba(20,32,31,.92);padding:10px;pointer-events:auto}#radioF p{margin:0 0 6px;opacity:.85}#radioT{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;color:var(--paper);background:#0f1716;border:1px solid #56625f}#radioQ{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#radioQ button{font:inherit;font-size:13px;padding:4px 8px;color:var(--paper);background:#26302f;border:1px solid #3d4846;cursor:pointer}#radioN{padding:7px 10px;background:rgba(20,32,31,.92);border-left:3px solid #A8261C;font-size:16px;font-weight:600}#radioN[hidden]{display:none}#radioN::before{content:'';display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:#FF5A3C;animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.25}}
@@ -217,7 +221,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #atlasBack{display:none}#atlas.first #atlasBack{display:inline-block}
 #apply{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 14px;margin:0 0 14px;background:#3b2c10;border-left:4px solid var(--amber)}#apply[hidden]{display:none}
 #me{display:grid;gap:16px}#me .top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}#me .badge{width:84px;height:84px;flex:none;display:grid;place-items:center;background:var(--amber);color:#17201f;font-size:42px;font-weight:700;border-radius:10px}#me .who b{display:block;font-size:30px;line-height:1.1}#me .who span{opacity:.85}
-.xp{height:14px;background:#2c3634;border-radius:7px;overflow:hidden}.xp i{display:block;height:100%;background:var(--amber)}#me .xpl{display:flex;justify-content:space-between;font-size:14px;margin-top:5px;opacity:.85}
+.xp{height:14px;background:#2c3634;border-radius:7px;overflow:hidden}.xp i{display:block;height:100%;background:var(--amber)}.xpl{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin:6px 0 14px;opacity:.85}
 #me .calls{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#me .calls button{margin:0;padding:8px 4px;text-align:center}#me .calls button[aria-pressed=true]{background:var(--amber);color:#17201f}
 #me .medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}#me .medals div{display:grid;justify-items:center;text-align:center;gap:3px;padding:10px 6px;background:rgba(255,255,255,.04);border-radius:8px}#me .medals canvas{width:54px;height:72px}#me .medals .no{opacity:.35}#me .medals span{font-size:13px;opacity:.8}
 .shell .page .set+p{margin-top:9px!important;margin-bottom:18px!important}#binds>.swap{margin:22px 0 24px!important;line-height:1.55}#p-keys dl.keys{margin-bottom:22px}#p-keys h2,#p-keys h3{margin-top:28px}#radioAll p{margin:0 0 9px;line-height:1.5}
@@ -360,17 +364,15 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <header class="bar"><div class="brand">Skybound</div><span id="state" role="status">Loading</span>
   <nav class="nav" aria-label="Menu">
     <button data-page="home" id="nHome">Home</button>
-    <button data-page="free">Free flight</button>
-    <button data-page="war">War</button>
-    <button data-page="missions">Missions</button>
-    <button data-page="hangar">Hangar</button>
-    <button data-page="build">Builder</button>
-    <button data-page="net">Friends</button>
+    <button data-go="play">Play</button>
+    <button data-go="hangar">Hangar</button>
     <button data-page="log">Profile</button>
-    <button data-page="options">Settings</button>
-    <button data-page="keys">Controls</button>
+    <button data-go="options">Settings</button>
   </nav></header>
   <div class="main">
+  <div class="parts" data-sub="play" role="group" aria-label="Play" hidden><button data-page="free">Free flight</button><button data-page="missions">Missions</button><button data-page="war">War</button><button data-page="net">Friends</button></div>
+  <div class="parts" data-sub="hangar" role="group" aria-label="Hangar" hidden><button data-page="hangar">Planes</button><button data-page="build">Builder</button></div>
+  <div class="parts" data-sub="options" role="tablist" aria-label="Settings" hidden><button role="tab" data-tab="game">Game</button><button role="tab" data-tab="picture">Picture</button><button role="tab" data-tab="sound">Sound</button><button role="tab" data-tab="keys">Controls</button></div>
   <div id="head">
     <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Skybound"><!-- the same drawing as the tab icon at the top of this file --><rect width="64" height="64" rx="14" fill="#14343c"/><path d="M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z" fill="#e39a35"/><path d="M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z" fill="#f2efe6" stroke="#14343c" stroke-width="2" stroke-linejoin="round"/></svg>
     <h1 id="homeN"></h1><p id="homeP"></p>
@@ -391,11 +393,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><p>Every seed is its own world, with its own airports and map.</p>
     <div class="row"><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button><button class="alt" id="bWar">Rebuild all enemy bases</button></div>
   </div>
-  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><button class="alt" id="hMore" aria-expanded="false" aria-controls="hTabs">Planes</button><div class="tabs" id="hTabs" role="tablist" hidden></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page panel" id="p-build" hidden></div>
   <div class="page panel" id="p-net" hidden><h1>Friends</h1><p>Up to eight players in the same sky, straight from browser to browser, without an account. One hosts and sends each friend an invite code, by any chat. The friend pastes it here and sends an answer code back.</p><p>You fly as <b id="netName"></b>. Your call sign is on your profile.</p><div id="netB"></div><p>To find each other, the two browsers ask a public address service of Google or Cloudflare, and your friends' browsers learn your internet address. Only play with people you know.</p></div>
   <div class="page panel wide" id="p-log" hidden><h1>Profile</h1><div id="me"></div><h2>Logbook</h2><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
-  <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>
+  <div class="page panel" id="p-options" hidden><h1>Settings</h1>
     <div id="t-game"><h2>Steering</h2>
     <label class="set">Steer with <select id="control" data-seg><option value="mouse">Mouse point</option><option value="stick">Mouse stick</option><option value="keys">Keyboard</option></select></label><p id="controlP"></p>
     <label class="set">Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
@@ -434,7 +436,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Shuffle <select id="songMix" data-seg><option value="1">On</option><option value="">Off</option></select></label>
     <p id="credit" hidden></p></div>
   </div>
-  <div class="page panel" id="p-keys" hidden><h1>Controls</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="false">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="true">Controls</button></div><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
+  <div class="page panel" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
     <label class="find">Search <input type="search" id="keyFind" placeholder="flaps, missile, G" autocomplete="off" spellcheck="false"></label><p id="keyNone" role="status" hidden>No control found.</p>
     <h2 id="kMouseH">Mouse</h2><dl class="keys" id="kMouse"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
     <div id="binds"></div>
@@ -93308,10 +93310,13 @@ void main() {
   big('tu95', { name: 'Tupolev Tu-95', len: 48.8, span: 50, r: 1.45, S: 310, kg: 110000, v: 190, sweep: 35, cr: 9, ct: 3.2, th: 0.13, fh: 7.5, fc: 8, stab: 14.7, sc: 4, blades: 8, colors: ['#B9BFC2', '#B9BFC2', '#A9B0B3', '#A9B0B3'], fit: { n: 6.71, m: 21.8, gx: 6.3, rn: 0.54, rm: 0.6, c: 4.4, lo: 2.9, t: 3.72, H: 13.4, tip: [25, 3.7, 29], p: [[6.3, 3.88, 11.7, 2.8], [12.14, 3.98, 14.9, 2.8]] },
     role: 'Strategic bomber, nuclear', load: [NUKE(4, 'Nuclear bomb'), bombs(12, 'FAB-500 bomb', 500), ['tv', 4, 'TV-guided missile']], need: 7400, about: 'Eight propellers on four engines, as fast as a jet and louder than all of them.' });
   D.b52.zn = -22.8; D.b52.fit = {}; D.b52.eyeAt = [-0.45, 1.35, -19.8];
-  // ---------- the shelves of the hangar, by country ----------
-  const G = H.GROUPS, keep = n => G.find(g => g[0] === n), shelf = [keep('Small planes'), ['Warbirds', keep('Warbirds')[1].concat('b17', 'b24', 'b25', 'b29', 'lancaster')], keep('Airliners'),
-    ['United States', ['f15', 'f15e', 'f16', 'f22', 'f35', 'fa18', 'f14', 'f4', 'f5', 'f104', 'f117', 'a10', 'harrier']], ['China', ['j20', 'j10', 'jf17', 'j8', 'q5', 'h6']], ['Russia', ['su57', 'su30', 'su27', 'mig29', 'mig25', 'mig23', 'mig21', 'su25', 'su24', 'su17']],
-    ['Europe', ['typhoon', 'rafale', 'gripen', 'mirage', 'miragef1', 'mirage3', 'draken', 'tornado', 'jaguar', 'eel', 'm346']], ['India and South Korea', ['tejas', 't50']], ['Bombers', ['b1', 'b2', 'b21', 'b52', 'vulcan', 'canberra', 'tu160', 'tu95', 'tu22m']], keep('Spy and transport')];
+  // ---------- the shelves of the hangar: by kind, and inside by country ----------
+  const G = H.GROUPS, keep = n => G.find(g => g[0] === n), FROM = {}, by = (name, lands) => [name, Object.entries(lands).flatMap(([land, l]) => l.split(' ').map(k => { FROM[k] = land; return k; }))];
+  const shelf = [
+    by('Fighters', { 'United States': 'f16 f15 f15e f22 f35 fa18 f14 f4 f5 f104', Russia: 'su57 su30 su27 mig29 mig25 mig23 mig21', China: 'j20 j10 jf17 j8', Europe: 'typhoon rafale gripen mirage miragef1 mirage3 draken eel', India: 'tejas', 'South Korea': 't50' }),
+    by('Attack', { 'United States': 'a10 f117 harrier', Russia: 'su25 su24 su17', China: 'q5', Europe: 'tornado jaguar m346' }),
+    by('Bombers', { 'United States': 'b1 b2 b21 b52', Russia: 'tu160 tu95 tu22m', China: 'h6', Europe: 'vulcan canberra' }),
+    by('Warbirds', { 'United States': 'mustang lightning b17 b24 b25 b29', Europe: 'spitfire bf109 lancaster' }), keep('Airliners'), keep('Small planes'), keep('Spy and transport')];
   G.splice(0, G.length, ...shelf);
   Object.assign(FS.arms.AGILE, { 'PL-10': 55, 'PL-15': 32, 'PL-8': 30, 'PL-5': 30, 'R-77': 32, 'R-60': 30, 'R-40': 14, 'R-23': 18, 'Red Top': 18, 'R.530': 18, Astra: 32 });
   for (const k of ['draken', 'su17', 'mig23', 'miragef1', 'mirage3', 'f104', 'eel', 'su30', 'mig25', 'su24', 'jaguar']) SPECS[k][0].CHUTE = 38;
@@ -93324,7 +93329,7 @@ void main() {
     finland: [['draken'], { fa18: 1, draken: 2 }, 'mig21', ['fa18', 'draken', 'mig21']], poland: [['su17', 't50', 'm346'], { f16: 2, su17: 1 }, 'mig29', ['f16', 'mig29', 'su17']], greece: [['miragef1'], null, 'f4', ['f16', 'mirage', 'rafale', 'miragef1']], turkey: [['f5', 'f104'], { f16: 3 }, 'f4', ['f16', 'f4', 'f5']],
     india: [['tejas', 'su30', 'jaguar', 'mig23'], { mirage: 1, su30: 1, jaguar: 1 }, 'mig21', ['su30', 'tejas', 'mig29', 'mirage']], japan: [['f104'], { f15: 2 }, 'f4', ['f15', 'f4']], korea: [['t50', 'f5', 'f15e'], { f16: 2, t50: 1 }, 'f5', ['f15', 'f16', 't50', 'f5']],
   };
-  FS.fleet = { NEED, SHOP, AIR, HIT, WAR, LIST: Object.keys(NEED) };
+  FS.fleet = { FROM, NEED, SHOP, AIR, HIT, WAR, LIST: Object.keys(NEED) };
 })();
 
 // ===== builder.js =====
@@ -97102,13 +97107,12 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const speedWas = { x: 0, y: 0, z: 0 };
   let wasDown = true, upFor = 0, maxG = 1;
   // Whatever takes long happens behind the loading screen: a plane that is built for the first time, and the land around a new place
-  let curtain = false, held = 0, guard = 0; const hourSeen = () => mode === 'menu' ? cfg.hour : hourNow;
+  let curtain = false, busy = false, lifted = false, held = 0, guard = 0; const hourSeen = () => mode === 'menu' ? cfg.hour : hourNow;
   function behind(text, work) {
-    if (!LOAD.open) { work(); return; } if (curtain) return; curtain = true; LOAD.open(text, hourSeen()); LOAD(0.08);
-    clearTimeout(guard); guard = setTimeout(curtainUp, 20000);          // whatever happens, the loading screen never stays for good
-    requestAnimationFrame(() => setTimeout(() => { try { work(); } finally { held = 0; LOAD(0.3); } }, 30));      // first the screen gets painted, then the work
+    if (!LOAD.open) { work(); return; } if (curtain) return; curtain = busy = true; clearTimeout(guard); LOAD.open(text, hourSeen()); LOAD(0.08);          // busy: the work has not been done yet. On a slow computer the screen once closed before that, and the work opened it again and again
+    requestAnimationFrame(() => setTimeout(() => { try { work(); } finally { busy = false; held = 0; LOAD(0.3); clearTimeout(guard); guard = setTimeout(() => { settle = 0; curtainUp(); }, 20000); } }, 30));      // first the screen gets painted, then the work
   }
-  function curtainUp() { clearTimeout(guard); if (curtain) { curtain = false; held = 0; LOAD(1); } }
+  function curtainUp() { clearTimeout(guard); if (curtain) { curtain = false; lifted = true; held = 0; LOAD(1); } }          // whatever happens, the loading screen never stays for good
   let settle = 0, waited = 0, landFrom = 0;                  // seconds left to wait for ground after a jump
   let acc = 0, last = 0, landingSeen = 0;
   const input = { e: 0, a: 0, r: 0, thr: 0, brake: 1, flap: 0, trim: 0 };
@@ -97157,7 +97161,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     auto = null; shotCam.m = null; shotCam.hand = false; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
     if (!respawn) { target = startOpts.airport || home; targetPinned = false; }
-    camSnap = true; noteUntil = 0; settle = 6; waited = 0; rep.tape.length = 0; rep.clip = null; if (!respawn) { FS.radio.clear(); FS.fun.reset(); }
+    camSnap = true; noteUntil = 0; settle = 6; waited = 0; lifted = false; rep.tape.length = 0; rep.clip = null; if (!respawn) { FS.radio.clear(); FS.fun.reset(); }
     FS.sound.reset(cur);
     if (!respawn) { FS.map.newFlight(); FS.unlit = light = false; }
     wasDown = cur.onGround; upFor = 0; maxG = 1;
@@ -98240,6 +98244,8 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
   const { GROUPS, ABOUT } = FS.hangar, nameOf = k => F.SPECS[k][0].name;
   let group = '', page = 'home', mission = FS.missions.LIST[0], cat = mission.cat;
   // Settings have four parts; the keys are a page of their own with the same row of tabs
+  // The bar on top has few entries; pages that belong together share one, with a row of tabs above the page
+  const PARTS = { play: ['free', 'missions', 'war', 'net'], hangar: ['hangar', 'build'], options: ['options', 'keys'] }, lastIn = { play: 'free', hangar: 'hangar', options: 'options' };
   let tab = 'game', over = false;                            // over: the menu shows the result of a mission
   function showTab() { for (const t of ['game', 'picture', 'sound']) $('t-' + t).hidden = t !== tab; for (const b of menu.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === (page === 'keys' ? 'keys' : tab))); }
   for (const b of menu.querySelectorAll('[data-tab]')) b.onclick = () => { if (b.dataset.tab === 'keys') show('keys'); else { tab = b.dataset.tab; show('options'); } for (const q of menu.querySelectorAll('[data-tab]')) if (q.dataset.tab === b.dataset.tab && q.offsetParent) q.focus(); };
@@ -98294,9 +98300,13 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     const was = page; page = p; if (was === 'build' && p !== was && !started && mode === 'menu') resetFlight(withPlane(runwayStart())); for (const e of menu.querySelectorAll('.page')) e.hidden = e.id !== 'p-' + p;
     for (const b of menu.querySelectorAll('[data-page]')) if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     if (p === 'home') { drawHome(); drawQuick(); } if (p === 'missions') drawMissions(); if (p === 'war') drawWar(); if (p === 'hangar') drawHangar(); if (p === 'build') FS.builder.open(); if (p === 'log') drawLog(); if (p === 'net') FS.net.draw(); if (p === 'free') drawFree(); if (p === 'keys') drawKeys(); foot();
+    for (const g in PARTS) if (PARTS[g].includes(p)) lastIn[g] = p; const part = Object.keys(PARTS).find(g => PARTS[g].includes(p)); for (const b of menu.querySelectorAll('[data-go]')) if (b.dataset.go === part) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    for (const r of menu.querySelectorAll('[data-sub]')) r.hidden = r.dataset.sub !== part;
     menu.dataset.page = p; menu.dataset.mode = mode === 'paused' ? 'paused' : ''; $('nHome').hidden = mode === 'paused'; $('head').hidden = mode === 'paused' ? !['options', 'keys', 'missions'].includes(p) || p === 'missions' && !over : p !== 'home'; $('bPlane').textContent = mode === 'paused' ? 'Change plane' : 'Choose a plane'; showTab(); segs(); showLoad();
   }
   for (const b of menu.querySelectorAll('[data-page]')) b.onclick = () => show(b.dataset.page);
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => $('state').classList.toggle('idle', $('state').textContent === 'Ready')).observe($('state'), { childList: true });          // only news is worth a place in the bar
+  for (const b of menu.querySelectorAll('[data-go]')) b.onclick = () => show(lastIn[b.dataset.go]);
   // Everything the radio understands, under the keys
   function drawLibrary() { const L = $('radioAll'); if (!L) return; L.textContent = ''; let head = ''; for (const q of FS.radio.LIB) { if (!q.does) continue; if (q.head !== head) { head = q.head; L.append(make('h3', head)); } const p = make('p'); p.append(make('b', q.does + ': '), q.say.slice(0, 6).join(', ')); L.append(p); } }
   function drawKeys() {
@@ -98506,12 +98516,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     drawHangar(); drawQuick(); foot();
   }
   function drawHangar() {
-    const l = $('hList'), B = $('hSpec'), K = F.SPECS[cfg.plane][0]; l.textContent = B.textContent = '';
+    const l = $('hList'), B = $('hSpec'), K = F.SPECS[cfg.plane][0], down = l.scrollTop; l.textContent = B.textContent = ''; let land = '';
     const T = $('hTabs'); T.textContent = ''; if (!GROUPS.some(x => x[0] === group)) group = GROUPS.find(x => x[1].includes(cfg.plane))[0];
-    for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; T.hidden = true; drawHangar(); }; T.append(b); }
-    const more = $('hMore'); more.textContent = group; more.setAttribute('aria-expanded', String(!T.hidden)); more.onclick = () => { T.hidden = !T.hidden; more.setAttribute('aria-expanded', String(!T.hidden)); };
-    for (const k of GROUPS.find(x => x[0] === group)[1]) { const b = make('button'); b.append(make('span', nameOf(k))); if (!FS.fun.has(k)) { b.className = 'locked'; b.append(make('i', `${FS.fun.NEED[k].toLocaleString('en')} points`)); } if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
-    if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
+    for (const [g] of GROUPS) { const b = make('button', g); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === group)); b.onclick = () => { group = g; l.scrollTop = 0; drawHangar(); }; T.append(b); }
+    for (const k of GROUPS.find(x => x[0] === group)[1]) { const from = FS.fleet && FS.fleet.FROM[k]; if (from && from !== land) { land = from; l.append(make('h3', from)); } const b = make('button'); b.append(make('span', nameOf(k))); if (!FS.fun.has(k)) { b.className = 'locked'; b.append(make('i', `${FS.fun.NEED[k].toLocaleString('en')} points`)); } if (k === cfg.plane) b.setAttribute('aria-current', 'true'); b.onclick = () => setPlane(k); l.append(b); }
+    l.scrollTop = down; if (group === FS.builder.GROUP && !FS.builder.LIST.length) l.append(make('p', 'Planes you build stand here.'));
     const load = FS.arms.PLANES[cfg.plane]; B.append(make('h2', K.name), make('p', (load ? load.role + '. ' : '') + words(ABOUT[cfg.plane])), make('p', `Take-off speed ${kts(K.VR)} knots, stalls at ${kts(K.Vs1)}`)); if (load) B.append(make('p', FS.arms.line(cfg.plane) || 'No weapons'));
     B.append(bars(K));
     if (F.SPECS[cfg.plane] && cfg.plane !== 'prop') {                       // paint: seen on the plane behind the menu at once
@@ -98856,7 +98865,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     FS.perf.begin(now);
     if (started) readPad(dt);
     if (mode === 'fly' && settle > 0) { // hold the plane still until the ground under it is there
-      settle -= dt; waited++; held += dt; const land = Math.min(1, FS.terrain.ready); if (!curtain && held > 0.25 && land < 0.9 && LOAD.open && compiled) { curtain = true; settle = Math.max(settle, 12); LOAD.open('Building the land', hourSeen()); } if (curtain) LOAD(0.3 + 0.68 * land, 'Building the land');
+      settle -= dt; waited++; held += dt; const land = Math.min(1, FS.terrain.ready); if (!curtain && !lifted && held > 0.25 && land < 0.9 && LOAD.open && compiled) { curtain = true; settle = Math.max(settle, 12); LOAD.open('Building the land', hourSeen()); } if (curtain) LOAD(0.3 + 0.68 * land, 'Building the land');
       // Counted by the clock, not by pictures: on a busy computer twelve of these seconds took a minute. The last far tiles may come later
       if (waited === 1) landFrom = now; const gone = now - landFrom; if (waited > 2 && (FS.terrain.ready >= 1 || gone > 2500 && FS.terrain.ready > 0.9 || gone > 9000)) settle = 0;
     } else if (mode === 'fly' && FS.antiair.on) { waited = 0; antiAir(dt);
@@ -98886,7 +98895,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (cur.crashed) crashedNow();
       else if (cur.landing && cur.landing.id !== landingSeen) { landingSeen = cur.landing.id; landed(cur.landing); }
     }
-    if (!(mode === 'fly' && settle > 0)) { held = curtain ? held + dt : 0; if (curtain && held > 0.12) curtainUp(); }
+    if (!(mode === 'fly' && settle > 0)) { held = curtain && !busy ? held + dt : 0; if (held > 0.12) curtainUp(); }
     if (mode === 'ejected') ejected(dt);
     if (mode === 'crashed') {
       FS.combat.update(dt, cur, input, true);

@@ -207,7 +207,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #load .cl{position:absolute;height:3.2vmin;border-radius:9vmin;background:rgba(255,238,214,.28);animation:drift 38s linear infinite}
 #load .land{position:absolute;left:0;bottom:0;width:100%;height:36%}
 #load .fly{position:absolute;left:0;top:39%;width:100%;transition:transform .9s cubic-bezier(.3,.7,.3,1)}
-#hMore{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;box-sizing:border-box;margin:0 0 12px}#hMore::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#hMore[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}#hTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}#hTabs button{width:100%;box-sizing:border-box;margin:0;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap}#hTabs[hidden]{display:none}
+.parts{flex:none;align-self:center;display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;margin:-8px 0 16px;background:var(--tile);border:1px solid var(--edge);border-radius:7px;box-shadow:0 6px 20px rgba(0,0,0,.25)}.parts[hidden]{display:none}.shell[data-page=hangar] .parts,.shell[data-page=build] .parts{align-self:flex-start}.bar>span.idle{visibility:hidden}
+.parts button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;min-height:40px;padding:0 18px;display:flex;align-items:center;font-size:13.5px;font-weight:600}.parts button+button{border-left:1px solid var(--edge)}.parts button:hover{background:#2f3637}.parts button[aria-current=page],.parts button[aria-selected=true]{background:var(--amber);color:var(--ink)}.parts button:focus-visible{outline:2px solid var(--paper);outline-offset:-3px}
+#hTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge);border-radius:7px;overflow:hidden}#hTabs button{box-sizing:border-box;border:0;border-radius:0;padding:11px 4px;text-align:center;font-size:13px;white-space:nowrap}#hTabs button:focus-visible{outline-offset:-3px;outline-color:var(--paper)}
+#hList{align-content:start;max-height:max(300px,calc(100vh/var(--u) - 340px));overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8d9391 transparent}#hList h3{position:sticky;top:0;margin:0;padding:10px 11px 6px;background:var(--card);color:var(--dim);font-size:12.5px;font-weight:600}
+@media (max-width:650px){#hTabs{grid-template-columns:repeat(2,minmax(0,1fr))}#hList{max-height:260px}}
 #repN{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);padding:10px 20px;background:rgba(14,22,23,.8);color:#F2EFE6;font-weight:600;z-index:6}#repN[hidden]{display:none}#pops{position:absolute;left:50%;top:57%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none}#pops div{text-shadow:0 1px 4px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.8);font-size:17px;font-weight:600;white-space:nowrap;animation:pop 2.6s ease-out forwards}#pops b{color:var(--amber);font-size:21px}@keyframes pop{0%{opacity:0;transform:translateY(10px) scale(.9)}8%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 #hud.aa>#radio{display:none}#radio{position:absolute;left:32px;bottom:410px;width:350px;font-size:14px;line-height:1.4}#radioL p{margin:0 0 4px;padding:5px 10px;background:rgba(20,32,31,.72);border-left:3px solid #7CC4F2;transition:opacity 1.2s}#radioL p.me{border-color:var(--amber)}#radioL p.foe{border-color:#FF5A3C;background:rgba(74,20,14,.8)}#radioL p.foe b{color:#FF8A73}#radioL p.old{opacity:0}#radio:has(#radioF:not([hidden])) #radioL p.old{opacity:.7}
 #radioF{background:rgba(20,32,31,.92);padding:10px;pointer-events:auto}#radioF p{margin:0 0 6px;opacity:.85}#radioT{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;color:var(--paper);background:#0f1716;border:1px solid #56625f}#radioQ{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#radioQ button{font:inherit;font-size:13px;padding:4px 8px;color:var(--paper);background:#26302f;border:1px solid #3d4846;cursor:pointer}#radioN{padding:7px 10px;background:rgba(20,32,31,.92);border-left:3px solid #A8261C;font-size:16px;font-weight:600}#radioN[hidden]{display:none}#radioN::before{content:'';display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:#FF5A3C;animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.25}}
@@ -216,7 +220,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 #atlasBack{display:none}#atlas.first #atlasBack{display:inline-block}
 #apply{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 14px;margin:0 0 14px;background:#3b2c10;border-left:4px solid var(--amber)}#apply[hidden]{display:none}
 #me{display:grid;gap:16px}#me .top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}#me .badge{width:84px;height:84px;flex:none;display:grid;place-items:center;background:var(--amber);color:#17201f;font-size:42px;font-weight:700;border-radius:10px}#me .who b{display:block;font-size:30px;line-height:1.1}#me .who span{opacity:.85}
-.xp{height:14px;background:#2c3634;border-radius:7px;overflow:hidden}.xp i{display:block;height:100%;background:var(--amber)}#me .xpl{display:flex;justify-content:space-between;font-size:14px;margin-top:5px;opacity:.85}
+.xp{height:14px;background:#2c3634;border-radius:7px;overflow:hidden}.xp i{display:block;height:100%;background:var(--amber)}.xpl{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin:6px 0 14px;opacity:.85}
 #me .calls{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#me .calls button{margin:0;padding:8px 4px;text-align:center}#me .calls button[aria-pressed=true]{background:var(--amber);color:#17201f}
 #me .medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}#me .medals div{display:grid;justify-items:center;text-align:center;gap:3px;padding:10px 6px;background:rgba(255,255,255,.04);border-radius:8px}#me .medals canvas{width:54px;height:72px}#me .medals .no{opacity:.35}#me .medals span{font-size:13px;opacity:.8}
 .shell .page .set+p{margin-top:9px!important;margin-bottom:18px!important}#binds>.swap{margin:22px 0 24px!important;line-height:1.55}#p-keys dl.keys{margin-bottom:22px}#p-keys h2,#p-keys h3{margin-top:28px}#radioAll p{margin:0 0 9px;line-height:1.5}
@@ -359,17 +363,15 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <header class="bar"><div class="brand">Skybound</div><span id="state" role="status">Loading</span>
   <nav class="nav" aria-label="Menu">
     <button data-page="home" id="nHome">Home</button>
-    <button data-page="free">Free flight</button>
-    <button data-page="war">War</button>
-    <button data-page="missions">Missions</button>
-    <button data-page="hangar">Hangar</button>
-    <button data-page="build">Builder</button>
-    <button data-page="net">Friends</button>
+    <button data-go="play">Play</button>
+    <button data-go="hangar">Hangar</button>
     <button data-page="log">Profile</button>
-    <button data-page="options">Settings</button>
-    <button data-page="keys">Controls</button>
+    <button data-go="options">Settings</button>
   </nav></header>
   <div class="main">
+  <div class="parts" data-sub="play" role="group" aria-label="Play" hidden><button data-page="free">Free flight</button><button data-page="missions">Missions</button><button data-page="war">War</button><button data-page="net">Friends</button></div>
+  <div class="parts" data-sub="hangar" role="group" aria-label="Hangar" hidden><button data-page="hangar">Planes</button><button data-page="build">Builder</button></div>
+  <div class="parts" data-sub="options" role="tablist" aria-label="Settings" hidden><button role="tab" data-tab="game">Game</button><button role="tab" data-tab="picture">Picture</button><button role="tab" data-tab="sound">Sound</button><button role="tab" data-tab="keys">Controls</button></div>
   <div id="head">
     <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Skybound"><!-- the same drawing as the tab icon at the top of this file --><rect width="64" height="64" rx="14" fill="#14343c"/><path d="M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z" fill="#e39a35"/><path d="M32 5c2.6 3 4 8 4 14v6l21 15v6l-21-6v9l7 6v4l-11-3-11 3v-4l7-6v-9L7 46v-6l21-15v-6c0-6 1.4-11 4-14z" fill="#f2efe6" stroke="#14343c" stroke-width="2" stroke-linejoin="round"/></svg>
     <h1 id="homeN"></h1><p id="homeP"></p>
@@ -390,11 +392,11 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">World seed <input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"></label><p>Every seed is its own world, with its own airports and map.</p>
     <div class="row"><button class="alt" id="bSeed">Load this world</button><button class="alt" id="bRand">Random world</button><button class="alt" id="bWar">Rebuild all enemy bases</button></div>
   </div>
-  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><button class="alt" id="hMore" aria-expanded="false" aria-controls="hTabs">Planes</button><div class="tabs" id="hTabs" role="tablist" hidden></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
+  <div class="page panel" id="p-hangar" hidden><h1>Hangar</h1><p>Drag beside this panel to turn the plane, scroll to zoom.</p><div class="tabs" id="hTabs" role="tablist"></div><div class="split"><div class="list" id="hList"></div><div class="brief" id="hSpec"></div></div></div>
   <div class="page panel" id="p-build" hidden></div>
   <div class="page panel" id="p-net" hidden><h1>Friends</h1><p>Up to eight players in the same sky, straight from browser to browser, without an account. One hosts and sends each friend an invite code, by any chat. The friend pastes it here and sends an answer code back.</p><p>You fly as <b id="netName"></b>. Your call sign is on your profile.</p><div id="netB"></div><p>To find each other, the two browsers ask a public address service of Google or Cloudflare, and your friends' browsers learn your internet address. Only play with people you know.</p></div>
   <div class="page panel wide" id="p-log" hidden><h1>Profile</h1><div id="me"></div><h2>Logbook</h2><div class="stats" id="logS"></div><div id="photos" hidden></div><h2>Medals</h2><div class="list" id="logM"></div><div class="row"><button class="alt" id="bClear">Clear the logbook</button></div></div>
-  <div class="page panel" id="p-options" hidden><h1>Settings</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="false">Controls</button></div>
+  <div class="page panel" id="p-options" hidden><h1>Settings</h1>
     <div id="t-game"><h2>Steering</h2>
     <label class="set">Steer with <select id="control" data-seg><option value="mouse">Mouse point</option><option value="stick">Mouse stick</option><option value="keys">Keyboard</option></select></label><p id="controlP"></p>
     <label class="set">Mouse speed <input type="range" id="sens" min="0.3" max="3" step="0.1"></label>
@@ -433,7 +435,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Shuffle <select id="songMix" data-seg><option value="1">On</option><option value="">Off</option></select></label>
     <p id="credit" hidden></p></div>
   </div>
-  <div class="page panel" id="p-keys" hidden><h1>Controls</h1><div class="tabs join" role="tablist"><button role="tab" data-tab="game" aria-selected="false">Game</button><button role="tab" data-tab="picture" aria-selected="false">Picture</button><button role="tab" data-tab="sound" aria-selected="false">Sound</button><button role="tab" data-tab="keys" aria-selected="true">Controls</button></div><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
+  <div class="page panel" id="p-keys" hidden><h1>Controls</h1><p>Click a key to change it, then press the new one or turn the mouse wheel. <button id="keysBack">Back to the standard keys</button></p>
     <label class="find">Search <input type="search" id="keyFind" placeholder="flaps, missile, G" autocomplete="off" spellcheck="false"></label><p id="keyNone" role="status" hidden>No control found.</p>
     <h2 id="kMouseH">Mouse</h2><dl class="keys" id="kMouse"><dt>Move</dt><dd id="kPitch">steer</dd><dt>Left click</dt><dd>fire the weapon you have chosen</dd><dt>Right click</dt><dd>look around (hold)</dd></dl>
     <div id="binds"></div>
