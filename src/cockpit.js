@@ -723,7 +723,10 @@
   // factory paint; dials, screens and lamps are other materials and keep their colours
   let hue = null;
   function tint(c) {
-    if (c !== undefined) hue = c; if (!M) return; const k = new THREE.Color(hue || 0x000000), most = Math.max(k.r, k.g, k.b, 0.001), dark = !hue || most < 0.09;
+    if (c !== undefined) hue = c; if (!M) return;
+    // Small planes and airliners keep their own colours, or nobody finds the walls and the yoke
+    if (!hue && M.natural) { M.black = false; const w = new THREE.Color(0xffffff); M.cabin.color.copy(w).multiplyScalar(0.62); M.deco.color.copy(w).multiplyScalar(0.8); return; }
+    const k = new THREE.Color(hue || 0x000000), most = Math.max(k.r, k.g, k.b, 0.001), dark = !hue || most < 0.09;
     M.black = dark; if (dark) k.setRGB(0.045, 0.045, 0.047); else k.multiplyScalar(0.5 / most);
     for (const [m, a] of dark ? [[M.cabin, 0.94], [M.deco, 0.84]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);
   }
@@ -749,7 +752,7 @@
     // Faces, numbers and names are drawn once; only needles and screens are drawn again
     const field = (g, i, f) => { const [x, y, w, h] = i.px; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); if (i.dial) { g.translate(w / 2, h / 2); f(g, w / 2); } else { const k = h / 256; g.scale(k, k); f(g, w / k); } g.restore(); };
     function take() {
-      M.owner = me; const H = s.H; if (M.canvas.height !== H * M.z) { M.canvas.height = M.back.height = H * M.z; M.tx.dispose(); }
+      M.owner = me; if (M.natural !== !!P.cab) { M.natural = !!P.cab; tint(); } const H = s.H; if (M.canvas.height !== H * M.z) { M.canvas.height = M.back.height = H * M.z; M.tx.dispose(); }
       const g = M.bg; g.setTransform(M.z, 0, 0, M.z, 0, 0); g.fillStyle = '#05080A'; g.fillRect(0, 0, 1024, H); XS = s.xs; for (const i of s.live) if (i.dial) field(g, i, (g, r) => face_(g, r, i.k, i.o)); else if (i.o.bg) field(g, i, (g, W) => { g.fillStyle = i.o.bg; g.fillRect(0, 0, W, 256); });
       M.dial.emissive.set(P.lamp || '#ffffff');
     }

@@ -1111,7 +1111,13 @@ void main() {
     }
     FS.arms.pods(name, at); return made;
   }
-  const storeGeo = (kind, name) => kind === 'bomb' ? once('bomb', bombShape) : kind === 'laser' ? once('guided', guidedShape) : once('store' + (STORES[name] ? name : kind), g => storeShape(g, kind, name));
+  // Gun pods for an enemy: it is built without racks
+  function podsFor(p, name) {
+    const d = p.d, K = FS.flight.SPECS[name][0], tip = p.real ? d.model.tip[0] : d.wing.b[0]; if (!d || !d.wing) return;
+    p.guns = gunPods(p.group, name, (x, z) => under(d, x, z), x => p.real ? d.chord(x) : (t => t && [t[2], t[3]])(span(d.wing)(x)), Math.max(0.2 * tip, d.props && d.props.length ? Math.max(...d.props.map(q => Math.abs(q[0]) + q[3] * 0.86)) + 0.3 : 1), tip, [Math.abs(K.WHEELS[1].x)]);
+  }
+  const podShape = g => { const ring = (q, r) => { const a = []; for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; a.push([Math.cos(t) * r * 1.25, Math.sin(t) * r, q]); } return a; }; g.color('#5B646A').loft([ring(-0.62, 0.05), ring(-0.5, 0.115), ring(-0.2, 0.13), ring(0.45, 0.13), ring(0.85, 0.03)], { capA: true, capB: true }); for (const q of [-0.07, 0.07]) g.color('#23272A').rod([q, 0, -0.98], [q, 0, -0.45], 0.022, 0.026, 10); };
+  const storeGeo = (kind, name) => kind === 'pod' ? once('gunpod', podShape) : kind === 'bomb' ? once('bomb', bombShape) : kind === 'laser' ? once('guided', guidedShape) : once('store' + (STORES[name] ? name : kind), g => storeShape(g, kind, name));
   // Guns, flares and the jammer have no body under the wing: these are for the inventory only
   function gunShape(g, mm, turning) {
     const k = mm / 20, L = 1.9;
@@ -1266,7 +1272,7 @@ void main() {
     });
     if (P.bays && P.bays[0] && d.jets) { const b = P.bays[0]; for (const { m } of b.leaves) m.visible = !cockpit && b.k > 0.004; b.hole.visible = !cockpit && b.k > 0.01; }   // nose doors, seen from the seat, too
     const left = FS.combat.armed ? FS.combat.missiles : 0;
-    if (P.guns) for (const m of P.guns) m.visible = FS.combat.armed;
+    if (P.guns) for (const m of P.guns) m.visible = FS.combat.armed && !FS.combat.gunOff;
     for (let i = 0; i < P.racks.length; i++) P.racks[i].visible = FS.combat.armed && !P.racks[i].userData.own && FS.combat.hangs(i);
     if (P.store) {                                                              // the bay opens for a shot and shuts again
       if (P.was > left) P.bayT = 1.5; P.was = left; P.bayT = Math.max(0, (P.bayT || 0) - dt);
@@ -1299,5 +1305,5 @@ void main() {
     P.group.removeFromParent(); P.group.traverse(o => { if (o.isMesh && !keep.has(o.geometry)) o.geometry.dispose(); });
   }
 
-  FS.craft = { gunPods, D, wingTops, flare, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  FS.craft = { gunPods, podsFor, D, wingTops, flare, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();

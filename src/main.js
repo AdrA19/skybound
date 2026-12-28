@@ -221,7 +221,7 @@
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust, also in the air (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold); in Arcade right round, flying backwards'], ['Backspace', 'Eject (hold)']]],
-    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane'], ['Digit8', 'Call friendly jets'], ['Digit0', 'Friendly jets: go away / come back'], ['Digit9', 'Radio: write to base and wingmen'], ['Digit7', 'Radio: speak (hold)'], ['Backslash', 'Replay of the last kill'], ['Comma', 'Fighting on / off']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane; again: drop all weapons'], ['Digit8', 'Call friendly jets'], ['Digit0', 'Friendly jets: go away / come back'], ['Digit9', 'Radio: write to base and wingmen'], ['Digit7', 'Radio: speak (hold)'], ['Backslash', 'Replay of the last kill'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Blow up the plane and start again somewhere'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
@@ -282,7 +282,14 @@
       case 'WheelUp': zoomBy(1.17); break;
       case 'WheelDown': zoomBy(1 / 1.17); break;
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, FS.music.own ? 'My playlist' : 'Kevin MacLeod', 3); break;
-      case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); } break;
+      case 'KeyJ':
+        if (FS.combat.armed && !FS.antiair.on) {
+          if (FS.combat.shed) note('Nothing left to drop', 'Land at a base: the ground crew hangs new weapons', 4);
+          else if (cur.onGround) note('Not on the ground', 'You would blow yourself up', 4);
+          else { const n = FS.combat.drop(); if (n > 0) note('Weapons away', 'Land at a base: the ground crew hangs new ones', 5); else note('Nothing to drop', '', 3); }
+          break;
+        }
+        if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); } break;
       case 'KeyH':
         if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B and the Harrier can', 3);
         else if (input.vtol) { input.vtol = false; input.thr = 0.8; note('Back to the wing', 'It speeds up by itself, then the doors close', 4); }
@@ -972,7 +979,7 @@
   const shown = new Map();
   function put(el, text) { if (shown.get(el) !== text) { shown.set(el, text); el.textContent = text; } }
   const ui = {
-    spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
+    landF: $('land').firstElementChild, landT: $('landT'), spd: $('spd').children[0], spdI: $('spd').children[2], alt: $('alt').children[0], altI: $('alt').children[2],
     hdg: $('hdg'), target: $('target'), thr: $('thr').firstElementChild, thrBox: $('thr'), thrGo: $('thrGo'), thrN: $('thrN'), thrT: $('thrT'), flap: $('flap'), trim: $('trim'),
     inv: $('inv'), vt: $('vt'), vtT: $('vtT'), rev: $('rev'), revT: $('revT'), brk: $('brk'), brkT: $('brkT'), ills: $('ills'), gee: $('gee'), gear: $('gear'), gearBox: $('gearBox'), warn: $('warn'), note: $('note'), mark: $('mark'), stats: $('stats'), arms: $('arms'), heat: $('heat'),
   };
@@ -1185,7 +1192,7 @@
     }
     if (gunUp && !gunIn()) gunUp = false;
     const show = (e, n, sel, none) => { e.sel = sel; e.none = none; const key = n + (sel ? '*' : '') + (none ? '-' : ''); if (e.key === key) return; e.key = key; e.n.textContent = n; e.d.className = (sel ? 'sel' : '') + (none ? ' none' : ''); };
-    if (invBox.gun) show(invBox.gun, S.spec.arcade ? '∞' : C.barrels.map(b => Math.ceil(b.left)).join('+'), gunUp, !S.spec.arcade && !C.rounds);
+    if (invBox.gun) show(invBox.gun, C.gunOff ? '0' : S.spec.arcade ? '∞' : C.barrels.map(b => Math.ceil(b.left)).join('+'), gunUp, !S.spec.arcade && !C.rounds);
     C.stores.forEach((s, i) => { const e = invBox.stores[i]; if (e) show(e, String(s.left), !gunUp && i === C.chosen, !s.left); });
     if (invBox.last) show(invBox.last, p.jam ? C.jamming ? 'ON' : C.jamReady ? 'ready' : '...' : String(C.flares), false, !p.jam && !C.flares);
   }
@@ -1210,6 +1217,7 @@
       if (!targetPinned) { world.airportsNear(S.p.x, S.p.z, 22000, near); if (near.length) target = near[0]; }
     }
     put(ui.spd, String(Math.round(S.ias * KT)));
+    { const V = S.spec.VFINAL || S.spec.Vs1 * 1.3, most = V * 2.4; ui.landF.style.transform = `scaleX(${clamp(S.ias / most, 0, 1).toFixed(3)})`; put(ui.landT, `land at ${Math.round(V * KT)}`); }
     put(ui.spdI, `${(Math.round(S.vs * 2) / 2).toFixed(1).replace('-0.0', '0.0')} m/s`);
     put(ui.alt, String(Math.round(S.alt / 5) * 5));
     put(ui.altI, S.agl < 760 ? `${Math.max(0, Math.round(S.agl - S.spec.GEAR_H))} m above ground` : '');
@@ -1961,7 +1969,7 @@
     FS.terrain.update(cam, S, camera);
     FS.airports.update(cam, S, shownDt);
     FS.ground.update(cam, S, shownDt, camera);
-    plane.update(S, shownDt, cockpit); if (plane === crafts.prop && plane.guns) for (const m of plane.guns) m.visible = FS.combat.armed;
+    plane.update(S, shownDt, cockpit); if (plane === crafts.prop && plane.guns) for (const m of plane.guns) m.visible = FS.combat.armed && !FS.combat.gunOff;
     if (showroom.on) { const P = showroom.P; P.update(showroom.S, dt, false); for (const k in crafts) crafts[k].group.visible = crafts[k] === P; for (const r of P.racks || []) r.visible = !r.userData.own && !!FS.arms.PLANES[showroom.type]; }
     FS.combat.scale(renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
     FS.sky.setLanding(light, S);

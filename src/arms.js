@@ -43,7 +43,7 @@
   // What a plane has on board, or nothing. Airliners and transports never have weapons
   const of = (key, toy) => PLANES[key] || (toy && FS.flight.SPECS[key] && !FS.flight.SPECS[key][0].liner && key !== 'c130' ? TOYS[key] || TOY : null);
   // The guns of a small plane sit in pods under its wings: craft.js says where the muzzles are
-  const TOYS = {}, pods = (key, at) => { TOYS[key] = Object.assign({}, TOY, { gun: Object.assign({}, TOY.gun, { at, parts: [Object.assign({}, TOY.gun.parts[0], { at })] }) }); };
+  const TOYS = {}, pods = (key, at) => { TOYS[key] = Object.assign({}, TOY, { pods: true, gun: Object.assign({}, TOY.gun, { at, parts: [Object.assign({}, TOY.gun.parts[0], { at })] }) }); };
   // One line for the hangar
   const line = key => { const a = PLANES[key]; if (!a) return ''; const l = a.load.map(([, n, name]) => `${n} × ${name}`); if (a.gun) l.unshift(`${a.gun.name} (${a.gun.rounds.toLocaleString('en')} rounds)`); if (a.jam) l.push('cameras, electronic jammer'); return l.join(', '); };
   // The guns of a plan, each kind apart. A plan without parts (test tools) counts as one Vulcan-like gun

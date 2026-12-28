@@ -27,7 +27,7 @@ button,input,select{font:inherit;color:inherit}
 .read b{display:block;font-size:46px;line-height:1;font-weight:600}
 .read span{font-size:14px;opacity:.85}
 .read i{display:block;font-style:normal;font-size:16px;margin-top:8px}
-#spd{left:32px}#alt{right:32px;text-align:right}
+#spd{left:32px}#land{position:relative;width:120px;height:6px;background:rgba(0,0,0,.35);margin-top:9px}#land div{height:100%;width:100%;background:var(--paper);transform-origin:left;transform:scaleX(0)}#land u{position:absolute;left:41.7%;top:-4px;height:14px;width:3px;margin-left:-1px;background:#FF3B2F}#landT{display:block;font-style:normal;font-size:13px;margin-top:5px;color:#FF8A7D}#alt{right:32px;text-align:right}
 #eng{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:26px;align-items:flex-end;font-size:14px;text-align:center}
 #eng b{display:block;font-size:20px;font-weight:600}
 #thr.rev div{background:#F7C92B}#thrGo{position:absolute;top:-4px;height:14px;width:3px;margin-left:-3px;background:#FF3B2F}#thr{position:relative;width:120px;height:6px;background:rgba(0,0,0,.35);margin-bottom:8px}
@@ -37,7 +37,7 @@ button,input,select{font:inherit;color:inherit}
 @media (max-width:900px){#inv div{width:80px}#inv i{height:36px}#inv span{font-size:11px}}
 #side{position:absolute;left:32px;bottom:322px;display:grid;gap:6px}#tally{white-space:pre;font-size:15px;font-weight:600;line-height:1.5}#tally.leak{color:#FF9A85}
 #arms{position:absolute;left:50%;bottom:204px;transform:translateX(-50%);white-space:pre;font-size:16px}
-#gee{position:absolute;left:32px;bottom:126px;font-size:16px}
+#gee{position:absolute;left:32px;bottom:164px;font-size:16px}
 #hud.out>*:not(#note){visibility:hidden}#hud.aa>#nav,#hud.aa>#mark,#hud.aa>#spd,#hud.aa>#gee,#hud.aa>#side,#hud.aa>#eng,#hud.aa>#alt,#hud.aa>#goals,#hud.aa>#warn{display:none}#hud.aa>#note{top:176px}#hud.aa>#inv{bottom:28px}
 #ills{font-size:15px;white-space:pre-line;color:var(--amber);font-weight:600}
 #flash{position:fixed;inset:0;pointer-events:none;background:#fffdf4}
@@ -334,7 +334,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   <div id="warn" hidden></div>
   <div id="note" role="status" hidden></div>
   <div id="mark" hidden></div>
-  <div id="spd" class="read"><b>0</b><span>knots</span><i></i></div>
+  <div id="spd" class="read"><b>0</b><span>knots</span><i></i><div id="land"><div></div><u></u></div><em id="landT"></em></div>
   <div id="gee"></div>
   <div id="side"><div id="ills" hidden></div><div id="tally"></div></div>
   <div id="arms" hidden></div>

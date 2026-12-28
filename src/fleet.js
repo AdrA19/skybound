@@ -129,6 +129,8 @@
     by('Airliners', { 'United States': 'b737 b747 b777 b787 g650', Europe: 'a320 a380 atr72 concorde', Canada: 'crj' }),
     by('Small planes', { 'No real model': 'prop sport twin', 'United States': 'sr22 caravan kingair', Europe: 'extra pc12', Canada: 'beaver' }), by('Spy and transport', { 'United States': 'sr71 c130' })];
   G.splice(0, G.length, ...shelf);
+  // Jets meet jets: eight types, other ones every time the game is opened (each has to be built, so not all fifty at once)
+  { const all = shelf[0][1].concat(shelf[1][1]); for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; } H.FOES.splice(0, H.FOES.length, ...all.slice(0, 8)); }
   Object.assign(FS.arms.AGILE, { 'PL-10': 55, 'PL-15': 32, 'PL-8': 30, 'PL-5': 30, 'R-77': 32, 'R-60': 30, 'R-40': 14, 'R-23': 18, 'Red Top': 18, 'R.530': 18, Astra: 32 });
   for (const k of ['draken', 'su17', 'mig23', 'miragef1', 'mirage3', 'f104', 'eel', 'su30', 'mig25', 'su24', 'jaguar']) SPECS[k][0].CHUTE = 38;
   for (const k in NEED) { const K = SPECS[k][0]; if (K.fighter && K.jet && !K.COBRA && !K.bomber && !['harrier', 'su25', 'mig25', 'su24'].includes(k)) K.COBRA = 1.55; const n = SPECS[k][1] = F.arcade(K); if (K.bomber) n.COBRA = 0; }
