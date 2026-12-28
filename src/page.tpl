@@ -165,7 +165,7 @@ body.pixel .shell,body.pixel #atlas,body.ascii .shell,body.ascii #atlas{font-fam
 /* one setting: name on the left, choice on the right, a line of explanation below */
 .set{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:42px;font-size:14.5px;font-weight:600}
 .set+p,.set+.note{font-size:13px;color:var(--dim);margin:-2px 0 8px;max-width:60ch}
-.set input[type=range]{width:min(250px,45%)}.set input[type=range]+span{display:none}
+.set input[type=range]{width:min(250px,45%)}.set input[type=range]+span{display:none}#pixelRow,#asciiRow{padding-left:18px}#pixelN,#asciiN{margin-left:auto;margin-right:12px;color:var(--dim)}
 #sightKm,#uiPc{font-size:13px;color:var(--dim);font-weight:400;margin-left:auto}
 .shell input[type=text],.shell input[type=search],.shell select{height:36px;padding:0 10px;background:var(--tile);border:1px solid var(--edge);border-radius:7px;min-width:140px;max-width:100%;font:inherit;font-size:13.5px}
 .page option,.page optgroup{background:#171b1c}
@@ -250,7 +250,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 </style>
 </head>
 <body>
-<script>/* pixel mode: mono font before the first word is drawn */try{if(+JSON.parse(localStorage.getItem('flight-sim')||'{}').pixel>0)document.body.classList.add('pixel')}catch(e){}</script>
+<script>/* pixel and ASCII mode: mono font before the first word is drawn */try{var o=JSON.parse(localStorage.getItem('flight-sim')||'{}');if(+o.pixel>0||+o.ascii>0)document.body.classList.add('pixel')}catch(e){}</script>
 <div id="load" role="status" aria-label="Loading">
   <div class="sun"></div>
   <div class="cl" style="top:24%;width:34vmin;animation-duration:52s;animation-delay:-12s"></div><div class="cl" style="top:33%;width:52vmin;animation-delay:-27s"></div><div class="cl" style="top:51%;width:44vmin;animation-duration:29s;animation-delay:-6s"></div><div class="cl" style="top:46%;width:22vmin;animation-duration:33s;animation-delay:-21s"></div>
@@ -263,7 +263,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 // Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
 (function () {
   var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Boom} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 3,000 metres, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
-  var own = {}, big = 0, hour0 = 16.5; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; if (isFinite(o.hour)) hour0 = +o.hour; big = [2, 3, 4, 5, 6, 8].indexOf(o.pixel) < 0 ? 0 : o.pixel; } catch (e) { /* no storage */ }
+  var own = {}, big = 0, hour0 = 16.5; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; if (isFinite(o.hour)) hour0 = +o.hour; big = o.ascii > 0 ? 3 : o.pixel >= 2 && o.pixel <= 8 ? +o.pixel : 0; } catch (e) { /* no storage */ }
   // Pixel mode: the same picture painted small and enlarged without smoothing. u = one big pixel in page pixels, as large as in the game but at least 3
   // Colours of the sky by the hour: five from the top down to the horizon, the disc, its glow, how high it stands (% from the top), three rows of hills
   var DAYS = [[0, '#050a12', '#0a1524', '#122338', '#1d3247', '#27405a', '#e8eef5', '#5d7899', 20, '#22343d', '#162730', '#0a1419'], [4.6, '#050a12', '#0a1524', '#152840', '#2a3d55', '#3d5068', '#e8eef5', '#5d7899', 40, '#22343d', '#162730', '#0a1419'], [5.8, '#0d1c2e', '#2a3d58', '#6b5a70', '#c98468', '#f0b080', '#ffd9a8', '#ff9d5c', 72, '#4a5660', '#2a3d45', '#121e23'],
@@ -418,8 +418,8 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     </div>
     <div id="t-picture" hidden><div id="apply" role="status" hidden><span>Saved. The world has to load again for this.</span><button class="go" id="applyGo">Apply now</button></div><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode load the world again. Free flights go on at the same place, missions and wars do not.</p><h2>Picture</h2>
     <label class="set">Quality <select id="quality" data-seg><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
-    <label class="set">Pixel mode <select id="pixel" data-seg><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
-    <label class="set">ASCII mode <select id="ascii" data-seg><option value="0">Off</option><option value="8">8</option><option value="10">10</option><option value="12">12</option><option value="16">16</option><option value="20">20</option><option value="28">28</option></select></label><p>Draws everything with coloured letters. The number is the size of a letter: small ones show more, large ones look bolder.</p>
+    <label class="set">Pixel mode <input type="checkbox" id="pixelOn"></label><label class="set" id="pixelRow" hidden>Pixel size <span id="pixelN"></span><input type="range" id="pixel" min="2" max="8" step="1"></label>
+    <label class="set">ASCII mode <input type="checkbox" id="asciiOn"></label><label class="set" id="asciiRow" hidden>Letter size <span id="asciiN"></span><input type="range" id="ascii" min="6" max="28" step="1"></label><p>Draws the flight with coloured letters. Small letters show more, large ones look bolder.</p>
     <label class="set">Render distance <span id="sightKm"></span><input type="range" id="sight" min="0.5" max="4" step="0.1"></label>
     <label class="set">Block mode <input type="checkbox" id="block"></label><p>The whole world in simple blocks, much faster.</p>
     <h2>Light</h2>

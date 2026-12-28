@@ -17,7 +17,7 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, ascii: 0, roam: true, aa: true, solo: false, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
+  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, ascii: 0, pixelWas: 3, asciiWas: 9, roam: true, aa: true, solo: false, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -31,7 +31,7 @@
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
     if (o.mode === 'arcade') cfg.mode = 'arcade';
     if (o.control === 'keys' || o.control === 'stick') cfg.control = o.control;
-    if ([2, 3, 4, 5, 6, 8].includes(o.pixel)) cfg.pixel = o.pixel; if ([8, 10, 12, 16, 20, 28].includes(o.ascii)) cfg.ascii = o.ascii;
+    for (const [k, a, b] of [['pixel', 2, 8], ['ascii', 6, 28]]) { const whole = (v, d) => Number.isInteger(v) && v >= a && v <= b ? v : d; cfg[k] = whole(o[k], 0); cfg[k + 'Was'] = whole(o[k + 'Was'], cfg[k] || cfg[k + 'Was']); }
   } catch (e) { /* no storage or broken value: defaults */ }
   const save = () => { try { localStorage.setItem('flight-sim', JSON.stringify(cfg)); } catch (e) { /* private mode */ } };
 
@@ -1178,7 +1178,14 @@
       Object.assign(shelf.cam, { left: -wide, right: wide, top: tall, bottom: -tall }); shelf.cam.updateProjectionMatrix();
       shelf.back.material.color.set(e.sel ? 0x4a3516 : 0x0e1515); shelf.body.geometry = g; shelf.body.material = e.none ? shelf.none : shelf.full; shelf.body.position.copy(b.center).negate();
       shelf.spin.rotation.z = 0; shelf.hold.rotation.set(0.5, -0.6 + (e.sel ? shelf.turn * 1.2 : 0), 0); if (e.long) { shelf.hold.rotation.set(0.3, -Math.PI / 2 + 0.3, 0); if (e.sel) shelf.hold.rotation.y = -Math.PI / 2 + 0.3 + 0.45 * Math.sin(shelf.turn * 0.9); e.roll = (e.roll || 0) + (e.sel ? dt * 1.4 : 0); shelf.spin.rotation.z = e.roll; }
-      renderer.setViewport(r.left, y, r.width, r.height); renderer.setScissor(r.left, y, r.width, r.height); renderer.clearDepth(); renderer.render(shelf.scene, shelf.cam);
+      renderer.setViewport(r.left, y, r.width, r.height); renderer.setScissor(r.left, y, r.width, r.height); renderer.clearDepth();
+      if (!cfg.ascii) { renderer.render(shelf.scene, shelf.cam); return; }
+      // With ASCII mode the pictures look like in pixel mode: drawn small, then enlarged without smoothing
+      const N = 3, k = renderer.getPixelRatio(), w = Math.floor(r.width / N * k), hh = Math.floor(r.height / N * k); if (w < 2 || hh < 2) return;
+      if (!shelf.big) { const m = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).rgb, 1.0); }' }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; shelf.big = new THREE.Scene(); shelf.big.add(q); shelf.bigM = m; shelf.at0 = new THREE.Vector2(); }
+      if (!shelf.tex || shelf.tex.image.width !== w || shelf.tex.image.height !== hh) { if (shelf.tex) shelf.tex.dispose(); shelf.tex = new THREE.FramebufferTexture(w, hh); shelf.tex.minFilter = shelf.tex.magFilter = THREE.NearestFilter; shelf.tex.generateMipmaps = false; shelf.tex.colorSpace = THREE.NoColorSpace; }
+      renderer.setViewport(r.left, y, w / k, hh / k); renderer.render(shelf.scene, shelf.cam); renderer.copyFramebufferToTexture(shelf.tex, shelf.at0.set(Math.floor(r.left * k), Math.floor(y * k)));
+      shelf.bigM.uniforms.t.value = shelf.tex; renderer.setViewport(r.left, y, r.width, r.height); renderer.render(shelf.big, shelf.cam);
     });
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, h); renderer.autoClear = auto;
   }
@@ -1676,11 +1683,16 @@
   // Pixel mode: draw at 1/N of the screen's pixels and enlarge without smoothing.
   const setPixel = () => {
     // Letters need a sharp picture: with ASCII mode on, pixel mode waits
-    FS.ascii.size = cfg.ascii; const px = cfg.ascii ? 0 : cfg.pixel; document.body.classList.toggle('pixel', !!px); document.body.classList.toggle('ascii', !!cfg.ascii);
+    FS.ascii.size = cfg.ascii; const px = cfg.ascii ? 0 : cfg.pixel; document.body.classList.toggle('pixel', !!(cfg.pixel || cfg.ascii)); document.body.classList.toggle('ascii', !!cfg.ascii);
     newRatio = px ? (window.devicePixelRatio || 1) / cfg.pixel : FS.perf.ratio;
   };
-  $('pixel').value = String(cfg.pixel); $('ascii').value = String(cfg.ascii); $('ascii').onchange = e => { cfg.ascii = +e.target.value; save(); setPixel(); };
-  $('pixel').onchange = e => { cfg.pixel = +e.target.value; save(); setPixel(); };
+  // Both: a switch, and a slider for the size while it is on. One of them at a time
+  const showLook = () => { for (const k of ['pixel', 'ascii']) { $(k + 'On').checked = !!cfg[k]; $(k + 'Row').hidden = !cfg[k]; $(k).value = String(cfg[k] || cfg[k + 'Was']); $(k + 'N').textContent = k === 'pixel' ? $(k).value + 'x' : $(k).value; } };
+  for (const k of ['pixel', 'ascii']) {
+    $(k + 'On').onchange = e => { cfg[k] = e.target.checked ? cfg[k + 'Was'] : 0; if (cfg[k]) cfg[k === 'pixel' ? 'ascii' : 'pixel'] = 0; showLook(); save(); setPixel(); };
+    $(k).oninput = e => { cfg[k] = cfg[k + 'Was'] = +e.target.value; showLook(); save(); setPixel(); };
+  }
+  showLook();
   const seedGo = () => { const s = $('seed').value.trim(); if (s) loadSeed(s); };
   $('bWar').onclick = () => { FS.ground.newWar(); note('New war', 'All enemy bases stand again', 3); $('bWar').textContent = 'All enemy bases rebuilt'; };
   $('bSeed').onclick = seedGo;
