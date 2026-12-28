@@ -24,7 +24,7 @@ body.ascii .shell .card,body.ascii .shell .panel,body.ascii .shell .tile,body.as
 body.ascii #inv .sel{border-color:var(--amber)}
 body.ascii .shell[data-mode=paused] #head{border:1px dashed #7d8583;border-bottom:0}body.ascii .shell[data-mode=paused] .panel{border-top:0}
 body.ascii .shell h1:not(:empty)::before,body.ascii .shell h2:not(:empty)::before,body.ascii #atlas h2:not(:empty)::before{content:"# ";color:var(--amber)}
-body.ascii .shell .go::before,body.ascii .shell .alt::before,body.ascii #atlas button::before{content:"[ "}body.ascii .shell .go::after,body.ascii .shell .alt::after,body.ascii #atlas button::after{content:" ]"}
+body.ascii .shell .go::before,body.ascii .shell .alt::before,body.ascii #atlas button::before{content:"[\00a0"}body.ascii .shell .go::after,body.ascii .shell .alt::after,body.ascii #atlas button::after{content:"\00a0]"}#applyGo{flex:none;white-space:nowrap}
 body.ascii .shell h2{border-bottom-style:dashed}
 body.ascii .tile{grid-template-columns:38px minmax(0,1fr)}body.ascii .tile svg{width:38px;height:38px}
 body.ascii #land::after,body.ascii #thr::after,body.ascii .xp::after,body.ascii .bar2::after,body.ascii .spec div::after,body.ascii #heat::after,body.ascii .lockbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,#11181a 5px 7px)}body.ascii #land,body.ascii #thr{height:9px}body.ascii .xp,body.ascii .bar2,body.ascii .spec div,body.ascii .lockbar{position:relative}body.ascii .spec div{height:9px}#land u,#thrGo{z-index:1}
@@ -441,7 +441,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Minimap <input type="checkbox" id="miniOn"></label>
     <label class="set">Time passes while you fly <input type="checkbox" id="flow"></label><p>An hour a minute, four times slower in missions.</p>
     </div>
-    <div id="t-picture" hidden><div id="apply" role="status" hidden><span>Saved. The world has to load again for this.</span><button class="go" id="applyGo">Apply now</button></div><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode load the world again. Free flights go on at the same place, missions and wars do not.</p><h2>Picture</h2>
+    <div id="t-picture" hidden><div id="apply" role="status" hidden><span>Saved. The world must load again.</span><button class="go" id="applyGo">Apply now</button></div><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode load the world again. Free flights go on at the same place, missions and wars do not.</p><h2>Picture</h2>
     <label class="set">Quality <select id="quality" data-seg><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
     <label class="set">Pixel mode <input type="checkbox" id="pixelOn"></label><label class="set" id="pixelRow" hidden>Pixel size <span id="pixelN"></span><input type="range" id="pixel" min="2" max="8" step="1"></label>
     <label class="set">ASCII mode <input type="checkbox" id="asciiOn"></label><label class="set" id="asciiRow" hidden>Letter size <span id="asciiN"></span><input type="range" id="ascii" min="6" max="28" step="1"></label><p>Draws everything with coloured letters. Small letters show more, large ones look bolder.</p>

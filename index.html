@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="9fe86d5e71 00072467280">
+<meta name="version" content="dc1e5cc385 00072467315">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cg transform=%22translate(1.5 0) rotate(38 32 32) translate(32 29.5) scale(.92) translate(-32 -32)%22%3E%3Cpath d=%22M28 60h8l-1.2 7L32 74l-2.8-7z%22 fill=%22%23fff3cf%22 stroke=%22%23e5533d%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M32 2C33.8 5.5 35.2 11 35.6 17L36.6 23.5 40 28 58 43.5V48.5L41.5 46 41 49.5 49 55.5V59.5L38.5 57.8 37 60.5H27L25.5 57.8 15 59.5V55.5L23 49.5 22.5 46 6 48.5V43.5L24 28 27.4 23.5 28.4 17C28.8 11 30.2 5.5 32 2z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%223%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M32 2C33.8 5.5 35.2 11 35.6 17L36.6 23.5 40 28 58 43.5V48.5L41.5 46 41 49.5 49 55.5V59.5L38.5 57.8 37 60.5H27L25.5 57.8 15 59.5V55.5L23 49.5 22.5 46 6 48.5V43.5L24 28 27.4 23.5 28.4 17C28.8 11 30.2 5.5 32 2z%22 fill=%22%23f2efe6%22/%3E%3Cpath d=%22M32 2C33.8 5.5 35.2 11 35.6 17L36.6 23.5 40 28 58 43.5V48.5L41.5 46 41 49.5 49 55.5V59.5L38.5 57.8 37 60.5H32z%22 fill=%22%23c9d0ca%22/%3E%3Cpath d=%22M32 11.5c1.9 2.6 2.4 6.3 1.9 10.5h-3.8c-.5-4.2 0-7.9 1.9-10.5z%22 fill=%22%231f5560%22/%3E%3C/g%3E%3C/svg%3E">
@@ -25,7 +25,7 @@ body.ascii .shell .card,body.ascii .shell .panel,body.ascii .shell .tile,body.as
 body.ascii #inv .sel{border-color:var(--amber)}
 body.ascii .shell[data-mode=paused] #head{border:1px dashed #7d8583;border-bottom:0}body.ascii .shell[data-mode=paused] .panel{border-top:0}
 body.ascii .shell h1:not(:empty)::before,body.ascii .shell h2:not(:empty)::before,body.ascii #atlas h2:not(:empty)::before{content:"# ";color:var(--amber)}
-body.ascii .shell .go::before,body.ascii .shell .alt::before,body.ascii #atlas button::before{content:"[ "}body.ascii .shell .go::after,body.ascii .shell .alt::after,body.ascii #atlas button::after{content:" ]"}
+body.ascii .shell .go::before,body.ascii .shell .alt::before,body.ascii #atlas button::before{content:"[\00a0"}body.ascii .shell .go::after,body.ascii .shell .alt::after,body.ascii #atlas button::after{content:"\00a0]"}#applyGo{flex:none;white-space:nowrap}
 body.ascii .shell h2{border-bottom-style:dashed}
 body.ascii .tile{grid-template-columns:38px minmax(0,1fr)}body.ascii .tile svg{width:38px;height:38px}
 body.ascii #land::after,body.ascii #thr::after,body.ascii .xp::after,body.ascii .bar2::after,body.ascii .spec div::after,body.ascii #heat::after,body.ascii .lockbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,#11181a 5px 7px)}body.ascii #land,body.ascii #thr{height:9px}body.ascii .xp,body.ascii .bar2,body.ascii .spec div,body.ascii .lockbar{position:relative}body.ascii .spec div{height:9px}#land u,#thrGo{z-index:1}
@@ -442,7 +442,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Minimap <input type="checkbox" id="miniOn"></label>
     <label class="set">Time passes while you fly <input type="checkbox" id="flow"></label><p>An hour a minute, four times slower in missions.</p>
     </div>
-    <div id="t-picture" hidden><div id="apply" role="status" hidden><span>Saved. The world has to load again for this.</span><button class="go" id="applyGo">Apply now</button></div><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode load the world again. Free flights go on at the same place, missions and wars do not.</p><h2>Picture</h2>
+    <div id="t-picture" hidden><div id="apply" role="status" hidden><span>Saved. The world must load again.</span><button class="go" id="applyGo">Apply now</button></div><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode load the world again. Free flights go on at the same place, missions and wars do not.</p><h2>Picture</h2>
     <label class="set">Quality <select id="quality" data-seg><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
     <label class="set">Pixel mode <input type="checkbox" id="pixelOn"></label><label class="set" id="pixelRow" hidden>Pixel size <span id="pixelN"></span><input type="range" id="pixel" min="2" max="8" step="1"></label>
     <label class="set">ASCII mode <input type="checkbox" id="asciiOn"></label><label class="set" id="asciiRow" hidden>Letter size <span id="asciiN"></span><input type="range" id="ascii" min="6" max="28" step="1"></label><p>Draws everything with coloured letters. Small letters show more, large ones look bolder.</p>
