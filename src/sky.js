@@ -1256,7 +1256,9 @@ void main() {
   // A second, small picture on top of the finished one, seen by camera c, at x, y (from the lower left) with size w, h in page pixels.
   // With the HDR step it is drawn into a target of its own, and only when fresh is set; otherwise straight onto the screen
   let inset = null;
+  let kept = null; const at0 = new THREE.Vector2();
   function small(rn, sc, c, x, y, w, h, fresh) {
+    { const k = rn.getPixelRatio(); x = Math.round(x * k) / k; y = Math.round(y * k) / k; w = Math.floor(w * k + 0.01) / k; h = Math.floor(h * k + 0.01) / k; }          // whole pixels, or every repeat is a little blurred
     const auto = rn.autoClear, sh = rn.shadowMap.autoUpdate, high = U.uCamH.value, look = () => { rn.shadowMap.autoUpdate = false; U.uCamH.value = Math.max(0, c.position.y); rn.render(sc, c); rn.shadowMap.autoUpdate = sh; U.uCamH.value = high; };
     if (post) {
       const k = rn.getPixelRatio(), W = Math.max(16, Math.round(w * k)), H = Math.max(16, Math.round(h * k));
@@ -1268,7 +1270,13 @@ void main() {
       if (fresh) { rn.setRenderTarget(inset.t); look(); rn.setRenderTarget(null); }
     }
     rn.autoClear = false; rn.setScissorTest(true); rn.setScissor(x, y, w, h); rn.setViewport(x, y, w, h);
-    if (post) rn.render(inset.sc, post.cam); else { rn.clear(true, true, false); look(); }
+    if (post) rn.render(inset.sc, post.cam);
+    else {                                                     // no effects: the finished picture is copied, and shown again until the next fresh one
+      const k = rn.getPixelRatio(), W = Math.max(8, Math.round(w * k)), H = Math.max(8, Math.round(h * k));
+      if (!kept) { const m = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).rgb, 1.0); }' }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; kept = { sc: new THREE.Scene(), m, t: null }; kept.sc.add(q); }
+      if (!kept.t || kept.t.image.width !== W || kept.t.image.height !== H) { if (kept.t) kept.t.dispose(); kept.t = new THREE.FramebufferTexture(W, H); kept.t.generateMipmaps = false; kept.t.minFilter = kept.t.magFilter = THREE.NearestFilter; kept.t.colorSpace = THREE.NoColorSpace; kept.m.uniforms.t.value = kept.t; fresh = true; }
+      if (fresh) { rn.clear(true, true, false); look(); rn.copyFramebufferToTexture(kept.t, at0.set(Math.round(x * k), Math.round(y * k))); } else rn.render(kept.sc, c);
+    }
     rn.setScissorTest(false); rn.getSize(buf); rn.setViewport(0, 0, buf.x, buf.y); rn.autoClear = auto;
   }
 

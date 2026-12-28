@@ -195,7 +195,7 @@
     input.e = input.a = input.r = 0; input.nz = null; input.gear = 0; input.vtol = false;
     input.thr = cur.thr || 0; input.trim = cur.trim || 0; input.flap = Math.round(cur.flapPos || 0);
     holdBrake = o.mode === 'runway'; input.brake = holdBrake ? 1 : 0;
-    auto = null; shotCam.m = null; shotCam.hand = false; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
+    auto = null; peek.m = null; peek.hold = 0; peek.on = false; shotCam.m = null; shotCam.hand = false; shotCam.hold = 0; spy.on = false; canvas.classList.remove('film'); spy.seen.clear(); gunUp = true; grip = 1;
     keys.clear(); look.x = look.y = 0; dragging = false; FS.eject.stop(); plane.empty = false; $('hud').className = ''; ejectT = 0;
     if (!respawn) { target = startOpts.airport || home; targetPinned = false; }
     camSnap = true; noteUntil = 0; settle = 6; waited = 0; lifted = false; rep.tape.length = 0; rep.clip = null; if (!respawn) { FS.radio.clear(); FS.fun.reset(); }
@@ -799,8 +799,27 @@
   }
   // Small picture at the top left while you watch the missile: your plane in the view you fly it in, from behind or from the seat
   const eye2 = new THREE.PerspectiveCamera(62, 16 / 9, 1, 30000), box2 = { x: 32, y: 24, w: 0, h: 0 }; let turn2 = 0, far2 = 0; const q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
+  // Which of the two shows, and since when: after a pause or a change the first picture is always a fresh one, never the last of the other
+  let who2 = '', when2 = -9; const start2 = who => { if (who2 !== who || clock - when2 > 0.25) turn2 = 0; who2 = who; when2 = clock; box2.w = Math.round(clamp(uw * 0.24, 180, 400)); box2.h = Math.round(box2.w * 9 / 16); box2.y = $('goals').hidden ? 24 : 170; };
+  // The other way round: you stay in your plane, and the small picture shows the missile or bomb you let go last, until just after it hits
+  const peek = { m: null, id: 0, hold: 0, on: false, name: '', speed: 0, p: new THREE.Vector3(), d: new THREE.Vector3() };
+  function missileView(dt) {
+    const K = peek, L = FS.combat.flying, n = L[L.length - 1]; if (n && n.no !== K.id) { K.m = n; K.id = n.no; K.name = n.name || 'Missile'; K.d.copy(n.v).normalize(); K.hold = 0; }
+    if (K.m && (!K.m.on || K.m.no !== K.id)) { K.m = null; K.hold = 1.2; if (n) K.id = 0; }
+    if (K.m) { K.p.copy(K.m.p); K.speed = K.m.v.length(); t2.copy(K.m.v).normalize(); K.d.lerp(t2, 1 - Math.exp(-dt * 6)).normalize(); } else K.hold -= dt;
+    K.on = !!K.m || K.hold > 0; if (!K.on) return; start2('shot'); const fresh = turn2++ % 3 === 0, seat = view === 1 && !FS.antiair.on, s = K.m ? 0 : 1.2 - K.hold;
+    eye2.quaternion.setFromEuler(eul.set(clamp(Math.asin(clamp(K.d.y, -1, 1)), -1.5, 1.5), Math.atan2(-K.d.x, -K.d.z), 0)); t1.set(0, 1.7 + s * 10, 11 + s * 45).applyQuaternion(eye2.quaternion); world.ground(K.p.x + t1.x, K.p.z + t1.z, gnd);
+    eye2.position.set(K.p.x + t1.x - FS.origin.x, Math.max(K.p.y + t1.y, gnd.h + 2), K.p.z + t1.z - FS.origin.z); eye2.far = camera.far; eye2.fov = 58; eye2.near = 1; eye2.updateProjectionMatrix(); eye2.updateMatrixWorld();
+    if (seat && fresh) plane.update(S, 0, false); FS.combat.scale(box2.h * uk * renderer.getPixelRatio() * eye2.projectionMatrix.elements[5] / 2);
+    FS.sky.small(renderer, scene, eye2, box2.x * uk, innerHeight - (box2.y + box2.h) * uk, box2.w * uk, box2.h * uk, fresh); if (seat && fresh) plane.update(S, 0, true);
+  }
+  function peekMarks() {
+    const K = peek, b = box2; if (!K.on || !b.w) return; ovX.strokeStyle = 'rgba(242,239,230,.75)'; ovX.lineWidth = 1.5; ovX.strokeRect(b.x, b.y, b.w, b.h); ovX.font = `600 13px ${family()}`; ovX.textAlign = 'left'; ovX.textBaseline = 'alphabetic'; ovX.fillStyle = '#F2EFE6';
+    ovX.fillText(K.m ? `${K.name}   ${Math.round(K.speed * 3.6)} km/h   ${(Math.hypot(K.p.x - S.p.x, K.p.y - S.p.y, K.p.z - S.p.z) / 1000).toFixed(1)} km away` : K.name, b.x, b.y + b.h + 20);
+  }
   function planeView() {
-    box2.w = Math.round(clamp(uw * 0.24, 180, 400)); box2.h = Math.round(box2.w * 9 / 16); box2.y = $('goals').hidden ? 24 : 170; const fresh = turn2++ % 3 === 0, aa = FS.antiair.on, seat = view === 1 && !aa, fov = seat || aa ? 68 : 58, near = seat ? 0.1 : aa ? 0.2 : 1;         // a new picture every third time is enough
+    start2('plane'); peek.on = false;
+    const fresh = turn2++ % 3 === 0, aa = FS.antiair.on, seat = view === 1 && !aa, fov = seat || aa ? 68 : 58, near = seat ? 0.1 : aa ? 0.2 : 1;         // a new picture every third time is enough
     q.set(S.q.x, S.q.y, S.q.z, S.q.w);
     if (seat) { t1.copy(plane.eye).applyQuaternion(q); eye2.quaternion.copy(q).multiply(q3.setFromEuler(eul.set(-0.11, 0, 0))); far2 = 0; }
     else if (aa) { eye2.quaternion.copy(q); t1.set(0, 0, 0); far2 = 0; }
@@ -809,7 +828,7 @@
       if (clock - far2 > 0.5) q2.copy(q3); else q2.slerp(q3, 1 - Math.exp(-Math.max(0, clock - far2) * 6)); far2 = clock; eye2.quaternion.copy(q2); t1.set(0, S.spec.CAM[1], S.spec.CAM[0]).applyQuaternion(q2);
     }
     world.ground(S.p.x + t1.x, S.p.z + t1.z, gnd); eye2.position.set(S.p.x + t1.x - FS.origin.x, seat || aa ? S.p.y + t1.y : Math.max(S.p.y + t1.y, gnd.h + 1.2), S.p.z + t1.z - FS.origin.z);
-    if (eye2.far !== camera.far || eye2.fov !== fov) { eye2.far = camera.far; eye2.fov = fov; eye2.near = near; eye2.updateProjectionMatrix(); } eye2.updateMatrixWorld();
+    if (eye2.far !== camera.far || eye2.fov !== fov || eye2.near !== near) { eye2.far = camera.far; eye2.fov = fov; eye2.near = near; eye2.updateProjectionMatrix(); } eye2.updateMatrixWorld();
     if (seat && fresh) plane.update(S, 0, true); FS.combat.scale(box2.h * uk * renderer.getPixelRatio() * eye2.projectionMatrix.elements[5] / 2);
     FS.sky.small(renderer, scene, eye2, box2.x * uk, innerHeight - (box2.y + box2.h) * uk, box2.w * uk, box2.h * uk, fresh); if (seat && fresh) plane.update(S, 0, false);
   }
@@ -1097,7 +1116,7 @@
     const C = FS.combat, use = mode === 'fly';
     if (ov.hidden === use) ov.hidden = !use;
     if (!use) return;
-    ovX.clearRect(0, 0, uw, uh); if (!spy.on) compass(); if (FS.antiair.on) { aaMarks(); return; } if (spy.on) { spyMarks(); return; } if (visor()) { heatSpots(); gazeRing(); } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, uw, uh, project, shotCam.m, `600 14px ${family()}`); C.radar(ovX, S, uh, shotCam.m); instrumentsHurt(); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
+    ovX.clearRect(0, 0, uw, uh); if (!spy.on) compass(); if (!watching()) peekMarks(); if (FS.antiair.on) { aaMarks(); return; } if (spy.on) { spyMarks(); return; } if (visor()) { heatSpots(); gazeRing(); } pin(); if (watching()) { shotMarks(); if (shotCam.m) C.marks(ovX, uw, uh, project, shotCam.m, `600 14px ${family()}`); C.radar(ovX, S, uh, shotCam.m); instrumentsHurt(); if (C.incoming < 9000 && (warned -= dt) <= 0) { warned = C.incoming < 1500 ? 0.14 : 0.35; FS.sound.beep(1150, 0.06); } return; }
     {
       f.set(0, 0, -1).applyQuaternion(q);
       projectStill(f, mark);
@@ -2004,7 +2023,7 @@
     const vis = visor(), hid = [], css = FS.sky.thermal(vis) || !vis ? '' : 'grayscale(1) contrast(1.3) brightness(.75) sepia(1) hue-rotate(225deg) saturate(2.4)'; FS.cockpit.ghost(vis); if (css !== cssWas) { cssWas = css; canvas.style.filter = css; dimWas = -1; }
     if (vis && plane.dash) for (const m of plane.group.children) if (m !== plane.dash && m.visible) { m.visible = false; hid.push(m); }      // only the outline of the cabin is left
     const own = plane.group.visible; if (spy.on) plane.group.visible = false;      // the camera hangs under the plane and never sees it
-    FS.sky.render(renderer, scene, camera); plane.group.visible = own; for (const m of hid) m.visible = true; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); FS.ascii.draw(renderer); if (cfg.ascii && !ov.hidden && FS.ascii.twin(ov).fresh) FS.ascii.done(ov, 7); drawShelf(dt);
+    FS.sky.render(renderer, scene, camera); plane.group.visible = own; for (const m of hid) m.visible = true; if (watching() && +seenWas > 0.6) planeView(); else if (mode === 'fly' && !spy.on && +seenWas > 0.6) missileView(dt); else peek.on = false; if (spy.snap) spyShot(); FS.ascii.draw(renderer); if (cfg.ascii && !ov.hidden && FS.ascii.twin(ov).fresh) FS.ascii.done(ov, 7); drawShelf(dt);
     FS.perf.end();
 
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
