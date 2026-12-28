@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="7fbdb83b44 00072471460">
+<meta name="version" content="b2dcbdb067 00072473808">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skybound</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2314343c%22/%3E%3Cpath d=%22M0 46Q32 34 64 46V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z%22 fill=%22%23e39a35%22/%3E%3Cg transform=%22translate(1.5 0) rotate(38 32 32) translate(32 29.5) scale(.92) translate(-32 -32)%22%3E%3Cpath d=%22M28 60h8l-1.2 7L32 74l-2.8-7z%22 fill=%22%23fff3cf%22 stroke=%22%23e5533d%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M32 2C33.8 5.5 35.2 11 35.6 17L36.6 23.5 40 28 58 43.5V48.5L41.5 46 41 49.5 49 55.5V59.5L38.5 57.8 37 60.5H27L25.5 57.8 15 59.5V55.5L23 49.5 22.5 46 6 48.5V43.5L24 28 27.4 23.5 28.4 17C28.8 11 30.2 5.5 32 2z%22 fill=%22%23f2efe6%22 stroke=%22%2314343c%22 stroke-width=%223%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M32 2C33.8 5.5 35.2 11 35.6 17L36.6 23.5 40 28 58 43.5V48.5L41.5 46 41 49.5 49 55.5V59.5L38.5 57.8 37 60.5H27L25.5 57.8 15 59.5V55.5L23 49.5 22.5 46 6 48.5V43.5L24 28 27.4 23.5 28.4 17C28.8 11 30.2 5.5 32 2z%22 fill=%22%23f2efe6%22/%3E%3Cpath d=%22M32 2C33.8 5.5 35.2 11 35.6 17L36.6 23.5 40 28 58 43.5V48.5L41.5 46 41 49.5 49 55.5V59.5L38.5 57.8 37 60.5H32z%22 fill=%22%23c9d0ca%22/%3E%3Cpath d=%22M32 11.5c1.9 2.6 2.4 6.3 1.9 10.5h-3.8c-.5-4.2 0-7.9 1.9-10.5z%22 fill=%22%231f5560%22/%3E%3C/g%3E%3C/svg%3E">
@@ -206,7 +206,7 @@ body.pixel .shell,body.pixel #atlas,body.ascii .shell,body.ascii #atlas{font-fam
 .find{display:block;max-width:420px;margin:0 0 6px}.find input{width:100%}.keys [hidden]{display:none}
 #songList{list-style:none;margin:0 0 12px;padding:0;max-height:264px;overflow-y:auto;border:1px solid var(--edge);border-radius:8px;scrollbar-color:#8d9391 var(--tile)}#songList:empty{display:none}#songList li{display:flex;align-items:center;height:44px;border-bottom:1px solid var(--edge);background:var(--card)}#songList li:last-child{border-bottom:0}#songList li.held{background:#2f3637;position:relative;z-index:1}#songList button{all:unset;cursor:pointer}#songList button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}#songList .grip{flex:none;width:36px;height:100%;cursor:grab;touch-action:none;background:radial-gradient(circle,#8d9391 1.3px,transparent 1.7px) center/5px 5px no-repeat;background-repeat:repeat;background-size:5px 5px;background-clip:content-box;box-sizing:border-box;padding:14.5px 11px 14.5px 10px}#songList .grip:active{cursor:grabbing}#songList .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:43px;font-size:15px;font-weight:600}#songList .name:hover{color:var(--amber)}#songList .now .name{color:var(--amber)}#songList .bad .name{opacity:.55;cursor:default}#songList .drop{flex:none;padding:0 14px;line-height:43px;font-size:13px;color:var(--dim)}#songList .drop:hover{color:var(--paper)}#songActs{margin:0 0 10px}#songActs [aria-pressed=true]{background:var(--amber);color:var(--ink);border-color:transparent}
 .keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 18px;max-width:680px}
-.keys dt{font-weight:600}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;border-radius:6px;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
+.keys dt{font-weight:600}#binds .keys{grid-template-columns:auto 1fr}.keys dt .way{margin-left:6px;opacity:.65;font-size:12px}.keys dt .way.on{opacity:1;background:var(--amber);color:var(--ink)}.keys dt button,#keysBack{background:rgba(242,239,230,.1);color:var(--paper);border:1px solid rgba(242,239,230,.45);cursor:pointer;border-radius:6px;padding:4px 10px}.keys dt button:hover,#keysBack:hover{background:rgba(227,154,53,.22);border-color:var(--amber)}.keys dt button{min-width:92px;text-align:center}.keys dt button.ask{color:var(--amber);border-color:var(--amber)}.keys{align-items:center}.keys dd{margin:0;opacity:.88}
 #credit{font-size:13px;opacity:.75;margin-top:18px}
 #goals{position:absolute;left:32px;top:22px;font-size:16px;display:grid;gap:3px;max-width:340px}
 #goals b{font-size:18px;font-weight:600}
@@ -437,6 +437,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Radio reads answers aloud <input type="checkbox" id="talk"></label>
     <label class="set">Enemy fighters <input type="checkbox" id="roam"></label>
     <label class="set">Anti-air sites <input type="checkbox" id="aa"></label>
+    <label class="set">180° cobra <input type="checkbox" id="about"></label><p>Arcade only: the cobra turns the jet right round. Off: a normal cobra.</p>
     <h2>On the screen</h2>
     <label class="set">Size of the display <span id="uiPc"></span><input type="range" id="uiSize" min="0.6" max="1.4" step="0.05"></label>
     <label class="set">Minimap <input type="checkbox" id="miniOn"></label>
@@ -83754,6 +83755,8 @@ const B747 = make(LINER, {
 }, [6, 5.5, -23, 2.2, 0.62, 0.66, 0.3],
 { nose: [-2.1, -30], tip: [32, 1.8, 14], low: [11.7, -4, -6], lowWhy: 'An engine hit the ground', belly: -3.4, top: [4.9, -16], fin: [13.5, 36], tail: [-2.6, 21] });
 
+// Arcade: the cobra goes right round, 180 degrees and flying backwards, unless the player switched that off in the settings
+let about = true; const right = K => !!K.arcade && about;
 function arcade(o) {
   const c = Object.assign({}, o, { arcade: true, fbw: true, SPOOL: [1.2, 1.2], KH: 0, Vfe: 1000, Vne: 1000, VBREAK: 1e9 });
   if (o.VTOL) c.VTOL = o.VTOL * 1.45;
@@ -83871,7 +83874,7 @@ function fbw(S, V, QS, alpha, sb, ias, CL, onWheels, load) {
   const w = S.w, ctl = ss(0.35 * K.VCTL, K.VCTL, ias);
   if (S.cob > 0 && !onWheels) {                                 // wings held still, only the nose moves
     // Arcade: right round until the nose points backwards, and it stays there as long as the key is held
-    const back = alpha < -1.4 ? alpha + 2 * Math.PI : alpha, up = K.arcade ? S.cob === 1 ? 4.6 * clamp((Math.PI - back) * 2.2, -1, 1) : -Math.min(4.6, 0.7 + 2.6 * back) : S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
+    const back = alpha < -1.4 ? alpha + 2 * Math.PI : alpha, up = right(K) ? S.cob === 1 ? 4.6 * clamp((Math.PI - back) * 2.2, -1, 1) : -Math.min(4.6, 0.7 + 2.6 * back) : S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
     MX += K.IX * 9 * (up - w.x) + (K.IZ - K.IY) * w.y * w.z; MY += K.IY * 5 * (-0.6 * sb - w.y) + (K.IX - K.IZ) * w.z * w.x; MZ += K.IZ * 6 * (0 - w.z) + (K.IY - K.IX) * w.x * w.y;
     return;
   }
@@ -84068,8 +84071,8 @@ function step(S, input, world) {
   // Pugachev's cobra. cob 1: limiter off, the nose swings up past vertical while the plane flies on and brakes hard; 2: the nose drops back
   if (S.cobT > 0) S.cobT -= K.DT;
   if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) { S.cob = 1; S.cobV = S.tas; S.cobH = 0; }
-  else if (K.arcade && S.cob === 1) { S.cobH += K.DT; if (!input.cobra && S.cobH > 0.25 || S.cobH > 5 || S.tas < 30) S.cob = 2; }
-  else if (K.arcade && S.cob === 2) { if (Math.abs(S.alpha) < 0.25) { S.cob = 0; S.cobT = 1; } }
+  else if (right(K) && S.cob === 1) { S.cobH += K.DT; if (!input.cobra && S.cobH > 0.25 || S.cobH > 5 || S.tas < 30) S.cob = 2; }
+  else if (right(K) && S.cob === 2) { if (Math.abs(S.alpha) < 0.25) { S.cob = 0; S.cobT = 1; } }
   else if (S.cob === 1 && (!input.cobra && S.alpha > 0.5 || S.alpha > K.COBRA || S.tas < 14)) S.cob = 2;
   else if (S.cob === 2 && S.alpha < 0.3) { S.cob = 0; S.cobT = 2.5; }
   const dt = K.DT, p = S.p, v = S.v, w = S.w, q = S.q;
@@ -84106,7 +84109,7 @@ function step(S, input, world) {
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
   const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (S.onGround ? 1 : 1.7) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
-     thrust(S.eng, fwd, sigma, mach)) * (S.cob > 0 && K.arcade ? 0.12 : 1) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
+     thrust(S.eng, fwd, sigma, mach)) * (S.cob > 0 && right(K) ? 0.12 : 1) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
   if (S.dmg.hurt) {                                        // lift and thrust pull where the remaining wing and engines are
@@ -84118,7 +84121,7 @@ function step(S, input, world) {
 
   let fbx = 0, fby = 0, fbz = -T * (1 - hover);
   if (V > 0.1) {
-    const nx = bx / V, ny = by / V, nz = bz / V, flip = S.cob > 0 && K.arcade, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1) * (flip ? 0.25 : 1), d = QS * CD * (flip ? 0.14 : 1);          // the arcade cobra keeps most of its speed
+    const nx = bx / V, ny = by / V, nz = bz / V, flip = S.cob > 0 && right(K), l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1) * (flip ? 0.25 : 1), d = QS * CD * (flip ? 0.14 : 1);          // the arcade cobra keeps most of its speed
     fbx = -nx * d - QS * K.CYB * sb;
     fby = -nz * l - ny * d;
     fbz += ny * l - nz * d;
@@ -84386,7 +84389,7 @@ function takeOffPower(spec, L) {
   const was = K; K = spec; const v = K.VR * 0.65, a = K.VR * K.VR / (2 * Math.max(150, L * 0.55)), need = K.M * (a + 0.4) + 0.5 * 1.225 * v * v * K.S * 0.05; let t = 0.1;
   while (t < 1 && thrust(t, v, 1, v / 340) < need) t += 0.02; K = was; return Math.min(1, t);
 }
-FS.flight = { K: PROP, takeOffPower, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
+FS.flight = { set about(v) { about = !!v; }, get about() { return about; }, K: PROP, takeOffPower, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
 })();
 
 // ===== sky.js =====
@@ -84783,8 +84786,9 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
 
   // ---------- clouds ----------
   const CELLS = 8, MAX_PUFFS = 6000;                          // below 8192: sortClouds packs the number into 13 bits
-  // Weather: every flight starts clear; every CHANCE seconds one time in four a storm builds up over the whole sky (front 0 clear .. 1 closed)
-  const CHANCE = 180, BUILD = 100, fill = []; let front = 0, goal = 0, wait = CHANCE;
+  // Weather: every flight starts clear. After DRY seconds it rains for RAIN seconds, then the next DRY seconds begin; they do not run while it rains (user's wish).
+  // The storm needs BUILD seconds to cover the sky (front 0 clear .. 1 closed) and starts to gather before the first drop
+  const DRY = 300, RAIN = 300, BUILD = 60, fill = []; let front = 0, goal = 0, wait = DRY, raining = false;
   let clouds, cloudMesh, puffP, puffQ, puffCount = 0, sortKeys, tmpP, tmpQ, sinceSort = 1e9, builtOX = 0, builtOZ = 0, builtDX = 0, builtDZ = 0;
 
   // Clouds of one repeating 16 km square. The same puffs draw the map that darkens the ground.
@@ -85061,10 +85065,10 @@ void main() {
   }
   const bang = { x: 0, z: 0, on: 0, wait: 2 };
   // k 0: a clear sky and a new start of the clock (every flight begins so); 1: storm at once and for good (for pictures)
-  function setStorm(k) { front = goal = k; wait = k ? 1e9 : CHANCE; gloom = k; bang.on = 0; bang.wait = 2; wet = k; sinceSort = 1e9; if (hemi) shut(gloom); }
+  function setStorm(k) { front = goal = k; wait = k ? 1e9 : DRY; raining = false; gloom = k; bang.on = 0; bang.wait = 2; wet = k; sinceSort = 1e9; if (hemi) shut(gloom); }
   function updateStorms(dt, cam, S) {
     if (!rain) return; const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, inside = !!FS.sky.indoor;
-    if (!inside && (wait -= dt) <= 0) { if (goal) { goal = 0; wait = BUILD + CHANCE; } else if (Math.random() < 0.5) { goal = 1; wait = BUILD + 180 + Math.random() * 120; } else wait = CHANCE; }
+    if (!inside && wait < 1e8) { wait -= dt; if (wait <= BUILD * (raining ? 0.22 : 0.76)) goal = raining ? 0 : 1; if (wait <= 0) { raining = !raining; wait = raining ? RAIN : DRY; } }
     if (!inside) front += Math.max(-dt / BUILD, Math.min(dt / BUILD, goal - front));
     const above = ramp(CLOUD_Y + 100, CLOUD_Y + 900, cam.y), F = U.uFlash.value; U.uStorm.value = inside ? 0 : front * (1 - 0.75 * above);
     if (front > 0.85 && !inside && dt > 0 && (bang.wait -= dt) <= 0) {
@@ -91088,7 +91092,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
     const inner = [o.cx, -0.2, -0.2];
     // panels always face the inside
     const wall = (a, b, c, d) => {
-      if (b[0] === c[0] && b[2] === c[2]) { if (a[0] < d[0]) g.poly([a, d, b]); else g.poly([d, a, b]); g.poly(a[0] < d[0] ? [a, b, d] : [d, b, a]); return; }          // the front tip of the roof is a triangle, closed from both sides
+      if (b[0] === c[0] && b[1] === c[1] && b[2] === c[2]) { if (a[0] < d[0]) g.poly([a, d, b]); else g.poly([d, a, b]); g.poly(a[0] < d[0] ? [a, b, d] : [d, b, a]); return; }          // the front tip of the roof is a triangle, closed from both sides
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const k = (uy * vz - uz * vy) * (inner[0] - a[0]) + (uz * vx - ux * vz) * (inner[1] - a[1]) + (ux * vy - uy * vx) * (inner[2] - a[2]);
       if (k > 0) quad(g, a, b, c, d); else quad(g, a, d, c, b);
@@ -91121,12 +91125,12 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   // Window lines of cabins: from the left rear corner round the front to the middle (x from the middle of the cabin). low, up = lower and upper edge
   const WIN = {
     six: { low: [[-1.42, -0.16, 0.5], [-1.4, -0.16, -0.42], [-1.18, -0.15, -1.08], [-0.62, -0.13, -1.5], [0, -0.12, -1.62]], up: [[-1.22, 0.44, 0.5], [-1.18, 0.46, -0.32], [-0.98, 0.48, -0.78], [-0.5, 0.5, -1.05], [0, 0.51, -1.12]], thin: [3] },
-    four: { low: [[-1.46, -0.17, 0.3], [-1.4, -0.17, -0.45], [-0.86, -0.15, -1.38], [0, -0.14, -1.66]], up: [[-1.2, 0.42, 0.25], [-1.12, 0.46, -0.4], [-0.66, 0.5, -0.94], [0, 0.52, -1.14]] },
+    four: { low: [[-1.46, -0.17, 0.3], [-1.4, -0.17, -0.45], [-1.06, -0.15, -1.38], [0, -0.14, -1.66]], up: [[-1.2, 0.42, 0.25], [-1.12, 0.46, -0.4], [-0.66, 0.5, -0.94], [0, 0.52, -1.14]] },
     vee: { low: [[-1.3, -0.12, 0.45], [-1.28, -0.12, -0.35], [-0.98, -0.13, -1.12], [0, -0.13, -1.48]], up: [[-1.12, 0.36, 0.45], [-1.1, 0.38, -0.3], [-0.78, 0.38, -0.82], [0, 0.39, -1.06]] },
-    visor: { low: [[-1.12, -0.1, 0.35], [-1.08, -0.1, -0.35], [-0.86, -0.11, -0.98], [-0.44, -0.11, -1.36], [0, -0.11, -1.46]], up: [[-0.98, 0.21, 0.35], [-0.94, 0.23, -0.32], [-0.72, 0.25, -0.78], [-0.36, 0.26, -1.05], [0, 0.26, -1.12]] },
+    visor: { low: [[-1.12, -0.1, 0.35], [-1.08, -0.1, -0.35], [-0.95, -0.11, -0.98], [-0.44, -0.11, -1.36], [0, -0.11, -1.46]], up: [[-0.98, 0.21, 0.35], [-0.94, 0.23, -0.32], [-0.72, 0.25, -0.78], [-0.36, 0.26, -1.05], [0, 0.26, -1.12]] },
     herc: { low: [[-1.55, -0.3, 0.6], [-1.54, -0.3, 0.02], [-1.5, -0.28, -0.52], [-1.24, -0.2, -1.1], [-0.66, -0.13, -1.48], [0, -0.12, -1.6]], up: [[-1.42, 0.44, 0.6], [-1.4, 0.46, 0.05], [-1.36, 0.48, -0.44], [-1.1, 0.5, -0.86], [-0.56, 0.52, -1.14], [0, 0.52, -1.22]] },
-    ga: { low: [[-0.6, -0.19, 0.5], [-0.6, -0.19, -0.42], [-0.44, -0.18, -0.86], [0, -0.17, -1.02]], up: [[-0.54, 0.29, 0.5], [-0.52, 0.31, -0.36], [-0.36, 0.34, -0.5], [0, 0.35, -0.56]] },
-    bigga: { low: [[-0.68, -0.17, 0.5], [-0.68, -0.17, -0.42], [-0.52, -0.16, -0.94], [0, -0.15, -1.16]], up: [[-0.6, 0.3, 0.5], [-0.58, 0.32, -0.34], [-0.42, 0.34, -0.6], [0, 0.35, -0.72]] },
+    ga: { low: [[-0.6, -0.19, 0.5], [-0.6, -0.19, -0.42], [-0.57, -0.18, -0.92], [0, -0.17, -1.02]], up: [[-0.54, 0.29, 0.5], [-0.52, 0.31, -0.36], [-0.42, 0.34, -0.5], [0, 0.35, -0.56]] },
+    bigga: { low: [[-0.68, -0.17, 0.5], [-0.68, -0.17, -0.42], [-0.64, -0.16, -0.96], [0, -0.15, -1.16]], up: [[-0.6, 0.3, 0.5], [-0.58, 0.32, -0.34], [-0.5, 0.34, -0.6], [0, 0.35, -0.72]] },
   };
   function cabinRoom(g, G2, G3, P) {
     const { cx, F } = P, c = P.col, w0 = WIN[P.win], [kx, ky, kz] = P.scale || [1, 1, 1], put = l => l.map(p => [cx + p[0] * kx, p[1] * ky, p[2] * kz]), low = put(w0.low), up = put(w0.up), big = P.big, fl = P.floor ?? (big ? -1.25 : -1.1), half_ = P.panelW;
@@ -91212,7 +91216,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   function tint(c) {
     if (c !== undefined) hue = c; if (!M) return;
     // Small planes and airliners keep their own colours, or nobody finds the walls and the yoke
-    if (!hue && M.natural) { M.black = false; const w = new THREE.Color(0xffffff); M.cabin.color.copy(w).multiplyScalar(0.62); M.deco.color.copy(w).multiplyScalar(0.8); return; }
+    if (!hue && M.natural) { M.black = false; const w = new THREE.Color(0xffffff); M.cabin.color.copy(w).multiplyScalar(0.8); M.deco.color.copy(w).multiplyScalar(0.8); return; }
     const k = new THREE.Color(hue || 0x000000), most = Math.max(k.r, k.g, k.b, 0.001), dark = !hue || most < 0.09;
     M.black = dark; if (dark) k.setRGB(0.045, 0.045, 0.047); else k.multiplyScalar(0.5 / most);
     for (const [m, a] of dark ? [[M.cabin, 0.94], [M.deco, 0.84]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);
@@ -91281,7 +91285,8 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   'use strict';
   const pair = (k, x, y, r, gap, more) => [0, 1].map(i => [k, x + i * gap, y, r, Object.assign({ i }, more)]);                 // the same dial for both engines
   const four = (k, x, y, r, gap, more) => [0, 1, 2, 3].map(i => [k, x + (i - 1.5) * gap, y, r, Object.assign({ i }, more)]);
-  const RUST = '#FF9A78', US = { sq: true, ring: '#26292B' }, GRN = '#7DFFB0', RED = '#A33A2C', BLUE = '#2B4A78', BLACK = '#17191A', CREAM = '#E3E2DA', TWIN = ['twin', -0.315, -0.47, -0.42, 0.2];
+  // YOKE: the control wheel is light, so that it stands out from the dark panel behind it
+  const YOKE = '#AEB6BA', RUST = '#FF9A78', US = { sq: true, ring: '#26292B' }, GRN = '#7DFFB0', RED = '#A33A2C', BLUE = '#2B4A78', BLACK = '#17191A', CREAM = '#E3E2DA', TWIN = ['twin', -0.315, -0.47, -0.42, 0.2];
   const bar = (x0, y0, z0, x1, y1, z1, r) => ({ p: [[x0, y0, z0], [x1, y1, z1]], r });
   const slim = { b: 'slim' }, lamps = (x, y, w, h, c, on, more) => ['lamps', x, y, [w, h], Object.assign({ on, c, b: 'slim' }, more)];
   // Autopilot panel on the hood of airliners, with knobs and the warning lamps in front of each pilot
@@ -91428,22 +91433,22 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       on: [['pfd', -0.125, -0.38, 0.19, { s: 'a', b: 'slim', both: 1 }], ['nav', 0.105, -0.38, 0.19, { a: 1, b: 'slim', both: 1 }], ['eng', 0.5, -0.375, 0.19, { a: 1, b: 'slim' }], ['sys', 0.5, -0.588, 0.19, slim], ['adi', 0.29, -0.33, 0.036, { s: 'blue', sq: true }], ['clock', 0.29, -0.43, 0.03], ['clock', 0.71, -0.47, 0.03], ['two', 0.71, -0.38, 0.034, { of: 'hyd', n: 'BRAKES' }], ...pilot(0.5, '#5D6B79', 0.74, -0.145),
         ['keys', 0.2, -0.165, [0.07, 0.05], { c: 3, r: 2, z: -0.84 }], ['keys', 0.8, -0.165, [0.07, 0.05], { c: 3, r: 2, z: -0.84 }], ['box', 0, -0.535, [0.44, 0.03], { col: '#3E4A56', d: 0.03, both: 1 }], ['handle', 0, -0.535, [0.08, 0.01], { col: '#AEB6BC', dz: 0.03, both: 1 }], ...wheels(0.69, -0.64), ['cdu', 0.395, -0.675, [0.11, 0.085], { a: 1, z: -0.8, tilt: 62, both: 1 }], ['keys', 0.395, -0.693, [0.13, 0.13], { c: 6, r: 6, z: -0.65, tilt: 86, both: 1 }], ['tog', -0.13, -0.62, 0, { n: 6, s: 0.045, both: 1 }]],
       levers: [['power', 0.5, -0.7, -0.5, 0.06], ['flap', 0.62, -0.7, -0.4, 0, CREAM, 1]] },
-    b737: { cab: true, win: 'vee', cx: 0.48, panelW: 1.0, mate: '#E4E5E2', yoke: ['u', 0, -0.43, -0.62, '#2B2D2E'], ring: '#1E2022', lamp: '#FFE2C0', ped: { w: 0.2, y: -0.68, z1: 0.2, trim: 0.1 }, over: { n: 8, y: 0.36, w: 0.32 },     // 737-200: dials everywhere, five rows of engine dials for two engines, trim wheels on the pedestal
+    b737: { cab: true, win: 'vee', cx: 0.48, panelW: 1.0, mate: '#E4E5E2', yoke: ['u', 0, -0.43, -0.62, YOKE], ring: '#1E2022', lamp: '#FFE2C0', ped: { w: 0.2, y: -0.68, z1: 0.2, trim: 0.1 }, over: { n: 8, y: 0.36, w: 0.32 },     // 737-200: dials everywhere, five rows of engine dials for two engines, trim wheels on the pedestal
       col: { wall: '#8C8F84', roof: '#B3B3A6', panel: '#7B8078', frame: '#8F9388', door: '#A7A89C', seat: '#5B5348', con: '#6E736B', deck: '#A9AEA4', floor: '#4A453C' }, panel: [[-0.52, -0.8, 1.48, -0.21]],
       on: [['ias', -0.13, -0.32, 0.05, { hi: 450, step: 50, both: 2 }], ['adi', 0, -0.33, 0.062, { s: 'blue', both: 2 }], ['alt', 0.13, -0.32, 0.05, { both: 2 }], ['comp', -0.13, -0.445, 0.048, { both: 2 }], ['hsi', 0, -0.475, 0.06, { both: 2 }], ['vs', 0.13, -0.445, 0.046, { both: 2 }], ['clock', -0.225, -0.32, 0.034, { both: 2 }], ['ralt', 0.223, -0.295, 0.034, { both: 2 }], ['turn', -0.225, -0.42, 0.036, { both: 2 }],
         ...pair('epr', 0.4375, -0.275, 0.038, 0.085), ...pair('n1', 0.4375, -0.36, 0.038, 0.085), ...pair('egt', 0.4375, -0.445, 0.038, 0.085), ...pair('n2', 0.4375, -0.53, 0.038, 0.085), ...pair('ff', 0.4375, -0.615, 0.038, 0.085), ['adi', 0.33, -0.31, 0.04], ['flapd', 0.62, -0.31, 0.036], ['two', 0.335, -0.41, 0.036, { of: 'oil' }], ['two', 0.335, -0.5, 0.036, { of: 'oilt' }], ['hyd', 0.62, -0.395, 0.034], ['fuel', 0.335, -0.585, 0.034], ...wheels(0.62, -0.58),
         ['box', 0.48, -0.16, [0.5, 0.07], { col: '#6E736B', z: -0.93, d: 0.08 }], ['fcu', 0.48, -0.15, [0.3, 0.028], { b: 'bare', z: -0.846, n: 3 }], ['knob', 0.37, -0.182, 0.022, { n: 4, s: 0.075, z: -0.85, col: '#B9BAB2' }], lamps(0.06, -0.24, 0.15, 0.024, 3, ['FIRE', 'CAUTION', 'STALL'], { both: 1 }), ['rdr', 0.48, -0.672, [0.12, 0.1], { b: 'crt', z: -0.74, tilt: 60, tint: GRN }], ['tog', -0.22, -0.56, 0, { n: 5, s: 0.035, both: 1 }]],
       levers: [['power', 0.48, -0.68, -0.5, 0.055], ['flap', 0.6, -0.68, -0.44, 0, CREAM, 1], ['prop', 0.36, -0.68, -0.44, 0, CREAM, 1]] },
-    b787: { cab: true, win: 'four', cx: 0.6, panelW: 1.2, mate: '#E4E5E2', yoke: ['u', 0, -0.44, -0.6, '#202325'], ped: { w: 0.22, y: -0.72, z1: 0.2 }, over: { n: 8, y: 0.46 }, hud: { t: 'drop', w: 0.26, h: 0.17, y: -0.02, z: -0.62 },     // five large wide screens, head-up display folds down from the roof, four big panes
+    b787: { cab: true, win: 'four', cx: 0.6, panelW: 1.2, mate: '#E4E5E2', yoke: ['u', 0, -0.44, -0.6, YOKE], ped: { w: 0.22, y: -0.72, z1: 0.2 }, over: { n: 8, y: 0.46 }, hud: { t: 'drop', w: 0.26, h: 0.17, y: -0.02, z: -0.62 },     // five large wide screens, head-up display folds down from the roof, four big panes
       col: { wall: '#5E646A', roof: '#8C9298', panel: '#3C4146', frame: '#6A7076', door: '#8C9298', seat: '#4A4640', con: '#4A5055', deck: '#8A9196', floor: '#33363A' }, panel: [[-0.6, -0.82, 1.8, -0.21]],
       on: [['pfd', -0.02, -0.378, [0.305, 0.229], { b: 'slim', both: 1 }], ['nav', 0.33, -0.378, [0.305, 0.229], { b: 'slim', arc: 1 }], ['eng', 0.87, -0.378, [0.305, 0.229], slim], ['cdu', 0.6, -0.64, [0.305, 0.229], { b: 'slim', z: -0.87, tilt: 48 }], ['cdu', -0.42, -0.37, [0.14, 0.19], { b: 'slim', yaw: 22, z: -0.92, both: 1 }], ['pfd', 0.6, -0.31, 0.075, slim], ...wheels(0.6, -0.49), ...pilot(0.6, '#4A5055', 0.72, -0.145), ['keys', 0.6, -0.717, [0.3, 0.1], { c: 12, r: 4, z: -0.24, tilt: 88 }]],
       levers: [['power', 0.6, -0.72, -0.46, 0.065], ['flap', 0.74, -0.72, -0.44, 0, CREAM, 1], ['prop', 0.46, -0.72, -0.44, 0, CREAM, 1]] },
-    b777: { cab: true, cx: 0.6, panelW: 1.2, mate: '#E4E5E2', yoke: ['u', 0, -0.42, -0.6, '#4A4540'], ped: { w: 0.21, y: -0.7, z1: 0.2 }, over: { n: 10 },     // six 8 inch screens in brown Boeing paint, three small spare ones beside the engine page
-      col: { wall: '#8B7F6C', roof: '#A79C88', panel: '#7A6E5D', frame: '#6E6657', door: '#A79C88', seat: '#5B5348', con: '#6E6454', deck: '#A79C88', floor: '#3E3A34' }, panel: [[-0.6, -0.82, 1.8, -0.22]],
+    b777: { cab: true, cx: 0.6, panelW: 1.2, mate: '#E4E5E2', yoke: ['u', 0, -0.42, -0.6, YOKE], ped: { w: 0.21, y: -0.7, z1: 0.2 }, over: { n: 10 },     // six 8 inch screens in brown Boeing paint, three small spare ones beside the engine page
+      col: { wall: '#939CA1', roof: '#C3C8CB', panel: '#5E686E', frame: '#7F898E', door: '#B4BABD', seat: '#3E4650', con: '#69747A', deck: '#A9B1B5', floor: '#34383C' }, panel: [[-0.6, -0.82, 1.8, -0.22]],
       on: [['pfd', -0.13, -0.37, 0.203, { b: 'slim', both: 1 }], ['nav', 0.115, -0.37, 0.203, { b: 'slim', arc: 1, both: 1 }], ['eng', 0.6, -0.36, 0.203, slim], ['sys', 0.6, -0.6, 0.203, { b: 'slim', z: -0.89, tilt: 38 }], ['vdi', 0.32, -0.3, 0.062, slim], ['ded', 0.32, -0.375, 0.062, slim], ['radio', 0.32, -0.45, 0.062, slim], ['clock', -0.3, -0.33, 0.034, { both: 1 }], ...wheels(0.78, -0.4), ...cdus(0.6, 0.13, -0.69, 70), ...pilot(0.6, '#8B7F6C', 0.74, -0.145), ['tog', -0.13, -0.56, 0, { n: 6, s: 0.045, both: 1 }]],
       levers: [['power', 0.6, -0.7, -0.5, 0.065], ['flap', 0.74, -0.7, -0.44, 0, CREAM, 1], ['prop', 0.46, -0.7, -0.44, 0, CREAM, 1]] },
-    b747: { cab: true, cx: 0.6, panelW: 1.18, mate: '#E4E5E2', yoke: ['u', 0, -0.42, -0.6, '#5A5248'], scale: [1, 0.92, 1], ring: '#2A2622', ped: { w: 0.21, y: -0.7, z1: 0.2 }, over: { n: 11, y: 0.4 },     // 747-400: six deep picture tubes, round spare dials between them, four throttles
-      col: { wall: '#94866F', roof: '#B0A48E', panel: '#857862', frame: '#7A705E', door: '#B0A48E', seat: '#6A5E4E', con: '#786C58', deck: '#B0A48E', floor: '#4A443A' }, panel: [[-0.58, -0.82, 1.78, -0.22]],
+    b747: { cab: true, cx: 0.6, panelW: 1.18, mate: '#E4E5E2', yoke: ['u', 0, -0.42, -0.6, YOKE], scale: [1, 0.92, 1], ring: '#2A2622', ped: { w: 0.21, y: -0.7, z1: 0.2 }, over: { n: 11, y: 0.4 },     // 747-400: six deep picture tubes, round spare dials between them, four throttles
+      col: { wall: '#939CA1', roof: '#C3C8CB', panel: '#5E686E', frame: '#7F898E', door: '#B4BABD', seat: '#3E4650', con: '#69747A', deck: '#A9B1B5', floor: '#34383C' }, panel: [[-0.58, -0.82, 1.78, -0.22]],
       on: [['pfd', -0.135, -0.37, 0.19, { b: 'crt', bcol: '#4A4338', both: 1 }], ['nav', 0.12, -0.37, 0.19, { b: 'crt', bcol: '#4A4338', both: 1 }], ['eng', 0.6, -0.37, 0.19, { b: 'crt', bcol: '#4A4338' }], ['sys', 0.6, -0.61, 0.18, { b: 'crt', bcol: '#4A4338', z: -0.89, tilt: 38 }], ['adi', 0.325, -0.29, 0.038, { s: 'blue', sq: true }], ['ias', 0.325, -0.375, 0.038, { hi: 450, step: 50, sq: true }], ['alt', 0.325, -0.46, 0.038, { sq: true }], ['clock', -0.31, -0.33, 0.034, { both: 1 }],
         ...wheels(0.79, -0.42), ...cdus(0.6, 0.13, -0.69, 70), ...pilot(0.6, '#94866F', 0.74, -0.145), ['tog', -0.13, -0.56, 0, { n: 6, s: 0.045, both: 1 }]],
       levers: [['power', 0.6, -0.7, -0.5, 0.045], ['flap', 0.75, -0.7, -0.44, 0, CREAM, 1], ['prop', 0.45, -0.7, -0.44, 0, CREAM, 1]] },
@@ -91452,60 +91457,60 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
       on: [['pfd', -0.09, -0.365, [0.152, 0.203], { s: 'a', b: 'slim', both: 1 }], ['nav', 0.095, -0.365, [0.152, 0.203], { a: 1, b: 'slim', both: 1 }], ['eng', 0.65, -0.365, [0.152, 0.203], { a: 1, b: 'slim' }], ['sys', 0.65, -0.61, [0.152, 0.203], { b: 'slim', z: -0.89, tilt: 40 }], ['cdu', 0.47, -0.61, [0.152, 0.203], { a: 1, b: 'slim', z: -0.89, tilt: 40, both: 1 }], ['cdu', -0.32, -0.36, [0.2, 0.16], { b: 'slim', yaw: 18, z: -0.93, both: 1 }], ['vdi', 0.28, -0.31, 0.07, slim], ['pfd', 0.28, -0.42, 0.07, { s: 'a', b: 'slim' }],
         ['box', 0, -0.545, [0.42, 0.035], { col: '#4E5964', d: 0.13, both: 1 }], ['keys', 0, -0.526, [0.34, 0.1], { c: 12, r: 4, z: -0.905, tilt: 86, col: '#D2D6D6', col2: '#9AA2A8', both: 1 }], ...pilot(0.65, '#6C7A86', 0.8, -0.142), ...wheels(0.84, -0.45)],
       levers: [['power', 0.65, -0.72, -0.46, 0.05], ['flap', 0.82, -0.72, -0.4, 0, CREAM, 1]] },
-    concorde: { cab: true, win: 'visor', cx: 0.46, panelW: 0.92, hoodY: -0.17, mate: '#E4E5E2', yoke: ['ram', 0, -0.45, -0.6, '#26282A'], engineer: true, ring: '#15171A', lamp: '#FFE9D0', ped: { w: 0.19, y: -0.7, z1: 0.2 }, over: { n: 9, y: 0.28, w: 0.3, z0: -0.8 },     // horn-shaped yokes, four columns of engine dials, an engineer's wall behind on the right, low narrow windows
+    concorde: { cab: true, win: 'visor', cx: 0.46, panelW: 0.92, hoodY: -0.17, mate: '#E4E5E2', yoke: ['ram', 0, -0.45, -0.6, YOKE], engineer: true, ring: '#15171A', lamp: '#FFE9D0', ped: { w: 0.19, y: -0.7, z1: 0.2 }, over: { n: 9, y: 0.28, w: 0.3, z0: -0.8 },     // horn-shaped yokes, four columns of engine dials, an engineer's wall behind on the right, low narrow windows
       col: { wall: '#7F857F', roof: '#A3A8A0', panel: '#565C5C', frame: '#6B726E', door: '#A3A8A0', seat: '#4A4C46', con: '#5E6462', deck: '#9CA29E', floor: '#3A3B38' }, panel: [[-0.46, -0.8, 1.38, -0.17]],
       on: [['ias', -0.125, -0.28, 0.048, { hi: 600, both: 2 }], ['adi', 0, -0.295, 0.062, { both: 2 }], ['alt', 0.125, -0.28, 0.048, { both: 2 }], ['mach', -0.125, -0.395, 0.046, { both: 2 }], ['hsi', 0, -0.438, 0.06, { both: 2 }], ['vs', 0.125, -0.395, 0.045, { both: 2 }], ['cg', -0.225, -0.3, 0.038, { both: 2 }], ['clock', -0.225, -0.395, 0.034, { both: 2 }], ['aoa', -0.13, -0.5, 0.036, { both: 2 }], ['ralt', 0.13, -0.495, 0.036, { both: 2 }],
         ...four('n2', 0.46, -0.232, 0.031, 0.068), ...four('n1', 0.46, -0.302, 0.031, 0.068), ...four('ff', 0.46, -0.372, 0.031, 0.068), ...four('egt', 0.46, -0.442, 0.031, 0.068), ...four('area', 0.46, -0.512, 0.031, 0.068), ['fuel', 0.265, -0.25, 0.034, { n: 'FUEL KG' }], ['hyd', 0.265, -0.335, 0.032, { n: 'BRAKES' }], ['adi', 0.265, -0.42, 0.036], lamps(0.46, -0.58, 0.24, 0.03, 6, ['FIRE', 'ENGINE', 'CAUTION', 'HYD', 'FUEL', 'A/B']), ...wheels(0.625, -0.36),
         ['box', 0.46, -0.13, [0.62, 0.05], { col: '#5E6462', z: -0.94, d: 0.08 }], ['fcu', 0.46, -0.13, [0.36, 0.028], { b: 'bare', z: -0.856 }], lamps(0.03, -0.206, 0.12, 0.02, 2, ['STALL', 'CAUTION'], { both: 1 }), ...cdus(0.46, 0.1, -0.695, 70)],
       levers: [['power', 0.46, -0.7, -0.5, 0.045]] },
-    crj: { cab: true, win: 'four', cx: 0.44, panelW: 0.92, scale: [0.8, 0.92, 0.88], mate: '#E4E5E2', yoke: ['u', 0, -0.44, -0.6, '#2A2D30', 1.05], ped: { w: 0.18, y: -0.68, z1: 0.2 }, over: { n: 7, y: 0.4, w: 0.3 },      // six tubes in one row
+    crj: { cab: true, win: 'four', cx: 0.44, panelW: 0.92, scale: [0.8, 0.92, 0.88], mate: '#E4E5E2', yoke: ['u', 0, -0.44, -0.6, YOKE, 1.05], ped: { w: 0.18, y: -0.68, z1: 0.2 }, over: { n: 7, y: 0.4, w: 0.3 },      // six tubes in one row
       col: { wall: '#7C8288', roof: '#ABB0B3', panel: '#4B5156', frame: '#6A7176', door: '#ABB0B3', seat: '#3E4146', con: '#5C6267', deck: '#9AA0A5', floor: '#3A3C40' }, panel: [[-0.48, -0.8, 1.36, -0.21]],
       on: [['pfd', -0.12, -0.36, 0.165, { b: 'crt', both: 1 }], ['nav', 0.115, -0.36, 0.165, { b: 'crt', both: 1 }], ['eng', 0.34, -0.36, 0.165, { b: 'crt' }], ['sys', 0.54, -0.36, 0.165, { b: 'crt' }], ['clock', -0.275, -0.32, 0.03, { both: 1 }], ['ded', 0.44, -0.51, [0.13, 0.05], { b: 'slim', lines: 3 }], ['vdi', 0.32, -0.515, 0.065, slim], ...wheels(0.57, -0.62), ...cdus(0.44, 0.085, -0.675, 62, { z: -0.76 }),
         ['box', 0.44, -0.165, [0.56, 0.08], { col: '#5C6267', z: -0.94, d: 0.09 }], ['keys', 0.44, -0.165, [0.44, 0.045], { c: 12, r: 2, z: -0.85, col: '#24282B', col2: '#4B5156' }], lamps(-0.01, -0.24, 0.14, 0.018, 3, ['CAUTION', 'STALL', 'FIRE'], { both: 1 }), ['tog', -0.12, -0.55, 0, { n: 5, s: 0.045, both: 1 }]],
       levers: [['power', 0.44, -0.68, -0.5, 0.055], ['flap', 0.56, -0.68, -0.44, 0, CREAM, 1]] },
-    atr72: { cab: true, win: 'vee', cx: 0.46, panelW: 0.95, scale: [0.92, 1.05, 0.92], mate: '#E4E5E2', yoke: ['u', 0, -0.44, -0.6, '#33383B', 1.1], ped: { w: 0.19, y: -0.68, z1: 0.2 }, over: { n: 7, y: 0.4, w: 0.32 },     // ATR 72-600: five tall screens, engine page with torque in the middle, power and condition levers
+    atr72: { cab: true, win: 'vee', cx: 0.46, panelW: 0.95, scale: [0.92, 1.05, 0.92], mate: '#E4E5E2', yoke: ['u', 0, -0.44, -0.6, YOKE, 1.1], ped: { w: 0.19, y: -0.68, z1: 0.2 }, over: { n: 7, y: 0.4, w: 0.32 },     // ATR 72-600: five tall screens, engine page with torque in the middle, power and condition levers
       col: { wall: '#8A9296', roof: '#B2B8BA', panel: '#6A7479', frame: '#7E878B', door: '#B2B8BA', seat: '#34404E', con: '#69737A', deck: '#A6AEB2', floor: '#3B3E42' }, panel: [[-0.48, -0.8, 1.4, -0.21]],
       on: [['pfd', -0.1, -0.365, [0.152, 0.203], { s: 'a', b: 'slim', both: 1 }], ['nav', 0.09, -0.365, [0.152, 0.203], { b: 'slim', both: 1 }], ['eng', 0.46, -0.365, [0.152, 0.203], { b: 'slim', tq: 1 }], ['vdi', 0.275, -0.31, 0.065, slim], ['ded', 0.275, -0.42, [0.09, 0.06], { b: 'slim', lines: 3 }], ['two', 0.62, -0.31, 0.032, { of: 'itt' }], ['two', 0.62, -0.39, 0.032, { of: 'oilt' }], ['clock', -0.235, -0.31, 0.03, { both: 1 }], ...wheels(0.62, -0.57), ...cdus(0.46, 0.085, -0.675, 62, { z: -0.76 }),
         ['box', 0.46, -0.165, [0.56, 0.08], { col: '#69737A', z: -0.94, d: 0.09 }], ['fcu', 0.46, -0.15, [0.3, 0.026], { b: 'bare', z: -0.846, col: '#7DEBA6' }], ['knob', 0.35, -0.182, 0.024, { n: 4, s: 0.075, z: -0.85, col: '#24282A' }], lamps(-0.01, -0.236, 0.14, 0.018, 3, ['CAUTION', 'STALL', 'FIRE'], { both: 1 }), ['tog', -0.12, -0.55, 0, { n: 5, s: 0.045, both: 1 }]],
       levers: [['power', 0.41, -0.68, -0.5, 0.045], ['prop', 0.52, -0.68, -0.48, 0.04, RED], ['flap', 0.6, -0.68, -0.44, 0, CREAM, 1]] },
-    g650: { cab: true, win: 'four', cx: 0.46, panelW: 0.95, scale: [0.86, 0.95, 0.92], mate: '#E4E5E2', yoke: ['u', 0, -0.45, -0.6, BLACK, 1.05], visor: '#2E2A26', ped: { w: 0.17, y: -0.68, z1: 0.2 }, over: { n: 7, y: 0.43, w: 0.28 }, hud: { t: 'drop', w: 0.25, h: 0.16, y: -0.02, z: -0.62 },     // four 14 inch wide screens in a row, two small ones on the hood, head-up display from the roof, leather
-      col: { wall: '#B7A88E', roof: '#D5CAB6', panel: '#2A2725', frame: '#A3957C', door: '#6B4A30', seat: '#C9B28C', trim: '#7A5A3A', con: '#6B4A30', deck: '#6E6862', floor: '#5A4A3A', over: '#C9BDA8' }, panel: [[-0.5, -0.78, 1.42, -0.2]],
+    g650: { cab: true, win: 'four', cx: 0.46, panelW: 0.95, scale: [0.86, 0.95, 0.92], mate: '#E4E5E2', yoke: ['u', 0, -0.45, -0.6, YOKE, 1.05], visor: '#2E2A26', ped: { w: 0.17, y: -0.68, z1: 0.2 }, over: { n: 7, y: 0.43, w: 0.28 }, hud: { t: 'drop', w: 0.25, h: 0.16, y: -0.02, z: -0.62 },     // four 14 inch wide screens in a row, two small ones on the hood, head-up display from the roof, leather
+      col: { wall: '#939CA1', roof: '#C3C8CB', panel: '#5E686E', frame: '#7F898E', door: '#B4BABD', seat: '#3E4650', con: '#69747A', deck: '#A9B1B5', floor: '#34383C' }, panel: [[-0.5, -0.78, 1.42, -0.2]],
       on: [['pfd', -0.03, -0.355, [0.285, 0.215], { b: 'slim', both: 1 }], ['nav', 0.297, -0.355, [0.285, 0.215], { b: 'slim', arc: 1 }], ['eng', 0.623, -0.355, [0.285, 0.215], slim], ['box', 0.46, -0.165, [0.5, 0.075], { col: '#2A2725', z: -0.94, d: 0.08 }], ['vdi', 0.33, -0.165, [0.085, 0.055], { b: 'slim', z: -0.85 }], ['ded', 0.59, -0.165, [0.085, 0.055], { b: 'slim', z: -0.85, lines: 3 }], ['knob', 0.42, -0.165, 0.026, { n: 3, s: 0.04, z: -0.86, col: '#B8B2A6' }], ...cdus(0.46, 0.08, -0.655, 60, { b: 'slim', z: -0.78 }),
         ['gear', 0.6, -0.55, 0.03, { col: '#1A1C1E' }], ['gear3', 0.46, -0.53, 0.05, slim], lamps(0.0, -0.505, 0.14, 0.022, 3, ['CAUTION', 'STALL', 'FIRE'], { both: 1 })],
       levers: [['power', 0.46, -0.68, -0.5, 0.055, '#B8B2A6'], ['flap', 0.57, -0.68, -0.44, 0, CREAM, 1]] },
-    c130: { cab: true, win: 'herc', cx: 0.6, panelW: 1.1, mate: '#5F6652', legs: '#5F6652', engineer: true, yoke: ['u', 0, -0.44, -0.6, '#1D1F20', 1.2], ring: '#191B1C', lamp: RUST, ped: { w: 0.24, y: -0.7, z1: 0.2 }, over: { n: 11, w: 0.44, y: 0.42 },     // C.3: dials, a block of four columns for the engines, windows down to the elbow
+    c130: { cab: true, win: 'herc', cx: 0.6, panelW: 1.1, mate: '#5F6652', legs: '#5F6652', engineer: true, yoke: ['u', 0, -0.44, -0.6, YOKE, 1.2], ring: '#191B1C', lamp: RUST, ped: { w: 0.24, y: -0.7, z1: 0.2 }, over: { n: 11, w: 0.44, y: 0.42 },     // C.3: dials, a block of four columns for the engines, windows down to the elbow
       col: { wall: '#757C76', roof: '#8A918A', panel: '#3A3E3F', frame: '#6C736D', door: '#7F867F', seat: '#5A5F48', con: '#565C58', deck: '#9AA19A', floor: '#4A4D48' }, panel: [[-0.5, -0.8, 1.7, -0.21]],
       on: [['ias', -0.13, -0.32, 0.05, { hi: 350, step: 50, both: 2 }], ['adi', 0, -0.325, 0.06, { both: 2 }], ['alt', 0.13, -0.32, 0.05, { both: 2 }], ['comp', -0.13, -0.44, 0.047, { both: 2 }], ['hsi', 0, -0.465, 0.058, { both: 2 }], ['vs', 0.13, -0.44, 0.045, { both: 2 }], ['clock', -0.23, -0.32, 0.034, { both: 2 }], ['ralt', -0.23, -0.415, 0.036, { both: 2 }], ['turn', 0.225, -0.44, 0.036, { both: 2 }],
         ...four('tq', 0.6, -0.27, 0.036, 0.079), ...four('np', 0.6, -0.349, 0.036, 0.079, { n: 'RPM' }), ...four('tit', 0.6, -0.428, 0.036, 0.079), ...four('ff', 0.6, -0.507, 0.036, 0.079), ...four('oilt', 0.6, -0.584, 0.033, 0.079), ['rdr', 0.345, -0.32, 0.12, { b: 'round', fat: 1.2, tint: GRN, dz: 0.004 }], ['hyd', 0.36, -0.45, 0.034], ['fuel', 0.36, -0.54, 0.034], ['flapd', 0.84, -0.3, 0.036], ['two', 0.84, -0.39, 0.034, { of: 'oil' }], ...wheels(0.84, -0.57),
         ['box', 0.6, -0.17, [0.4, 0.05], { col: '#2A2D2E', z: -0.94, d: 0.07 }], lamps(0.6, -0.17, 0.36, 0.032, 6, ['FIRE', 'ENGINE', 'OIL P', 'HYD', 'FUEL', 'CAUTION'], { z: -0.868, b: 'bare' }), lamps(0.03, -0.24, 0.14, 0.02, 2, ['STALL', 'CAUTION'], { both: 1 }), ['tog', -0.2, -0.56, 0, { n: 7, s: 0.04, both: 1 }]],
       levers: [['power', 0.6, -0.7, -0.5, 0.05], ['prop', 0.6, -0.7, -0.32, 0.05, '#C9C9C2'], ['flap', 0.78, -0.7, -0.44, 0, CREAM, 1]] },
     // ---------------------------------------------------------------- small planes
-    twin: { cab: true, big: false, win: 'ga', cx: 0.25, F: -0.74, panelW: 0.52, floor: -0.84, yoke: ['u', 0, -0.5, -0.46, '#1B1D1F'], ring: '#1D2022', ped: { w: 0.1, y: -0.62, z1: -0.34, deco: false }, legs: '#5D5648', boots: '#2A221C', visor: '#8A8372',      // six dials for flying, engine dials in pairs, radios in the middle
-      col: { wall: '#9A8D78', roof: '#C9C0AE', panel: '#3F4244', frame: '#C4BBA9', door: '#8A7D68', seat: '#B59A74', trim: '#6E5C45', con: '#6E5C45', floor: '#4A4034' }, panel: [[-0.29, -0.66, 0.79, -0.21]],
+    twin: { cab: true, big: false, win: 'ga', cx: 0.25, F: -0.74, panelW: 0.52, floor: -0.84, yoke: ['u', 0, -0.5, -0.46, YOKE], ring: '#1D2022', ped: { w: 0.1, y: -0.62, z1: -0.34, deco: false }, legs: '#2B3442', boots: '#2A221C', visor: '#8A8372',      // six dials for flying, engine dials in pairs, radios in the middle
+      col: { wall: '#B4BABD', roof: '#DADDDE', panel: '#2F3437', frame: '#C5CACC', door: '#9AA1A4', seat: '#3B424A', trim: '#22272B', con: '#7D8588', floor: '#2E3235' }, panel: [[-0.29, -0.66, 0.79, -0.21]],
       on: [['ias', -0.1, -0.3, 0.041, { hi: 260, step: 40, green: [80, 190] }], ['adi', 0, -0.3, 0.043, { s: 'blue' }], ['alt3', 0.1, -0.3, 0.041], ['turn', -0.1, -0.405, 0.041], ['hsi', 0, -0.405, 0.043], ['vs', 0.1, -0.405, 0.041, { lo: -2, hi: 2, step: 0.5 }], ['two', -0.2, -0.3, 0.038, { of: 'map', hi: 65, lo: 10, red: 60 }], ['two', -0.2, -0.4, 0.038, { of: 'tach', hi: 3500, red: 2700, k: 0.9 }], ['clock', -0.2, -0.485, 0.026],
         ['plate', 0.25, -0.365, [0.15, 0.25], { col: '#1B1D1F' }], ['nav', 0.25, -0.3, [0.13, 0.095], { b: 'slim', dz: 0.02 }], ['radio', 0.25, -0.395, [0.13, 0.036], { b: 'slim', dz: 0.02 }], ['ded', 0.25, -0.455, [0.13, 0.036], { b: 'slim', lines: 2, dz: 0.02 }], ...pair('ff', 0.4, -0.27, 0.03, 0.07), ...pair('cht', 0.4, -0.34, 0.03, 0.07), ...pair('oil', 0.4, -0.41, 0.03, 0.07), ...pair('fuel', 0.4, -0.48, 0.03, 0.07), ['ias', 0.57, -0.3, 0.038, { hi: 260, step: 40 }], ['alt3', 0.67, -0.3, 0.038], ['adi', 0.57, -0.4, 0.038, { s: 'blue' }],
         ['tog', -0.24, -0.555, 0, { n: 9, s: 0.032 }], ['tog', 0.45, -0.555, 0, { n: 8, s: 0.032 }], ['knob', 0.34, -0.56, 0.024, { n: 2, s: 0.04 }], ['gear', 0.18, -0.55, 0.02, { col: '#1A1C1E' }], ['gear3', 0.13, -0.545, 0.04, slim], ...compass(0.25, -0.125, -0.88)],
       levers: [['power', 0.2, -0.63, -0.56, 0.026], ['prop', 0.25, -0.63, -0.56, 0.022, BLUE], ['fuel', 0.298, -0.63, -0.56, 0.022, RED]] },
-    sr22: { cab: true, big: false, win: 'ga', cx: 0.25, F: -0.74, panelW: 0.52, floor: -0.84, scale: [1, 1.05, 1], yoke: ['cirrus', -0.2, -0.42, -0.5, '#1B1D1F'], ped: { w: 0.09, y: -0.58, z1: 0.0, deco: false }, legs: '#3A4A62', boots: '#4A3524', visor: '#5B5853',      // two 12 inch screens, side yokes at the doors, one power lever, keypad between the seats
-      col: { wall: '#8E8A84', roof: '#CBC8C0', panel: '#2B2E31', frame: '#8C8983', door: '#6F6B66', seat: '#3A3634', trim: '#8E4A34', con: '#4A4643', floor: '#35322F' }, panel: [[-0.28, -0.6, 0.78, -0.21]],
+    sr22: { cab: true, big: false, win: 'ga', cx: 0.25, F: -0.74, panelW: 0.52, floor: -0.84, scale: [1, 1.05, 1], yoke: ['cirrus', -0.2, -0.42, -0.5, YOKE], ped: { w: 0.09, y: -0.58, z1: 0.0, deco: false }, legs: '#3A4A62', boots: '#4A3524', visor: '#5B5853',      // two 12 inch screens, side yokes at the doors, one power lever, keypad between the seats
+      col: { wall: '#B4BABD', roof: '#DADDDE', panel: '#2F3437', frame: '#C5CACC', door: '#9AA1A4', seat: '#3B424A', trim: '#22272B', con: '#7D8588', floor: '#2E3235' }, panel: [[-0.28, -0.6, 0.78, -0.21]],
       on: [['pfd', 0, -0.36, [0.26, 0.17], { s: 'g' }], ['nav', 0.34, -0.36, [0.26, 0.17], { arc: 1 }], ['ias', -0.215, -0.275, 0.026, { hi: 260, step: 40 }], ['adi', -0.215, -0.34, 0.026, { s: 'blue' }], ['alt3', -0.215, -0.405, 0.026], ['vent', 0.7, -0.29, 0.056], ['vent', -0.215, -0.5, 0.05], ['box', 0.63, -0.42, [0.22, 0.12], { col: '#35393C', d: 0.008 }], ['ded', 0.25, -0.61, [0.12, 0.05], { z: -0.62, tilt: 50, b: 'slim', lines: 3 }], ['keys', 0.25, -0.577, [0.13, 0.12], { c: 6, r: 6, z: -0.2, tilt: 88 }], ['tog', -0.1, -0.5, 0, { n: 8, s: 0.028 }],
         lamps(0.17, -0.5, 0.07, 0.022, 2, ['STALL', 'CAUTION']), ...compass(0.25, -0.135, -0.9)],
       levers: [['power', 0.22, -0.58, -0.45, 0, BLACK], ['fuel', 0.28, -0.58, -0.45, 0, RED]] },
-    caravan: { cab: true, big: false, win: 'bigga', cx: 0.3, F: -0.78, panelW: 0.6, yoke: ['u', 0, -0.46, -0.5, BLACK, 1.1], ped: { w: 0.11, y: -0.62, z1: -0.4, deco: false }, legs: '#4A5568', boots: '#5A3F29', visor: '#7E7A70',      // tall flat panel, three 10 inch screens in a row, power, propeller and fuel levers on a small stand
-      col: { wall: '#A39E93', roof: '#C9C6BD', panel: '#5D6062', frame: '#ACA79C', door: '#8E8A80', seat: '#6A6E72', trim: '#3A3C3E', con: '#77736A', floor: '#45443F' }, panel: [[-0.3, -0.72, 0.9, -0.2]],
+    caravan: { cab: true, big: false, win: 'bigga', cx: 0.3, F: -0.78, panelW: 0.6, yoke: ['u', 0, -0.46, -0.5, YOKE, 1.1], ped: { w: 0.11, y: -0.62, z1: -0.4, deco: false }, legs: '#4A5568', boots: '#5A3F29', visor: '#7E7A70',      // tall flat panel, three 10 inch screens in a row, power, propeller and fuel levers on a small stand
+      col: { wall: '#B4BABD', roof: '#DADDDE', panel: '#2F3437', frame: '#C5CACC', door: '#9AA1A4', seat: '#3B424A', trim: '#22272B', con: '#7D8588', floor: '#2E3235' }, panel: [[-0.3, -0.72, 0.9, -0.2]],
       on: [['pfd', 0, -0.34, [0.215, 0.16], { s: 'g' }], ['nav', 0.3, -0.34, [0.215, 0.16], { arc: 1 }], ['pfd', 0.6, -0.34, [0.215, 0.16], { s: 'g' }], ['keys', 0.15, -0.335, [0.036, 0.13], { c: 2, r: 8 }], ['keys', 0.45, -0.335, [0.036, 0.13], { c: 2, r: 8 }], ['ias', -0.19, -0.27, 0.032, { hi: 260, step: 40 }], ['adi', -0.19, -0.35, 0.032, { s: 'blue' }], ['alt3', -0.19, -0.43, 0.032], ['eng', 0.3, -0.505, [0.13, 0.09], { b: 'slim', tq: 1, rows: 1 }], ['itt', 0.16, -0.5, 0.032], ['np', 0.44, -0.5, 0.032], ['tog', -0.24, -0.6, 0, { n: 10, s: 0.034 }], ['vent', -0.25, -0.52, 0.05], ['vent', 0.83, -0.27, 0.056], ['box', 0.7, -0.52, [0.32, 0.14], { col: '#505355', d: 0.006 }],
         lamps(0.0, -0.232, 0.18, 0.018, 4, ['STALL', 'CAUTION', 'FUEL', 'OIL P']), ...compass(0.3, -0.12, -0.95)],
       levers: [['power', 0.24, -0.62, -0.58, 0, BLACK], ['prop', 0.285, -0.62, -0.58, 0, BLUE], ['fuel', 0.33, -0.62, -0.58, 0, RED], ['flap', 0.375, -0.62, -0.56, 0, CREAM, 1]] },
-    pc12: { cab: true, big: false, win: 'bigga', cx: 0.32, F: -0.8, panelW: 0.62, yoke: ['u', 0, -0.47, -0.5, '#4A3020', 1.1], ped: { w: 0.13, y: -0.66, z1: -0.1 }, legs: '#2E3642', boots: '#1A1B1C', visor: '#6E675B', over: { y: 0.3, w: 0.16, z0: -0.5, z1: -0.1, n: 6 },      // PC-12 NG: four 10 inch screens, the two in the middle one above the other
-      col: { wall: '#8C8478', roof: '#D2CBBD', panel: '#3B3F43', frame: '#BDB4A3', door: '#7E766A', seat: '#8A6A4A', trim: '#5A3F28', con: '#6B5B48', floor: '#443B33' }, panel: [[-0.3, -0.76, 0.94, -0.2]],
+    pc12: { cab: true, big: false, win: 'bigga', cx: 0.32, F: -0.8, panelW: 0.62, yoke: ['u', 0, -0.47, -0.5, YOKE, 1.1], ped: { w: 0.13, y: -0.66, z1: -0.1 }, legs: '#2E3642', boots: '#1A1B1C', visor: '#6E675B', over: { y: 0.3, w: 0.16, z0: -0.5, z1: -0.1, n: 6 },      // PC-12 NG: four 10 inch screens, the two in the middle one above the other
+      col: { wall: '#B4BABD', roof: '#DADDDE', panel: '#2F3437', frame: '#C5CACC', door: '#9AA1A4', seat: '#3B424A', trim: '#22272B', con: '#7D8588', floor: '#2E3235' }, panel: [[-0.3, -0.76, 0.94, -0.2]],
       on: [['pfd', 0, -0.345, [0.21, 0.16], slim], ['nav', 0.32, -0.315, [0.21, 0.16], { b: 'slim', arc: 1 }], ['eng', 0.32, -0.5, [0.21, 0.16], { b: 'slim', tq: 1 }], ['pfd', 0.64, -0.345, [0.21, 0.16], slim], ['vdi', -0.18, -0.3, 0.07, slim], lamps(-0.18, -0.4, 0.075, 0.07, 1, ['STALL', 'CAUTION', 'FUEL', 'HYD']), ['keys', 0, -0.236, [0.2, 0.022], { c: 10, r: 1 }], ['gear', 0.165, -0.56, 0.02, { col: '#1A1C1E' }], ['gear3', 0.165, -0.46, 0.045, slim], ['radio', 0.48, -0.47, [0.075, 0.035], slim], ['tog', -0.1, -0.5, 0, { n: 6, s: 0.03 }], ['vent', 0.86, -0.28, 0.056]],
       levers: [['power', 0.28, -0.66, -0.52, 0, BLACK], ['fuel', 0.34, -0.66, -0.52, 0, RED], ['flap', 0.4, -0.66, -0.5, 0, CREAM, 1]] },
-    kingair: { cab: true, big: false, win: 'bigga', cx: 0.32, F: -0.8, panelW: 0.62, yoke: ['u', 0, -0.47, -0.5, '#1D1F21', 1.1], ped: { w: 0.14, y: -0.64, z1: 0.0, trim: 0.07 }, legs: '#22262B', boots: '#131415', visor: '#8A8372', over: { y: 0.31, w: 0.17, z0: -0.52, z1: -0.1, n: 6 },      // three tall 8 x 10 inch screens, pairs of power, propeller and fuel levers
-      col: { wall: '#A89C86', roof: '#D9D0BF', panel: '#2E3235', frame: '#C6BBA6', door: '#8F836E', seat: '#C2AB86', trim: '#6E5C45', con: '#7A6A52', floor: '#4A4034', deck: '#8A8D8C' }, panel: [[-0.3, -0.76, 0.94, -0.2]],
+    kingair: { cab: true, big: false, win: 'bigga', cx: 0.32, F: -0.8, panelW: 0.62, yoke: ['u', 0, -0.47, -0.5, YOKE, 1.1], ped: { w: 0.14, y: -0.64, z1: 0.0, trim: 0.07 }, legs: '#22262B', boots: '#131415', visor: '#8A8372', over: { y: 0.31, w: 0.17, z0: -0.52, z1: -0.1, n: 6 },      // three tall 8 x 10 inch screens, pairs of power, propeller and fuel levers
+      col: { wall: '#B4BABD', roof: '#DADDDE', panel: '#2F3437', frame: '#C5CACC', door: '#9AA1A4', seat: '#3B424A', trim: '#22272B', con: '#7D8588', floor: '#2E3235' }, panel: [[-0.3, -0.76, 0.94, -0.2]],
       on: [['pfd', 0, -0.36, [0.17, 0.215]], ['nav', 0.32, -0.36, [0.17, 0.215]], ['pfd', 0.64, -0.36, [0.17, 0.215]], ['ias', -0.165, -0.28, 0.03, { hi: 350, step: 50 }], ['adi', -0.165, -0.355, 0.03, { s: 'blue' }], ['alt3', -0.165, -0.43, 0.03], ['two', 0.16, -0.29, 0.034, { of: 'tq' }], ['two', 0.16, -0.37, 0.034, { of: 'itt' }], ['two', 0.16, -0.45, 0.034, { of: 'np' }], ['radio', 0.48, -0.28, [0.075, 0.035], slim], ['ded', 0.48, -0.35, [0.075, 0.05], { b: 'slim', lines: 3 }], ['two', 0.48, -0.44, 0.032, { of: 'oilt' }], lamps(0.32, -0.222, 0.2, 0.018, 4, ['FIRE', 'ENGINE', 'CAUTION', 'STALL']),
         ['gear', 0.15, -0.55, 0.02, { col: '#1A1C1E' }], ['gear3', 0.21, -0.55, 0.045, slim], ['cdu', 0.32, -0.56, [0.11, 0.075], { z: -0.78, tilt: 25 }], ['tog', -0.2, -0.54, 0, { n: 9, s: 0.032 }], ['vent', 0.86, -0.28, 0.056]],
       levers: [['power', 0.26, -0.64, -0.54, 0.024, BLACK], ['prop', 0.315, -0.64, -0.54, 0.02, BLUE], ['fuel', 0.37, -0.64, -0.54, 0.02, RED], ['flap', 0.42, -0.64, -0.44, 0, CREAM, 1]] },
-    beaver: { cab: true, big: false, win: 'bigga', cx: 0.27, F: -0.76, panelW: 0.56, scale: [0.9, 1, 0.92], yoke: ['arm', 0, -0.44, -0.46, '#2A2624', 1, true], ring: '#2A2622', lamp: '#FFE2C0', ped: { w: 0.14, y: -0.72, z1: -0.55, deco: false }, legs: '#4A4A3A', boots: '#5A3F29', visor: '#5B6A5E',      // round dials, engine dials under the levers in the middle, one wheel that swings over
+    beaver: { cab: true, big: false, win: 'bigga', cx: 0.27, F: -0.76, panelW: 0.56, scale: [0.9, 1, 0.92], yoke: ['arm', 0, -0.44, -0.46, YOKE, 1, true], ring: '#2A2622', lamp: '#FFE2C0', ped: { w: 0.14, y: -0.72, z1: -0.55, deco: false }, legs: '#4A4A3A', boots: '#5A3F29', visor: '#5B6A5E',      // round dials, engine dials under the levers in the middle, one wheel that swings over
       col: { wall: '#7E8A82', roof: '#A9AFA6', panel: '#43474A', frame: '#8D948B', door: '#717C74', seat: '#6A4A32', trim: '#4A3322', con: '#6C766E', floor: '#5A4A38' }, panel: [[-0.27, -0.6, 0.81, -0.2]],
       on: [['mph', -0.12, -0.29, 0.043, { hi: 200, step: 20 }], ['dg', -0.018, -0.29, 0.043], ['adi', 0.084, -0.29, 0.044, { s: 'old' }], ['alt3', -0.12, -0.395, 0.043], ['turn', -0.018, -0.395, 0.042], ['vs', 0.084, -0.395, 0.042, { lo: -2, hi: 2, step: 0.5 }], ['clock', -0.215, -0.3, 0.03], ['suck', -0.215, -0.38, 0.026], ['box', 0.27, -0.235, [0.19, 0.07], { col: '#3A3D3E', d: 0.05 }], ['map', 0.225, -0.345, 0.042, { hi: 65, lo: 10, red: 60 }], ['tach', 0.325, -0.345, 0.042, { hi: 3000, k: 0.85, red: 2300 }], ['cht', 0.225, -0.445, 0.038], ['trio', 0.325, -0.445, 0.042], ['fuel', 0.225, -0.53, 0.034], ['cool', 0.325, -0.53, 0.032, { n: 'CARB AIR', lo: -20, hi: 80, red: 60 }],
         ['radio', 0.49, -0.3, [0.14, 0.04], slim], ['ded', 0.49, -0.37, [0.14, 0.04], { b: 'slim', lines: 2, col: '#FFB84D' }], ['box', 0.68, -0.4, [0.18, 0.2], { col: '#333637', d: 0.008 }], ['tog', -0.22, -0.52, 0, { n: 9, s: 0.034 }], ['flapd', 0.43, -0.45, 0.03], lamps(0.53, -0.45, 0.08, 0.025, 2, ['STALL', 'FIRE']), ...compass(0.47, -0.12, -0.88)],
@@ -91537,6 +91542,7 @@ float blade(vec2 p, float x0, float x1, float h, float w) { float t = p.y / h; i
   add('f16', 'Thunderbirds', '#F2F3F1', '#1C3F94', '#C4161C', '#C4161C', { tip: 3.7, band: [0.18, 0.12, 1.1], tail: 2.3, nose: -7.2 });
   add('a10', 'Shark mouth, Flying Tigers', '#6B757A', '#8A9499', '#6B757A', '#14181A', { gun: true, mouth: [-7.35, -4.9, 0.2, 0.24], eye: [-5.95, 0.75, 0.16], tail: 2.35 });
   add('a10', 'Shark mouth, green camouflage', '#58663F', '#7C8674', '#2F3B2A', '#14181A', { kind: 'camo', gun: true, mouth: [-7.35, -4.9, 0.2, 0.24], eye: [-5.95, 0.75, 0.16] });
+  add('a10', 'Shark mouth, white', '#EEF0EE', '#E2E5E4', '#C4161C', '#C4161C', { gun: true, mouth: [-7.35, -4.9, 0.2, 0.24], eye: [-5.95, 0.75, 0.16], tail: 2.35 });
   add('f4', 'Shark mouth, Vietnam', '#6F7A4C', '#C9CBC2', '#8D6B45', '#14181A', { kind: 'camo', nose: -8.15, mouth: [-8.1, -6.35, -0.8, 0.2], eye: [-7.3, -0.27, 0.12] });
   add('f14', 'Black tails, yellow stripe', '#A9B0B3', '#C6CBCD', '#E3B51E', '#101214', { tail: 0.95, band: [0.1, 0.06, 1.3] });
   add('f15', 'Desert aggressor', '#C7A878', '#C9CCC6', '#7A5B3C', '#7A5B3C', { kind: 'camo' });
@@ -93342,7 +93348,7 @@ void main() {
     pit: 'mig21', role: 'Fighter-bomber', gun: ['2 × 30 mm', 'gsh', 160, 30, true], load: [HEAT('R-60'), ['ground', 2, 'Kh-25 missile'], bombs(4, 'FAB-500 bomb', 500)], need: 1300, shop: [150, 0], hit: true, about: 'An old fighter-bomber that many countries flew for decades.' });
   // ---------- United States ----------
   jet('f15e', { name: 'F-15E Strike Eagle', two: true, len: 19.4, span: 13.06, S: 56.5, kg: 24500, mil: 158000, ab: 258000, mach: 2.3, sweep: 45, cr: 7.4, ct: 1.8, sep: 0.68, nr: 0.52, tails: 2, finX: 1.6, fh: 3, stab: 8.6, look: ['#4D555A', '#565E63', '#474E53', '#474E53'], racks: 3, fit: { n: 6.6, m: 11.85, gx: 1.38, rn: 0.27, rm: 0.44, c: 2.15, lo: 1.25, t: 1.84, H: 5.62, tip: [6.53, 2.45, 14], j: [[0.68, 2.26, 17.9, 0.5]] },
-    pit: 'f15', role: 'Two-seat strike fighter', gun: ['20 mm Vulcan', 'm61', 512, 100], load: [HEAT('AIM-9 Sidewinder'), ['radar', 2, 'AIM-120 AMRAAM'], ['tv', 2, 'TV-guided missile'], ['laser', 4, 'GBU-12 guided bomb', 227]], need: 8200, shop: [380, 2], air: true, hit: true, about: 'The F-15 that learned to bomb, without forgetting how to fight.' });
+    pit: 'f15', role: 'Two-seat multirole fighter', gun: ['20 mm Vulcan', 'm61', 512, 100], load: [HEAT('AIM-9 Sidewinder'), ['radar', 2, 'AIM-120 AMRAAM'], ['tv', 2, 'TV-guided missile'], ['laser', 4, 'GBU-12 guided bomb', 227]], need: 8200, shop: [380, 2], air: true, hit: true, about: 'The F-15 that learned to bomb, without forgetting how to fight.' });
   jet('f5', { name: 'F-5 Tiger II', two: true, len: 14.4, span: 8.5, S: 17.3, kg: 6800, mil: 31100, ab: 44400, mach: 1.6, sweep: 24, cr: 3.4, ct: 0.8, sep: 0.28, nr: 0.2, fh: 2, stab: 4.3, g: 7.3, racks: 2, fit: { n: 4.2, m: 9.3, gx: 1.82, rn: 0.22, rm: 0.3, c: 1.65, lo: 0.98, t: 1.2, H: 4.08, tip: [4.26, 1.48, 10.6], j: [[0.28, 1.65, 14.4, 0.21]], eye: [2.22, 5.2] },
     pit: 'f4', role: 'Light fighter', gun: ['2 × 20 mm', 'hispano', 560, 50, true], load: [['heat', 2, 'AIM-9 Sidewinder', 0, 'tip'], bombs(2, 'Mk 82 bomb', 227)], need: 800, shop: [130, 0], air: true, about: 'Tiny, cheap and hard to spot. In many films it plays the enemy.' });
   jet('f104', { name: 'F-104 Starfighter', len: 17.7, span: 7.59, S: 18.2, kg: 9400, mil: 44500, ab: 70000, mach: 2, sweep: 18, cr: 3.9, ct: 1.9, in: 'f22', inX: 0.75, nr: 0.38, fh: 2.4, stab: 3.6, stabY: 2, g: 7.3, roll: 4.4, look: ['#B9BFC2', '#B9BFC2', '#A3AAAE', '#2C4A6B'], fit: { n: 6.41, m: 11, gx: 1.35, rn: 0.23, rm: 0.33, c: 1.65, lo: 0.85, t: 1.19, H: 4.11, tip: [3.79, 1.14, 12.7], j: [[0, 1.7, 16.8, 0.33]] },
@@ -95191,7 +95197,7 @@ void main() {
   // Puts a plane at the start of the runway, nose along it, wheels on the ground; roll() then takes it into the air
   function lineUp(e, a) { const w = wayOf(a), back = a.ship ? a.L * 0.3 : Math.min(a.L * 0.42, 700); e.p.set(a.x - a.fx * back * w, a.y + 2.1, a.z - a.fz * back * w); e.f.set(a.fx * w, 0, a.fz * w).normalize(); e.u.set(0, 1, 0); e.r.crossVectors(e.f, e.u).normalize(); e.sp = 22; e.v.copy(e.f).multiplyScalar(e.sp); e.roll = a.ship ? 48 : 24; e.pull = 0; e.rollIn = 0; }
   function roll(e, dt) {
-    e.sp += e.roll * dt; e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); mt.makeBasis(e.r, e.u, a4.copy(e.f).negate()); e.q.setFromRotationMatrix(mt); if (e.sp >= 88) { e.roll = 0; e.age = 0; }
+    e.sp += e.roll * (isLight() ? 0.45 : 1) * dt; e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); mt.makeBasis(e.r, e.u, a4.copy(e.f).negate()); e.q.setFromRotationMatrix(mt); if (e.sp >= (kind === 'prop' ? 42 : kind === 'war' ? 58 : 88)) { e.roll = 0; e.age = 0; }
   }
   function takeOff(b, i) {
     spawn(i, 1, 'hunt'); const e = enemies[i], a = b.port; lineUp(e, a);
@@ -95207,11 +95213,13 @@ void main() {
   const keepWing = () => { try { localStorage.setItem(WING, JSON.stringify(crewList)); } catch (e) { /* private mode */ } }, skillOf = p => p ? Math.min(1, p.kills / 12 + p.trips / 40) : 0;
   const radio = (e, t) => { if (FS.radio && e.pilot) FS.radio.say(e.pilot.call, t, 0.2); };
   function palLost(e, why) { const p = e.pilot; if (p) { radio(e, 'I am hit! Bailing out!'); const l = wingList(); l[l.indexOf(p)] = rookie(l); keepWing(); e.pilot = null; events.push([`${p.call} is down`, why]); } }
+  // Beside a small plane or a warbird fly planes of its own kind, slower than jets. slow: share of a jet's speed
+  const FRIENDS = ['spitfire', 'mustang', 'lightning', 'sport', 'extra', 'beaver', 'pc12'], isLight = () => kind === 'prop' || kind === 'war', slow = () => kind === 'prop' ? 0.36 : kind === 'war' ? 0.6 : 1;
   const waiting = [];                                        // friendly fighters that start as soon as the runway is free
   function palUp(s, place) {
     let e = pals.find(q => !q.alive && !q.show); if (!e) { if (pals.length >= 2) return; pals.push(e = blankFoe()); }
-    const pool = (palPool || ['f16', 'fa18', 'gripen', 'typhoon', 'f15']).filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port; if (e.body) e.body.group.visible = false;
-    e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); e.body.rig.repair(); e.q = e.q || new THREE.Quaternion(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
+    const pool = (isLight() ? FRIENDS : palPool || ['f16', 'fa18', 'gripen', 'typhoon', 'f15']).filter(k => FS.craft.D[k]), name = pool[Math.floor(Math.random() * pool.length)], a = s.port; if (e.body) e.body.group.visible = false;
+    e.body = e.bodies[name] || (e.bodies[name] = makeBody(name, false)); if (isLight() && !e.body.guns && !FS.arms.PLANES[name]) FS.craft.podsFor(e.body, name); e.body.rig.repair(); e.q = e.q || new THREE.Quaternion(); e.name = FS.flight.SPECS[name][0].name; e.reach = 8; e.key = name;
     lineUp(e, a); e.called = !!place; e.told = false; e.alive = e.show = true; e.age = 0; e.fall = 0; e.gun = 0; e.prey = null; e.home = s; e.order = ''; e.mark = null; e.boomT = 0; { const l = wingList(); e.pilot = l.find(p => !pals.some(q => q !== e && q.show && q.pilot === p)) || l[0]; e.pilot.trips++; keepWing(); }
     radio(e, `${e.pilot.call} here, taking off in the ${e.name}.`);
     if (informed()) events.push([`${e.name} taking off`, `Friendly, from ${s.name}`]);
@@ -95235,9 +95243,9 @@ void main() {
       else if (e.mark) { const d = e.p.distanceTo(e.mark.p); e.want.subVectors(e.mark.p, e.p); if (e.pass > 0) { e.pass -= dt; e.want.copy(e.f).setY(0.3); } want = 210; const aim = e.want.clone().normalize().dot(e.f); if (d < 1500 && aim > 0.97 && !(e.pass > 0)) { e.pass = 7; if (Math.random() < 0.55 + 0.4 * skillOf(e.pilot)) { e.boomT = 1.6; radio(e, pick2(['Bombs away.', 'Rifle!'])); } else radio(e, 'Missed. Going round again.'); } }
       else if (e.prey) { const d = e.p.distanceTo(e.prey.p); e.want.copy(e.prey.p).addScaledVector(e.prey.v, d / 900).sub(e.p); want = d > 900 ? 285 : clamp(e.prey.sp * 1.03, 130, 280);
         const aim = e.want.clone().normalize().dot(e.f); e.gun -= dt; if (d < 950 && aim > 0.985 && e.gun <= 0) { e.gun = 0.07; e.burst = (e.burst || 0) + 1; { const g = FS.arms.parts((FS.arms.of(e.key, true) || {}).gun)[0], at = g ? g.at[e.burst % g.at.length] : [0, 0, -6]; boreP.fromArray(at).applyQuaternion(e.q).add(e.p); muzzle(e.body.group, at, g ? g.mm / 20 : 1); } boreV.copy(e.want).normalize(); bullet(boreP, boreV, e.v, 3, 0.01, 0.9, null); if (e.burst % 3 === 0) FS.sound.shots(e.p.distanceTo(me.p), 20); if (Math.random() < 0.014 + 0.022 * skillOf(e.pilot)) { const q = e.prey; if (e.pilot) { e.pilot.kills++; keepWing(); radio(e, pick2(['Splash one!', 'Got him!', 'He is going down.'])); } events.push([`${q.name} shot down`, `by your wingman, ${e.name}`]); e.prey = null; down(q, true); } } }
-      else { a1.set(i ? -75 : 75, 12, 90).applyQuaternion(me.q); if (me.v.lengthSq() < 2500) a1.set(Math.cos(clock * 0.09 + i * 3) * 2600, 900, Math.sin(clock * 0.09 + i * 3) * 2600); e.want.copy(me.p).add(a1).addScaledVector(me.v, 2.2).sub(e.p); want = clamp(me.v.length() + (e.want.dot(e.f) - me.v.length() * 2.2) * 0.12, 110, 290); }
-      e.want.normalize(); world.ground(e.p.x + e.f.x * e.sp * 3, e.p.z + e.f.z * e.sp * 3, gnd); if (e.age > 5 && e.p.y + e.f.y * e.sp * 3 < gnd.h + 220) { e.want.y = Math.max(e.want.y, 0.45); e.want.normalize(); }
-      const most = 6.5 * G / e.sp * dt, ang = Math.acos(clamp(e.want.dot(e.f), -1, 1)), k = ang > 1e-4 ? Math.min(1, most / ang) : 1; a2.copy(e.f); e.f.lerp(e.want, k).normalize(); a3.subVectors(e.f, a2).divideScalar(Math.max(dt, 1e-3)).multiplyScalar(e.sp / G); a3.y += 1;
+      else { a1.set(i ? -75 : 75, 12, 90).applyQuaternion(me.q); if (me.v.lengthSq() < (isLight() ? 500 : 2500)) a1.set(Math.cos(clock * 0.09 + i * 3) * 2600, 900, Math.sin(clock * 0.09 + i * 3) * 2600); e.want.copy(me.p).add(a1).addScaledVector(me.v, 2.2).sub(e.p); want = clamp(me.v.length() + (e.want.dot(e.f) - me.v.length() * 2.2) * 0.12, 110, 290); if (slow() < 1) want = clamp(me.v.length() + (e.want.dot(e.f) - me.v.length() * 2.2) * 0.12, 38, 190) / slow(); }
+      want *= slow(); e.want.normalize(); world.ground(e.p.x + e.f.x * e.sp * 3, e.p.z + e.f.z * e.sp * 3, gnd); if (e.age > 5 && e.p.y + e.f.y * e.sp * 3 < gnd.h + 220) { e.want.y = Math.max(e.want.y, 0.45); e.want.normalize(); }
+      const most = (isLight() ? 3.6 : 6.5) * G / e.sp * dt, ang = Math.acos(clamp(e.want.dot(e.f), -1, 1)), k = ang > 1e-4 ? Math.min(1, most / ang) : 1; a2.copy(e.f); e.f.lerp(e.want, k).normalize(); a3.subVectors(e.f, a2).divideScalar(Math.max(dt, 1e-3)).multiplyScalar(e.sp / G); a3.y += 1;
       e.u.lerp(a3.normalize(), 1 - Math.exp(-dt * 3)); e.r.crossVectors(e.f, e.u).normalize(); e.u.crossVectors(e.r, e.f).normalize(); e.sp += clamp(want - e.sp, -22 * dt, 16 * dt); e.v.copy(e.f).multiplyScalar(e.sp); e.p.addScaledVector(e.v, dt); e.pull = clamp(ang * 2, 0, 1);
     });
   }
@@ -95352,12 +95360,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       else { if (again && armed) { on = true; waveT = 2; } again = false; roamT = Math.min(roamT, 8); }
     },
     get free() { return !custom; }, get drop() { return fallAt; },          // where a bomb let go now would land
-    // Throws off all weapons at once: they fall and blow up below. Guns only where they hang in pods. Returns how many, or -1 when there is nothing to throw
+    // Throws off all missiles and bombs at once: they fall and blow up below. The gun and its rounds stay (user's wish). Returns how many, or -1 when there is nothing to throw
     get shed() { return shed; }, get gunOff() { return gunOff; },
     drop() {
-      if (!armed || shed) return -1; const pods = plan && plan.pods && !gunOff ? plan.gun.at.filter((p, i) => i % 2 === 0) : []; let n = 0; queue.length = 0; queue.t = 0;
-      for (const s of stores) for (let i = 0; i < s.left; i++) { queue.push({ s }); n++; } for (const at of pods) { queue.push({ at: [at[0], at[1], at[2] + 1] }); n++; }
-      if (!n) return -1; shed = true; rearmed = false; if (pods.length) { gunOff = true; for (const b of barrels) b.left = 0; count(); } lock = 0; return n;
+      if (!armed || shed) return -1; let n = 0; queue.length = 0; queue.t = 0; for (const s of stores) for (let i = 0; i < s.left; i++) { queue.push({ s }); n++; }
+      if (!n) return -1; shed = true; rearmed = false; lock = 0; return n;
     },
     arm(p) { armed = true; plan = p; fill(); },              // a small plane in Normal, when the player asks for a fight
     // calls fighters from the nearest enemy base; returns its distance in metres, 0 when none is left within reach
@@ -96877,7 +96884,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
 
     for (const name of LIST.sfx) {
       ctx.decodeAudioData(bytes('sfx-' + name).buffer).then(b => {
-        clips[name] = { b, at: loudStart(b) }; if (name === 'brrt') clips.brrt.loop = loopOf(b, BRRT[0], BRRT[1]);
+        clips[name] = { b, at: loudStart(b) }; if (name === 'brrt') clips.brrt.hold = holdOf(b);
         if (name === 'jet') {
           const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
           s.buffer = b; s.loop = true; f.type = 'lowpass'; g.gain.value = 0;
@@ -96948,25 +96955,22 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     }
     let top = 1e-4; for (let k = 0; k < len; k++) { o[k] = Math.tanh(o[k] * 1.15); top = Math.max(top, Math.abs(o[k])); } for (let k = 0; k < len; k++) o[k] *= 0.95 / top;
   }
-  // A piece of a recording (seconds from .. to) as an endless loop: brought to one loudness, cut where both ends sound most alike, ends blended
-  function loopOf(b, from, to) {
-    const sr = b.sampleRate, s = Math.round(from * sr), n = Math.round((to - from) * sr), x = new Float32Array(n), W = Math.round(0.05 * sr), H = Math.round(0.02 * sr); let top = 1e-4, gain = 1;
-    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let k = 0; k < n; k++) x[k] += (d[s + k] || 0) / b.numberOfChannels; }
-    const e = new Float32Array(n + 1); for (let k = 0; k < n; k++) e[k + 1] = e[k] + x[k] * x[k]; const y = new Float32Array(n);
-    for (let k = 0; k < n; k++) { const a = Math.max(0, k - H), z = Math.min(n, k + H), r = Math.sqrt((e[z] - e[a]) / (z - a)); gain = 1 / Math.max(r, 1e-3); y[k] = x[k] * gain; }
-    let L = n - W, best = -2; for (let l = Math.round(n * 0.72); l <= n - W; l++) { let a = 0, p = 0, q = 0; for (let k = 0; k < W; k += 3) { const u = y[k], v = y[k + l]; a += u * v; p += u * u; q += v * v; } a /= Math.sqrt(p * q) + 1e-9; if (a > best) { best = a; L = l; } }
-    const out = ctx.createBuffer(1, L, sr), o = out.getChannelData(0); for (let k = 0; k < L; k++) { const f = k < W ? k / W : 1; o[k] = f < 1 ? y[k] * f + y[k + L] * (1 - f) : y[k]; top = Math.max(top, Math.abs(o[k])); }
-    for (let k = 0; k < L; k++) o[k] *= 0.95 / top; out.loud = gain * 0.95 / top; out.same = best; return out;          // loud: how much stronger than the recording at its end
+  // The beginning of the A-10's recording, untouched. Only its last tenth of a second blends into what stands before BRRT.from, so that it can go round
+  function holdOf(b) {
+    const sr = b.sampleRate, at = t => Math.round(t * sr), a = at(BRRT.from), e = at(BRRT.to), W = at(0.09), out = ctx.createBuffer(b.numberOfChannels, e, sr);
+    for (let c = 0; c < b.numberOfChannels; c++) { const x = b.getChannelData(c), y = out.getChannelData(c); for (let k = 0; k < e; k++) y[k] = x[k]; for (let k = 0; k < W; k++) { const f = k / W * Math.PI / 2; y[e - W + k] = x[e - W + k] * Math.cos(f) + x[a - W + k] * Math.sin(f); } }
+    return out;
   }
-  // The A-10: a recording of the real gun. BRRT = where its long burst lies in the file
-  const BRRT = [2.2, 2.74, 2.62];
-  let brrtT = 0, brrtFrom = 0;
+  // The A-10: a recording of the real gun, played as it is. Held: from its first moment; whoever keeps firing hears from .. to again and again, with a soft seam.
+  // Let go: the deep roar at the end of the recording, from end on (user's wish)
+  const BRRT = { from: 0.42, to: 1.3, end: 1.86, v: 1.5 };
+  let brrtT = 0, brrtNew = true;
   // When it stops: the roar rolls back from the land, and the barrels run down
-  function brrtEnd(v, held) {
-    if (!ready()) return; const k = v * Math.min(1, 0.35 + held * 0.6), G = guns['30/65'];
-    if (G && G.b.loud) { const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = clips.brrt.b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.05 * v * G.b.loud, t + 0.03); s.connect(g).connect(master); s.start(t, BRRT[2], 0.6); }      // the end of the real burst
- burst(520, 1.9, 0.75 * k, 'lowpass', 60); burst(210, 2.8, 0.7 * k, 'lowpass', 40); late = 0.28; burst(340, 1.7, 0.4 * k, 'lowpass', 50); late = 0; tone('sawtooth', 210, 55, 0.9, 0.035 * v);
+  let roar = null;
+  function brrtEnd(v) {
+    if (!ready() || !clips.brrt) return; hush(); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = clips.brrt.b; g.gain.value = BRRT.v * v; s.connect(g).connect(master); s.start(ctx.currentTime, BRRT.end); roar = { s, g };
   }
+  function hush() { if (!roar) return; const t = ctx.currentTime; roar.g.gain.setTargetAtTime(0, t, 0.05); roar.s.stop(t + 0.4); roar = null; }          // firing again: the old roar fades
   let clock = 0, pulse = 0, crunched = 0, thumped = 0;
 
   // ---------- every frame ----------
@@ -97022,11 +97026,11 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     beep(freq, len) { if (ready()) { tone('square', freq, freq, len + 0.05, 0.07); tone('sine', freq * 2, freq * 2, len + 0.05, 0.05); } },
     // One kind of gun fires during this frame. rate = rounds per second, spin = 0..1 for rotary guns
     gun(mm, rate, spin) {
-      if (!ready()) return; const key = `${mm}/${rate}`, t = ctx.currentTime, big = mm === 30 && rate === 65; let G = guns[key];
-      if (big) { if (brrtT) clearTimeout(brrtT); else brrtFrom = t; const v = own; brrtT = setTimeout(() => { brrtT = 0; brrtEnd(v, t - brrtFrom); }, 95); }
-      if (!G) { G = guns[key] = { b: big && clips.brrt ? clips.brrt.loop : big ? (() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2.4), ctx.sampleRate); brrrt(b.getChannelData(0), ctx.sampleRate); return b; })() : rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
-      if (!G.s || t > G.until + 0.2) { if (G.s) { G.s.stop(); G.s.disconnect(); } G.s = ctx.createBufferSource(); G.s.buffer = G.b; G.s.loop = true; G.s.connect(G.g); G.s.start(t); }
-      G.s.playbackRate.setValueAtTime(G.b.loud ? 0.8 + 0.2 * spin : 0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime((big ? 1.05 : Math.min(0.72, 0.34 + mm * 0.012)) * own, t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
+      if (!ready()) return; const key = `${mm}/${rate}`, t = ctx.currentTime, big = mm === 30 && rate === 65, real = big && !!clips.brrt; let G = guns[key]; if (G && real && G.b !== clips.brrt.hold) { if (G.s) G.s.stop(); G.g.disconnect(); G = guns[key] = null; }
+      if (big) { if (brrtT) clearTimeout(brrtT); else hush(); const v = own; brrtT = setTimeout(() => { brrtT = 0; brrtNew = true; brrtEnd(v); }, 150); }
+      if (!G) { G = guns[key] = { b: big && clips.brrt ? clips.brrt.hold : big ? (() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2.4), ctx.sampleRate); brrrt(b.getChannelData(0), ctx.sampleRate); return b; })() : rattle(mm, rate), g: ctx.createGain(), s: null, until: 0 }; G.g.gain.value = 0; G.g.connect(master); }
+      if (!G.s || (real ? brrtNew || t > G.until + 0.9 : t > G.until + 0.2)) { brrtNew = brrtNew && !real; if (G.s) { G.s.stop(); G.s.disconnect(); } G.s = ctx.createBufferSource(); G.s.buffer = G.b; G.s.loop = true; if (real) { G.s.loopStart = BRRT.from; G.s.loopEnd = BRRT.to; } G.s.connect(G.g); G.s.start(t); }
+      G.s.playbackRate.setValueAtTime(real ? 1 : 0.45 + 0.55 * spin, t); const a = G.g.gain; a.cancelScheduledValues(t); a.setValueAtTime((real ? BRRT.v : big ? 1.05 : Math.min(0.72, 0.34 + mm * 0.012)) * own, t); a.setTargetAtTime(0, t + 0.07, 0.03); G.until = t + 0.07; G.s.stop(t + 1);
     },
     whoosh(v, d) {                                       // missile leaving
       if (!ready() || v < 0.02) return; if (d > 25) { from(d, () => this.whoosh(v)); return; }
@@ -97314,7 +97318,7 @@ void main() {
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, ascii: 0, pixelWas: 3, asciiWas: 9, roam: true, aa: true, solo: false, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
+  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, ascii: 0, pixelWas: 3, asciiWas: 9, roam: true, aa: true, about: true, solo: false, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, toggles: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -97322,7 +97326,8 @@ void main() {
     if (Number.isFinite(o.vol)) cfg.vol = clamp(o.vol, 0, 1);
     cfg.invert = o.invert === true; cfg.talk = o.talk !== false; cfg.mic = o.mic === true; cfg.solo = o.solo === true; if (typeof o.call === 'string') cfg.call = o.call.slice(0, 16); cfg.fx = o.fx !== false;
     if (o.plane === 'jet') cfg.plane = 'f16'; else if (FS.flight.SPECS[o.plane]) cfg.plane = o.plane;
-    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.shuffle = o.shuffle === true; cfg.full = o.full === true; cfg.camOff = o.camOff === true; if (o.ui >= 0.6 && o.ui <= 1.4) cfg.ui = o.ui; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if ([0, 2, 3.5].includes(o.shake)) cfg.shake = o.shake; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    cfg.roam = o.roam !== false; cfg.aa = o.aa !== false; cfg.about = o.about !== false; cfg.mini = o.mini !== false || !o.mapBack; cfg.help = o.help !== false; cfg.fight = o.fight !== false; cfg.flow = o.flow !== false; cfg.block = o.block === true; if (['mine', 'both'].includes(o.songs)) cfg.songs = o.songs; cfg.loop = o.loop === true; cfg.shuffle = o.shuffle === true; cfg.full = o.full === true; cfg.camOff = o.camOff === true; if (o.ui >= 0.6 && o.ui <= 1.4) cfg.ui = o.ui; cfg.ease = o.ease !== false; cfg.mirror = o.mirror !== false; if ([0, 1].includes(o.rays)) cfg.rays = o.rays; if ([0, 2, 3.5].includes(o.shake)) cfg.shake = o.shake; if (o.sight >= 0.5 && o.sight <= 4) cfg.sight = o.sight; if (o.paint && typeof o.paint === 'object') for (const k in o.paint) if (/^[a-z0-9]{2,12}$/.test(k) && (FS.craft.LIVERIES[o.paint[k]] || (FS.paints[k] || {})[o.paint[k]])) cfg.paint[k] = o.paint[k];
+    if (o.toggles && typeof o.toggles === 'object') for (const k in o.toggles) if (/^[A-Za-z0-9]{2,20}$/.test(k) && o.toggles[k]) cfg.toggles[k] = 1;
     if (o.binds && typeof o.binds === 'object') for (const k in o.binds) if (/^[A-Za-z0-9]{2,20}$/.test(k) && /^[A-Za-z0-9]{2,20}$/.test(o.binds[k])) cfg.binds[k] = o.binds[k];
     if (Number.isFinite(o.sens)) cfg.sens = clamp(o.sens, 0.3, 3);
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
@@ -97515,10 +97520,13 @@ void main() {
   let dragging = false, view = 0;  // 0 chase, 1 cockpit
   const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' && (t.type === 'text' || t.type === 'search') || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'); };
   const HELD = ['KeyQ', 'KeyE', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyY', 'KeyB', 'KeyU', 'Backspace', 'ShiftLeft', 'Equal', 'Minus'];
+  // Keys that count while they are held can also be switches: one press on, the next one off. Never ejecting, and no missiles by themselves
+  const SWITCH = [...HELD.filter(k => k !== 'Backspace' && k !== 'KeyE'), 'Digit7'], OPPOSITE = {}; for (const [a, b] of [['KeyW', 'KeyS'], ['KeyA', 'KeyD'], ['ArrowUp', 'ArrowDown'], ['ArrowLeft', 'ArrowRight'], ['KeyT', 'KeyY'], ['Equal', 'Minus']]) { OPPOSITE[a] = b; OPPOSITE[b] = a; }
+  const isSwitch = a => !!cfg.toggles[a]; let talking = false;
   // Every action has a name of its own, the key it starts with. cfg.binds says which key the player gave it instead
   const ACTIONS = [
     ['Flying', [['KeyS', 'Nose up'], ['KeyW', 'Nose down'], ['KeyA', 'Bank left'], ['KeyD', 'Bank right'], ['ArrowUp', 'More throttle'], ['ArrowDown', 'Less throttle'], ['ArrowLeft', 'Turn left, steer on the ground'], ['ArrowRight', 'Turn right, steer on the ground'], ['Space', 'Air brake, wheel brakes (hold)'], ['ShiftLeft', 'Reverse thrust, also in the air (hold)'], ['KeyH', 'Hover, F-35B only'], ['KeyG', 'Landing gear'], ['KeyF', 'Flaps down'], ['KeyV', 'Flaps up'], ['KeyT', 'Trim nose up'], ['KeyY', 'Trim nose down'], ['KeyU', 'Cobra (hold); in Arcade right round, flying backwards'], ['Backspace', 'Eject (hold)']]],
-    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane; again: drop all weapons'], ['Digit8', 'Call friendly jets'], ['Digit0', 'Friendly jets: go away / come back'], ['Digit9', 'Radio: write to base and wingmen'], ['Digit7', 'Radio: speak (hold)'], ['Backslash', 'Replay of the last kill'], ['Comma', 'Fighting on / off']]],
+    ['Weapons', [['KeyQ', 'Gun'], ['KeyE', 'Missile or bomb'], ['Tab', 'Next weapon'], ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'], ['Digit6', 'Weapon 6'], ['KeyX', 'Flares or jammer'], ['Boom', 'Self-destruct, in the missile camera'], ['KeyJ', 'Put weapons on a small plane; again: drop all missiles and bombs'], ['Digit8', 'Call friendly jets'], ['Digit0', 'Friendly jets: go away / come back'], ['Digit9', 'Radio: write to base and wingmen'], ['Digit7', 'Radio: speak (hold)'], ['Backslash', 'Replay of the last kill'], ['Comma', 'Fighting on / off']]],
     ['View and the rest', [['KeyC', 'Change view'], ['KeyB', 'Look around (hold)'], ['Equal', 'Zoom in (hold)'], ['Minus', 'Zoom out (hold)'], ['WheelUp', 'Zoom in a step'], ['WheelDown', 'Zoom out a step'], ['KeyM', 'Map and route'], ['Slash', 'Autopilot'], ['Enter', 'Spy camera, SR-71 only'], ['Semicolon', 'See-through helmet, F-35 only'], ['KeyZ', 'Minimap'], ['KeyN', 'Next airport'], ['KeyL', 'All lights on / off'], ['Period', 'Later in the day'], ['KeyK', 'Next song'], ['KeyI', 'Controls list'], ['KeyO', 'Missile camera'], ['BracketLeft', 'Next missile or bomb in the air'], ['BracketRight', 'Frame rate'], ['KeyR', 'Blow up the plane and start again somewhere'], ['KeyP', 'Pause (Esc always works too)']]],
   ], ALL = ACTIONS.flatMap(a => a[1].map(x => x[0]));
   // Boom: self-destruct. Only counts in the missile camera, so it may share a key with a plane action. Space, or Delete when the player uses Space for something else
@@ -97547,7 +97555,7 @@ void main() {
     if (mode === 'crashed' && ask && /^(Digit|Numpad)[0-9]$/.test(e.code)) { const n = +e.code.slice(-1), q = ask[n - 1]; if (q || !n) { e.preventDefault(); startAt(q ? q.a : somewhere()); return; } }
     const code = action[e.code] || (e.code === 'Escape' ? 'Escape' : '');
     if ((mode === 'fly' || mode === 'ejected') && code && code !== 'Escape') e.preventDefault();
-    if ((mode === 'fly' || mode === 'ejected') && HELD.includes(code)) keys.add(code);
+    if ((mode === 'fly' || mode === 'ejected') && HELD.includes(code)) { if (!isSwitch(code) || e.detail === 7) keys.add(code); else if (!e.repeat) { if (keys.has(code)) keys.delete(code); else { keys.add(code); keys.delete(OPPOSITE[code]); } } }
     if (e.repeat) return; if (rep.on) { e.preventDefault(); endReplay(); return; }
     if (mode === 'map') { if (['KeyM', 'KeyP', 'Escape'].includes(code)) closeMap(code === 'Escape'); return; }
     if (code === 'KeyP' || code === 'Escape') {
@@ -97568,7 +97576,7 @@ void main() {
       case 'Digit8': { const [n, from, d, free] = FS.combat.summon(); note(n > 0 ? `${n} friendly jet${n > 1 ? 's' : ''} on the way` : n === 0 ? 'Two jets are with you already' : n === -2 ? 'No friendly base or carrier within 45 km' : 'Nobody comes now', n > 0 ? `From ${from}, ${km(d)} km away${free ? '' : '. They start when the runway is free'}` : n === -1 ? 'Only in free flight, with an armed plane and fighting on' : '', 3); break; }
       case 'Digit0': { const [away, n] = FS.combat.dismiss(); note(away ? 'Friendly jets sent home' : 'Friendly jets may come back', away ? `${n ? 'They break off now. ' : ''}${keyName('Digit0')} calls them back` : 'From the nearest friendly base', 3); break; }
       case 'Digit9': e.preventDefault(); FS.radio.show(); break;
-      case 'Digit7': FS.radio.listen(true); break;
+      case 'Digit7': talking = isSwitch('Digit7') ? !talking : true; FS.radio.listen(talking); break;
       case 'Backslash': startReplay(); break;
       case 'KeyI': cfg.help = !cfg.help; save(); helpList(); break;
       case 'KeyN': nextTarget(); break;
@@ -97606,7 +97614,7 @@ void main() {
       case 'BracketRight': $('stats').hidden = !$('stats').hidden; break;
     }
   });
-  addEventListener('keyup', e => { keys.delete(action[e.code]); if (action[e.code] === 'Digit7') FS.radio.listen(false); });
+  addEventListener('keyup', e => { const a = action[e.code]; if (isSwitch(a) && e.detail !== 7) return; keys.delete(a); if (a === 'Digit7') FS.radio.listen(false); });
   addEventListener('blur', () => { if (mode === 'fly') pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'fly') pause(); });
   // Mouse steering: the mouse moves a point in the world and the plane flies toward it.
@@ -98600,7 +98608,7 @@ void main() {
   const saveBook = () => { try { localStorage.setItem('flight-sim-log', JSON.stringify(book)); } catch (e) { /* private mode */ } };
   addEventListener('pagehide', saveBook); addEventListener('pagehide', () => FS.fun.save());
   FS.fun.create({ solo: () => world.solo, book, nameOf: k => F.SPECS[k][0].name, news: (a, b) => note(a, b, 6), beep: () => FS.sound.beep(1318, 0.4) }); FS.combat.onKill = e => { FS.fun.kill(e); if (!FS.antiair.on) taped(e); };
-  FS.radio.create({ call: () => cfg.call || 'Alfa', world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
+  FS.radio.create({ call: () => cfg.call || 'Alfa', world, keys, S: () => cur, vol: () => cfg.vol, note, beep: f => FS.sound.beep(f, 0.05), target(a) { target = a; targetPinned = true; }, back() { if (mode === 'fly') canvas.focus(); }, press(a, ms) { const code = phys(a); dispatchEvent(new KeyboardEvent('keydown', { code, detail: 7 })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code, detail: 7 })), ms || 90); }, throttle(v) { input.thr = v; if (v > 0) holdBrake = false; }, auto(v) { if (!!auto !== v) autopilot(v); }, hour: () => hourNow, storm: () => FS.sky.U.uStorm ? FS.sky.U.uStorm.value : 0, nameOf: k => F.SPECS[k][0].name, goal: () => { const n = $('goals'); const q = n.querySelector && n.querySelector('.now'); return q ? q.textContent : ''; }, library() { drawLibrary(); }, brake(ms) { keys.add('Space'); setTimeout(() => keys.delete('Space'), ms); }, sky(h) { hourNow = h; FS.sky.setHour(h); }, zoom(k) { zoomBy(k); }, secret() { FS.fun.everything(true); $('allOpen').checked = true; FS.sound.beep(1568, 0.5); note('Everything unlocked', 'All planes stand open in the hangar', 6); }, allowed: () => cfg.mic, allow() { if (!cfg.mic) { cfg.mic = true; save(); } } }); FS.radio.talk = cfg.talk;
 
   // ---------- menu ----------
   const menu = $('menu'), make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -98683,12 +98691,12 @@ void main() {
     for (const [title, all] of ACTIONS) {
       const list = all.filter(([a, does]) => asking === a || hit(does, keyName(a), title)); found += list.length; if (!list.length) continue;
       const d = make('dl'); d.className = 'keys'; B.append(make('h2', title), d);
-      for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press or scroll' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; else if (swapped && (a === swapped.a || a === swapped.other)) b.className = 'moved'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : swapped && a === swapped.other ? `${does} (moved, was ${NAMES[swapped.code] || swapped.code.replace(/^Key|^Digit/, '')})` : does)); }
+      for (const [a, does] of list) { const t = make('dt'), b = make('button', asking === a ? 'Press or scroll' : keyName(a)); b.title = 'Change this key'; if (asking === a) b.className = 'ask'; else if (swapped && (a === swapped.a || a === swapped.other)) b.className = 'moved'; b.onclick = () => { asking = asking === a ? null : a; drawKeys(); }; t.append(b); if (SWITCH.includes(a)) { const w = make('button', isSwitch(a) ? 'Toggle' : 'Hold'); w.className = isSwitch(a) ? 'way on' : 'way'; w.title = isSwitch(a) ? 'One press on, the next one off' : 'Works while you hold it'; w.onclick = () => { if (isSwitch(a)) delete cfg.toggles[a]; else cfg.toggles[a] = 1; keys.delete(a); save(); drawKeys(); }; t.append(w); } d.append(t, make('dd', cfg.invert && a === 'KeyS' ? 'Nose down' : cfg.invert && a === 'KeyW' ? 'Nose up' : swapped && a === swapped.other ? `${does} (moved, was ${NAMES[swapped.code] || swapped.code.replace(/^Key|^Digit/, '')})` : SWITCH.includes(a) ? does.replace(' (hold)', '') : does)); }
     }
     $('keyNone').hidden = found > 0;
   }
   $('keyFind').oninput = () => drawKeys();
-  $('keysBack').onclick = () => { cfg.binds = {}; swapped = null; rebind(); save(); drawKeys(); };
+  $('keysBack').onclick = () => { cfg.binds = {}; cfg.toggles = {}; swapped = null; rebind(); save(); drawKeys(); };
   const kts = v => Math.round(v * KT / 5) * 5;
   function foot() {
     const k = cur ? startOpts.type : cfg.plane, K = page === 'build' && FS.builder.drawing || F.SPECS[k][0], e = $('foot'); e.textContent = '';
@@ -98985,6 +98993,7 @@ void main() {
   { const t = () => { $('uiPc').textContent = `${Math.round($('uiSize').value * 100)} %`; }; $('uiSize').value = cfg.ui; t(); $('uiSize').oninput = t; $('uiSize').onchange = e => { cfg.ui = +e.target.value; save(); resize(); }; }
   $('miniOn').checked = cfg.mini; $('miniOn').onchange = e => { cfg.mini = e.target.checked; save(); };
   $('sens').value = cfg.sens; $('sens').oninput = e => { cfg.sens = +e.target.value; save(); };
+  $('about').checked = cfg.about; F.about = cfg.about; $('about').onchange = e => { cfg.about = F.about = e.target.checked; save(); };
   $('aa').checked = cfg.aa; FS.combat.flak = cfg.aa;
   $('aa').onchange = e => { cfg.aa = FS.combat.flak = e.target.checked; save(); };
   $('allOpen').checked = FS.fun.D.all; $('allOpen').onchange = e => { FS.fun.everything(e.target.checked); drawHangar(); }; $('talk').checked = cfg.talk; $('talk').onchange = e => { cfg.talk = FS.radio.talk = e.target.checked; save(); };
@@ -99027,7 +99036,7 @@ void main() {
     menu.hidden = false; $('state').textContent = state; $('homeN').textContent = title; $('homeP').textContent = text; $('bGo').textContent = go;
     $('bAgain').hidden = $('bQuit').hidden = false; $('reloadNote').hidden = false; over = !!to; show(to || 'options'); $('bGo').focus();
   }
-  function freeze() { pausedAt = performance.now(); keys.clear(); dragging = fireGun = fireMissile = freeLook = false; if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend(); }
+  function freeze() { if (talking) { talking = false; FS.radio.listen(false); } pausedAt = performance.now(); keys.clear(); dragging = fireGun = fireMissile = freeLook = false; if (document.exitPointerLock && locked) document.exitPointerLock(); FS.sound.suspend(); }
   function pause() {
     if (mode !== 'fly') return;
     mode = 'paused'; freeze(); const m = FS.missions.current;
