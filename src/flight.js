@@ -125,6 +125,8 @@ const B747 = make(LINER, {
 }, [6, 5.5, -23, 2.2, 0.62, 0.66, 0.3],
 { nose: [-2.1, -30], tip: [32, 1.8, 14], low: [11.7, -4, -6], lowWhy: 'An engine hit the ground', belly: -3.4, top: [4.9, -16], fin: [13.5, 36], tail: [-2.6, 21] });
 
+// Arcade: the cobra goes right round, 180 degrees and flying backwards, unless the player switched that off in the settings
+let about = true; const right = K => !!K.arcade && about;
 function arcade(o) {
   const c = Object.assign({}, o, { arcade: true, fbw: true, SPOOL: [1.2, 1.2], KH: 0, Vfe: 1000, Vne: 1000, VBREAK: 1e9 });
   if (o.VTOL) c.VTOL = o.VTOL * 1.45;
@@ -242,7 +244,7 @@ function fbw(S, V, QS, alpha, sb, ias, CL, onWheels, load) {
   const w = S.w, ctl = ss(0.35 * K.VCTL, K.VCTL, ias);
   if (S.cob > 0 && !onWheels) {                                 // wings held still, only the nose moves
     // Arcade: right round until the nose points backwards, and it stays there as long as the key is held
-    const back = alpha < -1.4 ? alpha + 2 * Math.PI : alpha, up = K.arcade ? S.cob === 1 ? 4.6 * clamp((Math.PI - back) * 2.2, -1, 1) : -Math.min(4.6, 0.7 + 2.6 * back) : S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
+    const back = alpha < -1.4 ? alpha + 2 * Math.PI : alpha, up = right(K) ? S.cob === 1 ? 4.6 * clamp((Math.PI - back) * 2.2, -1, 1) : -Math.min(4.6, 0.7 + 2.6 * back) : S.cob === 1 ? 2.5 * (1 - ss(K.COBRA - 0.5, K.COBRA + 0.12, S.alpha)) + 0.2 : -Math.min(1.9, 0.5 + 1.4 * S.alpha);
     MX += K.IX * 9 * (up - w.x) + (K.IZ - K.IY) * w.y * w.z; MY += K.IY * 5 * (-0.6 * sb - w.y) + (K.IX - K.IZ) * w.z * w.x; MZ += K.IZ * 6 * (0 - w.z) + (K.IY - K.IX) * w.x * w.y;
     return;
   }
@@ -439,8 +441,8 @@ function step(S, input, world) {
   // Pugachev's cobra. cob 1: limiter off, the nose swings up past vertical while the plane flies on and brakes hard; 2: the nose drops back
   if (S.cobT > 0) S.cobT -= K.DT;
   if (S.cob === 0 && input.cobra && K.COBRA && !(S.hov > 0) && S.cobT <= 0 && !S.onGround && S.dmg.pitch > 0.7 && Math.abs(S.alpha) < 0.6) { S.cob = 1; S.cobV = S.tas; S.cobH = 0; }
-  else if (K.arcade && S.cob === 1) { S.cobH += K.DT; if (!input.cobra && S.cobH > 0.25 || S.cobH > 5 || S.tas < 30) S.cob = 2; }
-  else if (K.arcade && S.cob === 2) { if (Math.abs(S.alpha) < 0.25) { S.cob = 0; S.cobT = 1; } }
+  else if (right(K) && S.cob === 1) { S.cobH += K.DT; if (!input.cobra && S.cobH > 0.25 || S.cobH > 5 || S.tas < 30) S.cob = 2; }
+  else if (right(K) && S.cob === 2) { if (Math.abs(S.alpha) < 0.25) { S.cob = 0; S.cobT = 1; } }
   else if (S.cob === 1 && (!input.cobra && S.alpha > 0.5 || S.alpha > K.COBRA || S.tas < 14)) S.cob = 2;
   else if (S.cob === 2 && S.alpha < 0.3) { S.cob = 0; S.cobT = 2.5; }
   const dt = K.DT, p = S.p, v = S.v, w = S.w, q = S.q;
@@ -477,7 +479,7 @@ function step(S, input, world) {
   const CD = (K.CD0 + flapAt(K.FD, S.flapPos) + K.KI * ge * CL * CL) * (1 - st) + (0.05 + 1.8 * sa * sa) * st + 0.4 * sb * sb +
     waveDrag(mach) + (K.KH && alpha > 0.2 ? K.KH * (alpha - 0.2) * (alpha - 0.2) : 0) + (dump ? 0.06 : 0) + (K.RETRACT ? 0.02 * S.gearPos : 0) + (K.AB ? K.AB * S.brake : 0) + (S.chute > 0 ? K.CHUTE * 0.6 * S.chute / K.S : 0) + S.dmg.drag;
   const T = S.dmg.eng * (S.rev > 0.01 ? -(K.REV || 0.36) * (S.onGround ? 1 : 1.7) * (K.TMIL || K.TS || 0) * sigma * S.rev * S.rev * ss(1.5, 14, fwd) :                 // at walking pace nothing is left: planes don't back up by themselves here
-     thrust(S.eng, fwd, sigma, mach)) * (S.cob > 0 && K.arcade ? 0.12 : 1) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
+     thrust(S.eng, fwd, sigma, mach)) * (S.cob > 0 && right(K) ? 0.12 : 1) * (K.RAM ? 1 - 0.8 * ss(K.Vne, K.Vne * 1.25, ias) : 1);          // the SR-71's intakes choke in thick air: fast only up high
 
   const hover = K.VTOL ? vtol(S, input, ias, agl) : 0;
   if (S.dmg.hurt) {                                        // lift and thrust pull where the remaining wing and engines are
@@ -489,7 +491,7 @@ function step(S, input, world) {
 
   let fbx = 0, fby = 0, fbz = -T * (1 - hover);
   if (V > 0.1) {
-    const nx = bx / V, ny = by / V, nz = bz / V, flip = S.cob > 0 && K.arcade, l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1) * (flip ? 0.25 : 1), d = QS * CD * (flip ? 0.14 : 1);          // the arcade cobra keeps most of its speed
+    const nx = bx / V, ny = by / V, nz = bz / V, flip = S.cob > 0 && right(K), l = QS * CL / (Math.sqrt(ny * ny + nz * nz) || 1) * (flip ? 0.25 : 1), d = QS * CD * (flip ? 0.14 : 1);          // the arcade cobra keeps most of its speed
     fbx = -nx * d - QS * K.CYB * sb;
     fby = -nz * l - ny * d;
     fbz += ny * l - nz * d;
@@ -757,5 +759,5 @@ function takeOffPower(spec, L) {
   const was = K; K = spec; const v = K.VR * 0.65, a = K.VR * K.VR / (2 * Math.max(150, L * 0.55)), need = K.M * (a + 0.4) + 0.5 * 1.225 * v * v * K.S * 0.05; let t = 0.1;
   while (t < 1 && thrust(t, v, 1, v / 340) < need) t += 0.02; K = was; return Math.min(1, t);
 }
-FS.flight = { K: PROP, takeOffPower, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
+FS.flight = { set about(v) { about = !!v; }, get about() { return about; }, K: PROP, takeOffPower, SPECS, create, reset, step, level, copy, lerp, bestEnd, crash, WHOLE, make, arcade, PROP, JET, LINER, set onStrike(f) { onStrike = f; } };
 })();

@@ -601,7 +601,7 @@
     const inner = [o.cx, -0.2, -0.2];
     // panels always face the inside
     const wall = (a, b, c, d) => {
-      if (b[0] === c[0] && b[2] === c[2]) { if (a[0] < d[0]) g.poly([a, d, b]); else g.poly([d, a, b]); g.poly(a[0] < d[0] ? [a, b, d] : [d, b, a]); return; }          // the front tip of the roof is a triangle, closed from both sides
+      if (b[0] === c[0] && b[1] === c[1] && b[2] === c[2]) { if (a[0] < d[0]) g.poly([a, d, b]); else g.poly([d, a, b]); g.poly(a[0] < d[0] ? [a, b, d] : [d, b, a]); return; }          // the front tip of the roof is a triangle, closed from both sides
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const k = (uy * vz - uz * vy) * (inner[0] - a[0]) + (uz * vx - ux * vz) * (inner[1] - a[1]) + (ux * vy - uy * vx) * (inner[2] - a[2]);
       if (k > 0) quad(g, a, b, c, d); else quad(g, a, d, c, b);
@@ -634,12 +634,12 @@
   // Window lines of cabins: from the left rear corner round the front to the middle (x from the middle of the cabin). low, up = lower and upper edge
   const WIN = {
     six: { low: [[-1.42, -0.16, 0.5], [-1.4, -0.16, -0.42], [-1.18, -0.15, -1.08], [-0.62, -0.13, -1.5], [0, -0.12, -1.62]], up: [[-1.22, 0.44, 0.5], [-1.18, 0.46, -0.32], [-0.98, 0.48, -0.78], [-0.5, 0.5, -1.05], [0, 0.51, -1.12]], thin: [3] },
-    four: { low: [[-1.46, -0.17, 0.3], [-1.4, -0.17, -0.45], [-0.86, -0.15, -1.38], [0, -0.14, -1.66]], up: [[-1.2, 0.42, 0.25], [-1.12, 0.46, -0.4], [-0.66, 0.5, -0.94], [0, 0.52, -1.14]] },
+    four: { low: [[-1.46, -0.17, 0.3], [-1.4, -0.17, -0.45], [-1.06, -0.15, -1.38], [0, -0.14, -1.66]], up: [[-1.2, 0.42, 0.25], [-1.12, 0.46, -0.4], [-0.66, 0.5, -0.94], [0, 0.52, -1.14]] },
     vee: { low: [[-1.3, -0.12, 0.45], [-1.28, -0.12, -0.35], [-0.98, -0.13, -1.12], [0, -0.13, -1.48]], up: [[-1.12, 0.36, 0.45], [-1.1, 0.38, -0.3], [-0.78, 0.38, -0.82], [0, 0.39, -1.06]] },
-    visor: { low: [[-1.12, -0.1, 0.35], [-1.08, -0.1, -0.35], [-0.86, -0.11, -0.98], [-0.44, -0.11, -1.36], [0, -0.11, -1.46]], up: [[-0.98, 0.21, 0.35], [-0.94, 0.23, -0.32], [-0.72, 0.25, -0.78], [-0.36, 0.26, -1.05], [0, 0.26, -1.12]] },
+    visor: { low: [[-1.12, -0.1, 0.35], [-1.08, -0.1, -0.35], [-0.95, -0.11, -0.98], [-0.44, -0.11, -1.36], [0, -0.11, -1.46]], up: [[-0.98, 0.21, 0.35], [-0.94, 0.23, -0.32], [-0.72, 0.25, -0.78], [-0.36, 0.26, -1.05], [0, 0.26, -1.12]] },
     herc: { low: [[-1.55, -0.3, 0.6], [-1.54, -0.3, 0.02], [-1.5, -0.28, -0.52], [-1.24, -0.2, -1.1], [-0.66, -0.13, -1.48], [0, -0.12, -1.6]], up: [[-1.42, 0.44, 0.6], [-1.4, 0.46, 0.05], [-1.36, 0.48, -0.44], [-1.1, 0.5, -0.86], [-0.56, 0.52, -1.14], [0, 0.52, -1.22]] },
-    ga: { low: [[-0.6, -0.19, 0.5], [-0.6, -0.19, -0.42], [-0.44, -0.18, -0.86], [0, -0.17, -1.02]], up: [[-0.54, 0.29, 0.5], [-0.52, 0.31, -0.36], [-0.36, 0.34, -0.5], [0, 0.35, -0.56]] },
-    bigga: { low: [[-0.68, -0.17, 0.5], [-0.68, -0.17, -0.42], [-0.52, -0.16, -0.94], [0, -0.15, -1.16]], up: [[-0.6, 0.3, 0.5], [-0.58, 0.32, -0.34], [-0.42, 0.34, -0.6], [0, 0.35, -0.72]] },
+    ga: { low: [[-0.6, -0.19, 0.5], [-0.6, -0.19, -0.42], [-0.57, -0.18, -0.92], [0, -0.17, -1.02]], up: [[-0.54, 0.29, 0.5], [-0.52, 0.31, -0.36], [-0.42, 0.34, -0.5], [0, 0.35, -0.56]] },
+    bigga: { low: [[-0.68, -0.17, 0.5], [-0.68, -0.17, -0.42], [-0.64, -0.16, -0.96], [0, -0.15, -1.16]], up: [[-0.6, 0.3, 0.5], [-0.58, 0.32, -0.34], [-0.5, 0.34, -0.6], [0, 0.35, -0.72]] },
   };
   function cabinRoom(g, G2, G3, P) {
     const { cx, F } = P, c = P.col, w0 = WIN[P.win], [kx, ky, kz] = P.scale || [1, 1, 1], put = l => l.map(p => [cx + p[0] * kx, p[1] * ky, p[2] * kz]), low = put(w0.low), up = put(w0.up), big = P.big, fl = P.floor ?? (big ? -1.25 : -1.1), half_ = P.panelW;
@@ -725,7 +725,7 @@
   function tint(c) {
     if (c !== undefined) hue = c; if (!M) return;
     // Small planes and airliners keep their own colours, or nobody finds the walls and the yoke
-    if (!hue && M.natural) { M.black = false; const w = new THREE.Color(0xffffff); M.cabin.color.copy(w).multiplyScalar(0.62); M.deco.color.copy(w).multiplyScalar(0.8); return; }
+    if (!hue && M.natural) { M.black = false; const w = new THREE.Color(0xffffff); M.cabin.color.copy(w).multiplyScalar(0.8); M.deco.color.copy(w).multiplyScalar(0.8); return; }
     const k = new THREE.Color(hue || 0x000000), most = Math.max(k.r, k.g, k.b, 0.001), dark = !hue || most < 0.09;
     M.black = dark; if (dark) k.setRGB(0.045, 0.045, 0.047); else k.multiplyScalar(0.5 / most);
     for (const [m, a] of dark ? [[M.cabin, 0.94], [M.deco, 0.84]] : [[M.cabin, 0.85], [M.deco, 0.5]]) m.color.set(0xffffff).lerp(k, a);

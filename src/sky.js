@@ -391,8 +391,9 @@ if (fsWet > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fsWater(gl_FragColor.r
 
   // ---------- clouds ----------
   const CELLS = 8, MAX_PUFFS = 6000;                          // below 8192: sortClouds packs the number into 13 bits
-  // Weather: every flight starts clear; every CHANCE seconds one time in four a storm builds up over the whole sky (front 0 clear .. 1 closed)
-  const CHANCE = 180, BUILD = 100, fill = []; let front = 0, goal = 0, wait = CHANCE;
+  // Weather: every flight starts clear. After DRY seconds it rains for RAIN seconds, then the next DRY seconds begin; they do not run while it rains (user's wish).
+  // The storm needs BUILD seconds to cover the sky (front 0 clear .. 1 closed) and starts to gather before the first drop
+  const DRY = 300, RAIN = 300, BUILD = 60, fill = []; let front = 0, goal = 0, wait = DRY, raining = false;
   let clouds, cloudMesh, puffP, puffQ, puffCount = 0, sortKeys, tmpP, tmpQ, sinceSort = 1e9, builtOX = 0, builtOZ = 0, builtDX = 0, builtDZ = 0;
 
   // Clouds of one repeating 16 km square. The same puffs draw the map that darkens the ground.
@@ -669,10 +670,10 @@ void main() {
   }
   const bang = { x: 0, z: 0, on: 0, wait: 2 };
   // k 0: a clear sky and a new start of the clock (every flight begins so); 1: storm at once and for good (for pictures)
-  function setStorm(k) { front = goal = k; wait = k ? 1e9 : CHANCE; gloom = k; bang.on = 0; bang.wait = 2; wet = k; sinceSort = 1e9; if (hemi) shut(gloom); }
+  function setStorm(k) { front = goal = k; wait = k ? 1e9 : DRY; raining = false; gloom = k; bang.on = 0; bang.wait = 2; wet = k; sinceSort = 1e9; if (hemi) shut(gloom); }
   function updateStorms(dt, cam, S) {
     if (!rain) return; const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, inside = !!FS.sky.indoor;
-    if (!inside && (wait -= dt) <= 0) { if (goal) { goal = 0; wait = BUILD + CHANCE; } else if (Math.random() < 0.5) { goal = 1; wait = BUILD + 180 + Math.random() * 120; } else wait = CHANCE; }
+    if (!inside && wait < 1e8) { wait -= dt; if (wait <= BUILD * (raining ? 0.22 : 0.76)) goal = raining ? 0 : 1; if (wait <= 0) { raining = !raining; wait = raining ? RAIN : DRY; } }
     if (!inside) front += Math.max(-dt / BUILD, Math.min(dt / BUILD, goal - front));
     const above = ramp(CLOUD_Y + 100, CLOUD_Y + 900, cam.y), F = U.uFlash.value; U.uStorm.value = inside ? 0 : front * (1 - 0.75 * above);
     if (front > 0.85 && !inside && dt > 0 && (bang.wait -= dt) <= 0) {
