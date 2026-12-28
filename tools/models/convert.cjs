@@ -4,6 +4,7 @@ const fs=require('fs'),path=require('path'),zlib=require('zlib'),{execFileSync}=
 const [,,dir,names,want=22000]=process.argv,out=path.join(__dirname,'../../vendor/models'),q3=v=>v.map(x=>+x.toFixed(4));
 for(const name of names.split(',')){
   const file=path.join(dir,name+'.glb'),r=sort(file,name),{P,U,I,mat,parts,K,D,size,mid}=r,liner=D.skin==='liner';
+  const MK=require('./marks.cjs'),mk=MK.MARKS[name],gone=new Map();if(mk){const n0=parts.map(o=>o.no);for(const o of parts.slice())if(mk.drop.includes(o.no)){gone.set(o.no,o);parts.splice(parts.indexOf(o),1)}}const stamps=mk?MK.stamp(name,Object.assign({},r,{parts}),gone,mk.put):[];
   const tmp=path.join(require('os').tmpdir(),'fs-'+name+'-'+process.pid+'.json');execFileSync('python',[path.join(__dirname,'pack.py'),file,path.join(out,name+'.webp'),tmp,'2048'],{stdio:'inherit'});const pk=JSON.parse(fs.readFileSync(tmp));fs.unlinkSync(tmp);
   const [W,H]=pk.size,white=[(W-8)/W,(H-8)/H];
   // --- groups
@@ -27,6 +28,7 @@ for(const name of names.split(',')){
   const head={lo:q3(lo),hi:q3(hi),props:r.props.map(p=>({at:q3(p.at),r:+p.r.toFixed(3)})),groups:[]},vp=[],vn=[],vu=[],vc=[],ix=[];
   gi=0;for(const g of L){const F=face.filter(f=>owner[f.t]===gi);gi++;if(!F.length)continue;const have=new Map(),e={k:g.k,v0:vp.length/3,i0:ix.length};let n=0,high=0;
     for(const f of F)for(let c=0;c<3;c++){const p=f.p[c],id=T[f.t*3+c],s=[0,0,0];for(const h of fn.get(p))if(h.n[0]*f.n[0]+h.n[1]*f.n[1]+h.n[2]*f.n[2]>0.788)for(let q=0;q<3;q++)s[q]+=h.n[q]*h.l;const l=Math.hypot(...s)||1,b=s.map(x=>Math.round(x/l*127)),key=id+'|'+b.join();let v=have.get(key);if(v===undefined){v=n++;have.set(key,v);for(let q=0;q<3;q++)vp.push(Math.round((pos[p*3+q]-lo[q])/(hi[q]-lo[q])*65535));vn.push(...b);vu.push(...uv[id]);vc.push(...col[id])}ix.push(high-v);if(v===high)high++}
+    if(g.k==='body')for(const t of stamps)for(const p of t.p){const v=n++;for(let q=0;q<3;q++)vp.push(Math.max(0,Math.min(65535,Math.round((p[q]-lo[q])/(hi[q]-lo[q])*65535))));vn.push(...t.n.map(x=>x*127));vu.push(Math.round(white[0]*65535),Math.round(white[1]*65535));vc.push(...t.col);ix.push(high-v);if(v===high)high++}
     e.vn=n;e.in=ix.length-e.i0;if(g.s)e.s=g.s;if(g.leg!=null)e.leg=g.leg;
     const B={lo:[9e9,9e9,9e9],hi:[-9e9,-9e9,-9e9]};for(const o of g.parts)for(let c=0;c<3;c++){B.lo[c]=Math.min(B.lo[c],o.lo[c]);B.hi[c]=Math.max(B.hi[c],o.hi[c])}
     if(g.k==='wheel')e.at=q3([0,1,2].map(c=>(B.lo[c]+B.hi[c])/2));
