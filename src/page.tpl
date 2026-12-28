@@ -16,6 +16,20 @@ body.pixel,body.ascii{font-family:"JetBrains Mono",Consolas,monospace;font-size:
 body.ascii #hud{text-shadow:0 0 3px #000,0 0 6px #000,0 0 10px #000,0 0 14px #000}
 body.pixel canvas#view,body.pixel #mini,body.pixel #atlas canvas{image-rendering:pixelated}
 body.pixel h1{letter-spacing:-.05em}
+/* ASCII mode: pictures become letters (ascii.js), frames dashes, bars rows of blocks, buttons [ words ] */
+.asc{position:absolute;pointer-events:none;margin:0!important;border:0!important;max-width:none!important}
+body.ascii .shell svg,body.ascii .shell img,body.ascii .shell canvas:not(.asc):not([data-asc]){opacity:0!important}
+body.ascii .shell *{border-radius:0!important}
+body.ascii .shell .card,body.ascii .shell .panel,body.ascii .shell .tile,body.ascii .shell .alt,body.ascii .shell .seg,body.ascii .shell .parts,body.ascii .shell select,body.ascii .shell input[type=text],body.ascii .shell textarea,body.ascii #note,body.ascii #inv div,body.ascii #atlas button{border:1px dashed #7d8583}
+body.ascii #inv .sel{border-color:var(--amber)}
+body.ascii .shell[data-mode=paused] #head{border:1px dashed #7d8583;border-bottom:0}body.ascii .shell[data-mode=paused] .panel{border-top:0}
+body.ascii .shell h1:not(:empty)::before,body.ascii .shell h2:not(:empty)::before,body.ascii #atlas h2:not(:empty)::before{content:"# ";color:var(--amber)}
+body.ascii .shell .go::before,body.ascii .shell .alt::before,body.ascii #atlas button::before{content:"[ "}body.ascii .shell .go::after,body.ascii .shell .alt::after,body.ascii #atlas button::after{content:" ]"}
+body.ascii .shell h2{border-bottom-style:dashed}
+body.ascii .tile{grid-template-columns:38px minmax(0,1fr)}body.ascii .tile svg{width:38px;height:38px}
+body.ascii #land::after,body.ascii #thr::after,body.ascii .xp::after,body.ascii .bar2::after,body.ascii .spec div::after,body.ascii #heat::after,body.ascii .lockbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,#11181a 5px 7px)}body.ascii #land,body.ascii #thr{height:9px}body.ascii .xp,body.ascii .bar2,body.ascii .spec div,body.ascii .lockbar{position:relative}body.ascii .spec div{height:9px}#land u,#thrGo{z-index:1}
+body.ascii .shell input[type=range]{appearance:none;-webkit-appearance:none;height:16px;background:repeating-linear-gradient(90deg,#8d9391 0 5px,transparent 5px 8px) center/100% 5px no-repeat}
+body.ascii .shell input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:18px;background:var(--amber);border:0}body.ascii .shell input[type=range]::-moz-range-thumb{width:11px;height:18px;background:var(--amber);border:0}
 canvas#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
 button,input,select{font:inherit;color:inherit}
@@ -430,7 +444,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <div id="t-picture" hidden><div id="apply" role="status" hidden><span>Saved. The world has to load again for this.</span><button class="go" id="applyGo">Apply now</button></div><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode load the world again. Free flights go on at the same place, missions and wars do not.</p><h2>Picture</h2>
     <label class="set">Quality <select id="quality" data-seg><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
     <label class="set">Pixel mode <input type="checkbox" id="pixelOn"></label><label class="set" id="pixelRow" hidden>Pixel size <span id="pixelN"></span><input type="range" id="pixel" min="2" max="8" step="1"></label>
-    <label class="set">ASCII mode <input type="checkbox" id="asciiOn"></label><label class="set" id="asciiRow" hidden>Letter size <span id="asciiN"></span><input type="range" id="ascii" min="6" max="28" step="1"></label><p>Draws the flight with coloured letters. Small letters show more, large ones look bolder.</p>
+    <label class="set">ASCII mode <input type="checkbox" id="asciiOn"></label><label class="set" id="asciiRow" hidden>Letter size <span id="asciiN"></span><input type="range" id="ascii" min="6" max="28" step="1"></label><p>Draws everything with coloured letters. Small letters show more, large ones look bolder.</p>
     <label class="set">Render distance <span id="sightKm"></span><input type="range" id="sight" min="0.5" max="4" step="0.1"></label>
     <label class="set">Block mode <input type="checkbox" id="block"></label><p>The whole world in simple blocks, much faster.</p>
     <h2>Light</h2>

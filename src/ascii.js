@@ -45,7 +45,93 @@ void main() {
 }` });
     scene = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; scene.add(q); cam = new THREE.Camera();
   }
+  // ---------- the same for flat pictures: aiming marks, maps, icons, flags. One small WebGL canvas turns any drawing into letters ----------
+  let flat = null; const abc = new Map();
+  function flatten(src, w, h, cell) {
+    if (flat === false) return null;
+    if (!flat) {
+      const c = document.createElement('canvas'), gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!gl) { flat = false; return null; }
+      const sh = (t, code) => { const s = gl.createShader(t); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('ASCII', gl.getShaderInfoLog(s)); return s; }, p = gl.createProgram();
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }'));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision highp float;
+uniform sampler2D tSrc, tAbc; uniform vec2 uRes, uCell; uniform float uTop;
+float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uTop - gl_FragCoord.y), id = floor(px / uCell), in1 = fract(px / uCell);
+  vec4 sum = vec4(0.0), best = vec4(0.0); vec2 mean = vec2(0.0); float xx = 0.0, yy = 0.0, xy = 0.0, W = 0.0, L[9];
+  for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
+    vec4 part = vec4(0.0);
+    for (int b = 0; b < 2; b++) for (int a = 0; a < 2; a++) {
+      vec2 q = (vec2(float(i), float(j)) + 0.25 + 0.5 * vec2(float(a), float(b))) / 3.0; vec4 t = texture2D(tSrc, (id + q) * uCell / uRes);
+      part += t; if (t.a > best.a) best = t; float w = t.a * t.a * t.a * t.a; W += w; mean += q * w; xx += q.x * q.x * w; yy += q.y * q.y * w; xy += q.x * q.y * w;          // a line on a faint ground still counts as a line
+    }
+    part *= 0.25; sum += part; L[j * 3 + i] = lum(part.rgb);
+  }
+  sum /= 9.0; float A = sum.a; if (best.a < 0.05) { gl_FragColor = vec4(0.0); return; }
+  vec3 c = A > 0.85 ? sum.rgb / A : best.rgb / best.a; float l = lum(c), k, ink, most = max(c.r, max(c.g, c.b)); vec4 ground;
+  if (A > 0.85) {                                            // a filled place, like the big picture
+    float gx = L[2] + 2.0 * L[5] + L[8] - L[0] - 2.0 * L[3] - L[6], gy = L[6] + 2.0 * L[7] + L[8] - L[0] - 2.0 * L[1] - L[2], g = length(vec2(gx, gy));
+    k = floor(clamp((l - 0.12) * 1.15, 0.0, 1.0) * ${(N - 1).toFixed(1)} + 0.5);
+    if (g > 0.34 + 0.4 * l) { float t = mod(atan(gy, gx) + 3.14159265, 3.14159265) / 3.14159265; k = ${N.toFixed(1)} + (t < 0.125 || t > 0.875 ? 0.0 : t < 0.375 ? 1.0 : t < 0.625 ? 2.0 : 3.0); }
+    ground = vec4(sum.rgb * 0.62, A); best.a = 1.0;
+  } else {                                                   // a line: its direction picks the letter
+    W = max(W, 0.00001); mean /= W; xx = xx / W - mean.x * mean.x; yy = yy / W - mean.y * mean.y; xy = xy / W - mean.x * mean.y;
+    float far = sqrt((xx - yy) * (xx - yy) + 4.0 * xy * xy) / (xx + yy + 0.0001), t = 0.5 * atan(2.0 * xy, xx - yy) / 3.14159265;
+    if (far > 0.4) k = ${N.toFixed(1)} + (abs(t) < 0.11 ? 2.0 : abs(t) > 0.39 ? 0.0 : t > 0.0 ? 3.0 : 1.0); else k = floor(clamp(sqrt(A) * (0.35 + 0.65 * l), 0.0, 1.0) * ${(N - 1).toFixed(1)} + 0.5);
+    ground = vec4(sum.rgb * 0.45, max(A, best.a * 0.3) * 0.85); if (best.a > 0.3 && A < 0.6) ground = vec4(sum.rgb * 0.12, best.a * 0.68);          // dark behind a line, or it is lost in front of a cloud
+  }
+  ink = texture2D(tAbc, vec2((k + clamp(in1.x, 0.03, 0.97)) / ${(N + 4).toFixed(1)}, in1.y)).a * best.a;
+  vec3 bright = c / max(most, 0.02) * mix(most, 1.0, 0.45) * smoothstep(0.0, 0.06, most); gl_FragColor = vec4(mix(ground.rgb, bright, ink), mix(ground.a, 1.0, ink));
+}`));
+      gl.linkProgram(p); gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.bindAttribLocation(p, 0, 'a'); const at = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+      const U = {}; for (const n of ['tSrc', 'tAbc', 'uRes', 'uCell', 'uTop']) U[n] = gl.getUniformLocation(p, n); gl.uniform1i(U.tSrc, 0); gl.uniform1i(U.tAbc, 1);
+      const tex = near => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, near ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, near ? gl.NEAREST : gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); flat = { c, gl, U, tex, src: tex(false) };
+    }
+    const { c, gl, U } = flat; if (gl.isContextLost()) return null; if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
+    const ch = Math.max(5, Math.round(cell)), cw = Math.max(3, Math.round(ch * 0.6)), key = cw + ',' + ch; gl.activeTexture(gl.TEXTURE1); let a = abc.get(key);
+    if (!a) { const t = letters(cw, ch); a = flat.tex(true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, t.image); t.dispose(); abc.set(key, a); } else gl.bindTexture(gl.TEXTURE_2D, a);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flat.src); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.viewport(0, c.height - h, w, h); gl.disable(gl.BLEND); gl.uniform2f(U.uRes, w, h); gl.uniform2f(U.uCell, cw, ch); gl.uniform1f(U.uTop, c.height); gl.drawArrays(gl.TRIANGLES, 0, 3); return c;
+  }
+  // A second canvas to draw on in place of the real one. Its shapes arrive there as letters, words stay words
+  const twins = new Map(), KEEP = ['font', 'textAlign', 'textBaseline', 'fillStyle', 'strokeStyle', 'globalAlpha', 'lineWidth', 'lineJoin'];
+  function twin(cv) {
+    let T = twins.get(cv); if (T) { if (T.c.width !== cv.width || T.c.height !== cv.height) { T.c.width = cv.width; T.c.height = cv.height; } return T; }
+    const c = document.createElement('canvas'), g = c.getContext('2d'), said = []; c.width = cv.width; c.height = cv.height; T = { c, g, fresh: false }; twins.set(cv, T);
+    for (const how of ['fillText', 'strokeText']) g[how] = (...a) => { const o = { how, a, m: g.getTransform() }; for (const k of KEEP) o[k] = g[k]; said.push(o); };
+    const clear = g.clearRect; g.clearRect = function (...a) { T.fresh = true; clear.apply(g, a); };
+    T.flush = cell => {
+      const to = cv.getContext('2d'), pic = flatten(c, c.width, c.height, cell); T.fresh = false; to.save(); to.setTransform(1, 0, 0, 1, 0, 0); to.globalAlpha = 1; to.clearRect(0, 0, cv.width, cv.height); to.drawImage(pic || c, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
+      for (const o of said) { for (const k of KEEP) to[k] = o[k]; to.setTransform(o.m); if (o.how === 'fillText') { to.lineWidth = 3; to.lineJoin = 'round'; to.strokeStyle = 'rgba(8,12,13,.8)'; to.strokeText(...o.a); } to[o.how](...o.a); } said.length = 0; to.restore();
+    };
+    return T;
+  }
+  // Icons, logo, flags and photos of the menu: over each lies its picture in letters
+  const over = new Map(); let ticking = 0;
+  function put(el, src, w, h) {
+    const o = over.get(el), c = o.c, k = window.devicePixelRatio || 1, W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)), s = document.createElement('canvas'); s.width = W; s.height = H; s.getContext('2d').drawImage(src, 0, 0, W, H);
+    const pic = flatten(s, W, H, Math.max(5, Math.min(9, h / 6)) * k); if (c.width !== W) c.width = W; if (c.height !== H) c.height = H; const g = c.getContext('2d'); g.clearRect(0, 0, W, H); g.drawImage(pic || s, 0, 0, W, H, 0, 0, W, H);
+  }
+  function dress() {
+    const on = size > 0 && !broken; for (const [el, o] of over) if (!on || !el.isConnected) { o.c.remove(); over.delete(el); } if (!on) { clearInterval(ticking); ticking = 0; return; }
+    for (const el of document.querySelectorAll('.shell svg, .shell img, .shell canvas:not(.asc):not([data-asc])')) {
+      const r = el.getBoundingClientRect(); let o = over.get(el); if (r.width < 5 || r.height < 5) { if (o) o.c.style.display = 'none'; continue; }
+      if (!o) { o = { c: document.createElement('canvas'), key: '' }; o.c.className = 'asc'; o.c.setAttribute('aria-hidden', 'true'); over.set(el, o); } if (o.c.previousSibling !== el) el.after(o.c); o.c.style.display = '';
+      const p = o.c.offsetParent; if (!p) continue; const q = p.getBoundingClientRect(), u = q.width / p.offsetWidth || 1, w = r.width / u, h = r.height / u; Object.assign(o.c.style, { left: `${(r.left - q.left) / u + p.scrollLeft - p.clientLeft}px`, top: `${(r.top - q.top) / u + p.scrollTop - p.clientTop}px`, width: `${w}px`, height: `${h}px` });
+      if (el.tagName === 'CANVAS') { put(el, el, r.width, r.height); continue; }
+      const look = getComputedStyle(el), key = [el.tagName === 'IMG' ? el.src.length + el.src.slice(-60) : el.outerHTML.length + el.outerHTML.slice(-80), look.color, look.stroke, look.fill, Math.round(r.width), Math.round(r.height)].join(); if (o.key === key) continue;
+      if (el.tagName === 'IMG') { if (el.complete && el.naturalWidth) { o.key = key; put(el, el, r.width, r.height); } continue; }
+      o.key = key; const copy = el.cloneNode(true), A = [el, ...el.querySelectorAll('*')], B = [copy, ...copy.querySelectorAll('*')]; A.forEach((a, i) => { const s = getComputedStyle(a); for (const k of ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'opacity']) B[i].style.setProperty(k, k === 'opacity' && !i ? 1 : s.getPropertyValue(k)); });
+      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); copy.setAttribute('width', r.width * 2); copy.setAttribute('height', r.height * 2); const im = new Image(); im.onload = () => { if (over.get(el) === o) put(el, im, r.width, r.height); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+    }
+  }
   FS.ascii = {
+    twin,
+    // the drawing surface for this canvas: its own, or the one for letters
+    on2d(cv) { return size > 0 && !broken ? twin(cv).g : cv.getContext('2d'); },
+    done(cv, cell) { if (size > 0 && !broken) twin(cv).flush(cell); },
+    dress() { dress(); if (size > 0 && !ticking) ticking = setInterval(dress, 220); },
     get on() { return size > 0 && !broken; },
     set size(v) { size = v; broken = false; }, get size() { return size; },
     // After the whole picture of this frame has been drawn

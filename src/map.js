@@ -193,7 +193,7 @@
   }
 
   function mini(S, dt) {
-    const c = o.mini, g = c.getContext('2d'), W = c.width, C = W / 2, R = C - 6;
+    const c = o.mini, g = FS.ascii.on2d(c), W = c.width, C = W / 2, R = C - 6;
     range += (clamp(S.tas * 45, 4500, 13000) - range) * Math.min(1, dt * 0.8);
     const s = R / range, h = -S.hdg * Math.PI / 180;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
@@ -208,6 +208,7 @@
     if (way) { const x = way.x - S.p.x, z = way.z - S.p.z, d = Math.hypot(x, z) || 1, k = Math.min(s, (R - 10) / d); g.save(); g.translate(C, C); g.rotate(h); g.translate(x * k, z * k); g.rotate(-h + Math.PI / 4); g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); }
     const t = o.target(), dx = t.x - S.p.x, dz = t.z - S.p.z;
     if (Math.hypot(dx, dz) > range) rim(Math.atan2(dx, -dz) * 180 / Math.PI, () => { g.fillStyle = AMBER; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -5); g.lineTo(9, 12); g.lineTo(-9, 12); g.closePath(); g.stroke(); g.fill(); });
+    FS.ascii.done(c, 11);
   }
 
   // Choosing where to start again: numbered places, each with a label that keeps clear of the others
@@ -229,7 +230,7 @@
   function atlas(S) {
     const c = o.big, w = innerWidth, h = innerHeight;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    const g = c.getContext('2d'), s = 1 / view.m, R = Math.max(w, h) / 2 * view.m;
+    const g = FS.ascii.on2d(c), s = 1 / view.m, R = Math.max(w, h) / 2 * view.m;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = DARK; g.fillRect(0, 0, w, h);
     g.translate(w / 2, h / 2);
     const step = view.m < 40 ? 5000 : view.m < 130 ? 10000 : 50000;
@@ -314,7 +315,7 @@
       const e = trail[trail.length - 1]; if (!e || Math.hypot(e[0] - S.p.x, e[1] - S.p.z) > 400) { trail.push([S.p.x, S.p.z]); if (trail.length > 1500) trail.splice(0, 300); }
       if ((saveT -= 0.4) <= 0) { saveT = 12; save(); }
     },
-    draw(dt, S, showMini) { last = S.p; if (view.open) { work(9); atlas(S); info(); } else { work(1.5); if (showMini) mini(S, dt); } },
+    draw(dt, S, showMini) { last = S.p; if (view.open) { work(9); atlas(S); FS.ascii.done(o.big, clamp(FS.ascii.size, 7, 13)); info(); } else { work(1.5); if (showMini) mini(S, dt); } },
     open(S) { view.open = true; view.x = S.p.x; view.z = S.p.z; },
     // places: [{a: airport, side, text}]; shows them all together with the plane, go(airport) is called with the one that was clicked
     choose(S, places, go) {

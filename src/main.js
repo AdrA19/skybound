@@ -1022,7 +1022,7 @@
   // ---------- aiming marks, drawn over the picture ----------
   // Everything on the screen is laid out for a window of 1600 x 900 and scaled as a whole: uk = scale (also --u in the page), uw x uh = the window in those units
   let uk = 1, uw = innerWidth, uh = innerHeight;
-  const ov = $('ov'), ovX = ov.getContext('2d');
+  const ov = $('ov'), ovReal = ov.getContext('2d'); let ovX = ovReal;
   const mark = { x: 0, y: 0, front: false };
   function project(x, y, z, o) {
     t1.set(x - FS.origin.x, y, z - FS.origin.z).applyMatrix4(camera.matrixWorldInverse);
@@ -1476,7 +1476,7 @@
     chartDraw(); return M.cv;
   }
   function chartMake() {
-    const M = chart, e = M.cv = document.createElement('canvas'); e.width = M.W; e.height = M.H; e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'Map of the front: drag to move, scroll to zoom, click a base'); e.tabIndex = 0;
+    const M = chart, e = M.cv = document.createElement('canvas'); e.dataset.asc = ''; e.width = M.W; e.height = M.H; e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'Map of the front: drag to move, scroll to zoom, click a base'); e.tabIndex = 0;
     const at = v => { const r = e.getBoundingClientRect(); return [(v.clientX - r.left) / r.width * M.W, (v.clientY - r.top) / r.height * M.H]; }, hit = ([x, y]) => { let b = null, d = 46; for (const q of FS.career.now.bases) { const k = Math.hypot(chartX(q) - x, chartY(q) - y); if (k < d) { d = k; b = q; } } return b; };
     e.addEventListener('pointerdown', v => { if (v.button) return; const p = at(v); M.drag = { p, x: M.x, z: M.z, far: 0 }; try { e.setPointerCapture(v.pointerId); } catch (q) { /* gone */ } });
     e.addEventListener('pointermove', v => { const p = at(v); if (M.drag) { const dx = p[0] - M.drag.p[0], dy = p[1] - M.drag.p[1]; M.drag.far = Math.max(M.drag.far, Math.hypot(dx, dy)); if (M.drag.far > 6) { M.x = M.drag.x - dx * M.m; M.z = M.drag.z - dy * M.m; chartKeep(); e.style.cursor = 'grabbing'; chartDraw(); } return; } const b = hit(p); e.style.cursor = b && M.orders.some(q => q.base === b.id) ? 'pointer' : 'grab'; if (b !== M.over) { M.over = b; chartDraw(); } });
@@ -1488,7 +1488,7 @@
   const chartX = b => chart.W / 2 + (b.x - chart.x) / chart.m, chartY = b => chart.H / 2 + (b.z - chart.z) / chart.m;
   function chartKeep() { const M = chart, [x, z, w, h] = M.box, a = M.W * M.m / 2, b = M.H * M.m / 2; M.x = a * 2 > w ? x + w / 2 : clamp(M.x, x + a, x + w - a); M.z = b * 2 > h ? z + h / 2 : clamp(M.z, z + b, z + h - b); }
   function chartDraw() {
-    const M = chart, C = FS.career.now; if (!C || !M.cv) return; const g = M.cv.getContext('2d'), { W, H } = M, B = C.bases, f = '"JetBrains Mono",Consolas,monospace', L = M.land, [bx, bz, bw, bh] = M.box; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2B4A52'; g.fillRect(0, 0, W, H);
+    const M = chart, C = FS.career.now; if (!C || !M.cv) return; const g = FS.ascii.on2d(M.cv), { W, H } = M, B = C.bases, f = '"JetBrains Mono",Consolas,monospace', L = M.land, [bx, bz, bw, bh] = M.box; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2B4A52'; g.fillRect(0, 0, W, H);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(L, W / 2 + (bx - M.x) / M.m, H / 2 + (bz - M.z) / M.m, bw / M.m, bh / M.m); g.fillStyle = 'rgba(16,24,26,.16)'; g.fillRect(0, 0, W, H);
     // who is nearer: a value on a coarse net, below 0 ours, above 0 theirs. Its zero line is the front, drawn smoothly through the net
     const S = 20, nx = Math.ceil(W / S) + 1, ny = Math.ceil(H / S) + 1, v = new Float32Array(nx * ny), pts = B.map(b => [chartX(b), chartY(b), b.side === 'friend']); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let a = 1e9, b = 1e9; for (const p of pts) { const d = Math.hypot(p[0] - i * S, p[1] - j * S); if (p[2]) { if (d < a) a = d; } else if (d < b) b = d; } v[j * nx + i] = clamp(a - b, -900, 900) + 26 * Math.sin((i * S * M.m + M.x) * 0.00031 + 1) * Math.cos((j * S * M.m + M.z) * 0.00037); }
@@ -1510,7 +1510,7 @@
       word(t, q[0], q[1], 25, '#F7F4EB'); word(u, q[0], q[1] + 28, 22, C.attack === b.id ? '#FFC163' : '#D5DBD8', 500);
     }
     const n = [1000, 2000, 5000, 10000, 20000, 50000].find(q => q / M.m > 130) || 50000, len = n / M.m; g.fillStyle = 'rgba(12,18,20,.55)'; g.fillRect(W - len - 74, H - 64, len + 50, 46); g.strokeStyle = '#F2EFE6'; g.lineWidth = 4; g.beginPath(); g.moveTo(W - 49 - len, H - 38); g.lineTo(W - 49 - len, H - 30); g.lineTo(W - 49, H - 30); g.lineTo(W - 49, H - 38); g.stroke(); word(`${n / 1000} km`, W - 49 - len / 2, H - 48, 20, '#F2EFE6');
-    g.textAlign = 'left'; word('Drag to move, scroll to zoom, click a base', 26, H - 30, 20, '#D5DBD8', 500); g.textAlign = 'center';
+    g.textAlign = 'left'; word('Drag to move, scroll to zoom, click a base', 26, H - 30, 20, '#D5DBD8', 500); g.textAlign = 'center'; FS.ascii.done(M.cv, clamp(cfg.ascii * 1.5, 12, 20));
   }
   function drawWar() {
     const D = $('war'), K = FS.career, C = K.now; D.textContent = ''; const button = (t, cls, go) => { const b = make('button', t, cls); b.onclick = go; return b; };
@@ -1679,6 +1679,7 @@
   const setPixel = () => {
     // Letters need a sharp picture: with ASCII mode on, pixel mode waits
     FS.ascii.size = cfg.ascii; const px = cfg.ascii ? 0 : cfg.pixel; document.body.classList.toggle('pixel', !!(cfg.pixel || cfg.ascii)); document.body.classList.toggle('ascii', !!cfg.ascii);
+    ovX = FS.ascii.on2d(ov); ovX.setTransform(uk, 0, 0, uk, 0, 0); if (!cfg.ascii) ovReal.setTransform(uk, 0, 0, uk, 0, 0); FS.ascii.dress(); if (chart.cv && FS.career.now) chartDraw();
     newRatio = px ? (window.devicePixelRatio || 1) / cfg.pixel : FS.perf.ratio;
   };
   // Both: a switch, and a slider for the size while it is on. One of them at a time
@@ -1789,7 +1790,7 @@
     if (!w || !h) return; // minimised: a zero size gives a NaN camera
     renderer.setSize(w, h, false);
     uk = clamp(Math.min(w / 1600, h / 900), 0.55, 1.6) * cfg.ui; uw = w / uk; uh = h / uk; document.body.style.setProperty('--u', uk.toFixed(4));
-    ov.width = w; ov.height = h; ovX.setTransform(uk, 0, 0, uk, 0, 0); if (armsUp) armsUp = 0;
+    ov.width = w; ov.height = h; ovReal.setTransform(uk, 0, 0, uk, 0, 0); ovX = FS.ascii.on2d(ov); ovX.setTransform(uk, 0, 0, uk, 0, 0); if (armsUp) armsUp = 0;
     if (cfg.pixel || cfg.ascii) setPixel();
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
@@ -2003,7 +2004,7 @@
     const vis = visor(), hid = [], css = FS.sky.thermal(vis) || !vis ? '' : 'grayscale(1) contrast(1.3) brightness(.75) sepia(1) hue-rotate(225deg) saturate(2.4)'; FS.cockpit.ghost(vis); if (css !== cssWas) { cssWas = css; canvas.style.filter = css; dimWas = -1; }
     if (vis && plane.dash) for (const m of plane.group.children) if (m !== plane.dash && m.visible) { m.visible = false; hid.push(m); }      // only the outline of the cabin is left
     const own = plane.group.visible; if (spy.on) plane.group.visible = false;      // the camera hangs under the plane and never sees it
-    FS.sky.render(renderer, scene, camera); plane.group.visible = own; for (const m of hid) m.visible = true; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); FS.ascii.draw(renderer); drawShelf(dt);
+    FS.sky.render(renderer, scene, camera); plane.group.visible = own; for (const m of hid) m.visible = true; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); FS.ascii.draw(renderer); if (cfg.ascii && !ov.hidden && FS.ascii.twin(ov).fresh) FS.ascii.done(ov, 7); drawShelf(dt);
     FS.perf.end();
 
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
