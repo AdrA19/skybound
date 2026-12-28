@@ -947,7 +947,8 @@ void main() {
   // ---------- rounds ----------
   // ---------- the air war in free flight: enemy fighters start from enemy air bases, as long as those still have hangars ----------
   // on: at work, t of need seconds; out: how far the crew has come out of its truck, for the picture (ground.js)
-  let bare = false; const crew = { each: 1, next: 0, on: false, t: 0, need: 1, out: 0 };
+  // dry: the flight begins with little fuel, the crew fills the tanks. fuel: they are at it
+  let bare = false, dry = false; const DRY = 0.3, FILL = 11, crew = { each: 1, next: 0, on: false, t: 0, need: 1, out: 0 };
   let patrolT = 20, e2 = null; const airbase = { near: [], look: 0, list: [], call: 0, told: '' }, slots = 4;
   function reveal(s) { if (s.known) return; s.known = true; if (s.key) FS.ground.meet(String(s.key)); if (s.base === 'enemy') events.push(['Enemy base', s.name]); }
   // Which way a runway is used: into the wind, a carrier always over the bow. 1: along its direction, -1: against it
@@ -1112,7 +1113,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
       if (FS.ground) { FS.ground.reset(); } if (FS.nuke) FS.nuke.clear();
       custom = !!o.quiet; if (o.missiles === 0) { for (const s of stores) s.left = 0; for (const b of barrels) b.left *= 4; count(); }          // guns only: a real drum lasts five seconds, so these missions carry four
       bare = !!o.empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; if (!arcade) for (const b of barrels) b.left = 0; rearmed = false; count(); }         // the flight begins with empty racks: the ground crew loads them
-      palSay.away = false; again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
+      dry = !!o.empty; palSay.away = false; again = false; peace = o.fight === false && !o.dogfight; if (o.dogfight) { on = true; waveT = 1.5; }
     },
     // Fighting on or off while you fly. Off: enemies turn away, their missiles lose you, anti-air is quiet, nobody new turns up. In a mission its enemies stay, so that it can be finished, but nobody shoots
     get fight() { return !peace; },
@@ -1191,18 +1192,19 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
         if (roam && armed && !peace && !custom && !on && me.alive && FS.ground) airWar(dt, S);
         if (roam && !armed && !peace && !custom && !on && !seen && me.alive && S.agl > 60 && (roamT -= dt) <= 0) { roamT = rnd(60, 130); spawn(0, 1, 'pass'); events.push([`${enemies[0].name} passing by`, 'Look around']); }
         flyPals(dt);
-        // parked at an airport: new missiles and flares
+        if (dry && me.rig) { dry = false; me.rig.tank = DRY; }
+        // parked at an airport: fuel, new missiles and flares
         const field = !on && S.onGround && me.v.lengthSq() < 9 ? world.airportInCell(Math.floor(S.p.x / FS.C.CELL), Math.floor(S.p.z / FS.C.CELL)) : null, foe = field && !custom && world.baseOf(field) === 'enemy' && !FS.ground.sites.some(s => s.port === field && s.fallen);
         if (foe) { if (airbase.told !== field.id) { airbase.told = field.id; events.push(['Enemy base', 'No repairs here. Destroy its hangars and bunker first']); } }
         else if (!on && S.onGround && me.v.lengthSq() < 9) {
           // The ground crew comes with a truck, walks round the plane and works on it: repairs take longer than loading
-          const hurt = me.rig && me.rig.broken, load = armed && (!rearmed || shed), miss = load ? stores.reduce((n, s) => n + s.n - s.left, 0) : 0;
-          if ((hurt || load) && world.padW(S.p.x, S.p.z) > 0.9) {
-            if (!crew.on) { crew.on = true; crew.t = 0; crew.each = Math.min(1.1, 13 / Math.max(1, miss)); crew.next = 2.6; crew.need = Math.max(hurt ? 14 : 5, load ? 3.6 + miss * crew.each : 0); events.push([hurt ? 'Repairing' : 'Loading', 'The ground crew is at work. Stay here']); }
-            crew.t += dt; if (hurt) crew.need = Math.max(crew.need, 14);
+          const hurt = me.rig && me.rig.broken, load = armed && (!rearmed || shed), miss = load ? stores.reduce((n, s) => n + s.n - s.left, 0) : 0, low = !!me.rig && me.rig.tank < 0.995; crew.fuel = low;
+          if ((hurt || load || low) && world.padW(S.p.x, S.p.z) > 0.9) {
+            if (!crew.on) { crew.on = true; crew.t = 0; crew.each = Math.min(1.1, 13 / Math.max(1, miss)); crew.next = 2.6; crew.need = Math.max(hurt ? 14 : 5, load ? 3.6 + miss * crew.each : 0, low ? 2.5 + (1 - me.rig.tank) * FILL : 0); events.push([hurt ? 'Repairing' : load ? low ? 'Loading and refuelling' : 'Loading' : 'Refuelling', 'The ground crew is at work. Stay here']); }
+            crew.t += dt; if (hurt) crew.need = Math.max(crew.need, 14); if (low && crew.t > 2.6) me.rig.tank = Math.min(1, me.rig.tank + dt / FILL);
             // one missile or bomb after the other: it hangs on its rack as soon as it is loaded
             while (load && miss && crew.t >= crew.next) { crew.next += crew.each; const s = stores.find(s => s.left < s.n); if (!s) break; s.left++; count(); FS.sound.release(); }
-            if (crew.t >= crew.need) { if (hurt) { me.rig.repair(); S.dmg = me.rig.state; } if (load) { const was = sel; rearmed = true; bare = false; fill(); sel = was; } crew.on = false; events.push([hurt ? 'Repaired' : 'Rearmed', load ? 'Everything is loaded again' : 'Good as new']); }
+            if (crew.t >= crew.need) { if (hurt) { me.rig.repair(); S.dmg = me.rig.state; } me.rig && (me.rig.tank = 1); if (load) { const was = sel; rearmed = true; bare = false; fill(); sel = was; } crew.on = false; events.push(load || hurt ? [hurt ? 'Repaired' : 'Rearmed', load ? 'Everything is loaded, the tanks are full' : 'Good as new'] : ['Refuelled', 'The tanks are full']); }
           } else crew.on = false;
         } else { crew.on = false; if (!S.onGround) rearmed = bare = false; }
         if (FS.nuke) {                                           // the pressure front reaches the player, and every enemy in its way
@@ -1246,7 +1248,7 @@ for (let i = 0; i < MN + NB; i++) { const o = new THREE.Mesh(FS.craft.icon('heat
     // builds one kind of enemy ahead of time; true while there is more to do
     warm() { const n = (kind === 'jet' ? FS.hangar.FOES : FS.hangar.LIGHT)[warmed]; if (!n) return false; const b = makeBody(n, true); const e = enemies[0] || (enemies[0] = blankFoe()); e.bodies[n + '!'] = b; warmed++; return true; },
     sweep(on) { for (const e of pals) if (e.show && on(e.p.x, e.p.z)) { world.ground(e.p.x, e.p.z, gnd); if (e.p.y < gnd.h + 40) { e.alive = e.show = false; e.roll = 0; if (e.body) e.body.group.visible = false; } } },
-    heal(empty) { if (me.rig) me.rig.repair(); fill(); bare = !!empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; if (!arcade) for (const b of barrels) b.left = 0; rearmed = false; crew.on = false; count(); }          // on a runway the ground crew loads everything first
+    heal(empty) { if (me.rig) me.rig.repair(); dry = !!empty; fill(); bare = !!empty && armed && stores.length > 0; if (bare) { for (const s of stores) s.left = 0; if (!arcade) for (const b of barrels) b.left = 0; rearmed = false; crew.on = false; count(); }          // on a runway the ground crew loads everything first
       for (const m of ms) if (m.target === me) m.on = false; },
     // White vapour off the wing tips in hard turns, smoke from the tyres at touchdown
     // tops: places on the upper side of the right wing, [x, y, z, chord] (craft.js)

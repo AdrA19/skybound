@@ -1056,8 +1056,21 @@ void main() {
     const want = Math.min(16, Math.abs(turn) > 0.35 ? 6 : 16, last ? 4 + d * 0.25 : 5 + d * 0.35); w.v += Math.max(-7 * dt, Math.min(2.6 * dt, want - w.v)); const most = Math.min(1.1, w.v / 7) * dt; w.a += Math.max(-most, Math.min(most, turn)); w.x += Math.cos(w.a) * w.v * dt; w.z += Math.sin(w.a) * w.v * dt;
     if (d < (last ? 3.5 : 9)) w.to.shift(); return !w.to.length || w.t > 240;
   }
+  // The fuel hose: from the truck (a hatch in the deck on a carrier) over the ground to the wing
+  const plug = new V3(), plugW = new V3();
+  function hose(K, me, from, foot) {
+    if (!me.rig || !me.rig.nearest(plug.set(K.B * 0.38, -0.2, 0.3), plugW)) plugW.set(K.B * 0.3, 0, 0.3); plugW.applyQuaternion(me.q).add(me.p);
+    if (!st.hose) { st.hose = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: 0x15181a })); st.hose.castShadow = true; st.hose.frustumCulled = false; st.group.add(st.hose); }
+    const key = [from[0], from[1], plugW.x, plugW.y, plugW.z].map(v => v.toFixed(1)).join(); K.plug = [plugW.x, plugW.z];
+    if (st.hoseKey !== key) {
+      st.hoseKey = key; const X = from[0], Z = from[1], y0 = foot(X, Z), at = (t, y) => new V3((plugW.x - X) * t, y, (plugW.z - Z) * t), y1 = foot(plugW.x, plugW.z), side = (t, y, w) => { const p = at(t, y), d = Math.hypot(plugW.x - X, plugW.z - Z) || 1; p.x += -(plugW.z - Z) / d * w; p.z += (plugW.x - X) / d * w; return p; };
+      const line = new THREE.CatmullRomCurve3([at(0, K.deck ? 0 : 1.3), side(0.12, 0.35, 0.2), side(0.3, 0.06, 0.9), side(0.6, 0.06 + (y1 - y0) * 0.6, -0.7), side(0.9, (y1 - y0) + 0.25, 0.1), at(1, plugW.y - y0)]);
+      st.hose.geometry.dispose(); st.hose.geometry = new THREE.TubeGeometry(line, 40, 0.055, 7, false); st.hoseAt = [X, y0, Z];
+    }
+    st.hose.position.set(st.hoseAt[0] - FS.origin.x, st.hoseAt[1], st.hoseAt[2] - FS.origin.z); st.hose.visible = true;
+  }
   function groundCrew(cam, dt, m) {
-    const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (!K || !me) return;
+    const K = FS.combat.crew, me = FS.combat.me; m.manA.n = m.manB.n = m.manC.n = 0; if (st.hose) st.hose.visible = false; if (!K || !me) return;
     if (K.on) {
       if (K.leave > 0 || !K.car) { K.car = K.men = K.leave = 0; }
       K.car = Math.min(1, (K.car || 0) + dt / 2.2); if (K.car >= 1) K.men = Math.min(1, (K.men || 0) + dt / 1.6);
@@ -1072,15 +1085,17 @@ void main() {
     else if (!K.deck) { const come = soft(K.car), [x, z] = at(tu - (1 - come) * 70, tv); put(m.truck, x, foot(x, z), z, K.a, 1, 1, 1, 1, 1, 1); }       // in from behind
     if (!(K.men > 0)) return;
     const R = Math.min(K.B, 9), spots = [[K.L * 0.62, 2.1], [0.5, R * 0.62], [-K.L * 0.45, 2.4], [-K.L * 0.8, -1.6], [-0.5, -R * 0.62], [K.L * 0.35, -2.3]], bu = K.deck ? tu : tu - 4.6, bv = K.deck ? K.B + 9 : tv;       // the back of the truck; on a carrier a hatch in the deck
+    const tanking = K.on && K.fuel && K.men >= 1; if (tanking) hose(K, me, at(bu + (K.deck ? 0 : 2.4), bv - (K.deck ? 0 : 1.3)), foot);
     for (let i = 0; i < 5; i++) {
       // each one starts a moment after the one before; gone = inside the truck
       const out = soft(clamp(K.men * 1.6 - i * 0.15, 0, 1)); if (out <= 0) continue;
       const t = (K.at || 0) * 0.24 + i * 1.37, n = Math.floor(t), f = t - n, A = spots[(n + i) % 6], B = spots[(n + i + 1) % 6], go = clamp((f - 0.62) / 0.38, 0, 1), side = Math.abs(A[1] - B[1]) > 3 && A[1] * B[1] < 0;
       let u = A[0] + (B[0] - A[0]) * go, v = A[1] + (B[1] - A[1]) * go, du = B[0] - A[0], dv = B[1] - A[1]; if (side && go > 0 && go < 1) u += Math.sin(go * 3.14) * (K.L * 0.75) * (A[0] + B[0] > 0 ? 1 : -1);        // round the nose or the tail, not through the plane
       const moving = out < 1; if (moving) { du = (u - bu) * (K.on ? 1 : -1); dv = (v - bv) * (K.on ? 1 : -1); u = bu + (u - bu) * out; v = bv + (v - bv) * out; }
-      const [x, z] = at(u, v), y = foot(x, z) - (K.deck ? 2 * Math.max(0, 1 - out * 5) : 0), walk = moving || go > 0 && go < 1, q = VEST[i], face = walk ? Math.atan2(du * s + dv * c, du * c - dv * s) : Math.atan2(K.z - z, K.x - x);
+      let [x, z] = at(u, v); const still = tanking && i === 1 && K.plug; if (still) { x = K.plug[0] + s * -0.7; z = K.plug[1] + c * 0.7; }          // this one holds the hose
+      const y = foot(x, z) - (K.deck ? 2 * Math.max(0, 1 - out * 5) : 0), walk = !still && (moving || go > 0 && go < 1), q = VEST[i], face = walk ? Math.atan2(du * s + dv * c, du * c - dv * s) : Math.atan2(K.z - z, K.x - x);
       put(walk ? (Math.floor(clock * 5 + i) & 1 ? m.manA : m.manB) : i % 2 ? m.manC : m.manA, x, y, z, face, 1, 1, 1, q[0], q[1], q[2]);
-      if (!walk && i % 2 && K.on && Math.random() < dt * 14) for (let k = 0; k < 3; k++) FS.combat.puff(x + Math.cos(face) * 0.9, y + 1.3, z + Math.sin(face) * 0.9, rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), rnd(0.15, 0.4), 0.09, -0.05, 9, 7, 4, 1);      // welding sparks
+      if (!walk && !tanking && i % 2 && K.on && Math.random() < dt * 14) for (let k = 0; k < 3; k++) FS.combat.puff(x + Math.cos(face) * 0.9, y + 1.3, z + Math.sin(face) * 0.9, rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), rnd(0.15, 0.4), 0.09, -0.05, 9, 7, 4, 1);      // welding sparks
     }
   }
   // ---------- ships ----------
