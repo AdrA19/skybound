@@ -114,7 +114,7 @@ void main() {
     const pic = flatten(s, W, H, Math.max(5, Math.min(9, h / 6)) * k); if (c.width !== W) c.width = W; if (c.height !== H) c.height = H; const g = c.getContext('2d'); g.clearRect(0, 0, W, H); g.drawImage(pic || s, 0, 0, W, H, 0, 0, W, H);
   }
   function dress() {
-    const on = size > 0 && !broken; for (const [el, o] of over) if (!on || !el.isConnected) { o.c.remove(); over.delete(el); } if (!on) { clearInterval(ticking); ticking = 0; return; }
+    const on = size > 0 && !broken; for (const [el, o] of over) if (!on || !el.isConnected) { o.c.remove(); over.delete(el); } if (!on) { if (ticking) clearInterval(ticking); ticking = 0; return; }
     for (const el of document.querySelectorAll('.shell svg, .shell img, .shell canvas:not(.asc):not([data-asc])')) {
       const r = el.getBoundingClientRect(); let o = over.get(el); if (r.width < 5 || r.height < 5) { if (o) o.c.style.display = 'none'; continue; }
       if (!o) { o = { c: document.createElement('canvas'), key: '' }; o.c.className = 'asc'; o.c.setAttribute('aria-hidden', 'true'); over.set(el, o); } if (o.c.previousSibling !== el) el.after(o.c); o.c.style.display = '';
