@@ -126,8 +126,8 @@
     by('Attack', { 'United States': 'a10 f117 harrier', Russia: 'su25 su24 su17', China: 'q5', Europe: 'tornado jaguar m346' }),
     by('Bombers', { 'United States': 'b1 b2 b21 b52', Russia: 'tu160 tu95 tu22m', China: 'h6', Europe: 'vulcan canberra' }),
     by('Warbirds', { 'United States': 'mustang lightning b17 b24 b25 b29', Europe: 'spitfire bf109 lancaster' }), 
-    by('Airliners', { 'United States': 'b737 b747 b777 b787 g650', Europe: 'a320 a380 atr72 concorde', Canada: 'crj' }),
-    by('Small planes', { 'No real model': 'prop sport twin', 'United States': 'sr22 caravan kingair', Europe: 'extra pc12', Canada: 'beaver' }), by('Spy and transport', { 'United States': 'sr71 c130' })];
+    by('Airliners', { 'United States': 'b737 b747 b777 b787 g650', Europe: 'a320 a380 atr72 concorde', Brazil: 'crj' }),
+    by('Small planes', { 'United States': 'prop twin sr22 caravan kingair', Europe: 'sport extra pc12', Canada: 'beaver' }), by('Spy and transport', { 'United States': 'sr71 c130' })];
   G.splice(0, G.length, ...shelf);
   // Jets meet jets: eight types, other ones every time the game is opened (each has to be built, so not all fifty at once)
   { const all = shelf[0][1].concat(shelf[1][1]); for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; } H.FOES.splice(0, H.FOES.length, ...all.slice(0, 8)); }

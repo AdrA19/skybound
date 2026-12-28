@@ -1,12 +1,12 @@
 // Says what each loose object of a model is: wheel, leg, propeller, flap, aileron, elevator, rudder, canopy, cabin or body
 const fs=require('fs'),vm=require('vm'),{parts}=require('./parts.cjs');
 const root=require('path').join(__dirname,'../..'),rd=f=>fs.readFileSync(root+'/'+f,'utf8');let FS=null;
-exports.game=()=>{if(FS)return FS;const h=rd('index.html'),a=h.lastIndexOf('<script>\nconst THREE'),js=h.slice(a+9,h.indexOf('// ===== core.js ====='));const g={console,performance};g.self=g.window=g;vm.createContext(g);vm.runInContext(js+['core','flight','cockpits','craft','hangar','arms','fleet'].map(f=>rd('src/'+f+'.js')).join('\n')+';globalThis.FS=FS;',g);return FS=g.FS};
+exports.game=()=>{if(FS)return FS;const h=rd('index.html'),a=h.lastIndexOf('<script>\nconst THREE'),js=h.slice(a+9,h.indexOf('// ===== core.js ====='));const g={console,performance};g.self=g.window=g;vm.createContext(g);vm.runInContext(js+['core','flight','cockpits','craft','hangar','arms','fleet','civil'].map(f=>rd('src/'+f+'.js')).join('\n')+';globalThis.FS=FS;',g);return FS=g.FS};
 const mid=(o,c)=>(o.lo[c]+o.hi[c])/2,size=(o,c)=>o.hi[c]-o.lo[c];
 exports.sort=(file,name)=>{
   const g=exports.game(),K=g.flight.SPECS[name][0],D=g.craft.D[name],r=parts(file),{P,I}=r,O=r.parts,n=P.length/3;
   const box=o=>{o.lo=[9e9,9e9,9e9];o.hi=[-9e9,-9e9,-9e9];for(const t of o.tris)for(let q=0;q<3;q++){const v=I[t*3+q]*3;for(let c=0;c<3;c++){o.lo[c]=Math.min(o.lo[c],P[v+c]);o.hi[c]=Math.max(o.hi[c],P[v+c])}}};
-  const round=o=>{const h=size(o,1),l=size(o,2),w=size(o,0);return Math.abs(h-l)<0.1*h&&h>.15&&w<h*.95&&o.lo[1]<0.12+h*.12&&o.tris.length>60};
+  const round=o=>{const h=size(o,1),l=size(o,2),w=size(o,0);return Math.abs(h-l)<0.1*h&&h>.15&&w<h*(D.fit&&D.fit.pair?1.6:.95)&&o.lo[1]<0.12+h*.12&&o.tris.length>60};
   const W=O.filter(round);for(const o of W)o.kind='wheel';
   // --- line it up: wheels on the game's wheels, tail draggers turned level
   const KW=K.WHEELS,main=KW.filter((_,i)=>i),one=KW[0],tail=one.z>main[0].z;
@@ -29,7 +29,7 @@ exports.sort=(file,name)=>{
     o.kind='leg';o.leg=i;break}
   // --- propellers: thin blades in front of an engine
   const props=[];
-  if(D.props)for(const [px,py,,ps] of D.props){const R=1.25*ps,near=O.filter(o=>{if(o.kind)return false;const w=Math.max(size(o,0),size(o,1));return Math.hypot(mid(o,0)-px,mid(o,1)-py)<(D.props.length>2?0.95:1.5)*R&&size(o,2)<0.5&&size(o,2)<0.4*w&&w>0.4*R&&w<2.6*R&&mid(o,2)<0.5&&o.tris.length>60});
+  if(D.props)for(const [px,py,,ps] of D.props){const R=1.25*ps,near=O.filter(o=>{if(o.kind)return false;const w=Math.max(size(o,0),size(o,1));return Math.hypot(mid(o,0)-px,mid(o,1)-py)<(D.fit&&D.fit.eye&&D.fit.eye.length===3?0.7:D.props.length>2?0.95:1.5)*R&&size(o,2)<0.5&&size(o,2)<0.4*w&&w>0.4*R&&w<2.6*R&&mid(o,2)<0.5&&o.tris.length>60});
     // blades sit in one plane: take the depth where most of them are
     let c=[];for(const a of near){const l=near.filter(o=>Math.abs(mid(o,2)-mid(a,2))<(name==='tu95'?1:0.22)&&o.tris.length===a.tris.length);if(l.length>c.length)c=l}
     if(c.length<2)continue;const z0=Math.min(...c.map(o=>o.lo[2])),z1=Math.max(...c.map(o=>o.hi[2]));const all={lo:[0,1,2].map(q=>Math.min(...c.map(o=>o.lo[q]))),hi:[0,1,2].map(q=>Math.max(...c.map(o=>o.hi[q])))};

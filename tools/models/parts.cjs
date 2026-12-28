@@ -1,9 +1,9 @@
 // All paints together, split into loose objects. Game axes: nose at -z, y up
 const G=require('./glb.cjs');
 exports.parts=file=>{const m=G.load(file);let n=0,t=0;for(const p of m.prims){n+=p.P.length/3;t+=p.I.length/3}
-  const P=new Float64Array(n*3),N=new Float64Array(n*3),U=new Float64Array(n*2),I=new Uint32Array(t*3),mat=new Uint8Array(t);let a=0,b=0;
-  for(const p of m.prims){const c=p.P.length/3;for(let i=0;i<c;i++){P[(a+i)*3]=-p.P[i*3];P[(a+i)*3+1]=p.P[i*3+1];P[(a+i)*3+2]=-p.P[i*3+2];if(p.N){N[(a+i)*3]=-p.N[i*3];N[(a+i)*3+1]=p.N[i*3+1];N[(a+i)*3+2]=-p.N[i*3+2]}if(p.U){U[(a+i)*2]=p.U[i*2];U[(a+i)*2+1]=p.U[i*2+1]}}for(let i=0;i<p.I.length;i++)I[b*3+i]=p.I[i]+a;mat.fill(p.mat,b,b+p.I.length/3);a+=c;b+=p.I.length/3}
-  const key=new Map(),w=new Uint32Array(n),up=[];const f=x=>{while(up[x]!==x){up[x]=up[up[x]];x=up[x]}return x};for(let i=0;i<n;i++){const k=Math.round(P[i*3]*1500)+','+Math.round(P[i*3+1]*1500)+','+Math.round(P[i*3+2]*1500);let q=key.get(k);if(q===undefined){q=up.length;up.push(q);key.set(k,q)}w[i]=q}
+  const P=new Float64Array(n*3),N=new Float64Array(n*3),U=new Float64Array(n*2),I=new Uint32Array(t*3),mat=new Uint8Array(t);let a=0,b=0;const clear=[];
+  for(const p of m.prims){const c=p.P.length/3;for(let i=0;i<c;i++){P[(a+i)*3]=-p.P[i*3];P[(a+i)*3+1]=p.P[i*3+1];P[(a+i)*3+2]=-p.P[i*3+2];if(p.N){N[(a+i)*3]=-p.N[i*3];N[(a+i)*3+1]=p.N[i*3+1];N[(a+i)*3+2]=-p.N[i*3+2]}if(p.U){U[(a+i)*2]=p.U[i*2];U[(a+i)*2+1]=p.U[i*2+1]}}for(let i=0;i<p.I.length;i++)I[b*3+i]=p.I[i]+a;mat.fill(p.mat,b,b+p.I.length/3);if((m.j.materials[p.mat]||{}).alphaMode==='BLEND')clear.push([a,a+c]);a+=c;b+=p.I.length/3}
+  const key=new Map(),w=new Uint32Array(n),up=[];const f=x=>{while(up[x]!==x){up[x]=up[up[x]];x=up[x]}return x};for(let i=0;i<n;i++){const k=Math.round(P[i*3]*1500)+','+Math.round(P[i*3+1]*1500)+','+Math.round(P[i*3+2]*1500)+(clear.some(([x,y])=>i>=x&&i<y)?'g':'');let q=key.get(k);if(q===undefined){q=up.length;up.push(q);key.set(k,q)}w[i]=q}
   for(let k=0;k<t;k++){const x=f(w[I[k*3]]),y=f(w[I[k*3+1]]);up[y]=x;up[f(w[I[k*3+2]])]=x}
   const map=new Map();for(let k=0;k<t;k++){const r=f(w[I[k*3]]);let o=map.get(r);if(!o)map.set(r,o={tris:[],lo:[9e9,9e9,9e9],hi:[-9e9,-9e9,-9e9],mats:new Set(),area:0});o.tris.push(k);o.mats.add(mat[k]);for(let q=0;q<3;q++){const v=I[k*3+q]*3;for(let c=0;c<3;c++){o.lo[c]=Math.min(o.lo[c],P[v+c]);o.hi[c]=Math.max(o.hi[c],P[v+c])}}}
   return {m,P,N,U,I,mat,weld:w,parts:[...map.values()].sort((x,y)=>y.tris.length-x.tris.length).map((o,i)=>Object.assign(o,{no:i}))}};

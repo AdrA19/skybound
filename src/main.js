@@ -2033,6 +2033,8 @@
   LOAD(0.44, 'Unpacking the planes');
   FS.models.load().then(() => {
     LOAD(0.5, 'Building the world');
+    // the first plane was needed before the models were there: the real one takes its place
+    if (FS.models.has('prop')) { const old = crafts.prop, now = plane === old; delete crafts.prop; scene.remove(old.group); if (now) plane = craft('prop'); }
     show('home');
     resetFlight(); foot();
     FS.perf.apply = r => { if (!cfg.pixel || cfg.ascii) newRatio = r; };

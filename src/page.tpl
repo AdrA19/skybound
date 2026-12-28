@@ -263,7 +263,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
 // Loading screen. LOAD(share 0..1, what happens now) never goes back; at 1 it fades away
 (function () {
   var el = function (i) { return document.getElementById(i); }, top = 0, tips = ['Fire a missile without a lock and you steer it yourself, with the mouse or {KeyW} {KeyA} {KeyS} {KeyD}.', 'Press {BracketLeft} to jump between all your missiles and bombs in the air.', '{Boom} blows up the missile you are watching.', 'Set a route on the map and the autopilot flies it.', 'Drop a nuclear bomb from above 3,000 metres, then turn away at once.', 'Hold the right mouse button to look all the way round.', 'Every fighter jet can fly the cobra: hold {KeyU}.', 'Flares only help while a missile is still on its way.', 'You can build your own plane in the menu.'], n = Math.floor(Math.random() * tips.length);
-  var own = {}, big = 0, hour0 = 16.5; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; if (isFinite(o.hour)) hour0 = +o.hour; big = o.ascii > 0 ? 3 : o.pixel >= 2 && o.pixel <= 8 ? +o.pixel : 0; } catch (e) { /* no storage */ }
+  var own = {}, big = 0, abc = 0, hourNow = 16.5, hour0 = 16.5; try { var o = JSON.parse(localStorage.getItem('flight-sim') || '{}'); own = o.binds || {}; if (isFinite(o.hour)) hour0 = +o.hour; abc = o.ascii >= 6 && o.ascii <= 28 ? +o.ascii : 0; big = abc ? 2 : o.pixel >= 2 && o.pixel <= 8 ? +o.pixel : 0; } catch (e) { /* no storage */ }
   // Pixel mode: the same picture painted small and enlarged without smoothing. u = one big pixel in page pixels, as large as in the game but at least 3
   // Colours of the sky by the hour: five from the top down to the horizon, the disc, its glow, how high it stands (% from the top), three rows of hills
   var DAYS = [[0, '#050a12', '#0a1524', '#122338', '#1d3247', '#27405a', '#e8eef5', '#5d7899', 20, '#22343d', '#162730', '#0a1419'], [4.6, '#050a12', '#0a1524', '#152840', '#2a3d55', '#3d5068', '#e8eef5', '#5d7899', 40, '#22343d', '#162730', '#0a1419'], [5.8, '#0d1c2e', '#2a3d58', '#6b5a70', '#c98468', '#f0b080', '#ffd9a8', '#ff9d5c', 72, '#4a5660', '#2a3d45', '#121e23'],
@@ -276,9 +276,20 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
   };
   var AT = [0, 0.38, 0.58, 0.74, 0.79], now = window.DAY(hour0);
   function dress(h) {                                        // the picture for this hour
-    now = window.DAY(h); var L = el('load'), sun = L.querySelector('.sun'), size = now.night ? 9 : 15; L.style.background = 'linear-gradient(180deg,' + now.sky.map(function (c, i) { return css(c) + ' ' + AT[i] * 100 + '%'; }).join(',') + ')';
+    hourNow = h; now = window.DAY(h); var L = el('load'), sun = L.querySelector('.sun'), size = now.night ? 9 : 15; L.style.background = 'linear-gradient(180deg,' + now.sky.map(function (c, i) { return css(c) + ' ' + AT[i] * 100 + '%'; }).join(',') + ')';
     sun.style.top = now.y + '%'; sun.style.width = sun.style.height = size + 'vmin'; sun.style.background = css(now.disc); sun.style.boxShadow = '0 0 ' + (now.night ? '5vmin 1vmin' : '9vmin 5vmin') + ' rgba(' + now.glow.map(Math.round).join(',') + ',.5)'; [].forEach.call(L.querySelectorAll('.land path'), function (p, i) { p.setAttribute('fill', css(now.land[Math.min(2, i)])); });
-    if (big) { [].forEach.call(L.querySelectorAll('canvas'), function (c) { c.remove(); }); try { pixels(Math.max(3, big) / (window.devicePixelRatio || 1)); } catch (e) { L.classList.remove('px'); } }
+    if (big) { [].forEach.call(L.querySelectorAll('canvas'), function (c) { c.remove(); }); try { pixels(abc ? 2 : Math.max(3, big) / (window.devicePixelRatio || 1)); if (abc) [].forEach.call(L.querySelectorAll('canvas'), letters); } catch (e) { L.classList.remove('px'); } }
+  }
+  // ASCII mode: every picture of the loading screen again, in coloured letters. A letter brighter than its spot on a darker ground, together as bright as before
+  function letters(c) {
+    var k = window.devicePixelRatio || 1, W = Math.round(parseFloat(c.style.width) * k), H = Math.round(parseFloat(c.style.height) * k), ch = Math.max(7, Math.round(abc * k)), cw = Math.round(ch * 0.6), nx = Math.ceil(W / cw), ny = Math.ceil(H / ch), s = document.createElement('canvas'), q = s.getContext('2d'), i = 0;
+    if (!W || !H) return; s.width = nx; s.height = ny; q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, nx * cw / W * c.width, ny * ch / H * c.height, 0, 0, nx, ny);
+    var d = q.getImageData(0, 0, nx, ny).data, g = c.getContext('2d'), sign = ' .`:-~=+*coa#%&$@', up = function (v, m) { return Math.min(255, Math.round(v * m)); }; c.width = W; c.height = H;
+    g.font = '700 ' + ch * 0.86 + 'px "JetBrains Mono",Consolas,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (var y = 0; y < ny; y++) for (var x = 0; x < nx; x++, i += 4) {
+      if (d[i + 3] < 110) continue; var a = d[i], b = d[i + 1], e = d[i + 2], l = (a * 0.3 + b * 0.59 + e * 0.11) / 255;
+      g.fillStyle = 'rgb(' + up(a, 0.74) + ',' + up(b, 0.74) + ',' + up(e, 0.74) + ')'; g.fillRect(x * cw, y * ch, cw, ch); g.fillStyle = 'rgb(' + up(a, 1.4) + ',' + up(b, 1.4) + ',' + up(e, 1.4) + ')'; g.fillText(sign[Math.min(sign.length - 1, Math.floor(l * sign.length))], (x + 0.5) * cw, (y + 0.53) * ch);
+    }
   }
   function pixels(u) {
     var L = el('load'), W = Math.ceil(innerWidth / u), H = Math.ceil(innerHeight / u), vm = Math.min(innerWidth, innerHeight) / 100 / u, all = function (q) { return [].slice.call(L.querySelectorAll(q)); };
@@ -307,7 +318,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     // All words stay real text in JetBrains Mono, never big pixels (user's wish)
     L.style.fontFamily = '"JetBrains Mono",Consolas,monospace';
   }
-  dress(hour0);
+  dress(hour0); if (abc && document.fonts && document.fonts.load) document.fonts.load('700 12px "JetBrains Mono"').then(function () { dress(hourNow); });          // once more when the letters are there
   function key(m, a) { var used = false; for (var q in own) if (own[q] === 'Space') used = true; var c = String(own[a] || (a === 'Boom' ? used ? 'Delete' : 'Space' : a)); return { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit|^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }       // the player's own keys
   function tip() { var h = el('loadH'); if (h) h.textContent = tips[n++ % tips.length].replace(/\{(\w+)\}/g, key); else clearInterval(clock); } var clock = setInterval(tip, 5000); tip();
   window.LOAD = function (p, text) {
@@ -427,7 +438,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <label class="set">Reflections in water <input type="checkbox" id="mirror"></label><p>On High and Medium.</p>
     <label class="set">Sun rays <select id="rays" data-seg><option value="2">Everywhere</option><option value="1">Toward the sun</option><option value="0">Off</option></select></label>
     <label class="set">Camera shaking <select id="shake" data-seg><option value="0">Off</option><option value="1">Normal</option><option value="2">Strong</option><option value="3.5">Extreme</option></select></label>
-    </div>
+    <p style="font-size:13px;opacity:.75;margin-top:18px">Plane models: fighters, warbirds, bombers and most airliners by mgg8 (CC0). From Sketchfab under Creative Commons Attribution 4.0, changed for this game: SF.260, Cessna 421, SR22, Caravan and ERJ 145 by helijah, Boeing 747 and PC-12 by manilov.ap, Cessna 172 by sousinho, Extra 330SC by jeel4554productions, ATR 72 by AirplaneChef, Gulfstream G600 by RBG_illustrations.</p></div>
     <div id="t-sound" hidden><h2>Volume</h2>
     <label class="set">Effects <input type="range" id="vol" min="0" max="1" step="0.05"></label>
     <label class="set" id="musicBox">Music <input type="range" id="music" min="0" max="1" step="0.05"></label>

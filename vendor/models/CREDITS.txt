@@ -1,3 +1,16 @@
 69 plane models by mgg8 (airmuseums.co.uk, the same models are on sketchfab.com/mgg8), marked CC0 there, checked 2026-12-25; the B-1B on 2026-12-28.
 Files: https://airmuseums.co.uk/models/aircraft/<name>.glb. Thinned and sorted into parts by tools/models/convert.cjs.
 39 more on 2026-12-28 (src/fleet.js, B-2, B-52): each one looked up on sketchfab.com/mgg8, where it is marked CC0. Left out because it could not be found there: Su-35, MiG-31, Super Etendard, Viggen, Victor.
+
+Small planes and airliners, 2026-12-28: Creative Commons Attribution (CC BY 4.0), from sketchfab.com by way of the Objaverse collection (licence noted there). Changed for the game: resized, thinned, sorted into parts, some repainted (747 hull, G600, Extra), door closed (ERJ 145), wheels added (G600).
+prop: "Cessna-172" by sousinho, https://sketchfab.com/3d-models/8e8d0a8eefe544eea7c5169c1de2d7c9
+sport: "SIAI-Marchetti SF.260" by helijah, https://sketchfab.com/3d-models/7d4e31ca4e3d41df938e8a6c20710b14
+twin: "Cessna 421 Golden Eagle" by helijah, https://sketchfab.com/3d-models/3d933b6fd5b447dfbc65d05228bbe902
+sr22: "Cirrus SR 22" by helijah, https://sketchfab.com/3d-models/f0f1089f374f4d398f0483403fe6af7a
+caravan: "CaravanA" by helijah, https://sketchfab.com/3d-models/125yIM3DWOvlzV70NvXjZElRdel
+pc12: "Pc12" by manilov.ap, https://sketchfab.com/3d-models/796b6de21be54e4995fc102ea0b09d05
+extra: "Extra 330sc - Aerobatic Aircraft" by jeel4554productions, https://sketchfab.com/3d-models/bf7133064c934c3fa38834f22dbdbf96
+b747: "Boeing747" by manilov.ap, https://sketchfab.com/3d-models/1a75633f5737462ebc1c7879869f6229
+crj: "Embraer ERJ 145" by helijah, https://sketchfab.com/3d-models/d0e93f7b8717493b959d797cad7a7051
+atr72: "ATR 72-600" by AirplaneChef, https://sketchfab.com/3d-models/4264b95d3e674113aa0f405f0da3dd66
+g650: "Gulfstream G600" by RBG_illustrations, https://sketchfab.com/3d-models/26939248896742e68d1042e4d7d3682c

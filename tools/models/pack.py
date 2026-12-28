@@ -59,7 +59,7 @@ def lay(k, W, H):
         r[i] = [x + 2, y + 2, w, h]; x += w + 4; row = max(row, h)
     return r
 W = H = int(sys.argv[4]) if len(sys.argv) > 4 else 1536; k = 1.0
-while not (r := lay(k, W, H)): k *= 0.985
+while (r := lay(k, W, H)) is None: k *= 0.985          # {} = no pictures at all, only colours
 sheet = Image.new('RGB', (W, H), (255, 255, 255))
 for i, (x, y, w, h) in r.items():
     im = pics[i].convert('RGB').resize((w, h), Image.LANCZOS)

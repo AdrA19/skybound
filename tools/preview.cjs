@@ -6,7 +6,7 @@ const fs=require('fs'),vm=require('vm'),zlib=require('zlib');let [,,root,name,ou
 const h=rd('index.html'),a=h.lastIndexOf('<script>\nconst THREE'),js=h.slice(a+9,h.indexOf('// ===== core.js ====='));
 const g={console,performance};g.self=g.window=g;g.addEventListener=()=>{};const ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4)}):()=>ctx,set:(t,k,v)=>(t[k]=v,true)});
 g.document={createElement:()=>({style:{},getContext:()=>ctx,width:1,height:1}),createElementNS:()=>({style:{}})};vm.createContext(g);
-vm.runInContext(js+['core','flight','surfaces','plane','cockpit','cockpits','paints','craft','hangar','arms','fleet','builder'].map(f=>rd('src/'+f+'.js')).join('\n')+(process.env.OWN?'\nFS.builder.use('+process.env.OWN+');':'')+'\nFS.quality="medium";globalThis.FS=FS;globalThis.THREE=THREE;',g);
+vm.runInContext(js+['core','flight','surfaces','plane','cockpit','cockpits','paints','craft','hangar','arms','fleet','civil','builder'].map(f=>rd('src/'+f+'.js')).join('\n')+(process.env.OWN?'\nFS.builder.use('+process.env.OWN+');':'')+'\nFS.quality="medium";globalThis.FS=FS;globalThis.THREE=THREE;',g);
 const {FS,THREE}=g,W=900,H=600,buf=new Float32Array(W*H*3),zb=new Float32Array(W*H).fill(1e9),f=H/2/Math.tan(34*Math.PI/180);
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*3,t=y/H;const c=t<.5?[.35+.4*t,.5+.4*t,.75+.2*t]:[.25,.3,.16];buf.set(c,k)}
 const rot=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pitch*Math.PI/180,yaw*Math.PI/180,0,'YXZ')).invert(),L=new THREE.Vector3(.35,.8,.45).normalize();

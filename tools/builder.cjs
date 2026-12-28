@@ -3,7 +3,7 @@ const fs=require('fs'),vm=require('vm');const root=process.argv[2]||'.',many=+(p
 const h=rd('index.html'),a=h.lastIndexOf('<script>\nconst THREE'),js=h.slice(a+9,h.indexOf('// ===== core.js ====='));
 const ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4)}):()=>ctx,set:(t,k,v)=>(t[k]=v,true)}),store={};
 const g={console:Object.assign({},console,{warn(){}}),performance,addEventListener(){},document:{createElement:()=>({style:{},getContext:()=>ctx,width:1,height:1}),createElementNS:()=>({style:{}})},localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)}}};g.self=g.window=g;vm.createContext(g);
-const FILES=['core','flight','surfaces','plane','cockpit','cockpits','paints','craft','hangar','arms','fleet','builder','damage'];
+const FILES=['core','flight','surfaces','plane','cockpit','cockpits','paints','craft','hangar','arms','fleet','civil','builder','damage'];
 vm.runInContext(js+FILES.map(f=>rd('src/'+f+'.js')).join('\n')+'\nFS.quality="medium";FS.sky={patchLit:m=>m,env:null,night:0,hour:12};FS.origin={x:0,z:0};FS.combat={armed:true,missiles:6,hangs:()=>true};FS.terrain={treesIn:()=>null};globalThis.FS=FS;globalThis.THREE=THREE;',g);
 const {FS,THREE}=g,F=FS.flight,B=FS.builder,rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const errors=[],bad=(what,p)=>{errors.push(what);if(errors.length<=12)console.log('  PROBLEM',what,p?JSON.stringify(p):'')};

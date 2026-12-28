@@ -19,7 +19,7 @@ A flight simulator that is one single HTML file. No install, no internet: downlo
 ## Credits
 
 - Music: Carefree, Voxel Revolution, Floating Cities, Exhilarate, Movement Proposition, Volatile Reaction by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
-- Plane models: mgg8 ([airmuseums.co.uk](https://airmuseums.co.uk)), CC0
+- Plane models: mgg8 ([airmuseums.co.uk](https://airmuseums.co.uk)), CC0; small planes and airliners by helijah ("SF.260, Cessna 421, SR22, Caravan, ERJ 145"), manilov.ap ("747, PC-12"), sousinho ("Cessna 172"), jeel4554productions ("Extra 330SC"), AirplaneChef ("ATR 72-600"), RBG_illustrations ("Gulfstream G600"), Sketchfab, CC BY 4.0, changed for the game (links in vendor/models/CREDITS.txt)
 - Textures: [Poly Haven](https://polyhaven.com), CC0
 - Sound effects: [OpenGameArt](https://opengameart.org), CC0
 - Fonts: Source Serif 4 and JetBrains Mono, SIL Open Font License
