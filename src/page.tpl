@@ -12,7 +12,8 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);
  font:16px/1.4 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums lining-nums}
-body.pixel{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
+body.pixel,body.ascii{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
+body.ascii #hud{text-shadow:0 0 3px #000,0 0 6px #000,0 0 10px #000,0 0 14px #000}
 body.pixel canvas#view,body.pixel #mini,body.pixel #atlas canvas{image-rendering:pixelated}
 body.pixel h1{letter-spacing:-.05em}
 canvas#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
@@ -417,6 +418,7 @@ body.pixel #load,body.pixel #load *{font-family:"JetBrains Mono",Consolas,monosp
     <div id="t-picture" hidden><div id="apply" role="status" hidden><span>Saved. The world has to load again for this.</span><button class="go" id="applyGo">Apply now</button></div><p id="reloadNote" hidden>Quality, Render distance, Shaders and Block mode load the world again. Free flights go on at the same place, missions and wars do not.</p><h2>Picture</h2>
     <label class="set">Quality <select id="quality" data-seg><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="potato">Potato</option></select></label>
     <label class="set">Pixel mode <select id="pixel" data-seg><option value="0">Off</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="8">8x</option></select></label>
+    <label class="set">ASCII mode <select id="ascii" data-seg><option value="0">Off</option><option value="8">8</option><option value="10">10</option><option value="12">12</option><option value="16">16</option><option value="20">20</option><option value="28">28</option></select></label><p>Draws everything with coloured letters. The number is the size of a letter: small ones show more, large ones look bolder.</p>
     <label class="set">Render distance <span id="sightKm"></span><input type="range" id="sight" min="0.5" max="4" step="0.1"></label>
     <label class="set">Block mode <input type="checkbox" id="block"></label><p>The whole world in simple blocks, much faster.</p>
     <h2>Light</h2>

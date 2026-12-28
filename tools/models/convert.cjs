@@ -4,7 +4,8 @@ const fs=require('fs'),path=require('path'),zlib=require('zlib'),{execFileSync}=
 const [,,dir,names,want=22000]=process.argv,out=path.join(__dirname,'../../vendor/models'),q3=v=>v.map(x=>+x.toFixed(4));
 for(const name of names.split(',')){
   const file=path.join(dir,name+'.glb'),r=sort(file,name),{P,U,I,mat,parts,K,D,size,mid}=r,liner=D.skin==='liner';
-  const MK=require('./marks.cjs'),mk=MK.MARKS[name],gone=new Map();if(mk){const n0=parts.map(o=>o.no);for(const o of parts.slice())if(mk.drop.includes(o.no)){gone.set(o.no,o);parts.splice(parts.indexOf(o),1)}}const stamps=mk?MK.stamp(name,Object.assign({},r,{parts}),gone,mk.put):[];
+  console.log('  '+name,require('./sheets.cjs')(r));
+  const MK=require('./marks.cjs'),mk=MK.MARKS[name],gone=new Map();if(mk){const ground=Math.min(...parts.map(o=>o.lo[1])),front=Math.min(...parts.map(o=>o.lo[2]));for(const o of parts.slice())if(mk.drop.includes(o.no)||mk.dropIf&&mk.dropIf((o.lo[0]+o.hi[0])/2,(o.lo[1]+o.hi[1])/2-ground,(o.lo[2]+o.hi[2])/2-front,o)){gone.set(o.no,o);parts.splice(parts.indexOf(o),1)}}const stamps=mk?MK.stamp(name,Object.assign({},r,{parts}),gone,mk.put):[];
   const tmp=path.join(require('os').tmpdir(),'fs-'+name+'-'+process.pid+'.json');execFileSync('python',[path.join(__dirname,'pack.py'),file,path.join(out,name+'.webp'),tmp,'2048'],{stdio:'inherit'});const pk=JSON.parse(fs.readFileSync(tmp));fs.unlinkSync(tmp);
   const [W,H]=pk.size,white=[(W-8)/W,(H-8)/H];
   // --- groups

@@ -17,7 +17,7 @@
   addEventListener('unhandledrejection', e => fail((e.reason && e.reason.stack) || e.reason));
 
   // ---------- settings and seed ----------
-  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, roam: true, aa: true, solo: false, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
+  const cfg = { ui: 1, camOff: false, loop: false, full: false, shuffle: false, mapBack: true, songs: 'game', quality: 'medium', hour: 16.5, vol: 0.6, invert: false, fx: true, plane: 'prop', mode: 'normal', control: 'mouse', pixel: 0, ascii: 0, roam: true, aa: true, solo: false, talk: true, mic: false, call: '', music: 0.4, mini: true, help: true, fight: true, flow: true, ease: true, block: false, mirror: true, rays: 2, sight: 1.5, shake: 1, sens: 1, binds: {}, paint: {} };
   try {
     const o = JSON.parse(localStorage.getItem('flight-sim') || '{}');
     if (['potato', 'low', 'medium', 'high'].includes(o.quality)) cfg.quality = o.quality;
@@ -31,7 +31,7 @@
     if (Number.isFinite(o.music)) cfg.music = clamp(o.music, 0, 1);
     if (o.mode === 'arcade') cfg.mode = 'arcade';
     if (o.control === 'keys' || o.control === 'stick') cfg.control = o.control;
-    if ([2, 3, 4, 5, 6, 8].includes(o.pixel)) cfg.pixel = o.pixel;
+    if ([2, 3, 4, 5, 6, 8].includes(o.pixel)) cfg.pixel = o.pixel; if ([8, 10, 12, 16, 20, 28].includes(o.ascii)) cfg.ascii = o.ascii;
   } catch (e) { /* no storage or broken value: defaults */ }
   const save = () => { try { localStorage.setItem('flight-sim', JSON.stringify(cfg)); } catch (e) { /* private mode */ } };
 
@@ -107,6 +107,10 @@
   FS.ground.create(scene, world);
   // One plane at a time is built and kept; a second visit is free
   const crafts = { prop: FS.plane.create(scene) };
+  {                                                          // the first plane is not from craft.js: its wing is felt from below
+    const G = crafts.prop.group, ray = new THREE.Raycaster(), a = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), hit = (x, z) => { ray.set(a.set(x, 0.45, z), up); ray.far = 3; const h = ray.intersectObject(G, true).filter(q => q.object.visible)[0]; return h ? h.point.y : 9; };
+    G.updateMatrixWorld(true); const edge = x => { let p = null, q = null; for (let z = -2; z < 2.2; z += 0.1) if (hit(x, z) < 8) { if (p === null) p = z; q = z; } return p === null ? null : [p, q]; }; const at = G.position.clone(); if (at.lengthSq() < 1e-6) crafts.prop.guns = FS.craft.gunPods(G, 'prop', hit, edge, 2.9, 5, []);
+  }
   const craft = type => {                                   // built when first chosen
     const P = crafts[type], d = FS.craft.D[type]; if (P && d && d.own && P.d !== d) { if (P.rig) { P.rig.repair(); FS.damage.forget(P.rig); } FS.craft.drop(P, type); delete crafts[type]; }       // an own plane that was changed
     return crafts[type] || (crafts[type] = FS.craft.create(scene, type, type === 'own0'));
@@ -280,7 +284,7 @@
       case 'KeyK': FS.music.next(); if (FS.music.title) note(FS.music.title, FS.music.own ? 'My playlist' : 'Kevin MacLeod', 3); break;
       case 'KeyJ': if (!FS.combat.armed && !startOpts.mission && FS.arms.of(startOpts.type, true)) { FS.combat.arm(FS.arms.of(startOpts.type, true)); note('Armed', 'Your little plane now carries a gun and missiles', 4); } break;
       case 'KeyH':
-        if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B can', 3);
+        if (!cur.spec.VTOL) note('It can\'t hover', 'Only the F-35B and the Harrier can', 3);
         else if (input.vtol) { input.vtol = false; input.thr = 0.8; note('Back to the wing', 'It speeds up by itself, then the doors close', 4); }
         else { input.vtol = true; note(cur.ias > 130 ? 'Too fast to open the doors' : 'Hover', cur.ias > 130 ? 'It starts below 250 knots' : `${keyName('KeyW')} / ${keyName('KeyS')} speed, ${keyName('Space')} stop, ${keyName('ArrowUp')} / ${keyName('ArrowDown')} up and down`, 6); } break;
       case 'KeyG':
@@ -1032,7 +1036,7 @@
   function projectStill(v, o) {
     t1.set(S.p.x + v.x * 1000 - cam.x, S.p.y + v.y * 1000 - cam.y, S.p.z + v.z * 1000 - cam.z).applyQuaternion(qBack.copy(qStill).invert()); o.front = t1.z < -0.5; if (Math.abs(t1.z) < 0.5) t1.z = -0.5; t1.applyMatrix4(camera.projectionMatrix); o.x = (t1.x + 1) * uw / 2; o.y = (1 - t1.y) * uh / 2; return o;
   }
-  const family = () => cfg.pixel ? '"JetBrains Mono", monospace' : '"Source Serif 4", serif';
+  const family = () => cfg.pixel || cfg.ascii ? '"JetBrains Mono", monospace' : '"Source Serif 4", serif';
   let warned = 0, goalsWas = '';
   function damagePicture() {                                    // the plane from above; what is gone is red
     const R = plane.rig, k = 84 / Math.max(R.dim.x, R.dim.z), x0 = uw - 90, y0 = uh - 210;
@@ -1663,10 +1667,11 @@
   $('roam').onchange = e => { cfg.roam = FS.combat.roam = e.target.checked; save(); };
   // Pixel mode: draw at 1/N of the screen's pixels and enlarge without smoothing.
   const setPixel = () => {
-    document.body.classList.toggle('pixel', !!cfg.pixel);
-    newRatio = cfg.pixel ? (window.devicePixelRatio || 1) / cfg.pixel : FS.perf.ratio;
+    // Letters need a sharp picture: with ASCII mode on, pixel mode waits
+    FS.ascii.size = cfg.ascii; const px = cfg.ascii ? 0 : cfg.pixel; document.body.classList.toggle('pixel', !!px); document.body.classList.toggle('ascii', !!cfg.ascii);
+    newRatio = px ? (window.devicePixelRatio || 1) / cfg.pixel : FS.perf.ratio;
   };
-  $('pixel').value = String(cfg.pixel);
+  $('pixel').value = String(cfg.pixel); $('ascii').value = String(cfg.ascii); $('ascii').onchange = e => { cfg.ascii = +e.target.value; save(); setPixel(); };
   $('pixel').onchange = e => { cfg.pixel = +e.target.value; save(); setPixel(); };
   const seedGo = () => { const s = $('seed').value.trim(); if (s) loadSeed(s); };
   $('bWar').onclick = () => { FS.ground.newWar(); note('New war', 'All enemy bases stand again', 3); $('bWar').textContent = 'All enemy bases rebuilt'; };
@@ -1770,7 +1775,7 @@
     renderer.setSize(w, h, false);
     uk = clamp(Math.min(w / 1600, h / 900), 0.55, 1.6) * cfg.ui; uw = w / uk; uh = h / uk; document.body.style.setProperty('--u', uk.toFixed(4));
     ov.width = w; ov.height = h; ovX.setTransform(uk, 0, 0, uk, 0, 0); if (armsUp) armsUp = 0;
-    if (cfg.pixel) setPixel();
+    if (cfg.pixel || cfg.ascii) setPixel();
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
@@ -1956,7 +1961,7 @@
     FS.terrain.update(cam, S, camera);
     FS.airports.update(cam, S, shownDt);
     FS.ground.update(cam, S, shownDt, camera);
-    plane.update(S, shownDt, cockpit);
+    plane.update(S, shownDt, cockpit); if (plane === crafts.prop && plane.guns) for (const m of plane.guns) m.visible = FS.combat.armed;
     if (showroom.on) { const P = showroom.P; P.update(showroom.S, dt, false); for (const k in crafts) crafts[k].group.visible = crafts[k] === P; for (const r of P.racks || []) r.visible = !r.userData.own && !!FS.arms.PLANES[showroom.type]; }
     FS.combat.scale(renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
     FS.sky.setLanding(light, S);
@@ -1983,7 +1988,7 @@
     const vis = visor(), hid = [], css = FS.sky.thermal(vis) || !vis ? '' : 'grayscale(1) contrast(1.3) brightness(.75) sepia(1) hue-rotate(225deg) saturate(2.4)'; FS.cockpit.ghost(vis); if (css !== cssWas) { cssWas = css; canvas.style.filter = css; dimWas = -1; }
     if (vis && plane.dash) for (const m of plane.group.children) if (m !== plane.dash && m.visible) { m.visible = false; hid.push(m); }      // only the outline of the cabin is left
     const own = plane.group.visible; if (spy.on) plane.group.visible = false;      // the camera hangs under the plane and never sees it
-    FS.sky.render(renderer, scene, camera); plane.group.visible = own; for (const m of hid) m.visible = true; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); drawShelf(dt);
+    FS.sky.render(renderer, scene, camera); plane.group.visible = own; for (const m of hid) m.visible = true; if (watching() && +seenWas > 0.6) planeView(); if (spy.snap) spyShot(); FS.ascii.draw(renderer); drawShelf(dt);
     FS.perf.end();
 
     if (mode === 'menu' && !warmDone && ++warmTick % 8 === 0) warmDone = !FS.combat.warm();      // builds the enemy planes while you read the menu
@@ -2010,7 +2015,7 @@
     LOAD(0.5, 'Building the world');
     show('home');
     resetFlight(); foot();
-    FS.perf.apply = r => { if (!cfg.pixel) newRatio = r; };
+    FS.perf.apply = r => { if (!cfg.pixel || cfg.ascii) newRatio = r; };
     setPixel();
     renderer.setPixelRatio(newRatio);
     resize();

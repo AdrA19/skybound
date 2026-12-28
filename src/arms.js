@@ -41,12 +41,14 @@
   };
   const TOY = { role: 'Small plane', gun: gun('4 × .50 cal', [['m2', 1200, 53, both([[2, 0, -1], [2.2, 0, -1]])]], { cool: 14 }), load: [['heat', 4, 'Missile']] };    // small planes: always in Arcade, in Normal when you ask for a fight
   // What a plane has on board, or nothing. Airliners and transports never have weapons
-  const of = (key, toy) => PLANES[key] || (toy && !FS.flight.SPECS[key][0].liner && key !== 'c130' ? TOY : null);
+  const of = (key, toy) => PLANES[key] || (toy && FS.flight.SPECS[key] && !FS.flight.SPECS[key][0].liner && key !== 'c130' ? TOYS[key] || TOY : null);
+  // The guns of a small plane sit in pods under its wings: craft.js says where the muzzles are
+  const TOYS = {}, pods = (key, at) => { TOYS[key] = Object.assign({}, TOY, { gun: Object.assign({}, TOY.gun, { at, parts: [Object.assign({}, TOY.gun.parts[0], { at })] }) }); };
   // One line for the hangar
   const line = key => { const a = PLANES[key]; if (!a) return ''; const l = a.load.map(([, n, name]) => `${n} × ${name}`); if (a.gun) l.unshift(`${a.gun.name} (${a.gun.rounds.toLocaleString('en')} rounds)`); if (a.jam) l.push('cameras, electronic jammer'); return l.join(', '); };
   // The guns of a plan, each kind apart. A plan without parts (test tools) counts as one Vulcan-like gun
   const parts = g => !g ? [] : g.parts || [Object.assign({}, SHELL.m61, { rounds: g.rounds, rate: g.rate, at: g.at, spin: 0 })];
   // How hard each missile can turn, in g. Rounded from memory of public figures, not looked up; combat.js flies them with these numbers
   const AGILE = { 'IRIS-T': 60, 'MICA IR': 50, ASRAAM: 50, 'R-73': 40, 'AIM-9 Sidewinder': 38, 'Magic 2': 35, 'K-13': 18, 'AIM-120 AMRAAM': 32, Meteor: 34, 'AIM-7 Sparrow': 25, Skyflash: 26, 'R-27': 25, 'Super 530D': 28, 'AIM-54 Phoenix': 20 };
-  FS.arms = { AGILE, PLANES, SHELL, gun, of, line, parts };
+  FS.arms = { pods, AGILE, PLANES, SHELL, gun, of, line, parts };
 })();

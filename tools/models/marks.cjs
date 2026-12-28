@@ -9,6 +9,11 @@ exports.MARKS={
   mig21:{drop:[5,6,34,35],put:[['ru',5,.42],['ru',6,.42]]},
   su27:{drop:[],put:[['ru',[2.4,.80,4.1,'x'],.5],['ru',[-2.4,.80,4.1,'x'],.5],['ru',[5.43,.724,2.2,'y'],.5],['ru',[-5.43,.724,2.2,'y'],.5]]},
   bf109:{drop:[35,36],put:[]},
+  beaver:{drop:[],put:[],dropIf:(x,y,z,o)=>z>5.2&&y>1.2&&Math.min(o.hi[0]-o.lo[0],o.hi[2]-o.lo[2])<.045&&Math.max(o.hi[1]-o.lo[1],o.hi[2]-o.lo[2])<.6},          // British army
+
+  t50:{drop:[14,15,20,21,30,31],put:[['kr',20,.3],['kr',21,.3]]},
+  // nose art: letters that nobody can read when thinned, and a pin-up
+  tornado:{drop:[],put:[],dropIf:(x,y,z,o)=>x<-.4&&o.hi[2]-o.lo[2]<.5&&o.tris.length<520&&(z>3.05&&z<4.75&&y>2.08&&y<2.6||z>4.75&&z<5.45&&y>1.45&&y<2.5)},
   b24:{drop:[23,24,25,26,27,28,82,83,84,85],put:[['usa',23,.55],['usa',24,.55],['usa',25,.6],['usa',28,.6]]},
   f35:{drop:[11,12],put:[['usl',11,.19],['usl',12,.19]]},
   f4:{drop:[3,4,5,6,178,179],put:[['us',3,.27],['us',4,.27],['us',6,.33]]},
@@ -19,7 +24,9 @@ exports.MARKS={
 const disc=(r,n=28)=>Array.from({length:n},(_,i)=>[Math.sin(i/n*6.28319)*r,Math.cos(i/n*6.28319)*r]),star=(r,x=0,y=0)=>Array.from({length:10},(_,i)=>{const q=i&1?r*.382:r;return [x+Math.sin(i*Math.PI/5)*q,y+Math.cos(i*Math.PI/5)*q]}),box=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
 const crown=(x,y,s)=>[[-.5,-.4],[-.55,.3],[-.25,0],[0,.45],[.25,0],[.55,.3],[.5,-.4]].map(([a,b])=>[x+a*s,y+b*s]);
 const usa=(blue,white,red)=>[[box(-2.08,-.33,2.08,.33),blue],[disc(1.08),blue],[box(-1.98,-.23,-.98,.23),white],[box(.98,-.23,1.98,.23),white],...(red?[[box(-1.98,-.08,-.98,.08),red],[box(.98,-.08,1.98,.08),red]]:[]),[star(.98),white]];
+const half=(up,n=16)=>{const a=[];for(let i=0;i<=n;i++){const t=Math.PI*i/n;a.push([Math.cos(t)*.5*(up?1:-1),Math.sin(t)*.5*(up?1:-1)])}return a},bars=(x,y,t,l)=>l.flatMap((full,i)=>{const d=(i-1)*.12,c=Math.cos(t),s=Math.sin(t),at=(u,v)=>[x+c*(v+d)-s*u,y+s*(v+d)+c*u],b=(u0,u1)=>[at(u0,-.04),at(u1,-.04),at(u1,.04),at(u0,.04)];return full?[[b(-.17,.17),'#14161a']]:[[b(-.17,-.025),'#14161a'],[b(.025,.17),'#14161a']]});
 exports.KINDS={
+  kr:[[box(-1.35,-.9,1.35,.9),'#f4f4f0'],[half(true),'#c8102e'],[half(false),'#0b3a8c'],[disc(.25,16).map(([a,b])=>[a-.25,b]),'#c8102e'],[disc(.25,16).map(([a,b])=>[a+.25,b]),'#0b3a8c'],...bars(-.88,.55,-.55,[1,1,1]),...bars(.88,.55,.55,[0,1,0]),...bars(-.88,-.55,.55,[1,0,1]),...bars(.88,-.55,-.55,[0,0,0])],
   ru:[[star(1.12),'#f2f2ee'],[star(.88),'#c4161c']], cn:[[box(-1.75,-.34,1.75,.34),'#f0c51e'],[box(-1.68,-.25,1.68,.25),'#d0151c'],[star(1.1),'#f0c51e'],[star(.86),'#d0151c']],
   us:usa('#1c2a55','#f2f2ee','#b3202a'), usa:usa('#1c2a55','#f2f2ee'), usl:usa('#7d868c','#4b5256'),
   se:[[disc(1),'#f0c51e'],[disc(.88),'#1f6fb0'],[crown(-.36,.2,.5),'#f0c51e'],[crown(.36,.2,.5),'#f0c51e'],[crown(0,-.38,.5),'#f0c51e']],

@@ -745,7 +745,7 @@ void main() {
   }
   // Second seat, metres behind and above the first
   // Where the pilot's eye really is in models that do not say so; null: the canopy is a closed, painted part of the hull, nobody can be seen
-  const SEAT = { b1: [0, 1.78, -15.95], f4: [0, 0.6, -4.95], mirage: [0, 1.22, -4.35], f35: [0, 0.98, -5.05], sr71: [0, 0.8, -14.1], beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
+  const SEAT = { tu22m: null, tu160: null, h6: null, b1: [0, 1.78, -15.95], f4: [0, 0.6, -4.95], mirage: [0, 1.22, -4.35], f35: [0, 0.98, -5.05], sr71: [0, 0.8, -14.1], beaver: null, mig21: [0, 0.98, -3.45], f117: [0, 0.7, -4.95], spitfire: [0, 0.56, 0.7] };
   const REAR = { sr71: [1.85, 0.02], f14: [1.5, 0.06], f4: [1.42, 0.05] };
   // ---------- pilot and seat, measured from the eye: -z forward. modern: helmet with visor, mask and an ejection seat; otherwise leather cap, goggles and a plain seat ----------
   function headShape(g, modern) {
@@ -820,7 +820,8 @@ void main() {
     return d;
   }
   // Canopies painted on the hull: colour of the glass, z from .. to, above y
-  const PAINTED = { f35: ['#866b42', -6.9, -4.5, 0.3], f4: ['#b5cad3', -7, -2.9, -0.1], mirage: ['#b8cad8', -5.75, -3.4, 0.6] };
+  const PAINTED = { f35: ['#866b42', -6.9, -4.5, 0.3], f4: ['#b5cad3', -7, -2.9, -0.1], mirage: ['#b8cad8', -5.75, -3.4, 0.6],
+    j10: ['#9ba399', -6.75, -3.7, 0.55], jf17: ['#9ba497', -5.9, -3.3, 0.44], tejas: ['#91999f', -5.3, -2.7, 0.4], q5: ['#b6ced3', -4.6, -3, 0.38], f5: ['#b7cdd3', -4.5, -2.5, 0.25], miragef1: ['#bccad5', -6.1, -4.2, 0.33], mirage3: ['#b2cfd5', -6.3, -4.1, 0.3], mig25: ['#c6a44f', -7.3, -5.8, 0.6] };
   const paneOf = (name, keep, dim) => { const q = PAINTED[name], k = dim || 1; return { keep, uniforms: { uPaneC: { value: new THREE.Color(q[0]).multiplyScalar(k) }, uPaneT: { value: new THREE.Color(0x3a4245) }, uPaneZ: { value: new THREE.Vector4(q[1], q[2], q[3], 0.055 * k) } } }; };
   // Where the usual box around the pilot cuts something in half
   // Models with a closed deck under the glass: it is left out there, or the pilot sits in it up to the chest. [half width, from, to below the eye, ahead, behind]
@@ -843,7 +844,7 @@ void main() {
       if (name === 'f35' && q.k === 'body' && !q.cut) { q.cut = true; q.geo = bare(q.geo); }
       const glass = q.k === 'glass', o = add(group, q.geo, q.k === 'cabin' ? plainOf(id, m, enemy) : glass ? (d.skin === 'liner' ? M.pane || (M.pane = lit({ color: 0x10161a }, 0.08)) : M.glass) : q.k === 'body' ? shell : mat, { at: q.at, cast: !glass, order: glass ? 7 : 0 });
       if (q.axis) p.moving.push({ m: o, axis: new THREE.Vector3().fromArray(q.axis), kind: q.k, s: q.s || 1 });
-      if (glass || q.k === 'cabin') p.hide.push(o); if (glass) p.lid = o;
+      if (glass || q.k === 'cabin') p.hide.push(o); if (glass && !PAINTED[name]) p.lid = o;
       if (q.k === 'body' && !enemy && PAINTED[name]) {             // glass over the hole in the hull, and a dark inside behind it
         const w = paneOf(name, true), pane = lit({ vertexColors: true, map: m.map, transparent: true, opacity: 0.5, depthWrite: false }, 0.04, null, w), dark = lit({ vertexColors: true, map: m.map, color: new THREE.Color(0.06, 0.06, 0.06), side: THREE.BackSide }, 0.9, null, paneOf(name, false, 0.06));
         pane.userData.livery = dark.userData.livery = null; p.paneT = w.uniforms.uPaneT; p.lid = add(group, q.geo, pane, { at: q.at, cast: false, order: 7, smooth: true }); const tub = add(group, q.geo, dark, { at: q.at, cast: false, smooth: true }); tub.receiveShadow = false; for (const x of [p.lid, tub]) { x.userData.loose = true; p.hide.push(x); }
@@ -861,7 +862,7 @@ void main() {
     }
     const k = d.skin === 'liner' ? (m.tip[0] > 25 ? 0.13 : 0.09) : 0.035, [x, y, z] = m.tip, high = d.high(0, d.eye[2] + 5.5);
     p.lamps = { nav: [lamp(group, 0xff2a1e, [-x, y, z], k), lamp(group, 0x22ff62, [x, y, z], k), lamp(group, 0xffffff, (e => [e[0], e[1], e[2] + 0.02])(sternOf(m)), k)],
-      strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, [0, (high > -9 ? high : m.top[1]) + k * 0.6, d.eye[2] + 5.5], k * 1.1)] };
+      strobe: [lamp(group, 0xffffff, [-x, y + 0.05, z + 0.1], k), lamp(group, 0xffffff, [x, y + 0.05, z + 0.1], k)], beacon: [lamp(group, 0xff2418, high > -9 ? [0, high + k * 0.6, d.eye[2] + 5.5] : [m.top[0], m.top[1] + k * 0.6, m.top[2]], k * 1.1)] };
     // lamps on wings that swing go with them
     for (const q of p.moving) if (q.kind === 'sweep') for (const l of [p.lamps.nav[q.s < 0 ? 0 : 1], p.lamps.strobe[q.s < 0 ? 0 : 1]]) { l.position.sub(q.m.position); q.m.add(l); }
     if (d.skin !== 'liner' && SEAT[name] !== null && (PAINTED[name] ? !enemy : m.parts.some(q => q.k === 'glass'))) p.crew = crewOf(group, SEAT[name] ? { eye: SEAT[name], jets: d.jets } : d, REAR[name], name, m.parts.filter(q => q.k === 'glass' || q.k === 'body').map(q => [q.geo, q.at]));
@@ -1097,6 +1098,19 @@ void main() {
     bombShape(g); g.color('#2A2F31').rod([0, 0, -1.62], [0, 0, -1.4], 0.03, 0.06, 12).color('#565E48').rod([0, 0, -1.4], [0, 0, -1.02], 0.06, 0.075, 12); g.color('#6D745A');
     for (const k of [0.25, 0.75, 1.25, 1.75]) { fin(g, k * Math.PI, -1.36, -1.14, 0.05, 0.19, 0.12, 0.006); fin(g, k * Math.PI, 0.62, 1.2, 0.07, 0.25, 0.34, 0.007); }
   }
+  // Two pods with two machine guns each, for planes that have no guns of their own. busy: places along the wing that are taken
+  function gunPods(G, name, low, chord, from, tip, busy) {
+    materials();
+    let x = from; for (let i = 0; i < 40 && busy.some(b => Math.abs(b - x) < 0.42); i++) x += 0.05; if (x > 0.85 * tip) x = from; const c = chord(x) || [-0.8, 0.8], z = c[0] + 0.25 * (c[1] - c[0]); let y = low(x, z); if (!(y < 8)) y = 0; const at = [], made = [];
+    for (const s of [-1, 1]) {
+      made.push(add(G, build(g => {
+        const ring = (q, r) => { const a = []; for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; a.push([Math.cos(t) * r * 1.25, Math.sin(t) * r, q]); } return a; };
+        g.color('#5B646A').loft([ring(-0.62, 0.05), ring(-0.5, 0.115), ring(-0.2, 0.13), ring(0.45, 0.13), ring(0.85, 0.03)], { capA: true, capB: true }).color('#7D868B').box(-0.03, 0.08, -0.25, 0.03, 0.3, 0.4);
+        for (const q of [-0.07, 0.07]) g.color('#23272A').rod([q, 0, -0.98], [q, 0, -0.45], 0.022, 0.026, 10).color('#8A9194').rod([q, 0, -0.8], [q, 0, -0.55], 0.036, 0.036, 10).color('#060707').rod([q, 0, -0.985], [q, 0, -0.975], 0.013, 0.013, 8);
+      }), M.parts, { at: [s * x, y - 0.27, z] })); for (const q of [-0.07, 0.07]) at.push([s * x + q, y - 0.27, z - 1.0]);
+    }
+    FS.arms.pods(name, at); return made;
+  }
   const storeGeo = (kind, name) => kind === 'bomb' ? once('bomb', bombShape) : kind === 'laser' ? once('guided', guidedShape) : once('store' + (STORES[name] ? name : kind), g => storeShape(g, kind, name));
   // Guns, flares and the jammer have no body under the wing: these are for the inventory only
   function gunShape(g, mm, turning) {
@@ -1156,7 +1170,7 @@ void main() {
     }) : [];
     // Weapons: hung under the wings, or kept inside behind doors when the plane has a bay
     if (d.inside || d.jets && !(d.racks || []).length) { const z = d.wing.a[2] + (d.wing.a[3] - d.wing.a[2]) * 0.22; P.store = doors(P, d, -0.62, 0.62, z - 1.9, z + 1.9, paint); P.storeAt = z; }
-    if (K.VTOL && P.real) P.vt = liftFan(P, paint);
+    if (K.VTOL && P.real && name === 'f35') P.vt = liftFan(P, paint);
     // One pair of places for every two things on board (arms.js), from the outside in; in a bay they are out of sight.
     // Each place is as wide as what hangs there, keeps clear of its neighbour and of the wheels
     const tip = P.real ? d.model.tip[0] : d.wing.b[0], A = FS.arms && FS.arms.of(name, true), load = A && !P.store ? A.load : [], spots = [], free = [];
@@ -1197,6 +1211,7 @@ void main() {
     }), M.parts, { at: [x, y, z], cast: false });
     if (A && A.gun && A.gun.pod) { const [x, y, z] = A.gun.at[0]; add(G, build(g => { g.color('#8A9196').rod([0, 0, 0.35], [0, 0, 3.6], 0.27, 0.27, 16).rod([0, 0, 0], [0, 0, 0.35], 0.14, 0.27, 16).rod([0, 0, 3.6], [0, 0, 4.4], 0.27, 0.06, 16); g.color('#2B2E30').rod([0, 0, -0.25], [0, 0, 0.05], 0.09, 0.09, 12); g.color('#7D868B').box(-0.05, 0.2, 1.2, 0.05, 0.75, 2.6); }), M.parts, { at: [x, y, z] }); }
     P.racks = spots;
+    if (A && A.gun && !FS.arms.PLANES[name]) P.guns = gunPods(G, name, (x, z) => under(d, x, z), x => P.real ? d.chord(x) : (t => t && [t[2], t[3]])(span(d.wing)(x)), Math.max(0.2 * tip, d.props && d.props.length ? Math.max(...d.props.map(q => Math.abs(q[0]) + q[3] * 0.86)) + 0.3 : 1), tip, spots.map(m => Math.abs(m.position.x)).concat(Math.abs(K.WHEELS[1].x)));
     // where things hang, for combat.js: number i, counted through the whole load
     P.arms = P.racks.length ? { out: true, at: i => P.racks[clamp(i, 0, P.racks.length - 1)].position } : P.store ? { at: i => v3.set(i % 2 ? 0.32 : -0.32, under(d, 0.3, P.storeAt) - 0.25, P.storeAt - 0.6 + (i >> 1) % 3 * 0.6) } : undefined;
     // cockpit, placed from the pilot's eye
@@ -1251,6 +1266,7 @@ void main() {
     });
     if (P.bays && P.bays[0] && d.jets) { const b = P.bays[0]; for (const { m } of b.leaves) m.visible = !cockpit && b.k > 0.004; b.hole.visible = !cockpit && b.k > 0.01; }   // nose doors, seen from the seat, too
     const left = FS.combat.armed ? FS.combat.missiles : 0;
+    if (P.guns) for (const m of P.guns) m.visible = FS.combat.armed;
     for (let i = 0; i < P.racks.length; i++) P.racks[i].visible = FS.combat.armed && !P.racks[i].userData.own && FS.combat.hangs(i);
     if (P.store) {                                                              // the bay opens for a shot and shuts again
       if (P.was > left) P.bayT = 1.5; P.was = left; P.bayT = Math.max(0, (P.bayT || 0) - dt);
@@ -1283,5 +1299,5 @@ void main() {
     P.group.removeFromParent(); P.group.traverse(o => { if (o.isMesh && !keep.has(o.geometry)) o.geometry.dispose(); });
   }
 
-  FS.craft = { D, wingTops, flare, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
+  FS.craft = { gunPods, D, wingTops, flare, LIVERIES, livery, icon, reach, under, create, drop, onSkin: (d, z, y, side, lift) => onSkin(fine(d), z, y, side, lift), wingAt: (d, x) => span(d.wing)(x), body, pose, missile, bomb, sideMark, codeOf, markings, build };
 })();
