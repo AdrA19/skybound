@@ -68,7 +68,8 @@ button,input,select{font:inherit;color:inherit}
 #atlas button:hover{background:#2a3836}
 
 /* ---- menu: a bar on top, dark cards over the live scene, one accent colour ---- */
-.shell,#atlas{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
+.shell,#atlas{font-family:"Source Serif 4",Georgia,serif;font-size:16px}
+body.pixel .shell,body.pixel #atlas,body.ascii .shell,body.ascii #atlas{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px}
 .shell{--card:#171b1c;--tile:#222728;--edge:#343a3b;--dim:#a9aca6;position:fixed;left:0;top:0;width:calc(100vw/var(--u));height:calc(100vh/var(--u));transform:scale(var(--u));transform-origin:0 0;display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);color-scheme:dark;accent-color:var(--amber);transition:opacity .25s;background:linear-gradient(90deg,rgba(10,14,15,.72) 0,rgba(10,14,15,.3) 42%,rgba(10,14,15,0) 70%)}
 .shell[data-page=home]:not([data-mode=paused]){background:linear-gradient(90deg,rgba(10,14,15,.82) 0,rgba(10,14,15,.35) 34%,rgba(10,14,15,0) 58%)}
 .shell[data-mode=paused]{background:rgba(10,14,15,.45)}
