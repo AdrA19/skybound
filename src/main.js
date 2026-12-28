@@ -1328,7 +1328,7 @@
   const SITE = 'https://adra19.github.io/skybound/', atHome = /^https?:$/.test(location.protocol || ''), LOADED = 'skybound-downloaded', stamp = t => { const m = /<meta name="version" content="([0-9a-f]{10}) (\d{11})"/.exec(t); return m ? { id: m[1], size: +m[2] } : null; };
   const load = { offer: null, busy: false, text: '' }, loadedId = () => { try { return localStorage.getItem(LOADED) || ''; } catch (e) { return ''; } };
   const OWN = (() => { const m = document.querySelector ? document.querySelector('meta[name=version]') : null; return stamp(`<meta name="version" content="${m ? m.content : ''}"`); })();
-  function showLoad() { const b = $('bLoad'), o = load.offer; b.hidden = !(o || load.text) || mode === 'paused' || page !== 'home'; b.disabled = load.busy; if (!b.hidden) b.textContent = load.text || `${!atHome || loadedId() ? 'Download the new version' : 'Download the game'} (${Math.round(o.size / 1048576)} MB)`; }
+  function showLoad() { const b = $('bLoad'), o = load.offer; b.hidden = !(o || load.text) || mode === 'paused' || page !== 'home'; b.disabled = load.busy; if (!b.hidden) b.textContent = load.text || (!atHome || loadedId() ? 'Download the new version' : 'Download the game'); }
   async function lookForNew() {
     if (atHome) { if (OWN && loadedId() !== OWN.id) load.offer = OWN; showLoad(); return; }
     if (!OWN || typeof fetch !== 'function') return;
